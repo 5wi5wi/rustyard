@@ -23,6 +23,16 @@ fn main() -> ExitCode {
 fn run_gui() -> ExitCode {
     #[cfg(windows)]
     detach_own_console();
+    // wgpu picks Vulkan first on Windows. Measured on an affected machine,
+    // every Vulkan swapchain resize stalled about 2 s (60 resize steps:
+    // 60-120 s), against about 50 ms per step on DX12. Prefer DX12 unless
+    // the user chose a backend; iced still falls back to software rendering
+    // if no GPU backend works.
+    #[cfg(windows)]
+    if std::env::var_os("WGPU_BACKEND").is_none() {
+        // SAFETY: set before the GUI starts any other thread.
+        unsafe { std::env::set_var("WGPU_BACKEND", "dx12") };
+    }
     match gui::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

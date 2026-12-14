@@ -35,3 +35,7 @@ Rustyard should feel instantaneous and cost nothing while idle. These are the ta
 | GUI CPU time over 5 s idle | 0 ms |
 
 Results for macOS and Linux come from the CI `Benchmark` step logs; nobody has measured the GUI numbers by hand on those systems yet.
+
+## Window resizing (Windows)
+
+wgpu tries Vulkan first on Windows. On the development machine every Vulkan swapchain resize stalled about 2 s: 60 scripted resize steps took 60 to 120 s, and the first scroll after start could freeze the same way. DX12 did the same 60 steps in about 3.5 s (worst step about 150 ms) with similar CPU time. Rustyard therefore sets `WGPU_BACKEND=dx12` on Windows unless you set it yourself. `mailbox` presentation is not used: some GPUs do not offer it and wgpu aborts.
