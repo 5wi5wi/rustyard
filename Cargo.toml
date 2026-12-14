@@ -1,0 +1,21 @@
+[workspace]
+members = ["crates/core", "crates/rustyard"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/rustyardorg/rustyard"
+rust-version = "1.88"
+
+[workspace.dependencies]
+rustyard-core = { path = "crates/core" }
+
+# Release builds are tuned for size and startup, not peak throughput.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,4 @@
+name = "mise"
+repository = "https://github.com/jdx/mise"
+category = "development"
+alternatives_to = ["asdf", { name = "nvm", relation = "partial", notes = "Manages Node along with many other runtimes, so it is broader than nvm." }, { name = "direnv", relation = "partial", notes = "Per-project environment variables, but not a drop-in for .envrc scripting." }, { name = "make", relation = "partial", notes = "Includes a task runner, but is not a build-dependency system like make." }]

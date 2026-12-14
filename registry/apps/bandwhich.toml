@@ -1,0 +1,4 @@
+name = "bandwhich"
+repository = "https://github.com/imsnif/bandwhich"
+category = "terminal"
+alternatives_to = ["nethogs", { name = "iftop", relation = "partial", notes = "Bandwidth by process, connection and host in a table rather than iftop's bars. Needs elevated privileges." }]

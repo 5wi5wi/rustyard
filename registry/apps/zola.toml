@@ -1,0 +1,4 @@
+name = "Zola"
+repository = "https://github.com/getzola/zola"
+category = "development"
+alternatives_to = [{ name = "hugo", relation = "partial", notes = "Static site generator with Tera templates; smaller theme ecosystem." }, { name = "jekyll", relation = "partial", notes = "Different template language and plugin model." }]

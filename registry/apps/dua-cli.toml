@@ -1,0 +1,5 @@
+name = "dua-cli"
+repository = "https://github.com/Byron/dua-cli"
+category = "terminal"
+alternatives_to = ["ncdu", { name = "du", relation = "partial", notes = "Interactive TUI for exploring and deleting; its plain output is not a drop-in for du flags." }]
+binaries = ["dua"]

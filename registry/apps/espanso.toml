@@ -1,0 +1,9 @@
+name = "Espanso"
+repository = "https://github.com/espanso/espanso"
+category = "productivity"
+alternatives_to = ["textexpander"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Espanso-X11.AppImage"
+arches = ["x86_64"]

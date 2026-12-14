@@ -1,0 +1,5 @@
+name = "difftastic"
+repository = "https://github.com/Wilfred/difftastic"
+category = "development"
+alternatives_to = [{ name = "diff", relation = "partial", notes = "Syntax-aware diff for code; not a drop-in for diff's output or patch generation." }]
+binaries = ["difft"]

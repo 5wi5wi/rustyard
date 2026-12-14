@@ -1,0 +1,4 @@
+name = "bat"
+repository = "https://github.com/sharkdp/bat"
+alternatives_to = ["cat"]
+category = "terminal"

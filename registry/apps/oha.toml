@@ -1,0 +1,4 @@
+name = "oha"
+repository = "https://github.com/hatoo/oha"
+category = "terminal"
+alternatives_to = [{ name = "ab", relation = "partial", notes = "HTTP load generator with a live TUI; different flags and no Lua scripting like wrk." }]

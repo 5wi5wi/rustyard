@@ -1,0 +1,4 @@
+name = "gping"
+repository = "https://github.com/orf/gping"
+category = "terminal"
+alternatives_to = [{ name = "ping", relation = "partial", notes = "Plots latency as a live graph and can ping several hosts; not a drop-in for ping's options." }]

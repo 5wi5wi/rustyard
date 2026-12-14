@@ -1,0 +1,4 @@
+name = "miniserve"
+repository = "https://github.com/svenstaro/miniserve"
+category = "terminal"
+alternatives_to = [{ name = "http-server", relation = "partial", notes = "Serves folders over HTTP and adds uploads, auth and archive downloads." }]

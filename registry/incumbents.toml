@@ -1,0 +1,593 @@
+# Well-known software that applications in this registry can replace.
+# `commands` are executable names Oxidize looks for on PATH (locally only).
+# `os` limits detection where a same-named program is something else.
+
+[[incumbent]]
+id = "vscode"
+name = "VS Code"
+aliases = ["Visual Studio Code", "code"]
+commands = ["code"]
+
+[[incumbent]]
+id = "vim"
+name = "Vim"
+aliases = ["neovim", "nvim", "vi"]
+commands = ["nvim", "vim"]
+
+[[incumbent]]
+id = "grep"
+name = "grep"
+commands = ["grep"]
+
+[[incumbent]]
+id = "ag"
+name = "The Silver Searcher"
+aliases = ["ag", "silver searcher"]
+commands = ["ag"]
+
+[[incumbent]]
+id = "ack"
+name = "ack"
+commands = ["ack"]
+
+[[incumbent]]
+id = "ls"
+name = "ls"
+commands = ["ls"]
+
+[[incumbent]]
+id = "cat"
+name = "cat"
+commands = ["cat"]
+
+[[incumbent]]
+id = "find"
+name = "find"
+commands = ["find"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "sed"
+name = "sed"
+commands = ["sed"]
+
+[[incumbent]]
+id = "du"
+name = "du"
+commands = ["du"]
+
+[[incumbent]]
+id = "top"
+name = "top / htop"
+aliases = ["top", "htop", "btop"]
+commands = ["htop", "top"]
+
+[[incumbent]]
+id = "ps"
+name = "ps"
+commands = ["ps"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "diff"
+name = "diff"
+commands = ["diff"]
+
+[[incumbent]]
+id = "cloc"
+name = "cloc"
+commands = ["cloc"]
+
+[[incumbent]]
+id = "time"
+name = "time"
+commands = []
+
+[[incumbent]]
+id = "cd"
+name = "cd"
+aliases = ["autojump", "z"]
+commands = ["autojump"]
+
+[[incumbent]]
+id = "man"
+name = "man pages"
+aliases = ["man", "tldr"]
+commands = ["man"]
+
+[[incumbent]]
+id = "curl"
+name = "curl"
+commands = ["curl"]
+
+[[incumbent]]
+id = "httpie"
+name = "HTTPie"
+aliases = ["http"]
+commands = ["http"]
+
+[[incumbent]]
+id = "make"
+name = "make"
+aliases = ["gnu make"]
+commands = ["make"]
+
+[[incumbent]]
+id = "bash"
+name = "Bash"
+commands = ["bash"]
+
+[[incumbent]]
+id = "zsh"
+name = "Zsh"
+commands = ["zsh"]
+
+[[incumbent]]
+id = "powershell"
+name = "PowerShell"
+aliases = ["pwsh"]
+commands = ["pwsh"]
+
+[[incumbent]]
+id = "tmux"
+name = "tmux"
+commands = ["tmux"]
+
+[[incumbent]]
+id = "screen"
+name = "GNU Screen"
+aliases = ["screen"]
+commands = ["screen"]
+
+[[incumbent]]
+id = "git"
+name = "Git"
+commands = ["git"]
+
+[[incumbent]]
+id = "lazygit"
+name = "lazygit"
+commands = ["lazygit"]
+
+[[incumbent]]
+id = "ranger"
+name = "ranger"
+commands = ["ranger"]
+
+[[incumbent]]
+id = "latex"
+name = "LaTeX"
+aliases = ["tex", "pdflatex", "xelatex"]
+commands = ["pdflatex", "xelatex"]
+
+[[incumbent]]
+id = "pip"
+name = "pip"
+aliases = ["pipx", "pip-tools", "virtualenv"]
+commands = ["pip", "pip3", "pipx"]
+
+[[incumbent]]
+id = "poetry"
+name = "Poetry"
+commands = ["poetry"]
+
+[[incumbent]]
+id = "flake8"
+name = "Flake8"
+aliases = ["pylint"]
+commands = ["flake8", "pylint"]
+
+[[incumbent]]
+id = "black"
+name = "Black"
+aliases = ["isort"]
+commands = ["black"]
+
+[[incumbent]]
+id = "node"
+name = "Node.js"
+aliases = ["nodejs", "node"]
+commands = ["node"]
+
+[[incumbent]]
+id = "elasticsearch"
+name = "Elasticsearch"
+aliases = ["elastic", "opensearch", "algolia"]
+commands = ["elasticsearch"]
+
+[[incumbent]]
+id = "terminal"
+name = "Terminal emulator"
+aliases = ["iterm", "iterm2", "windows terminal", "gnome-terminal", "konsole", "kitty"]
+commands = ["gnome-terminal", "konsole"]
+
+[[incumbent]]
+id = "oh-my-posh"
+name = "Oh My Posh"
+aliases = ["powerlevel10k", "oh my zsh", "prompt"]
+commands = ["oh-my-posh"]
+
+[[incumbent]]
+id = "electron"
+name = "Electron"
+commands = []
+
+[[incumbent]]
+id = "pandas"
+name = "pandas"
+commands = []
+
+[[incumbent]]
+id = "tree"
+name = "tree"
+commands = ["tree"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "ncdu"
+name = "ncdu"
+commands = ["ncdu"]
+
+[[incumbent]]
+id = "tar"
+name = "tar"
+aliases = ["GNU tar"]
+commands = ["tar"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "zip"
+name = "zip / unzip"
+aliases = ["Info-ZIP", "unzip"]
+commands = ["zip", "unzip"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "entr"
+name = "entr"
+commands = ["entr"]
+
+[[incumbent]]
+id = "fdupes"
+name = "fdupes"
+commands = ["fdupes"]
+
+[[incumbent]]
+id = "dupeguru"
+name = "dupeGuru"
+commands = ["dupeguru"]
+
+[[incumbent]]
+id = "eslint"
+name = "ESLint"
+commands = ["eslint"]
+
+[[incumbent]]
+id = "prettier"
+name = "Prettier"
+commands = ["prettier"]
+
+[[incumbent]]
+id = "nvm"
+name = "nvm"
+aliases = ["Node Version Manager", "nvm-windows"]
+commands = ["nvm"]
+
+[[incumbent]]
+id = "conda"
+name = "Conda"
+aliases = ["Anaconda", "Miniconda"]
+commands = ["conda"]
+
+[[incumbent]]
+id = "pyright"
+name = "Pyright"
+commands = ["pyright"]
+
+[[incumbent]]
+id = "mypy"
+name = "mypy"
+commands = ["mypy"]
+
+[[incumbent]]
+id = "direnv"
+name = "direnv"
+commands = ["direnv"]
+
+[[incumbent]]
+id = "teamviewer"
+name = "TeamViewer"
+aliases = ["AnyDesk", "remote desktop"]
+commands = ["teamviewer"]
+
+[[incumbent]]
+id = "spotify"
+name = "Spotify"
+commands = ["spotify"]
+
+[[incumbent]]
+id = "irfanview"
+name = "IrfanView"
+aliases = ["image viewer", "Windows Photos"]
+commands = ["i_view64", "i_view32"]
+
+[[incumbent]]
+id = "flameshot"
+name = "Flameshot"
+aliases = ["screenshot"]
+commands = ["flameshot"]
+
+[[incumbent]]
+id = "textexpander"
+name = "TextExpander"
+aliases = ["AutoHotkey hotstrings", "text expander"]
+commands = ["textexpander"]
+
+[[incumbent]]
+id = "hexchat"
+name = "HexChat"
+aliases = ["IRC client", "irssi"]
+commands = ["hexchat", "irssi"]
+
+[[incumbent]]
+id = "mutt"
+name = "Mutt"
+aliases = ["NeoMutt", "email client"]
+commands = ["mutt", "neomutt"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "element"
+name = "Element"
+aliases = ["Matrix client"]
+commands = ["element-desktop"]
+
+[[incumbent]]
+id = "nmap"
+name = "Nmap"
+aliases = ["port scanner"]
+commands = ["nmap"]
+
+[[incumbent]]
+id = "traceroute"
+name = "traceroute"
+aliases = ["tracert", "tracepath"]
+commands = ["traceroute", "tracert"]
+
+[[incumbent]]
+id = "mtr"
+name = "mtr"
+aliases = ["My Traceroute", "WinMTR"]
+commands = ["mtr"]
+
+[[incumbent]]
+id = "ping"
+name = "ping"
+commands = ["ping"]
+
+[[incumbent]]
+id = "nethogs"
+name = "nethogs"
+commands = ["nethogs"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "iftop"
+name = "iftop"
+commands = ["iftop"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "wireshark"
+name = "Wireshark"
+aliases = ["tshark", "packet capture"]
+commands = ["wireshark", "tshark"]
+
+[[incumbent]]
+id = "ngrok"
+name = "ngrok"
+aliases = ["frp", "localtunnel", "tunnel"]
+commands = ["ngrok", "frpc"]
+
+[[incumbent]]
+id = "ab"
+name = "ApacheBench"
+aliases = ["ab", "wrk", "hey", "load testing"]
+commands = ["ab", "wrk", "hey"]
+
+[[incumbent]]
+id = "http-server"
+name = "http-server"
+aliases = ["python -m http.server", "file server"]
+commands = ["http-server"]
+
+[[incumbent]]
+id = "magic-wormhole"
+name = "magic-wormhole"
+aliases = ["wormhole", "file transfer"]
+commands = ["wormhole"]
+
+[[incumbent]]
+id = "netcat"
+name = "netcat"
+aliases = ["nc", "ncat"]
+commands = ["nc", "ncat"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "nano"
+name = "nano"
+aliases = ["GNU nano", "Notepad"]
+commands = ["nano"]
+
+[[incumbent]]
+id = "onenote"
+name = "OneNote"
+aliases = ["Microsoft OneNote"]
+commands = ["onenote"]
+
+[[incumbent]]
+id = "typora"
+name = "Typora"
+aliases = ["markdown editor"]
+commands = ["typora"]
+
+[[incumbent]]
+id = "obsidian"
+name = "Obsidian"
+commands = ["obsidian"]
+
+[[incumbent]]
+id = "df"
+name = "df"
+commands = ["df"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "watch"
+name = "watch"
+commands = ["watch"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "nvtop"
+name = "nvtop"
+aliases = ["radeontop", "GPU monitor"]
+commands = ["nvtop", "radeontop"]
+
+[[incumbent]]
+id = "lsmod"
+name = "lsmod / modprobe"
+commands = ["lsmod"]
+os = ["linux"]
+
+[[incumbent]]
+id = "logstash"
+name = "Logstash"
+commands = ["logstash"]
+
+[[incumbent]]
+id = "fluentd"
+name = "Fluentd"
+aliases = ["Fluent Bit", "td-agent"]
+commands = ["fluentd", "fluent-bit"]
+
+[[incumbent]]
+id = "minio"
+name = "MinIO"
+commands = ["minio"]
+
+[[incumbent]]
+id = "sqlite"
+name = "SQLite"
+aliases = ["sqlite3"]
+commands = ["sqlite3"]
+
+[[incumbent]]
+id = "influxdb"
+name = "InfluxDB"
+commands = ["influxd", "influx"]
+
+[[incumbent]]
+id = "milvus"
+name = "Milvus"
+aliases = ["Pinecone", "vector database"]
+commands = ["milvus"]
+
+[[incumbent]]
+id = "nginx"
+name = "nginx"
+commands = ["nginx"]
+
+[[incumbent]]
+id = "haproxy"
+name = "HAProxy"
+commands = ["haproxy"]
+
+[[incumbent]]
+id = "jq"
+name = "jq"
+commands = ["jq"]
+
+[[incumbent]]
+id = "csvkit"
+name = "csvkit"
+aliases = ["xsv"]
+commands = ["csvcut", "csvstat"]
+
+[[incumbent]]
+id = "less"
+name = "less"
+commands = ["less"]
+os = ["linux", "macos"]
+
+[[incumbent]]
+id = "hugo"
+name = "Hugo"
+commands = ["hugo"]
+
+[[incumbent]]
+id = "jekyll"
+name = "Jekyll"
+commands = ["jekyll"]
+
+[[incumbent]]
+id = "gitbook"
+name = "GitBook"
+aliases = ["MkDocs", "Sphinx"]
+commands = ["gitbook", "mkdocs", "sphinx-build"]
+
+[[incumbent]]
+id = "semgrep"
+name = "Semgrep"
+commands = ["semgrep"]
+
+[[incumbent]]
+id = "optipng"
+name = "OptiPNG"
+aliases = ["pngcrush"]
+commands = ["optipng", "pngcrush"]
+
+[[incumbent]]
+id = "fzf"
+name = "fzf"
+commands = ["fzf"]
+
+[[incumbent]]
+id = "shell-history"
+name = "Shell history search"
+aliases = ["Ctrl-R", "history", "bash history", "zsh history"]
+
+[[incumbent]]
+id = "pre-commit"
+name = "pre-commit"
+commands = ["pre-commit"]
+
+[[incumbent]]
+id = "nodemon"
+name = "nodemon"
+commands = ["nodemon"]
+
+[[incumbent]]
+id = "asdf"
+name = "asdf"
+aliases = ["asdf-vm", "nvm", "pyenv", "version manager"]
+commands = ["asdf", "pyenv"]
+
+[[incumbent]]
+id = "conventional-changelog"
+name = "conventional-changelog"
+aliases = ["standard-version", "changelog generator"]
+commands = ["conventional-changelog", "standard-version"]
+
+[[incumbent]]
+id = "neofetch"
+name = "neofetch"
+aliases = ["fastfetch"]
+commands = ["neofetch", "fastfetch"]
+
+[[incumbent]]
+id = "postman"
+name = "Postman"
+aliases = ["Insomnia", "Newman", "API client"]
+commands = ["newman"]

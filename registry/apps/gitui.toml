@@ -1,0 +1,13 @@
+name = "gitui"
+repository = "https://github.com/gitui-org/gitui"
+alternatives_to = ["lazygit"]
+category = "development"
+
+[install.windows]
+type = "tar.gz"
+asset_pattern = "gitui-win.tar.gz"
+arches = ["x86_64"]
+
+[install.macos]
+type = "homebrew"
+package = "gitui"

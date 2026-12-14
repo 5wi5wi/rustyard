@@ -1,0 +1,14 @@
+name = "Ox"
+repository = "https://github.com/curlpipe/ox"
+category = "development"
+alternatives_to = [{ name = "nano", relation = "partial", notes = "Friendly terminal editor with Lua plugins; fewer built-in features." }]
+
+[install.windows]
+type = "binary"
+asset_pattern = "ox.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "binary"
+asset_pattern = "ox-macos"
+arches = ["x86_64"]

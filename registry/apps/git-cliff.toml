@@ -1,0 +1,4 @@
+name = "git-cliff"
+repository = "https://github.com/orhun/git-cliff"
+category = "development"
+alternatives_to = ["conventional-changelog"]

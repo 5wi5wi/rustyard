@@ -1,0 +1,5 @@
+name = "spotify-player"
+repository = "https://github.com/aome510/spotify-player"
+category = "productivity"
+alternatives_to = [{ name = "spotify", relation = "partial", notes = "Terminal client; needs Spotify Premium." }]
+binaries = ["spotify_player"]

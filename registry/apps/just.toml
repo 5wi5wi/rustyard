@@ -1,0 +1,5 @@
+name = "just"
+repository = "https://github.com/casey/just"
+icon = "https://raw.githubusercontent.com/casey/just/HEAD/etc/icon.png"
+alternatives_to = [{ name = "make", relation = "partial", notes = "A command runner, not a build system: no file-based dependency tracking." }]
+category = "development"

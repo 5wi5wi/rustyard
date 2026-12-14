@@ -1,0 +1,4 @@
+name = "McFly"
+repository = "https://github.com/cantino/mcfly"
+category = "terminal"
+alternatives_to = [{ name = "shell-history", relation = "partial", notes = "Context-aware ranked Ctrl-R search; no cross-machine sync." }]

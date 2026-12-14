@@ -1,0 +1,4 @@
+name = "Typst"
+repository = "https://github.com/typst/typst"
+alternatives_to = [{ name = "latex", relation = "partial", notes = "Different markup language; LaTeX documents need converting." }]
+category = "productivity"

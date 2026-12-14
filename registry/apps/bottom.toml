@@ -1,0 +1,5 @@
+name = "bottom"
+repository = "https://github.com/ClementTsang/bottom"
+alternatives_to = ["top"]
+category = "system"
+binaries = ["btm"]

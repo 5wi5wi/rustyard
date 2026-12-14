@@ -1,0 +1,4 @@
+name = "jaq"
+repository = "https://github.com/01mf02/jaq"
+category = "data"
+alternatives_to = [{ name = "jq", relation = "partial", notes = "Aims for jq compatibility; some features and edge cases differ." }]

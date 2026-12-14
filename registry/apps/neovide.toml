@@ -1,0 +1,10 @@
+name = "Neovide"
+repository = "https://github.com/neovide/neovide"
+category = "development"
+alternatives_to = [{ name = "vim", relation = "partial", notes = "Graphical front end for Neovim; requires Neovim to be installed." }]
+gui = true
+
+[install.linux]
+type = "appimage"
+asset_pattern = "neovide.AppImage"
+arches = ["x86_64"]

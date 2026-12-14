@@ -1,0 +1,5 @@
+name = "Tauri"
+repository = "https://github.com/tauri-apps/tauri"
+alternatives_to = [{ name = "electron", relation = "partial", notes = "Uses the system webview instead of bundling Chromium." }]
+category = "development"
+kind = "framework"

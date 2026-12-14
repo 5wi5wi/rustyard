@@ -1,0 +1,5 @@
+name = "Quickwit"
+repository = "https://github.com/quickwit-oss/quickwit"
+alternatives_to = [{ name = "elasticsearch", relation = "partial", notes = "Focused on logs and traces on object storage; offers an Elasticsearch-compatible API subset." }]
+category = "server"
+binaries = ["quickwit"]

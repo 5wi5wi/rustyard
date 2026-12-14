@@ -1,0 +1,5 @@
+name = "Polars"
+repository = "https://github.com/pola-rs/polars"
+alternatives_to = [{ name = "pandas", relation = "partial", notes = "Different API; most pandas code needs rewriting." }]
+category = "data"
+kind = "library"

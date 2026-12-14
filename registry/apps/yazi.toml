@@ -1,0 +1,6 @@
+name = "Yazi"
+repository = "https://github.com/sxyazi/yazi"
+icon = "https://raw.githubusercontent.com/sxyazi/yazi/HEAD/assets/logo.png"
+alternatives_to = ["ranger"]
+category = "terminal"
+binaries = ["yazi", "ya"]

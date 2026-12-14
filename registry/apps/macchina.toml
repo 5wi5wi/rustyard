@@ -1,0 +1,4 @@
+name = "macchina"
+repository = "https://github.com/Macchina-CLI/macchina"
+category = "system"
+alternatives_to = ["neofetch"]

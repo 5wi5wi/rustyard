@@ -1,0 +1,4 @@
+name = "Fresh"
+repository = "https://github.com/sinelaw/fresh"
+category = "development"
+alternatives_to = [{ name = "nano", relation = "partial", notes = "Easy non-modal keys like nano, with a command palette and LSP." }, { name = "vscode", relation = "partial", notes = "Terminal IDE with familiar keybindings; much smaller extension ecosystem." }]

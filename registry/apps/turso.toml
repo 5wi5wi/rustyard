@@ -1,0 +1,5 @@
+name = "Turso"
+repository = "https://github.com/tursodatabase/turso"
+category = "server"
+alternatives_to = [{ name = "sqlite", relation = "partial", notes = "SQLite-compatible rewrite; not yet every SQLite feature." }]
+binaries = ["tursodb"]

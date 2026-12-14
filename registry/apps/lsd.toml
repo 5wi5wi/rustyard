@@ -1,0 +1,4 @@
+name = "lsd"
+repository = "https://github.com/lsd-rs/lsd"
+category = "terminal"
+alternatives_to = ["ls"]

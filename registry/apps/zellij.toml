@@ -1,0 +1,4 @@
+name = "Zellij"
+repository = "https://github.com/zellij-org/zellij"
+alternatives_to = ["tmux", "screen"]
+category = "terminal"

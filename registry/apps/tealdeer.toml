@@ -1,0 +1,5 @@
+name = "tealdeer"
+repository = "https://github.com/tealdeer-rs/tealdeer"
+alternatives_to = [{ name = "man", relation = "partial", notes = "Short community examples (tldr pages), not full manuals." }]
+category = "terminal"
+binaries = ["tldr"]

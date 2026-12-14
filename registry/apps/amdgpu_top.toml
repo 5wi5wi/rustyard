@@ -1,0 +1,5 @@
+name = "amdgpu_top"
+repository = "https://github.com/Umio-Yasuno/amdgpu_top"
+category = "system"
+alternatives_to = [{ name = "nvtop", relation = "partial", notes = "AMD GPUs on Linux only." }]
+binaries = ["amdgpu_top"]

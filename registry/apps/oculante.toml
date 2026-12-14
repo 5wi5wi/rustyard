@@ -1,0 +1,15 @@
+name = "Oculante"
+repository = "https://github.com/woelper/oculante"
+category = "productivity"
+alternatives_to = [{ name = "irfanview", relation = "partial", notes = "Fast viewer with basic editing; fewer batch and plugin features." }]
+gui = true
+
+[install.windows]
+type = "binary"
+asset_pattern = "oculante.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "zip"
+asset_pattern = "oculante_linux.zip"
+arches = ["x86_64"]

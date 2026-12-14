@@ -1,0 +1,5 @@
+name = "GreptimeDB"
+repository = "https://github.com/GreptimeTeam/greptimedb"
+category = "server"
+alternatives_to = [{ name = "influxdb", relation = "partial", notes = "Time-series database that speaks InfluxDB line protocol, SQL and PromQL; a different engine." }]
+binaries = ["greptime"]

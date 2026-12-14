@@ -1,0 +1,11 @@
+name = "fish"
+repository = "https://github.com/fish-shell/fish-shell"
+category = "terminal"
+alternatives_to = [
+  { name = "bash", relation = "partial", notes = "Autosuggestions and highlighting built in, but its scripting syntax is not POSIX, so bash scripts do not run unchanged." },
+  { name = "zsh", relation = "partial", notes = "Features work out of the box, but uses its own syntax and has no zsh plugin compatibility." },
+]
+
+[install.macos]
+type = "homebrew"
+package = "fish"

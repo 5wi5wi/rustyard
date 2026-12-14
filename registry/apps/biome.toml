@@ -1,0 +1,4 @@
+name = "Biome"
+repository = "https://github.com/biomejs/biome"
+category = "development"
+alternatives_to = ["prettier", { name = "eslint", relation = "partial", notes = "Covers many ESLint rules but has no plugin ecosystem." }]

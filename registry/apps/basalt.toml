@@ -1,0 +1,4 @@
+name = "basalt"
+repository = "https://github.com/erikjuhani/basalt"
+category = "productivity"
+alternatives_to = [{ name = "obsidian", relation = "partial", notes = "Terminal browser and editor for an Obsidian vault; no plugins, graph view or sync." }]

@@ -1,0 +1,10 @@
+name = "czkawka"
+repository = "https://github.com/qarmin/czkawka"
+category = "terminal"
+alternatives_to = [{ name = "dupeguru", relation = "partial", notes = "Also finds similar images, empty folders and broken files; the workflow differs." }, { name = "fdupes", relation = "partial", notes = "Many more scan types than exact duplicates." }]
+binaries = ["czkawka_cli"]
+
+[install.windows]
+type = "binary"
+asset_pattern = "windows_czkawka_cli.exe"
+arches = ["x86_64"]

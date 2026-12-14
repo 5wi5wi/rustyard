@@ -1,0 +1,14 @@
+name = "Lapce"
+repository = "https://github.com/lapce/lapce"
+category = "development"
+alternatives_to = [{ name = "vscode", relation = "partial", notes = "Native code editor with LSP and remote development; far smaller extension ecosystem." }]
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "Lapce-windows-portable.zip"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Lapce-macos.dmg"

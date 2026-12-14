@@ -1,0 +1,14 @@
+name = "Halloy"
+repository = "https://github.com/squidowl/halloy"
+category = "productivity"
+alternatives_to = ["hexchat"]
+gui = true
+
+[install.windows]
+type = "installer"
+asset_pattern = "halloy-installer.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "halloy.dmg"

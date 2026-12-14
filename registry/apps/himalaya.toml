@@ -1,0 +1,4 @@
+name = "Himalaya"
+repository = "https://github.com/pimalaya/himalaya"
+category = "productivity"
+alternatives_to = [{ name = "mutt", relation = "partial", notes = "Scriptable CLI email client rather than a full-screen interface." }]

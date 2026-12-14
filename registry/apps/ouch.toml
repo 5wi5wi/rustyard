@@ -1,0 +1,4 @@
+name = "ouch"
+repository = "https://github.com/ouch-org/ouch"
+category = "terminal"
+alternatives_to = [{ name = "tar", relation = "partial", notes = "One command for common formats (zip, tar.*, 7z), but not the full range of tar options." }, { name = "zip", relation = "partial", notes = "Covers everyday zip/unzip use, not every Info-ZIP option." }]

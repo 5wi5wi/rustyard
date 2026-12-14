@@ -1,0 +1,4 @@
+name = "Sōzu"
+repository = "https://github.com/sozu-proxy/sozu"
+category = "server"
+alternatives_to = [{ name = "haproxy", relation = "partial", notes = "Reverse proxy reconfigurable at runtime; fewer features than HAProxy." }]

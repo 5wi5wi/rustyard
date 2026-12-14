@@ -1,0 +1,5 @@
+name = "Helix"
+repository = "https://github.com/helix-editor/helix"
+alternatives_to = [{ name = "vim", relation = "partial", notes = "Modal like Vim, but selection-first keybindings; no Vimscript plugins." }]
+category = "development"
+binaries = ["hx"]

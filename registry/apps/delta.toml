@@ -1,0 +1,5 @@
+name = "delta"
+repository = "https://github.com/dandavison/delta"
+alternatives_to = [{ name = "diff", relation = "partial", notes = "A pager for diff and git output, not a diff algorithm replacement." }]
+category = "development"
+binaries = ["delta"]

@@ -1,0 +1,11 @@
+name = "tokei"
+repository = "https://github.com/XAMPPRocky/tokei"
+alternatives_to = ["cloc"]
+category = "development"
+
+[packages]
+homebrew = "tokei"
+scoop = "tokei"
+apt = "tokei"
+dnf = "tokei"
+pacman = "tokei"

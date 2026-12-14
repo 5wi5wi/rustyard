@@ -1,0 +1,4 @@
+name = "RustScan"
+repository = "https://github.com/RustScan/RustScan"
+category = "terminal"
+alternatives_to = [{ name = "nmap", relation = "partial", notes = "Fast port scanner that hands open ports to nmap for service detection; it does not replace nmap's engine." }]

@@ -1,0 +1,5 @@
+name = "skim"
+repository = "https://github.com/skim-rs/skim"
+category = "terminal"
+alternatives_to = ["fzf"]
+binaries = ["sk"]

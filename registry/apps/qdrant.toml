@@ -1,0 +1,4 @@
+name = "Qdrant"
+repository = "https://github.com/qdrant/qdrant"
+category = "server"
+alternatives_to = [{ name = "milvus", relation = "partial", notes = "Vector search with a different architecture and API." }]

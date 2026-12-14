@@ -1,0 +1,5 @@
+name = "Trippy"
+repository = "https://github.com/fujiapple852/trippy"
+category = "terminal"
+alternatives_to = ["mtr", { name = "traceroute", relation = "partial", notes = "Continuous per-hop TUI rather than a one-shot printout." }]
+binaries = ["trip"]

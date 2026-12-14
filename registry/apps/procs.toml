@@ -1,0 +1,4 @@
+name = "procs"
+repository = "https://github.com/dalance/procs"
+alternatives_to = ["ps"]
+category = "system"

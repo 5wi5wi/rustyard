@@ -1,0 +1,4 @@
+name = "zoxide"
+repository = "https://github.com/ajeetdsouza/zoxide"
+alternatives_to = [{ name = "cd", relation = "partial", notes = "Adds frecency-based jumping on top of cd." }]
+category = "terminal"

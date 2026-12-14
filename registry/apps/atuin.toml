@@ -1,0 +1,4 @@
+name = "Atuin"
+repository = "https://github.com/atuinsh/atuin"
+category = "terminal"
+alternatives_to = [{ name = "shell-history", relation = "partial", notes = "Replaces Ctrl-R with a searchable history database and optional sync; it extends your shell rather than replacing it." }]

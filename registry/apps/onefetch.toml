@@ -1,0 +1,19 @@
+name = "onefetch"
+repository = "https://github.com/o2sh/onefetch"
+category = "development"
+alternatives_to = [{ name = "neofetch", relation = "partial", notes = "Summarises a Git repository instead of system information." }]
+
+[install.windows]
+type = "tar.gz"
+asset_pattern = "onefetch-win.tar.gz"
+arches = ["x86_64"]
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "onefetch-mac.tar.gz"
+arches = ["x86_64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "onefetch-linux.tar.gz"
+arches = ["x86_64"]

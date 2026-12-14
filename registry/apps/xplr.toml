@@ -1,0 +1,14 @@
+name = "xplr"
+repository = "https://github.com/sayanarijit/xplr"
+category = "terminal"
+alternatives_to = [{ name = "ranger", relation = "partial", notes = "Minimal explorer configured in Lua; no built-in previews like ranger's." }]
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "xplr-macos.tar.gz"
+arches = ["x86_64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "xplr-linux.tar.gz"
+arches = ["x86_64"]

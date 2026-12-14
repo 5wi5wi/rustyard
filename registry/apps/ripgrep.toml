@@ -1,0 +1,5 @@
+name = "ripgrep"
+repository = "https://github.com/BurntSushi/ripgrep"
+alternatives_to = ["grep", "ag", "ack"]
+category = "terminal"
+binaries = ["rg"]

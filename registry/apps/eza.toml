@@ -1,0 +1,7 @@
+name = "eza"
+repository = "https://github.com/eza-community/eza"
+alternatives_to = ["ls"]
+category = "terminal"
+
+[packages]
+homebrew = "eza"

@@ -1,0 +1,5 @@
+name = "Ferrite"
+repository = "https://github.com/OlaProeis/Ferrite"
+category = "productivity"
+alternatives_to = [{ name = "typora", relation = "partial", notes = "Markdown editor with live preview, not full WYSIWYG." }]
+gui = true

@@ -1,0 +1,4 @@
+name = "kmon"
+repository = "https://github.com/orhun/kmon"
+category = "system"
+alternatives_to = [{ name = "lsmod", relation = "partial", notes = "Linux-only TUI for kernel modules and logs." }]

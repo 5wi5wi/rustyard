@@ -1,0 +1,5 @@
+name = "uv"
+repository = "https://github.com/astral-sh/uv"
+alternatives_to = ["pip", { name = "poetry", relation = "partial" }]
+category = "development"
+binaries = ["uv", "uvx"]

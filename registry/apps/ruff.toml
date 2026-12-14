@@ -1,0 +1,4 @@
+name = "Ruff"
+repository = "https://github.com/astral-sh/ruff"
+alternatives_to = ["flake8", "black"]
+category = "development"

@@ -1,0 +1,4 @@
+name = "Microsoft Edit"
+repository = "https://github.com/microsoft/edit"
+category = "development"
+alternatives_to = [{ name = "nano", relation = "partial", notes = "Simple modeless terminal editor with menus and mouse support; fewer features." }]

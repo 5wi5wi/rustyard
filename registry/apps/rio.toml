@@ -1,0 +1,9 @@
+name = "Rio"
+repository = "https://github.com/raphamorim/rio"
+category = "terminal"
+alternatives_to = ["terminal"]
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "rio.dmg"

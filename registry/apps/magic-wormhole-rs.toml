@@ -1,0 +1,5 @@
+name = "magic-wormhole.rs"
+repository = "https://github.com/magic-wormhole/magic-wormhole.rs"
+category = "terminal"
+alternatives_to = ["magic-wormhole"]
+binaries = ["wormhole-rs"]

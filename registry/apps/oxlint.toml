@@ -1,0 +1,5 @@
+name = "Oxlint"
+repository = "https://github.com/oxc-project/oxc"
+category = "development"
+alternatives_to = [{ name = "eslint", relation = "partial", notes = "Implements many ESLint rules; JS plugin support is limited and it does not format." }]
+binaries = ["oxlint"]

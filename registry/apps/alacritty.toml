@@ -1,0 +1,21 @@
+name = "Alacritty"
+repository = "https://github.com/alacritty/alacritty"
+alternatives_to = [{ name = "terminal", relation = "direct" }]
+category = "terminal"
+binaries = ["alacritty"]
+gui = true
+
+[packages]
+apt = "alacritty"
+dnf = "alacritty"
+pacman = "alacritty"
+homebrew-cask = "alacritty"
+
+[install.windows]
+type = "binary"
+asset_pattern = "Alacritty-*-portable.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Alacritty-*.dmg"

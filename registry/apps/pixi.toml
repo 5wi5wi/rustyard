@@ -1,0 +1,4 @@
+name = "pixi"
+repository = "https://github.com/prefix-dev/pixi"
+category = "development"
+alternatives_to = [{ name = "conda", relation = "partial", notes = "Uses conda packages with per-project lockfiles rather than named environments." }]

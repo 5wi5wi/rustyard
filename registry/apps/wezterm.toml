@@ -1,0 +1,24 @@
+name = "WezTerm"
+repository = "https://github.com/wezterm/wezterm"
+alternatives_to = [{ name = "terminal", relation = "direct" }, { name = "tmux", relation = "partial", notes = "Built-in multiplexing within the terminal window." }]
+category = "terminal"
+binaries = ["wezterm-gui", "wezterm"]
+gui = true
+
+[packages]
+flatpak = "org.wezfurlong.wezterm"
+homebrew-cask = "wezterm"
+
+[install.windows]
+type = "zip"
+asset_pattern = "WezTerm-windows-*.zip"
+arches = ["x86_64"]
+
+[install.macos]
+type = "zip"
+asset_pattern = "WezTerm-macos-*.zip"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "WezTerm-*-Ubuntu20.04.AppImage"
+arches = ["x86_64"]

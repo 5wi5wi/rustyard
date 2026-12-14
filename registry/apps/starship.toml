@@ -1,0 +1,4 @@
+name = "Starship"
+repository = "https://github.com/starship/starship"
+alternatives_to = ["oh-my-posh"]
+category = "terminal"

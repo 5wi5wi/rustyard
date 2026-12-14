@@ -1,0 +1,7 @@
+name = "diskus"
+repository = "https://github.com/sharkdp/diskus"
+category = "terminal"
+alternatives_to = [{ name = "du", relation = "partial", notes = "Only the equivalent of du -sh (total size of a folder)." }]
+
+[packages]
+homebrew = "diskus"

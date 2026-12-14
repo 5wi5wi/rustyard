@@ -1,0 +1,59 @@
+name: Registry
+
+# Pull requests: validate manifests and check that release assets resolve.
+# main and daily: rebuild the index and publish it as the `registry` release.
+on:
+  pull_request:
+    paths: ["registry/**", "crates/core/**"]
+  push:
+    branches: [main]
+    paths: ["registry/**", "crates/core/**"]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Validate manifests (offline)
+        run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
+      - name: Resolve repositories and release assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index
+          path: index.json
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: index
+      - name: Attest provenance of the index
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: index.json
+      - name: Publish to the `registry` release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum index.json > index.json.sha256
+          gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated daily by the Registry workflow." --prerelease
+          gh release upload registry index.json index.json.sha256 --clobber

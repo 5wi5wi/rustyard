@@ -1,0 +1,9 @@
+name = "Nushell"
+repository = "https://github.com/nushell/nushell"
+alternatives_to = [
+  { name = "bash", relation = "partial", notes = "Not POSIX-compatible: existing Bash scripts need rewriting." },
+  { name = "zsh", relation = "partial", notes = "Not POSIX-compatible." },
+  { name = "powershell", relation = "partial", notes = "Similar structured-data pipelines, different language." },
+]
+category = "terminal"
+binaries = ["nu"]
