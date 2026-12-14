@@ -28,7 +28,12 @@ pub fn run() -> Result<(), String> {
     iced::application(Rustyard::boot, Rustyard::update, Rustyard::view)
         .title(|_: &Rustyard| "Rustyard".to_string())
         .theme(Rustyard::theme)
-        .subscription(|_: &Rustyard| iced::system::theme_changes().map(Message::SystemTheme))
+        .subscription(|_: &Rustyard| {
+            iced::Subscription::batch([
+                iced::system::theme_changes().map(Message::SystemTheme),
+                iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
+            ])
+        })
         .window(chrome::settings())
         .run()
         .map_err(|e| e.to_string())
@@ -66,6 +71,8 @@ struct Found {
 #[derive(Debug, Clone)]
 enum Message {
     More,
+    /// The window's new width, for laying out card grids.
+    Resized(f32),
     AutoUpdate(String, bool),
     AutoPlans(Vec<Result<Plan, String>>),
     Nav(Page),
@@ -132,6 +139,8 @@ struct Rustyard {
     pending: Vec<install::Update>,
     /// How many Discover results are laid out; the rest wait behind “Show more”.
     shown: usize,
+    /// Window width, so card grids drop columns instead of squashing.
+    width: f32,
 }
 
 /// Discover results laid out at first. Keeps every frame (typing, scrolling,
@@ -310,6 +319,7 @@ impl Rustyard {
             icons: HashMap::new(),
             pending,
             shown: PAGE,
+            width: 1180.0,
         };
         // One conditional request on start keeps the registry (and so
         // update information) fresh; nothing else touches the network
@@ -430,6 +440,7 @@ impl Rustyard {
                 self.detail = None;
             }
             Message::More => self.shown = usize::MAX,
+            Message::Resized(w) => self.width = w,
             Message::AutoUpdate(id, on) => {
                 if on {
                     self.config.auto_update.insert(id);
@@ -1109,12 +1120,14 @@ impl Rustyard {
                 .into()
         };
         let mut grid = column![].spacing(10);
-        for chunk in entries.chunks(4) {
+        // Sidebar and page padding take about 320 px; each card wants 240.
+        let cols = (((self.width - 320.0).min(1000.0) / 240.0) as usize).clamp(1, 4);
+        for chunk in entries.chunks(cols) {
             let mut r = row![].spacing(10);
             for e in chunk {
                 r = r.push(card(e));
             }
-            for _ in chunk.len()..4 {
+            for _ in chunk.len()..cols {
                 r = r.push(Space::new().width(FILL));
             }
             grid = grid.push(r);
