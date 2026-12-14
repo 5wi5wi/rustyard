@@ -1,0 +1,6 @@
+name = "Spotifast"
+repository = "https://github.com/crmne/spotifast"
+alternatives_to = [{ name = "spotify", relation = "direct", notes = "Native Spotify client; needs a Spotify Premium account." }]
+category = "productivity"
+binaries = ["spotifast"]
+gui = true
