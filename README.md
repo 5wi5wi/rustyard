@@ -25,7 +25,21 @@ Rustyard is a small, native, open-source app store for applications written in R
 
 ## Install
 
-Download the binary for your platform from [Releases](https://github.com/rustyardorg/rustyard/releases) and run it, or build it with Cargo:
+### macOS (Homebrew)
+
+```sh
+brew install --cask rustyardorg/tap/rustyard
+```
+
+This installs `Rustyard.app` in `/Applications` and the `rustyard` command for the terminal. It is one universal app for Apple silicon and Intel Macs, macOS 11 or later. Update with `brew upgrade --cask rustyard`; uninstall with `brew uninstall --cask rustyard`.
+
+The app is ad-hoc signed but not notarized by Apple, so the cask clears the quarantine flag after installing. If you download the zip from Releases yourself, right-click `Rustyard.app` and choose **Open** the first time.
+
+### Windows and Linux
+
+Download the binary for your platform from [Releases](https://github.com/rustyardorg/rustyard/releases) and run it.
+
+### From source
 
 ```sh
 cargo install --git https://github.com/rustyardorg/rustyard rustyard
@@ -141,6 +155,17 @@ cargo test --workspace
 ```
 
 Linux needs `libxkbcommon-dev` and `libwayland-dev` to build the GUI.
+
+To build the macOS app bundle (universal, ad-hoc signed, zipped):
+
+```
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo build --release -p rustyard --target aarch64-apple-darwin
+cargo build --release -p rustyard --target x86_64-apple-darwin
+scripts/macos-app.sh v0.3.1 target/aarch64-apple-darwin/release/rustyard target/x86_64-apple-darwin/release/rustyard dist
+```
+
+Pushing a `v*` tag runs the Release workflow, which builds every platform, attaches `Rustyard-<tag>-macos-universal.zip` to the release, and updates the cask in [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap).
 
 The workspace has two crates: `rustyard-core` (registry, search, asset resolution, installation engine, and the `rustyard-registry` CI tool) and `rustyard` (CLI and iced GUI). The GUI draws with the GPU (wgpu) so scrolling stays smooth, and falls back to iced's software renderer (tiny-skia) where no GPU is available. The GPU path costs about 200 MB of mostly driver memory; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 

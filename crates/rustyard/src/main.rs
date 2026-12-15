@@ -33,12 +33,51 @@ fn run_gui() -> ExitCode {
         // SAFETY: set before the GUI starts any other thread.
         unsafe { std::env::set_var("WGPU_BACKEND", "dx12") };
     }
+    #[cfg(target_os = "macos")]
+    extend_launchd_path();
     match gui::run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("error: {e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// An app opened from Finder or the Dock gets launchd's PATH
+/// (`/usr/bin:/bin:/usr/sbin:/sbin`), so Homebrew, Cargo and Rustyard's own
+/// bin directory would look missing. Append the usual user directories that
+/// exist and are not already listed; a terminal's PATH keeps its order.
+#[cfg(all(target_os = "macos", feature = "gui"))]
+fn extend_launchd_path() {
+    let current = std::env::var_os("PATH").unwrap_or_default();
+    let mut dirs: Vec<std::path::PathBuf> = std::env::split_paths(&current).collect();
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let mut extra: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(home) = &home {
+        extra.push(home.join(".local/bin"));
+        extra.push(home.join(".cargo/bin"));
+    }
+    for d in [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+        "/usr/local/sbin",
+    ] {
+        extra.push(d.into());
+    }
+    let before = dirs.len();
+    for d in extra {
+        if d.is_dir() && !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
+    if dirs.len() == before {
+        return;
+    }
+    if let Ok(path) = std::env::join_paths(dirs) {
+        // SAFETY: set before the GUI starts any other thread.
+        unsafe { std::env::set_var("PATH", path) };
     }
 }
 
