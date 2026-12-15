@@ -1,0 +1,9 @@
+name = "choose"
+repository = "https://github.com/theryangeary/choose"
+category = "terminal"
+alternatives_to = [{ name = "cut", relation = "partial", notes = "Simpler field selection with its own syntax." }]
+
+[install.windows]
+type = "binary"
+asset_pattern = "choose-x86_64-pc-windows-gnu.exe"
+arches = ["x86_64"]

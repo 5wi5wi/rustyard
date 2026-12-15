@@ -1,0 +1,4 @@
+name = "rustic"
+repository = "https://github.com/rustic-rs/rustic"
+category = "terminal"
+alternatives_to = [{ name = "restic", relation = "direct", notes = "Reads and writes the same repository format as restic." }]

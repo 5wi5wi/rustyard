@@ -1,0 +1,16 @@
+name = "Gyroflow"
+repository = "https://github.com/gyroflow/gyroflow"
+category = "productivity"
+alternatives_to = [{ name = "warp-stabilizer", relation = "partial", notes = "Stabilises video using the camera's gyroscope data." }]
+binaries = ["Gyroflow"]
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "Gyroflow-windows64.zip"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Gyroflow-linux64.AppImage"
+arches = ["x86_64"]

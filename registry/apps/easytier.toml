@@ -1,0 +1,5 @@
+name = "EasyTier"
+repository = "https://github.com/EasyTier/EasyTier"
+category = "server"
+alternatives_to = [{ name = "zerotier", relation = "partial", notes = "Mesh VPN with its own protocol and no central account." }, { name = "tailscale", relation = "partial", notes = "Mesh VPN; not compatible with Tailscale networks." }]
+binaries = ["easytier-core", "easytier-cli"]

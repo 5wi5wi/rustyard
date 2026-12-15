@@ -1,0 +1,9 @@
+name = "rqbit"
+repository = "https://github.com/ikatson/rqbit"
+category = "productivity"
+alternatives_to = [{ name = "qbittorrent", relation = "partial", notes = "Torrent client with a web interface and fewer options." }]
+
+[install.windows]
+type = "binary"
+asset_pattern = "rqbit.exe"
+arches = ["x86_64"]

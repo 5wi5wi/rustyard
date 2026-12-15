@@ -1,0 +1,20 @@
+name = "KDash"
+repository = "https://github.com/kdash-rs/kdash"
+category = "terminal"
+alternatives_to = [{ name = "k9s", relation = "partial", notes = "A simpler Kubernetes dashboard with fewer actions." }]
+binaries = ["kdash"]
+
+[install.windows]
+type = "tar.gz"
+asset_pattern = "kdash-windows.tar.gz"
+arches = ["x86_64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "kdash-linux-musl.tar.gz"
+arches = ["x86_64"]
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "kdash-macos-arm64.tar.gz"
+arches = ["aarch64"]

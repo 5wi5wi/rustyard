@@ -1,0 +1,6 @@
+name = "RQuickShare"
+repository = "https://github.com/Martichou/rquickshare"
+category = "productivity"
+alternatives_to = [{ name = "quick-share", relation = "partial", notes = "Quick Share with Android phones, for Linux and macOS." }]
+binaries = ["rquickshare"]
+gui = true

@@ -1,0 +1,4 @@
+name = "vivid"
+repository = "https://github.com/sharkdp/vivid"
+category = "terminal"
+alternatives_to = [{ name = "dircolors", relation = "partial", notes = "Generates LS_COLORS from themes." }]

@@ -938,7 +938,7 @@ impl Rustyard {
             r = r.push(if app.supports(os) {
                 if os == here {
                     text(label).size(11).style(|t: &Theme| text::Style {
-                        color: Some(t.palette().primary),
+                        color: Some(style::accent(t)),
                     })
                 } else {
                     muted(label).size(11)
@@ -1015,9 +1015,8 @@ impl Rustyard {
     }
 
     fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
-        let p = self.theme().palette();
         rich_text![
-            span::<(), _>("★ ").color(p.primary),
+            span::<(), _>("★ ").color(style::accent(&self.theme())),
             span(short_number(n)).font(style::SEMIBOLD)
         ]
         .size(14)
@@ -1325,7 +1324,7 @@ impl Rustyard {
             let tone = if alt.relation() == Relation::Direct {
                 Tone::Patina
             } else {
-                Tone::Copper
+                Tone::Accent
             };
             let mut c = column![
                 row![
@@ -1682,7 +1681,7 @@ impl Rustyard {
                 let tone = if *rel == Relation::Direct {
                     Tone::Patina
                 } else {
-                    Tone::Copper
+                    Tone::Accent
                 };
                 let pick: Element<'_, Message> = if installed {
                     badge("Installed", Tone::Patina)

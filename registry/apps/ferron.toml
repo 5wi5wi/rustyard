@@ -1,0 +1,5 @@
+name = "Ferron"
+repository = "https://github.com/ferronweb/ferron"
+category = "server"
+alternatives_to = [{ name = "nginx", relation = "partial", notes = "Web server with its own configuration format." }, { name = "apache", relation = "partial", notes = "Web server with its own configuration format." }]
+binaries = ["ferron"]

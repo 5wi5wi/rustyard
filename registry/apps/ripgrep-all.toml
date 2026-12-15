@@ -1,0 +1,5 @@
+name = "ripgrep-all"
+repository = "https://github.com/phiresky/ripgrep-all"
+category = "terminal"
+alternatives_to = [{ name = "pdfgrep", relation = "partial", notes = "Also searches archives and e-books; some formats need extra tools." }]
+binaries = ["rga"]

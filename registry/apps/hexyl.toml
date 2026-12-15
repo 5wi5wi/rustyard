@@ -1,0 +1,4 @@
+name = "hexyl"
+repository = "https://github.com/sharkdp/hexyl"
+category = "terminal"
+alternatives_to = [{ name = "xxd", relation = "partial", notes = "A viewer only; cannot turn hex back into a file." }]

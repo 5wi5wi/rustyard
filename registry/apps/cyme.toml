@@ -1,0 +1,4 @@
+name = "cyme"
+repository = "https://github.com/tuna-f1sh/cyme"
+category = "terminal"
+alternatives_to = [{ name = "lsusb", relation = "direct" }]

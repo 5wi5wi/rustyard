@@ -1,0 +1,4 @@
+name = "Slumber"
+repository = "https://github.com/LucasPickering/slumber"
+category = "development"
+alternatives_to = [{ name = "postman", relation = "partial", notes = "Runs in the terminal; requests live in a YAML file." }]

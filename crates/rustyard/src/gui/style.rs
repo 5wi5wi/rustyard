@@ -1,6 +1,6 @@
-//! Rustyard's visual identity ("Forge"): warm charcoal or paper grounds,
-//! one copper accent, verdigris for relations and success. The mark is a
-//! copper hex nut. Flat surfaces with thin borders, no gradients.
+//! Rustyard's visual identity, taken from the logo: its orange (#FD5501) as
+//! the one accent, its white (#FCFCFC), and neutral near-black. Green is kept
+//! for relations and success. Flat surfaces, thin borders, no gradients.
 
 use iced::widget::{button, container, text_input};
 use iced::{Border, Color, Font, Shadow, Theme, color, font, theme::Palette};
@@ -32,29 +32,29 @@ pub struct Forge {
 pub fn forge(theme: &Theme) -> Forge {
     if theme.extended_palette().is_dark {
         Forge {
-            sidebar: color!(0x1b1713),
-            surface: color!(0x1e1915),
-            line: color!(0x2e2720),
-            field: color!(0x1f1a15),
-            field_line: color!(0x3a3128),
-            tile: color!(0x2a2119),
-            tile_line: color!(0x4a3a2b),
-            tile_text: color!(0xf3c49c),
-            active: color!(0x2a2119),
-            on_primary: color!(0x15120f),
+            sidebar: color!(0x171717),
+            surface: color!(0x1c1c1c),
+            line: color!(0x2b2b2b),
+            field: color!(0x1a1a1a),
+            field_line: color!(0x3d3d3d),
+            tile: color!(0x2b1a11),
+            tile_line: color!(0x6b3014),
+            tile_text: color!(0xff8a4d),
+            active: color!(0x2b1a11),
+            on_primary: color!(0x121212),
         }
     } else {
         Forge {
-            sidebar: color!(0xede6db),
-            surface: color!(0xfdfaf5),
-            line: color!(0xe3d9ca),
-            field: color!(0xfffdf9),
-            field_line: color!(0xd3c6b3),
-            tile: color!(0xf5e6d7),
-            tile_line: color!(0xe2c6aa),
-            tile_text: color!(0x8a4519),
-            active: color!(0xf3e1cf),
-            on_primary: color!(0xffffff),
+            sidebar: color!(0xf3f3f3),
+            surface: color!(0xffffff),
+            line: color!(0xe2e2e2),
+            field: color!(0xffffff),
+            field_line: color!(0xc9c9c9),
+            tile: color!(0xfff0e8),
+            tile_line: color!(0xf7b999),
+            tile_text: color!(0xb83c00),
+            active: color!(0xffe6d9),
+            on_primary: color!(0x121212),
         }
     }
 }
@@ -62,11 +62,11 @@ pub fn forge(theme: &Theme) -> Forge {
 pub fn theme(dark: bool) -> Theme {
     if dark {
         Theme::custom(
-            "Rustyard Forge Dark",
+            "Rustyard Dark",
             Palette {
-                background: color!(0x15120f),
-                text: color!(0xefe7dc),
-                primary: color!(0xd0773a),
+                background: color!(0x121212),
+                text: color!(0xfcfcfc),
+                primary: color!(0xfd5501),
                 success: color!(0x6dbba6),
                 warning: color!(0xd9a441),
                 danger: color!(0xe0705c),
@@ -74,11 +74,11 @@ pub fn theme(dark: bool) -> Theme {
         )
     } else {
         Theme::custom(
-            "Rustyard Forge Light",
+            "Rustyard Light",
             Palette {
-                background: color!(0xf6f1ea),
-                text: color!(0x231d17),
-                primary: color!(0xa65424),
+                background: color!(0xfcfcfc),
+                text: color!(0x161616),
+                primary: color!(0xfd5501),
                 success: color!(0x2b7060),
                 warning: color!(0x8f6212),
                 danger: color!(0xb0412d),
@@ -87,16 +87,30 @@ pub fn theme(dark: bool) -> Theme {
     }
 }
 
+/// The accent for text. The logo orange is too light to read on white, so
+/// the light theme uses a darker shade of it.
+pub fn accent(theme: &Theme) -> Color {
+    if theme.extended_palette().is_dark {
+        theme.palette().primary
+    } else {
+        forge(theme).tile_text
+    }
+}
+
 pub fn muted(theme: &Theme) -> Color {
+    // Dark text on white blends paler than white text on black.
+    let dark = theme.extended_palette().is_dark;
     Color {
-        a: 0.68,
+        a: if dark { 0.68 } else { 0.82 },
         ..theme.palette().text
     }
 }
 
 pub fn faint(theme: &Theme) -> Color {
+    // Dark text on white blends paler than white text on black.
+    let dark = theme.extended_palette().is_dark;
     Color {
-        a: 0.5,
+        a: if dark { 0.5 } else { 0.7 },
         ..theme.palette().text
     }
 }
@@ -175,7 +189,7 @@ pub fn code(theme: &Theme) -> container::Style {
 
 #[derive(Clone, Copy)]
 pub enum Tone {
-    Copper,
+    Accent,
     Patina,
     Warn,
     Danger,
@@ -185,7 +199,7 @@ pub enum Tone {
 fn tone_color(theme: &Theme, tone: Tone) -> Color {
     let p = theme.palette();
     match tone {
-        Tone::Copper => p.primary,
+        Tone::Accent => accent(theme),
         Tone::Patina => p.success,
         Tone::Warn => p.warning,
         Tone::Danger => p.danger,
@@ -209,7 +223,7 @@ pub fn badge(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A small filled copper count, as on the Updates entry.
+/// A small filled orange count, as on the Updates entry.
 pub fn count(theme: &Theme) -> container::Style {
     container::Style {
         text_color: Some(forge(theme).on_primary),
@@ -222,7 +236,7 @@ pub fn count(theme: &Theme) -> container::Style {
     }
 }
 
-/// Monogram tiles share one copper-tinted look, so the accent stays the
+/// Monogram tiles share one orange-tinted look, so the accent stays the
 /// only strong colour on screen.
 pub fn tile(theme: &Theme) -> container::Style {
     let f = forge(theme);
@@ -258,18 +272,14 @@ pub fn primary(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// The copper outline used for Install in lists: visible, but quieter
+/// The orange outline used for Install in lists: visible, but quieter
 /// than a filled button repeated down the page.
 pub fn outline(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
     let hovered = matches!(status, button::Status::Hovered | button::Status::Pressed);
     button::Style {
         background: hovered.then(|| f.active.into()),
-        text_color: if theme.extended_palette().is_dark {
-            f.tile_text
-        } else {
-            theme.palette().primary
-        },
+        text_color: f.tile_text,
         border: Border {
             color: f.tile_line,
             width: 1.0,
@@ -317,13 +327,12 @@ pub fn danger(theme: &Theme, status: button::Status) -> button::Style {
 }
 
 pub fn link(theme: &Theme, status: button::Status) -> button::Style {
-    let c = theme.palette().primary;
     button::Style {
         background: None,
         text_color: if status == button::Status::Hovered {
-            theme.extended_palette().primary.strong.color
+            theme.palette().text
         } else {
-            c
+            accent(theme)
         },
         ..button::Style::default()
     }

@@ -1,0 +1,4 @@
+name = "typos"
+repository = "https://github.com/crate-ci/typos"
+category = "development"
+alternatives_to = [{ name = "codespell", relation = "direct" }]

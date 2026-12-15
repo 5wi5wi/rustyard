@@ -1,0 +1,4 @@
+name = "gitu"
+repository = "https://github.com/altsem/gitu"
+category = "development"
+alternatives_to = [{ name = "magit", relation = "partial", notes = "A Magit-style Git interface outside Emacs." }]

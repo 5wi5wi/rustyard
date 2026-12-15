@@ -1,0 +1,5 @@
+name = "Stalwart"
+repository = "https://github.com/stalwartlabs/stalwart"
+category = "server"
+alternatives_to = [{ name = "postfix", relation = "partial", notes = "A complete mail server with its own configuration." }, { name = "dovecot", relation = "partial", notes = "IMAP is built into the same server." }]
+binaries = ["stalwart"]

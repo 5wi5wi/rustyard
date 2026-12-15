@@ -19,6 +19,10 @@ pub struct Release {
     #[serde(default)]
     pub published_at: Option<String>,
     #[serde(default)]
+    pub draft: bool,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
     pub assets: Vec<ReleaseAsset>,
 }
 
@@ -123,9 +127,22 @@ pub fn repo(owner: &str, name: &str) -> Result<Option<Repo>> {
     api(&format!("/repos/{owner}/{name}"))
 }
 
-/// Latest stable (non-draft, non-prerelease) release.
+/// Latest stable (non-draft, non-prerelease) release. Projects often publish
+/// a release minutes before its files are uploaded, so one without files
+/// gives way to the newest stable release that has some.
 pub fn latest_release(owner: &str, name: &str) -> Result<Option<Release>> {
-    api(&format!("/repos/{owner}/{name}/releases/latest"))
+    let latest: Option<Release> = api(&format!("/repos/{owner}/{name}/releases/latest"))?;
+    if latest.as_ref().is_none_or(|r| !r.assets.is_empty()) {
+        return Ok(latest);
+    }
+    let recent: Vec<Release> = api(&format!("/repos/{owner}/{name}/releases?per_page=10"))?.unwrap_or_default();
+    Ok(newest_with_files(recent).or(latest))
+}
+
+fn newest_with_files(releases: Vec<Release>) -> Option<Release> {
+    releases
+        .into_iter()
+        .find(|r| !r.draft && !r.prerelease && !r.assets.is_empty())
 }
 
 /// Bytes of code per language.
@@ -144,4 +161,21 @@ pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Opt
         bail!("{url}: HTTP {}", resp.status());
     }
     Ok(Some(resp.text()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_release_without_files_gives_way_to_the_previous_one() {
+        let file = r#"[{"name":"a.zip","browser_download_url":"https://example.com/a.zip"}]"#;
+        let json = format!(
+            r#"[{{"tag_name":"v3","assets":[]}},
+                {{"tag_name":"v3-rc","prerelease":true,"assets":{file}}},
+                {{"tag_name":"v2","assets":{file}}}]"#
+        );
+        let releases = serde_json::from_str(&json).unwrap();
+        assert_eq!(newest_with_files(releases).unwrap().tag_name, "v2");
+    }
 }

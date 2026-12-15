@@ -1,0 +1,5 @@
+name = "Serie"
+repository = "https://github.com/lusingander/serie"
+category = "development"
+alternatives_to = [{ name = "tig", relation = "partial", notes = "Focused on a readable commit graph." }]
+binaries = ["serie"]

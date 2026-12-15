@@ -1,0 +1,6 @@
+name = "Ruffle"
+repository = "https://github.com/ruffle-rs/ruffle"
+category = "productivity"
+alternatives_to = [{ name = "flash-player", relation = "partial", notes = "Plays most older Flash content; newer content may not work." }]
+binaries = ["ruffle"]
+gui = true

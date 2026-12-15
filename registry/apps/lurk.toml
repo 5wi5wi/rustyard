@@ -1,0 +1,4 @@
+name = "lurk"
+repository = "https://github.com/JakWai01/lurk"
+category = "terminal"
+alternatives_to = [{ name = "strace", relation = "partial", notes = "A simpler strace for Linux." }]

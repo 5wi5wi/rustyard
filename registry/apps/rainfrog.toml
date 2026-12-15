@@ -1,0 +1,4 @@
+name = "rainfrog"
+repository = "https://github.com/achristmascarl/rainfrog"
+category = "development"
+alternatives_to = [{ name = "psql", relation = "partial", notes = "Terminal interface for browsing and querying databases." }]

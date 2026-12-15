@@ -1,0 +1,4 @@
+name = "presenterm"
+repository = "https://github.com/mfontanini/presenterm"
+category = "productivity"
+alternatives_to = [{ name = "powerpoint", relation = "partial", notes = "Markdown slides shown in the terminal." }]

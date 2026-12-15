@@ -591,3 +591,190 @@ id = "postman"
 name = "Postman"
 aliases = ["Insomnia", "Newman", "API client"]
 commands = ["newman"]
+
+[[incumbent]]
+id = "i3"
+name = "i3"
+aliases = ["sway"]
+commands = ["i3"]
+
+[[incumbent]]
+id = "fancyzones"
+name = "FancyZones"
+aliases = ["PowerToys"]
+
+[[incumbent]]
+id = "lazydocker"
+name = "lazydocker"
+commands = ["lazydocker"]
+
+[[incumbent]]
+id = "k9s"
+name = "k9s"
+commands = ["k9s"]
+
+[[incumbent]]
+id = "restic"
+name = "restic"
+aliases = ["borg"]
+commands = ["restic"]
+
+[[incumbent]]
+id = "xxd"
+name = "xxd"
+aliases = ["hexdump", "od"]
+commands = ["xxd", "hexdump"]
+
+[[incumbent]]
+id = "strace"
+name = "strace"
+commands = ["strace"]
+
+[[incumbent]]
+id = "psql"
+name = "psql"
+aliases = ["pgcli"]
+commands = ["psql", "pgcli"]
+
+[[incumbent]]
+id = "postfix"
+name = "Postfix"
+aliases = ["mail server"]
+commands = ["postfix"]
+
+[[incumbent]]
+id = "dovecot"
+name = "Dovecot"
+commands = ["dovecot"]
+
+[[incumbent]]
+id = "zerotier"
+name = "ZeroTier"
+commands = ["zerotier-cli"]
+
+[[incumbent]]
+id = "tailscale"
+name = "Tailscale"
+commands = ["tailscale"]
+
+[[incumbent]]
+id = "qbittorrent"
+name = "qBittorrent"
+aliases = ["uTorrent", "Transmission"]
+commands = ["qbittorrent", "transmission-cli"]
+
+[[incumbent]]
+id = "cmus"
+name = "cmus"
+commands = ["cmus"]
+
+[[incumbent]]
+id = "script"
+name = "script"
+aliases = ["terminal recorder"]
+
+[[incumbent]]
+id = "cheat"
+name = "cheat"
+commands = ["cheat"]
+
+[[incumbent]]
+id = "age"
+name = "age"
+commands = ["age"]
+
+[[incumbent]]
+id = "etcher"
+name = "balenaEtcher"
+aliases = ["Rufus", "Etcher"]
+commands = ["balena-etcher"]
+
+[[incumbent]]
+id = "codespell"
+name = "codespell"
+commands = ["codespell"]
+
+[[incumbent]]
+id = "linkchecker"
+name = "LinkChecker"
+aliases = ["broken link checker"]
+commands = ["linkchecker"]
+
+[[incumbent]]
+id = "powerpoint"
+name = "PowerPoint"
+aliases = ["Keynote"]
+
+[[incumbent]]
+id = "ccache"
+name = "ccache"
+commands = ["ccache"]
+
+[[incumbent]]
+id = "tig"
+name = "tig"
+commands = ["tig"]
+
+[[incumbent]]
+id = "magit"
+name = "Magit"
+
+[[incumbent]]
+id = "quick-share"
+name = "Quick Share"
+aliases = ["Nearby Share"]
+
+[[incumbent]]
+id = "warp-stabilizer"
+name = "Warp Stabilizer"
+aliases = ["ReelSteady"]
+
+[[incumbent]]
+id = "flash-player"
+name = "Adobe Flash Player"
+aliases = ["Flash"]
+
+[[incumbent]]
+id = "lsusb"
+name = "lsusb"
+commands = ["lsusb"]
+
+[[incumbent]]
+id = "apache"
+name = "Apache HTTP Server"
+aliases = ["httpd"]
+commands = ["httpd", "apache2"]
+
+[[incumbent]]
+id = "rm"
+name = "rm"
+
+[[incumbent]]
+id = "cp"
+name = "cp"
+
+[[incumbent]]
+id = "cut"
+name = "cut"
+
+[[incumbent]]
+id = "visidata"
+name = "VisiData"
+commands = ["vd"]
+
+[[incumbent]]
+id = "pdfgrep"
+name = "pdfgrep"
+commands = ["pdfgrep"]
+
+[[incumbent]]
+id = "singlefile"
+name = "SingleFile"
+
+[[incumbent]]
+id = "dircolors"
+name = "dircolors"
+
+[[incumbent]]
+id = "systemctl"
+name = "systemctl"

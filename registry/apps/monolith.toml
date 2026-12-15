@@ -1,0 +1,19 @@
+name = "monolith"
+repository = "https://github.com/Y2Z/monolith"
+category = "terminal"
+alternatives_to = [{ name = "singlefile", relation = "partial", notes = "Saves a page as one HTML file; does not run JavaScript." }]
+
+[install.windows]
+type = "binary"
+asset_pattern = "monolith-cli.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "monolith-cli-linux-x86_64"
+arches = ["x86_64"]
+
+[install.macos]
+type = "binary"
+asset_pattern = "monolith-cli-macos-aarch64-apple-darwin"
+arches = ["aarch64"]

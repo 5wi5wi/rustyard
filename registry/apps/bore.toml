@@ -1,0 +1,4 @@
+name = "bore"
+repository = "https://github.com/ekzhang/bore"
+category = "server"
+alternatives_to = [{ name = "ngrok", relation = "partial", notes = "Plain TCP tunnels only." }]
