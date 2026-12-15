@@ -3,10 +3,11 @@
 use clap::{Parser, Subcommand};
 use rustyard_core::config::Config;
 use rustyard_core::install::{self, Host, Progress};
+use rustyard_core::manifest::Relation;
 use rustyard_core::paths::Paths;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
-use rustyard_core::{Result, bail, oxidize, pathenv, search, version};
+use rustyard_core::{Result, bail, oxidize, pathenv, replace, search, version};
 use std::io::{IsTerminal, Write};
 
 #[derive(Parser)]
@@ -22,13 +23,26 @@ pub enum Command {
     Search { query: Vec<String> },
     /// Show details about an application.
     Info { app: String },
-    /// Install an application.
+    /// Install an application next to what you already have.
     Install {
         app: String,
         /// Do not ask for confirmation.
         #[arg(short, long)]
         yes: bool,
     },
+    /// Install an application and let it take over the old program's name in
+    /// your terminals ("rustyard replace eza" makes `ls` open eza).
+    Replace {
+        app: String,
+        /// Make the old name stop working instead of opening the new app.
+        #[arg(long)]
+        retire: bool,
+        /// Do not ask for confirmation.
+        #[arg(short, long)]
+        yes: bool,
+    },
+    /// Undo `replace`: the old name opens the original program again.
+    Restore { app: String },
     /// Update installed applications.
     Update {
         app: Option<String>,
@@ -297,6 +311,61 @@ pub fn run(cmd: Command) -> Result<()> {
             }
             install_one(&ctx, &id, yes, "Install")?;
         }
+        Command::Replace { app, retire, yes } => {
+            ctx.sync(true);
+            let app = ctx.app(&app)?;
+            let found = oxidize::scan(&ctx.index);
+            let matches: Vec<_> = found
+                .iter()
+                .filter_map(|f| {
+                    let (_, rel, note) = f.alternatives.iter().find(|(a, ..)| a.id() == app.id())?;
+                    Some((f, *rel, *note))
+                })
+                .collect();
+            let names = replace::names(matches.iter().map(|(f, rel, _)| (*rel, f.commands.as_slice())));
+            if names.is_empty() {
+                bail!(
+                    "nothing {} replaces was found on this computer. Use `rustyard install {}`.",
+                    app.manifest.name,
+                    app.id()
+                );
+            }
+            let old = names.join(", ");
+            if receipts::load(&ctx.paths, app.id()).is_none() && !install_one(&ctx, app.id(), yes, "Install")? {
+                return Ok(());
+            }
+            for (f, rel, note) in &matches {
+                if f.commands.iter().any(|c| names.contains(c)) && (*rel == Relation::Partial || note.is_some()) {
+                    println!(
+                        "  {}: {}",
+                        f.incumbent.name,
+                        note.unwrap_or("it covers only part of what the old program does.")
+                    );
+                }
+            }
+            let (mode, question) = if retire {
+                (
+                    replace::Mode::Retire,
+                    format!("Make {old} stop working in your terminals?"),
+                )
+            } else {
+                (
+                    replace::Mode::Redirect,
+                    format!("Make {old} open {} in your terminals?", app.manifest.name),
+                )
+            };
+            println!(
+                "  The old program stays installed. Undo with `rustyard restore {}`.",
+                app.id()
+            );
+            if confirm(&question, yes) {
+                println!("{}", replace::apply(&ctx.paths, app, &names, mode)?);
+            }
+        }
+        Command::Restore { app } => {
+            let id = ctx.app(&app).map(|a| a.id().to_string()).unwrap_or(app);
+            println!("{}", replace::restore(&ctx.paths, &id)?);
+        }
         Command::AutoUpdate { app: None, .. } => {
             if ctx.config.auto_update.is_empty() {
                 println!("Auto-update is off for every application. Turn it on with `rustyard auto-update <app>`.");
@@ -445,7 +514,9 @@ pub fn run(cmd: Command) -> Result<()> {
                     }
                 }
             }
-            println!("\nRustyard never removes existing software. Install alternatives with `rustyard install <app>`.");
+            println!(
+                "\n`rustyard replace <app>` makes the old name open the new app; `rustyard install <app>` installs a copy next to it.\nThe old program is never removed."
+            );
         }
         Command::Sync => ctx.sync(false),
         Command::Path { add } => {

@@ -11,15 +11,24 @@ use std::path::PathBuf;
 pub struct Finding<'a> {
     pub incumbent: &'a Incumbent,
     pub found_at: PathBuf,
+    /// The names it was found under, such as `pip` and `pip3`.
+    pub commands: Vec<String>,
     pub alternatives: Vec<(&'a App, Relation, Option<&'a str>)>,
 }
 
 pub fn scan(index: &Index) -> Vec<Finding<'_>> {
     let os = crate::platform::Os::current();
-    scan_with(index, which)
+    scan_with(index, |c| which(c).or_else(|| built_in(c)))
         .into_iter()
         .filter(|f| f.incumbent.os.is_empty() || os.is_some_and(|o| f.incumbent.os.contains(&o)))
         .collect()
+}
+
+/// Names PowerShell itself answers to, without a program on PATH.
+fn built_in(command: &str) -> Option<PathBuf> {
+    (cfg!(windows) && ["ls", "cat", "diff", "man"].contains(&command))
+        .then(|| which("powershell"))
+        .flatten()
 }
 
 /// `locate` maps a command name to where it is installed.
@@ -28,11 +37,20 @@ pub fn scan_with(index: &Index, locate: impl Fn(&str) -> Option<PathBuf>) -> Vec
         .incumbents
         .iter()
         .filter_map(|inc| {
-            let found_at = inc.commands.iter().find_map(|c| locate(c))?;
+            let mut found_at = None;
+            let mut commands = Vec::new();
+            for c in &inc.commands {
+                if let Some(p) = locate(c) {
+                    found_at.get_or_insert(p);
+                    commands.push(c.clone());
+                }
+            }
+            let found_at = found_at?;
             let alternatives = index.alternatives_for(inc);
             (!alternatives.is_empty()).then_some(Finding {
                 incumbent: inc,
                 found_at,
+                commands,
                 alternatives,
             })
         })

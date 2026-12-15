@@ -31,6 +31,9 @@ pub struct Receipt {
     pub launch: Option<PathBuf>,
     #[serde(default)]
     pub gui: bool,
+    /// Old command names this app has taken over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaces: Vec<crate::replace::Takeover>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,6 +184,11 @@ mod tests {
             executables: vec![paths.bin.join("rg")],
             launch: Some(paths.bin.join("rg")),
             gui: false,
+            replaces: vec![crate::replace::Takeover {
+                command: "grep".into(),
+                mode: crate::replace::Mode::Retire,
+                program: "rg".into(),
+            }],
         };
         save(&paths, &r).unwrap();
         assert_eq!(load(&paths, "ripgrep").unwrap(), r);

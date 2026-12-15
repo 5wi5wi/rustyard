@@ -448,6 +448,8 @@ pub fn execute(
         executables: Vec::new(),
         launch: None,
         gui: app.manifest.gui,
+        // Updating keeps the names the app has taken over.
+        replaces: receipts::load(paths, &plan.id).map(|r| r.replaces).unwrap_or_default(),
     };
 
     let receipt = match &plan.action {
@@ -569,7 +571,12 @@ pub fn execute(
             }
         }
     };
+    let mut receipt = receipt;
+    let moved = crate::replace::refresh(&mut receipt, app);
     receipts::save(paths, &receipt)?;
+    if moved {
+        crate::replace::sync(paths)?;
+    }
     Ok(receipt)
 }
 
@@ -1076,6 +1083,9 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
         }
     }
     receipts::delete(paths, &r.id)?;
+    if !r.replaces.is_empty() {
+        crate::replace::sync(paths)?;
+    }
     Ok(out)
 }
 
@@ -1285,6 +1295,7 @@ mod tests {
             executables: vec![],
             launch: None,
             gui: false,
+            replaces: vec![],
         };
         assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
         let current = Receipt {

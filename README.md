@@ -43,6 +43,7 @@ rustyard update --auto          # for a scheduled task
 rustyard uninstall zed
 rustyard list
 rustyard oxidize
+rustyard replace eza
 ```
 
 Auto-update is per application and off unless you turn it on (the Installed page has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and syncs, or when a scheduler you set up runs `rustyard update --auto`.
@@ -95,11 +96,30 @@ Set `RUSTYARD_HOME` to keep everything in one directory (portable mode). `rustya
   A mismatch deletes the download and installs nothing. Signature files (`.sig`, `.minisig`, `.asc`) are reported but not verified yet.
 - Archives: entries with `..`, absolute paths or drive prefixes are rejected; symlinks are created only on Unix, only relative, only pointing inside the archive, and nothing is written through them; setuid/setgid bits are stripped; size and entry count are capped.
 - Manifests are data. Unknown fields are rejected. There is no field for scripts or commands. Package names go to fixed command templates as one argument, without a shell, and must match a strict character set.
-- Nothing is installed without your explicit confirmation (a dialog in the app, a prompt or `--yes` in the CLI). Rustyard never removes or replaces existing software, and never overwrites a file it did not create.
+- Nothing is installed without your explicit confirmation (a dialog in the app, a prompt or `--yes` in the CLI). Rustyard never removes or changes a program it did not install, and never overwrites a file it did not create.
+- **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file Rustyard generates. If PowerShell's execution policy blocks profiles, Rustyard says so and leaves the policy alone.
 - Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
 - The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
 
 Rustyard checks where software comes from, not what it does. Being open source, or written in Rust, does not make software safe.
+
+## Replace, or install a copy
+
+When the old program is on your computer, you choose how the Rust app arrives:
+
+- **Replace** installs it and changes the old name in terminals you type in. Either the old name opens the new app (the default: `ls` opens eza), or the old name is retired and tells you what to use instead.
+- **Install copy** installs it next to the old program and changes nothing else.
+
+```
+rustyard replace eza            # `ls` opens eza
+rustyard replace eza --retire   # `ls` stops working and points to eza
+rustyard restore eza            # undo; eza stays installed
+rustyard install eza            # just a copy
+```
+
+The old program is never removed, and programs that use it keep getting it. Uninstalling the new app also gives the name back. "Replace all" skips partial alternatives and those with a caveat.
+
+It works in PowerShell, Bash, Zsh and Fish, in newly opened terminals, but not in Command Prompt. A PowerShell script you run from an open window shares that window's names. The new app may take different options than the old one.
 
 ## Adding an application
 

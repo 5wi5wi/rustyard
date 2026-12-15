@@ -1,4 +1,4 @@
 name = "Ruff"
 repository = "https://github.com/astral-sh/ruff"
-alternatives_to = ["flake8", "black"]
+alternatives_to = [{ name = "flake8", notes = "Linting is `ruff check`." }, { name = "black", notes = "Formatting is `ruff format`." }]
 category = "development"

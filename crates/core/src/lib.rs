@@ -15,6 +15,7 @@ pub mod pkgmgr;
 pub mod platform;
 pub mod receipts;
 pub mod registry;
+pub mod replace;
 pub mod search;
 pub mod version;
 pub mod wildcard;

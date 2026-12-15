@@ -7,7 +7,7 @@ mod smooth;
 mod style;
 
 use iced::widget::{
-    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, rich_text, row, rule,
+    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, radio, rich_text, row, rule,
     scrollable, span, stack, text, text_input,
 };
 use iced::{Alignment, Element, Font, Length, Task, Theme, mouse, theme::Mode};
@@ -18,6 +18,7 @@ use rustyard_core::paths::Paths;
 use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method, Receipt};
 use rustyard_core::registry::{self, App, Index};
+use rustyard_core::replace::{self, Mode as NameMode};
 use rustyard_core::{oxidize, pathenv, search, version};
 use std::collections::{BTreeSet, HashMap};
 use style::Tone;
@@ -50,6 +51,16 @@ enum Page {
     Port,
 }
 
+/// Why software is being installed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Intent {
+    /// Next to whatever is already here.
+    Copy,
+    /// And let it take over the old program's name.
+    Replace,
+    Update,
+}
+
 #[derive(Debug, Clone)]
 enum Dialog {
     Install {
@@ -57,6 +68,16 @@ enum Dialog {
         update: bool,
         /// Put Rustyard's program folder on PATH after installing.
         add_path: bool,
+        /// How the old names change; `None` leaves them alone.
+        replace: Option<NameMode>,
+        /// What stops replaced names from working in some terminals.
+        blocked: Option<String>,
+    },
+    /// An installed app takes over old names.
+    Replace {
+        id: String,
+        mode: NameMode,
+        blocked: Option<String>,
     },
     Uninstall(Receipt),
 }
@@ -65,6 +86,7 @@ enum Dialog {
 struct Found {
     incumbent: String,
     path: String,
+    commands: Vec<String>,
     alternatives: Vec<(String, Relation, Option<String>)>,
 }
 
@@ -81,11 +103,23 @@ enum Message {
     Back,
     ToggleTech,
     Planned(String, Result<Plan, String>),
-    Install(Vec<String>, bool),
-    PlansReady(Vec<Result<Plan, String>>, bool),
+    Install(Vec<String>, Intent),
+    PlansReady(Vec<Result<Plan, String>>, Intent, Option<String>),
+    ReplaceReady(String, Option<String>),
+    SetMode(NameMode),
+    /// From the replace dialog: install, but leave the old names alone.
+    ConfirmCopy,
     Confirm,
     Cancel,
-    Done(Vec<(String, Result<Receipt, String>)>, Option<Result<String, String>>),
+    /// Installs, the PATH change, and what happened to old names.
+    Done(
+        Vec<(String, Result<Receipt, String>)>,
+        Option<Result<String, String>>,
+        Vec<Result<String, String>>,
+    ),
+    Restore(String),
+    Renamed(String, Result<String, String>),
+    Copy(String),
     SetAddPath(bool),
     AskUninstall(String),
     Uninstalled(String, Result<String, String>),
@@ -324,7 +358,15 @@ impl Rustyard {
         // One conditional request on start keeps the registry (and so
         // update information) fresh; nothing else touches the network
         // until the user acts.
+        let replaced = state.receipts.iter().any(|r| !r.replaces.is_empty());
+        let paths = state.paths.clone();
         let tasks = Task::batch([
+            // A shell may have been set up, or allowed, since last time.
+            if replaced {
+                work(move || drop(replace::sync(&paths)), |()| Message::Dismiss)
+            } else {
+                Task::none()
+            },
             iced::system::theme().map(Message::SystemTheme),
             Task::done(Message::Sync),
             Task::done(Message::Scan),
@@ -371,13 +413,37 @@ impl Rustyard {
         self.pending = install::updates(&self.index, &self.receipts);
     }
 
+    /// Names of programs on this computer that `id` can take over.
+    fn old_names(&self, id: &str) -> Vec<String> {
+        let found = self.found.iter().flatten().filter_map(|f| {
+            let (_, rel, _) = f.alternatives.iter().find(|(a, ..)| a == id)?;
+            Some((*rel, f.commands.as_slice()))
+        });
+        replace::names(found)
+    }
+
+    /// Whether to offer Replace for an app, installed or not.
+    fn replaceable(&self, app: &App) -> bool {
+        !self.old_names(app.id()).is_empty()
+            && self
+                .receipt(app.id())
+                .is_none_or(|r| r.replaces.is_empty() && replace::possible(r, app))
+    }
+
     /// Install or update approved plans in the background.
-    fn run_plans(&mut self, plans: Vec<Plan>, update: bool, add_path: bool) -> Task<Message> {
+    fn run_plans(
+        &mut self,
+        plans: Vec<Plan>,
+        update: bool,
+        add_path: bool,
+        replace: Option<NameMode>,
+    ) -> Task<Message> {
         let label = if update { "Updating…" } else { "Installing…" };
         let jobs: Vec<(Plan, App)> = plans
             .into_iter()
             .filter_map(|p| self.index.app(&p.id).cloned().map(|a| (p, a)))
             .collect();
+        let names: Vec<Vec<String>> = jobs.iter().map(|(p, _)| self.old_names(&p.id)).collect();
         for (p, _) in &jobs {
             self.busy.insert(p.id.clone(), label);
         }
@@ -396,9 +462,21 @@ impl Rustyard {
                         .iter()
                         .any(|(_, r)| r.as_ref().is_ok_and(|r| !r.executables.is_empty()));
                 let path = wants_path.then(|| pathenv::add_bin_to_path(&paths).map_err(|e| e.to_string()));
-                (results, path)
+                let mut renamed = Vec::new();
+                if let Some(mode) = replace {
+                    for (((plan, app), names), (_, result)) in jobs.iter().zip(&names).zip(&results) {
+                        if result.is_ok() && plan.is_automatic() && !names.is_empty() {
+                            let r = replace::apply(&paths, app, names, mode).map_err(|e| e.to_string());
+                            // Several apps can hit the same obstacle; say it once.
+                            if !renamed.contains(&r) {
+                                renamed.push(r);
+                            }
+                        }
+                    }
+                }
+                (results, path, renamed)
             },
-            |(results, path)| Message::Done(results, path),
+            |(results, path, renamed)| Message::Done(results, path, renamed),
         )
     }
 
@@ -469,7 +547,7 @@ impl Rustyard {
                     );
                 }
                 if !ready.is_empty() {
-                    return self.run_plans(ready, true, false);
+                    return self.run_plans(ready, true, false, None);
                 }
             }
             Message::Query(q) => {
@@ -496,7 +574,13 @@ impl Rustyard {
             Message::Planned(id, plan) => {
                 self.plans.insert(id, plan);
             }
-            Message::Install(ids, update) => {
+            Message::Install(ids, intent) => {
+                if let (Intent::Replace, [id]) = (intent, ids.as_slice())
+                    && self.receipt(id).is_some()
+                {
+                    let id = id.clone();
+                    return work(replace::blocked, move |b| Message::ReplaceReady(id.clone(), b));
+                }
                 let apps: Vec<App> = ids
                     .iter()
                     .filter(|id| !self.busy.contains_key(id.as_str()))
@@ -511,14 +595,55 @@ impl Rustyard {
                 let (host, config) = (self.host.clone(), self.config.clone());
                 return work(
                     move || {
-                        apps.iter()
+                        let plans = apps
+                            .iter()
                             .map(|a| install::plan(a, &host, &config).map_err(|e| format!("{}: {e}", a.manifest.name)))
-                            .collect()
+                            .collect();
+                        let blocked = (intent == Intent::Replace).then(replace::blocked).flatten();
+                        (plans, blocked)
                     },
-                    move |plans| Message::PlansReady(plans, update),
+                    move |(plans, blocked)| Message::PlansReady(plans, intent, blocked),
                 );
             }
-            Message::PlansReady(plans, update) => {
+            Message::ReplaceReady(id, blocked) => {
+                self.dialog = Some(Dialog::Replace {
+                    id,
+                    mode: NameMode::default(),
+                    blocked,
+                });
+            }
+            Message::SetMode(m) => match &mut self.dialog {
+                Some(Dialog::Install { replace, .. }) => *replace = Some(m),
+                Some(Dialog::Replace { mode, .. }) => *mode = m,
+                _ => {}
+            },
+            Message::ConfirmCopy => {
+                if let Some(Dialog::Install { replace, .. }) = &mut self.dialog {
+                    *replace = None;
+                }
+                return self.update(Message::Confirm);
+            }
+            Message::Restore(id) => {
+                let paths = self.paths.clone();
+                self.busy.insert(id.clone(), "Restoring…");
+                return work(
+                    move || {
+                        let r = replace::restore(&paths, &id).map_err(|e| e.to_string());
+                        (id, r)
+                    },
+                    |(id, r)| Message::Renamed(id, r),
+                );
+            }
+            Message::Renamed(id, r) => {
+                self.busy.remove(&id);
+                self.receipts = receipts::load_all(&self.paths);
+                match r {
+                    Ok(m) => self.notify(m, false),
+                    Err(e) => self.notify(e, true),
+                }
+            }
+            Message::Copy(s) => return iced::clipboard::write(s),
+            Message::PlansReady(plans, intent, blocked) => {
                 let mut ok = Vec::new();
                 let mut errors = Vec::new();
                 for p in plans {
@@ -532,10 +657,15 @@ impl Rustyard {
                     self.notify(errors.join("\n"), true);
                 }
                 if !ok.is_empty() {
+                    // An app with its own installer finishes outside Rustyard,
+                    // so there is nothing yet for the old name to open.
+                    let replace = intent == Intent::Replace && ok.iter().any(Plan::is_automatic);
                     self.dialog = Some(Dialog::Install {
                         plans: ok,
-                        update,
+                        update: intent == Intent::Update,
                         add_path: !pathenv::bin_on_path(&self.paths),
+                        replace: replace.then(NameMode::default),
+                        blocked,
                     });
                 }
             }
@@ -550,8 +680,21 @@ impl Rustyard {
                     plans,
                     update,
                     add_path,
+                    replace,
+                    ..
                 }) => {
-                    return self.run_plans(plans, update, add_path);
+                    return self.run_plans(plans, update, add_path, replace);
+                }
+                Some(Dialog::Replace { id, mode, .. }) => {
+                    let Some(app) = self.index.app(&id).cloned() else {
+                        return Task::none();
+                    };
+                    self.busy.insert(id.clone(), "Replacing…");
+                    let (paths, names) = (self.paths.clone(), self.old_names(&id));
+                    return work(
+                        move || replace::apply(&paths, &app, &names, mode).map_err(|e| e.to_string()),
+                        move |r| Message::Renamed(id.clone(), r),
+                    );
                 }
                 Some(Dialog::Uninstall(r)) => {
                     self.busy.insert(r.id.clone(), "Removing…");
@@ -574,7 +717,7 @@ impl Rustyard {
                 }
                 None => {}
             },
-            Message::Done(results, path) => {
+            Message::Done(results, path, renamed) => {
                 let mut lines = Vec::new();
                 let mut failed = false;
                 for (id, r) in results {
@@ -616,6 +759,10 @@ impl Rustyard {
                         lines.push(format!("Could not add Rustyard to your PATH: {e}"));
                     }
                     None => {}
+                }
+                for r in renamed {
+                    failed |= r.is_err();
+                    lines.push(r.unwrap_or_else(|e| e));
                 }
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
@@ -693,6 +840,7 @@ impl Rustyard {
                             .map(|f| Found {
                                 incumbent: f.incumbent.name.clone(),
                                 path: f.found_at.display().to_string(),
+                                commands: f.commands.clone(),
                                 alternatives: f
                                     .alternatives
                                     .iter()
@@ -908,7 +1056,7 @@ impl Rustyard {
                 return button(text("Update").size(13))
                     .padding([6, 14])
                     .style(style::primary)
-                    .on_press(Message::Install(vec![id], true))
+                    .on_press(Message::Install(vec![id], Intent::Update))
                     .into();
             }
             return button(text("Open").size(13))
@@ -926,7 +1074,7 @@ impl Rustyard {
         button(text("Install").size(14).font(style::SEMIBOLD))
             .padding([9, 20])
             .style(style::outline)
-            .on_press(Message::Install(vec![id], false))
+            .on_press(Message::Install(vec![id], Intent::Copy))
             .into()
     }
 
@@ -1028,17 +1176,18 @@ impl Rustyard {
     /// installed next to it.
     fn local_swaps(&self) -> Option<Element<'_, Message>> {
         let os = self.host.platform.os;
-        let entries: Vec<(&str, &App, Relation)> = self
+        let entries: Vec<(&str, &App, Relation, bool)> = self
             .found
             .as_ref()?
             .iter()
             .filter_map(|f| {
-                f.alternatives.iter().find_map(|(id, rel, _)| {
+                f.alternatives.iter().find_map(|(id, rel, note)| {
                     let app = self.index.app(id)?;
                     (app.manifest.kind == Kind::Application && app.supports(os)).then_some((
                         f.incumbent.as_str(),
                         app,
                         *rel,
+                        note.is_some(),
                     ))
                 })
             })
@@ -1048,7 +1197,9 @@ impl Rustyard {
         }
         let todo: Vec<String> = entries
             .iter()
-            .map(|(_, a, _)| a.id().to_string())
+            // Partial ones, and those with a caveat, deserve a look one by one.
+            .filter(|(_, _, rel, caveat)| *rel == Relation::Direct && !caveat)
+            .map(|(_, a, ..)| a.id().to_string())
             .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()))
             .collect::<BTreeSet<_>>()
             .into_iter()
@@ -1058,7 +1209,7 @@ impl Rustyard {
             column![
                 label("On this computer"),
                 muted(format!(
-                    "{} tools you use have a Rust alternative. Oxidize installs it alongside; nothing is removed.",
+                    "{} tools you use have a Rust alternative. Replace makes the old name open it; you can undo that.",
                     entries.len()
                 ))
                 .size(13)
@@ -1069,23 +1220,25 @@ impl Rustyard {
         .align_y(Alignment::Center);
         if n > 0 {
             head = head.push(
-                button(text(format!("Oxidize all ({n})")).size(14).font(style::SEMIBOLD))
+                button(text(format!("Replace all ({n})")).size(14).font(style::SEMIBOLD))
                     .padding([10, 18])
                     .style(style::primary)
-                    .on_press(Message::Install(todo, false)),
+                    .on_press(Message::Install(todo, Intent::Replace)),
             );
         }
-        let card = |(inc, app, rel): &(&str, &App, Relation)| -> Element<'_, Message> {
+        let card = |(inc, app, rel, _): &(&str, &App, Relation, bool)| -> Element<'_, Message> {
             let id = app.id().to_string();
             let control: Element<'_, Message> = if let Some(state) = self.busy.get(app.id()) {
                 muted(*state).size(12).into()
-            } else if self.receipt(&id).is_some() {
+            } else if self.receipt(&id).is_some_and(|r| !r.replaces.is_empty()) {
+                badge("Replaced", Tone::Patina)
+            } else if !self.replaceable(app) {
                 badge("Installed", Tone::Patina)
             } else {
-                button(text("Oxidize").size(11).font(style::SEMIBOLD))
+                button(text("Replace").size(11).font(style::SEMIBOLD))
                     .padding([4, 10])
                     .style(style::primary)
-                    .on_press(Message::Install(vec![id.clone()], false))
+                    .on_press(Message::Install(vec![id.clone()], Intent::Replace))
                     .into()
             };
             // The whole card opens the app; the control sits top-right.
@@ -1229,7 +1382,32 @@ impl Rustyard {
                 .into();
         };
         let receipt = self.receipt(id);
-        let mut actions = row![self.action(app)].spacing(8).align_y(Alignment::Center);
+        let mut actions = row![].spacing(8).align_y(Alignment::Center);
+        let offer = !self.busy.contains_key(id)
+            && app.manifest.kind == Kind::Application
+            && app.supports(self.host.platform.os)
+            && self.replaceable(app);
+        if offer {
+            actions = actions.push(
+                button(
+                    text(format!("Replace {}", self.old_names(id).join(", ")))
+                        .size(14)
+                        .font(style::SEMIBOLD),
+                )
+                .padding([9, 20])
+                .style(style::primary)
+                .on_press(Message::Install(vec![id.into()], Intent::Replace)),
+            );
+        }
+        actions = actions.push(if offer && receipt.is_none() {
+            button(text("Install copy").size(14).font(style::SEMIBOLD))
+                .padding([9, 20])
+                .style(style::outline)
+                .on_press(Message::Install(vec![id.into()], Intent::Copy))
+                .into()
+        } else {
+            self.action(app)
+        });
         if receipt.is_some() {
             if self.updates().iter().any(|u| u.id == id) {
                 actions = actions.push(
@@ -1347,6 +1525,7 @@ impl Rustyard {
             back,
             header,
             actions,
+            receipt.filter(|r| !r.replaces.is_empty()).map(|r| self.replaced(r)),
             rule::horizontal(1),
             row![facts.width(FILL), platforms.width(FILL)].spacing(24),
             rule::horizontal(1),
@@ -1482,6 +1661,35 @@ impl Rustyard {
         .into()
     }
 
+    /// What an app replaced, and the way back.
+    fn replaced<'a>(&self, r: &'a Receipt) -> Element<'a, Message> {
+        let names = |mode| {
+            let v: Vec<&str> = r
+                .replaces
+                .iter()
+                .filter(|t| t.mode == mode)
+                .map(|t| t.command.as_str())
+                .collect();
+            (!v.is_empty()).then(|| v.join(", "))
+        };
+        let mut line = row![].spacing(8).align_y(Alignment::Center);
+        if let Some(n) = names(NameMode::Redirect) {
+            line = line.push(muted(format!("Replaces {n}: the old name opens {}.", r.name)).size(12));
+        }
+        if let Some(n) = names(NameMode::Retire) {
+            line = line.push(muted(format!("Replaces {n}: the old name is retired.")).size(12));
+        }
+        if !self.busy.contains_key(&r.id) {
+            line = line.push(
+                button(text("Undo").size(12))
+                    .padding(0)
+                    .style(style::link)
+                    .on_press(Message::Restore(r.id.clone())),
+            );
+        }
+        line.into()
+    }
+
     fn installed(&self) -> Element<'_, Message> {
         let mut col = column![heading(
             "Installed",
@@ -1548,6 +1756,7 @@ impl Rustyard {
                         row![muted(r.method.label()).size(12), badge(r.verification.label(), tone)]
                             .spacing(8)
                             .align_y(Alignment::Center),
+                        (!r.replaces.is_empty()).then(|| self.replaced(r)),
                     ]
                     .spacing(4)
                     .width(FILL)
@@ -1615,7 +1824,7 @@ impl Rustyard {
                 button(text("Update all").size(13))
                     .padding([6, 14])
                     .style(style::primary)
-                    .on_press(Message::Install(ids, true)),
+                    .on_press(Message::Install(ids, Intent::Update)),
             );
         }
         let mut col = column![top, faint(format!("Registry {}.", self.sync_status)).size(12)].spacing(12);
@@ -1658,7 +1867,7 @@ impl Rustyard {
     fn oxidize_view(&self) -> Element<'_, Message> {
         let mut col = column![
             heading("Oxidize your stack", "Find software on this computer that has a Rust alternative."),
-            muted("The scan only looks for programs on your PATH. It runs entirely on this computer, and Rustyard never removes or replaces anything you already have.")
+            muted("The scan only looks for programs on your PATH. It runs entirely on this computer. Replacing changes what the old name opens; the old program itself stays.")
                 .size(13),
             button(text(if self.found.is_some() { "Scan again" } else { "Scan this computer" }).size(13))
                 .padding([6, 14])
@@ -1738,11 +1947,19 @@ impl Rustyard {
             .filter(|id| self.receipt(id).is_none())
             .cloned()
             .collect();
+        let choice = |intent| (n > 0).then(|| Message::Install(ids.clone(), intent));
         col.push(
-            button(text(format!("Install selected ({n})")).size(13))
-                .padding([6, 14])
-                .style(style::primary)
-                .on_press_maybe((n > 0).then_some(Message::Install(ids, false))),
+            row![
+                button(text(format!("Replace ({n})")).size(13))
+                    .padding([6, 14])
+                    .style(style::primary)
+                    .on_press_maybe(choice(Intent::Replace)),
+                button(text(format!("Install copy ({n})")).size(13))
+                    .padding([6, 14])
+                    .style(style::secondary)
+                    .on_press_maybe(choice(Intent::Copy)),
+            ]
+            .spacing(8),
         )
         .into()
     }
@@ -1852,15 +2069,92 @@ impl Rustyard {
             .into()
     }
 
+    /// The two ways to replace, and everything to know before choosing.
+    fn mode_choice<'a>(&'a self, ids: Vec<&str>, mode: NameMode, blocked: &Option<String>) -> Element<'a, Message> {
+        let (redirect, retire) = match ids.as_slice() {
+            [id] => {
+                let old = self.old_names(id).join(", ");
+                let new = self.index.app(id).map_or(*id, |a| a.manifest.name.as_str());
+                (
+                    format!("Typing {old} opens {new}"),
+                    format!("Retire {old} and use only {new}"),
+                )
+            }
+            _ => (
+                "The old names open the new apps".into(),
+                "Retire the old names and use only the new ones".into(),
+            ),
+        };
+        let option = |label: String, value| {
+            radio(label, value, Some(mode), Message::SetMode)
+                .size(16)
+                .text_size(13)
+                .style(|t: &Theme, status| radio::Style {
+                    dot_color: style::accent(t),
+                    border_color: style::accent(t),
+                    ..radio::default(t, status)
+                })
+        };
+        let mut col = column![
+            option(redirect, NameMode::Redirect),
+            option(retire, NameMode::Retire),
+            muted(
+                "For commands you type in a terminal. The old program stays installed, and programs that use it keep \
+                 working. The new app may take different options. You can undo this at any time."
+            )
+            .size(12),
+        ]
+        .spacing(8);
+        let warn = |s: String| {
+            text(s).size(12).style(|t: &Theme| text::Style {
+                color: Some(t.palette().warning),
+            })
+        };
+        // What an alternative cannot do.
+        for id in ids {
+            let names = self.old_names(id);
+            for f in self.found.iter().flatten() {
+                if f.commands.iter().any(|c| names.contains(c))
+                    && let Some((_, rel, note)) = f.alternatives.iter().find(|(a, ..)| a == id)
+                    && (*rel == Relation::Partial || note.is_some())
+                {
+                    let why = note
+                        .as_deref()
+                        .unwrap_or("It covers only part of what the old program does.");
+                    col = col.push(warn(format!("{}: {why}", f.incumbent)));
+                }
+            }
+        }
+        if let Some(why) = blocked {
+            col = col.push(warn(why.clone())).push(
+                button(text("Copy the command").size(12))
+                    .padding(0)
+                    .style(style::link)
+                    .on_press(Message::Copy(replace::ALLOW_COMMAND.into())),
+            );
+        }
+        col.into()
+    }
+
     fn dialog_view(&self, d: &Dialog) -> Element<'_, Message> {
         match d {
             Dialog::Install {
                 plans,
                 update,
                 add_path,
+                replace,
+                blocked,
             } => {
-                let verb = if *update { "Update" } else { "Install" };
-                let title = if plans.len() == 1 {
+                let verb = match (update, replace) {
+                    (true, _) => "Update",
+                    (_, Some(_)) => "Replace",
+                    _ => "Install",
+                };
+                let title = if let (Some(_), [p]) = (replace, plans.as_slice()) {
+                    format!("Replace {} with {}?", self.old_names(&p.id).join(", "), p.name)
+                } else if replace.is_some() {
+                    format!("Replace with {} applications?", plans.len())
+                } else if plans.len() == 1 {
                     format!("{verb} {} {}?", plans[0].name, version::display(&plans[0].version))
                 } else {
                     format!("{verb} {} applications?", plans.len())
@@ -1895,6 +2189,19 @@ impl Rustyard {
                     }
                     col = col.push(c);
                 }
+                if let Some(mode) = replace {
+                    let auto = plans.iter().filter(|p| p.is_automatic()).map(|p| p.id.as_str());
+                    col = col.push(self.mode_choice(auto.collect(), *mode, blocked));
+                    for p in plans.iter().filter(|p| !p.is_automatic()) {
+                        col = col.push(
+                            muted(format!(
+                                "{} has its own installer, so the old name is left alone.",
+                                p.name
+                            ))
+                            .size(12),
+                        );
+                    }
+                }
                 if !pathenv::bin_on_path(&self.paths) {
                     col = col.push(
                         checkbox(*add_path)
@@ -1913,6 +2220,12 @@ impl Rustyard {
                             .padding([6, 14])
                             .style(style::secondary)
                             .on_press(Message::Cancel),
+                        replace.map(|_| {
+                            button(text("Install copy").size(13))
+                                .padding([6, 14])
+                                .style(style::secondary)
+                                .on_press(Message::ConfirmCopy)
+                        }),
                         button(text(verb).size(13))
                             .padding([6, 18])
                             .style(style::primary)
@@ -1922,6 +2235,30 @@ impl Rustyard {
                 )
                 .into()
             }
+            Dialog::Replace { id, mode, blocked } => column![
+                text(format!(
+                    "Replace {} with {}?",
+                    self.old_names(id).join(", "),
+                    self.receipt(id).map_or(id.as_str(), |r| r.name.as_str())
+                ))
+                .size(20)
+                .font(style::BOLD),
+                self.mode_choice(vec![id], *mode, blocked),
+                row![
+                    Space::new().width(FILL),
+                    button(text("Cancel").size(13))
+                        .padding([6, 14])
+                        .style(style::secondary)
+                        .on_press(Message::Cancel),
+                    button(text("Replace").size(13))
+                        .padding([6, 18])
+                        .style(style::primary)
+                        .on_press(Message::Confirm),
+                ]
+                .spacing(8),
+            ]
+            .spacing(14)
+            .into(),
             Dialog::Uninstall(r) => {
                 let what = match &r.method {
                     Method::Package { manager, package } => format!("Rustyard will ask {} to remove `{package}`.", manager.label()),
