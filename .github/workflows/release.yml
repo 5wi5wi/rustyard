@@ -19,8 +19,8 @@ jobs:
         include:
           - { os: windows-latest,   targets: x86_64-pc-windows-msvc,   archive: zip }
           - { os: windows-11-arm,   targets: aarch64-pc-windows-msvc,  archive: zip }
-          # One job for both Macs: a second Mac runner can take hours to come.
-          - { os: macos-latest,     targets: "aarch64-apple-darwin x86_64-apple-darwin", archive: tar.gz }
+          # Both Macs on one Intel runner: Apple silicon runners are often full.
+          - { os: macos-15-intel,   targets: "aarch64-apple-darwin x86_64-apple-darwin", archive: tar.gz }
           - { os: ubuntu-22.04,     targets: x86_64-unknown-linux-gnu, archive: tar.gz }
           - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu, archive: tar.gz }
     steps:
