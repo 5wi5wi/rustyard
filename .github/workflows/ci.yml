@@ -41,3 +41,15 @@ jobs:
           start=$(date +%s%N); for i in $(seq 20); do "$bin" search grep > /dev/null; done; end=$(date +%s%N)
           echo "mean 'rustyard search grep': $(( (end - start) / 20000000 )) ms"
           test "$size" -lt 31457280 || { echo "binary exceeds the 30 MiB budget"; exit 1; }
+      - name: Install, update and remove real applications
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y desktop-file-utils; fi
+          bash scripts/e2e.sh "$PWD/target/release/rustyard"
+      - name: Install, update and remove real applications (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          RUSTYARD_HOME: ${{ runner.temp }}\rustyard
+        run: bash scripts/e2e.sh "$PWD/target/release/rustyard.exe"

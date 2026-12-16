@@ -532,7 +532,7 @@ pub fn run(cmd: Command) -> Result<()> {
         Command::Oxidize => {
             let found = oxidize::scan(&ctx.index);
             if found.is_empty() {
-                println!("No software with a listed Rust alternative was found on PATH.");
+                println!("No software with a listed Rust alternative was found.");
             }
             let installed = receipts::load_all(&ctx.paths);
             for f in found {

@@ -125,6 +125,11 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>), Vec<String>> 
                 errors.push(format!("incumbents.toml: invalid command `{c}`"));
             }
         }
+        for a in &inc.apps {
+            if rustyard_core::registry::normalize(a).is_empty() {
+                errors.push(format!("incumbents.toml: empty app name in `{}`", inc.id));
+            }
+        }
     }
     for m in &manifests {
         for alt in &m.alternatives_to {

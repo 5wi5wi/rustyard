@@ -1073,12 +1073,16 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
             manager.command(false, package)?.run(interactive)?;
         }
         Method::Assisted { format } => {
+            if cfg!(windows) && matches!(format, Format::Msi | Format::Installer) {
+                // Only opens the page; removing it there is up to the user.
+                let _ = Command::new("explorer").arg("ms-settings:appsfeatures").spawn();
+            }
             out.message = Some(format!(
                 "{} was installed by the system installer ({}). Remove it from {}.",
                 r.name,
                 format.label(),
                 match format {
-                    Format::Msi | Format::Installer => "Windows Settings › Apps",
+                    Format::Msi | Format::Installer => "the list of installed apps, which Rustyard opened",
                     Format::Pkg => "the location the installer chose",
                     _ => "your distribution's software manager",
                 }

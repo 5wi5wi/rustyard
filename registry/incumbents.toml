@@ -1,5 +1,6 @@
 # Well-known software that applications in this registry can replace.
 # `commands` are executable names Oxidize looks for on PATH (locally only).
+# `apps` are names in the Start menu, /Applications or a Linux app menu.
 # `os` limits detection where a same-named program is something else.
 
 [[incumbent]]
@@ -7,6 +8,7 @@ id = "vscode"
 name = "VS Code"
 aliases = ["Visual Studio Code", "code"]
 commands = ["code"]
+apps = ["Visual Studio Code"]
 
 [[incumbent]]
 id = "vim"
@@ -200,6 +202,7 @@ id = "terminal"
 name = "Terminal emulator"
 aliases = ["iterm", "iterm2", "windows terminal", "gnome-terminal", "konsole", "kitty"]
 commands = ["gnome-terminal", "konsole"]
+apps = ["iTerm", "iTerm2", "kitty"]
 
 [[incumbent]]
 id = "oh-my-posh"
@@ -256,6 +259,7 @@ commands = ["fdupes"]
 id = "dupeguru"
 name = "dupeGuru"
 commands = ["dupeguru"]
+apps = ["dupeGuru"]
 
 [[incumbent]]
 id = "eslint"
@@ -299,35 +303,41 @@ id = "teamviewer"
 name = "TeamViewer"
 aliases = ["AnyDesk", "remote desktop"]
 commands = ["teamviewer"]
+apps = ["TeamViewer", "AnyDesk"]
 
 [[incumbent]]
 id = "spotify"
 name = "Spotify"
 commands = ["spotify"]
+apps = ["Spotify"]
 
 [[incumbent]]
 id = "irfanview"
 name = "IrfanView"
 aliases = ["image viewer", "Windows Photos"]
 commands = ["i_view64", "i_view32"]
+apps = ["IrfanView", "IrfanView 64"]
 
 [[incumbent]]
 id = "flameshot"
 name = "Flameshot"
 aliases = ["screenshot"]
 commands = ["flameshot"]
+apps = ["Flameshot"]
 
 [[incumbent]]
 id = "textexpander"
 name = "TextExpander"
 aliases = ["AutoHotkey hotstrings", "text expander"]
 commands = ["textexpander"]
+apps = ["TextExpander"]
 
 [[incumbent]]
 id = "hexchat"
 name = "HexChat"
 aliases = ["IRC client", "irssi"]
 commands = ["hexchat", "irssi"]
+apps = ["HexChat"]
 
 [[incumbent]]
 id = "mutt"
@@ -341,12 +351,14 @@ id = "element"
 name = "Element"
 aliases = ["Matrix client"]
 commands = ["element-desktop"]
+apps = ["Element"]
 
 [[incumbent]]
 id = "nmap"
 name = "Nmap"
 aliases = ["port scanner"]
 commands = ["nmap"]
+apps = ["Zenmap", "Nmap - Zenmap GUI"]
 
 [[incumbent]]
 id = "traceroute"
@@ -359,6 +371,7 @@ id = "mtr"
 name = "mtr"
 aliases = ["My Traceroute", "WinMTR"]
 commands = ["mtr"]
+apps = ["WinMTR"]
 
 [[incumbent]]
 id = "ping"
@@ -382,6 +395,7 @@ id = "wireshark"
 name = "Wireshark"
 aliases = ["tshark", "packet capture"]
 commands = ["wireshark", "tshark"]
+apps = ["Wireshark"]
 
 [[incumbent]]
 id = "ngrok"
@@ -425,17 +439,20 @@ id = "onenote"
 name = "OneNote"
 aliases = ["Microsoft OneNote"]
 commands = ["onenote"]
+apps = ["OneNote", "Microsoft OneNote"]
 
 [[incumbent]]
 id = "typora"
 name = "Typora"
 aliases = ["markdown editor"]
 commands = ["typora"]
+apps = ["Typora"]
 
 [[incumbent]]
 id = "obsidian"
 name = "Obsidian"
 commands = ["obsidian"]
+apps = ["Obsidian"]
 
 [[incumbent]]
 id = "df"
@@ -591,6 +608,7 @@ id = "postman"
 name = "Postman"
 aliases = ["Insomnia", "Newman", "API client"]
 commands = ["newman"]
+apps = ["Postman", "Insomnia"]
 
 [[incumbent]]
 id = "i3"
@@ -602,6 +620,7 @@ commands = ["i3"]
 id = "fancyzones"
 name = "FancyZones"
 aliases = ["PowerToys"]
+apps = ["PowerToys", "PowerToys (Preview)"]
 
 [[incumbent]]
 id = "lazydocker"
@@ -651,17 +670,20 @@ commands = ["dovecot"]
 id = "zerotier"
 name = "ZeroTier"
 commands = ["zerotier-cli"]
+apps = ["ZeroTier", "ZeroTier One"]
 
 [[incumbent]]
 id = "tailscale"
 name = "Tailscale"
 commands = ["tailscale"]
+apps = ["Tailscale"]
 
 [[incumbent]]
 id = "qbittorrent"
 name = "qBittorrent"
 aliases = ["uTorrent", "Transmission"]
 commands = ["qbittorrent", "transmission-cli"]
+apps = ["qBittorrent", "uTorrent", "Transmission", "Transmission Qt Client"]
 
 [[incumbent]]
 id = "cmus"
@@ -688,6 +710,7 @@ id = "etcher"
 name = "balenaEtcher"
 aliases = ["Rufus", "Etcher"]
 commands = ["balena-etcher"]
+apps = ["balenaEtcher", "Rufus"]
 
 [[incumbent]]
 id = "codespell"
@@ -699,11 +722,13 @@ id = "linkchecker"
 name = "LinkChecker"
 aliases = ["broken link checker"]
 commands = ["linkchecker"]
+apps = ["LinkChecker"]
 
 [[incumbent]]
 id = "powerpoint"
 name = "PowerPoint"
 aliases = ["Keynote"]
+apps = ["PowerPoint", "Microsoft PowerPoint", "Keynote"]
 
 [[incumbent]]
 id = "ccache"
@@ -723,6 +748,7 @@ name = "Magit"
 id = "quick-share"
 name = "Quick Share"
 aliases = ["Nearby Share"]
+apps = ["Quick Share", "Quick Share from Google"]
 
 [[incumbent]]
 id = "warp-stabilizer"

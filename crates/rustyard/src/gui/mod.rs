@@ -775,7 +775,9 @@ impl Rustyard {
                 if !ok.is_empty() {
                     // An app with its own installer finishes outside Rustyard,
                     // so there is nothing yet for the old name to open.
-                    let replace = intent == Intent::Replace && ok.iter().any(Plan::is_automatic);
+                    // Nor does an app found only in the app menu have an old name.
+                    let replace = intent == Intent::Replace
+                        && ok.iter().any(|p| p.is_automatic() && !self.old_names(&p.id).is_empty());
                     self.dialog = Some(Dialog::Install {
                         plans: ok,
                         update: intent == Intent::Update,
@@ -1358,7 +1360,7 @@ impl Rustyard {
         let todo: Vec<String> = entries
             .iter()
             // Partial ones, and those with a caveat, deserve a look one by one.
-            .filter(|(_, _, rel, caveat)| *rel == Relation::Direct && !caveat)
+            .filter(|(_, a, rel, caveat)| *rel == Relation::Direct && !caveat && self.replaceable(a))
             .map(|(_, a, ..)| a.id().to_string())
             .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()))
             .collect::<BTreeSet<_>>()
@@ -1392,8 +1394,15 @@ impl Rustyard {
                 muted(*state).size(12).into()
             } else if self.receipt(&id).is_some_and(|r| !r.replaces.is_empty()) {
                 badge("Replaced", Tone::Patina)
-            } else if !self.replaceable(app) {
+            } else if !self.replaceable(app) && self.receipt(&id).is_some() {
                 badge("Installed", Tone::Patina)
+            } else if !self.replaceable(app) {
+                // A windowed program has no name in the terminal to take over.
+                button(text("Install").size(11).font(style::SEMIBOLD))
+                    .padding([4, 10])
+                    .style(style::primary)
+                    .on_press(Message::Install(vec![id.clone()], Intent::Copy))
+                    .into()
             } else {
                 button(text("Replace").size(11).font(style::SEMIBOLD))
                     .padding([4, 10])
@@ -2051,7 +2060,7 @@ impl Rustyard {
     fn oxidize_view(&self) -> Element<'_, Message> {
         let mut col = column![
             heading("Oxidize your stack", "Find software on this computer that has a Rust alternative."),
-            muted("The scan only looks for programs on your PATH. It runs entirely on this computer. Replacing changes what the old name opens; the old program itself stays.")
+            muted("The scan looks for programs on your PATH and in your app menu. It runs entirely on this computer. Replacing changes what the old name opens; the old program itself stays.")
                 .size(13),
             button(text(if self.found.is_some() { "Scan again" } else { "Scan this computer" }).size(13))
                 .padding([6, 14])
@@ -2464,7 +2473,7 @@ impl Rustyard {
                 let what = match &r.method {
                     Method::Package { manager, package } => format!("Rustyard will ask {} to remove `{package}`.", manager.label()),
                     Method::Assisted { .. } => {
-                        "Rustyard will delete the installer it downloaded. Remove the application itself from your system settings.".into()
+                        "Rustyard will delete the installer it downloaded. Remove the application itself where your system lists its apps; on Windows, Rustyard opens that page for you.".into()
                     }
                     Method::Managed { .. } => format!(
                         "Rustyard will delete the {} files and folders it installed. Your settings and data are not touched.",

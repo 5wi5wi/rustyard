@@ -73,6 +73,9 @@ pub struct Incumbent {
     /// Executable names that reveal it is installed.
     #[serde(default)]
     pub commands: Vec<String>,
+    /// Names it has in the Start menu, /Applications or a Linux app menu.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub apps: Vec<String>,
     /// Limit detection to these systems (a `find.exe` on Windows is not GNU find).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub os: Vec<Os>,
