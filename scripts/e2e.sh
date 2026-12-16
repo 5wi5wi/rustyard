@@ -50,7 +50,7 @@ gui=sniffnet; if [ "$os" = windows ]; then gui=alacritty; fi # Sniffnet has a se
 case $os in
   windows) test -f "$menu/Alacritty.lnk" || fail "no Start menu entry" ;;
   macos)
-    test -x "$apps/Sniffnet.app/Contents/MacOS/"* || fail "Sniffnet.app is missing"
+    test -x "$apps/Sniffnet.app/Contents/MacOS/sniffnet" || fail "Sniffnet.app is missing"
     if hdiutil info | grep -qi sniffnet; then fail "the disk image is still mounted"; fi ;;
   linux)
     test -f "$menu/rustyard-sniffnet.desktop" || fail "no launcher"
