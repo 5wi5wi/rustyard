@@ -9,14 +9,33 @@ fn main() -> ExitCode {
     let args = cli::Cli::parse();
     match args.command {
         None | Some(cli::Command::Gui) => run_gui(),
-        Some(cmd) => match cli::run(cmd) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("error: {e}");
-                ExitCode::FAILURE
+        Some(cmd) => {
+            stop_quietly_when_output_closes();
+            match cli::run(cmd) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    ExitCode::FAILURE
+                }
             }
-        },
+        }
     }
+}
+
+/// `rustyard list | head -1`: the reader leaves before everything is
+/// printed. `println!` panics then; end like other command-line tools do.
+fn stop_quietly_when_output_closes() {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let closed = info
+            .payload()
+            .downcast_ref::<String>()
+            .is_some_and(|m| m.starts_with("failed printing to stdout"));
+        if closed {
+            std::process::exit(0);
+        }
+        report(info);
+    }));
 }
 
 #[cfg(feature = "gui")]
