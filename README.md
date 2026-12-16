@@ -6,6 +6,8 @@
 
 <p align="center"><b>There's a Rust alternative for that.</b></p>
 
+<p align="center"><a href="https://rustyard.store"><b>rustyard.store</b></a>: browse the apps and download</p>
+
 <p align="center">
 <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=111111&colorB=2ea44f&label=release" alt="Latest release"></a>
 <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=111111&colorB=dfb317&label=stars" alt="GitHub stars"></a>
@@ -37,7 +39,7 @@ The app is ad-hoc signed but not notarized by Apple, so the cask clears the quar
 
 ### Windows and Linux
 
-Download the binary for your platform from [Releases](https://github.com/rustyardorg/rustyard/releases) and run it.
+Download it from [rustyard.store](https://rustyard.store/get/), or pick a file yourself under [Releases](https://github.com/rustyardorg/rustyard/releases), and run it.
 
 ### From source
 
@@ -84,11 +86,17 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
 | ZIP, tar.gz, tar.xz, standalone executable | Installs to your user account, puts programs on PATH | Automatic | Automatic |
 | AppImage (Linux) | Same, plus a desktop launcher for windowed apps | Automatic | Automatic |
 | DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
-| MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings |
+| MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which Rustyard opens on Windows |
 | WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | By that package manager | Automatic |
 | cargo-binstall, Cargo | Last resort when no prebuilt download fits; Cargo compiles from source | By re-install | Automatic |
 
 Rustyard never installs a package manager, and never asks you to.
+
+On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and programs that need the files next to them (like Helix) get a small `.cmd` launcher on PATH instead of a copy.
+
+### Oxidize
+
+Finds programs you already have that a Rust application can replace. It looks for commands on PATH and for names in the Start menu, `/Applications` or the Linux app menu. The scan runs on your computer and sends nothing.
 
 ### Where files go
 
@@ -189,16 +197,12 @@ Targets, checked in CI on every platform (see [docs/PERFORMANCE.md](docs/PERFORM
 
 ## Known limitations
 
-These are honest gaps, not hidden ones:
-
-- **Verified on Windows x86-64 only so far.** The CLI flows (search, install of archive, standalone and multi-file apps, update, uninstall, Oxidize) were run end to end on Windows 11. The macOS paths (DMG mounting, `~/Applications`, Terminal launch) and Linux paths (symlinks, AppImage, `.desktop` entries, `pkexec`) are implemented and unit-tested where possible, but have not been run on those systems yet. CI builds and tests on all three.
-- **Default registry URL.** The client downloads the index from the `registry` release of `github.com/rustyardorg/rustyard`. Until that repository publishes it, Rustyard uses the snapshot compiled into the binary and says "offline, using cached". Change `registry_url` in Settings, or `registry::DEFAULT_URL`, to point at your fork.
-- **Signatures are not verified**, only checksums (see Security).
-- **Windows Start menu**: windowed apps that Rustyard installs get an entry under "Rustyard Apps", removed again on uninstall; ones installed before 0.3.2 get theirs at their next update. Rustyard offers an entry for itself once, and in Settings. Terminal programs are on PATH instead. Programs that need files next to them (like Helix's `runtime/`) get a small `.cmd` launcher in the bin directory instead of a copy.
-- **Package-manager installs** are updated by that package manager, not by Rustyard.
-- **Assisted installs** (MSI, setup `.exe`, PKG, DEB, RPM) are finished and removed through the system installer; Rustyard says so instead of pretending otherwise.
-- **Application logos** come from GitHub: the owning organisation's avatar, or a square image named in the manifest. They are fetched on first start (from avatars.githubusercontent.com and raw.githubusercontent.com), shrunk to 96 px and cached. Apps owned by a personal account without a manifest `icon` show a monogram instead.
-- **Oxidize** detects programs on PATH only; it does not inspect installed GUI applications that are not on PATH.
+- **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
+- **Setup programs finish outside Rustyard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.
+- **Rustyard itself is not signed** with a Windows certificate or notarized by Apple, so the system may warn you the first time you open a downloaded copy.
+- **Not tested automatically:** Macs with Apple silicon, the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](scripts/e2e.sh); `replace` in PowerShell has its own test.
+- **Oxidize can miss programs**, such as Microsoft Store apps and ones its [list](registry/incumbents.toml) does not name.
+- **Some logos are missing.** Logos come from GitHub, and an app owned by a personal account shows a letter until its manifest names an `icon`.
 
 ## License
 
