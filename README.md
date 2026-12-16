@@ -10,8 +10,8 @@
 <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=111111&colorB=2ea44f&label=release" alt="Latest release"></a>
 <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=111111&colorB=dfb317&label=stars" alt="GitHub stars"></a>
 <a href="registry/apps"><img src="https://img.shields.io/badge/apps-148-111111?style=flat&colorA=111111&colorB=2ea44f" alt="Applications in the registry"></a>
-<a href="#building"><img src="https://img.shields.io/badge/platforms-windows%20%7C%20macos%20%7C%20linux-111111?style=flat&colorA=111111&colorB=fd5501" alt="Windows, macOS and Linux"></a>
-<a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=fd5501" alt="MIT license"></a>
+<a href="#building"><img src="https://img.shields.io/badge/platforms-windows%20%7C%20macos%20%7C%20linux-111111?style=flat&colorA=111111&colorB=007ec6" alt="Windows, macOS and Linux"></a>
+<a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=007ec6" alt="MIT license"></a>
 </p>
 
 Rustyard is a small, native, open-source app store for applications written in Rust. Search for software you already use ("VS Code", "grep", "tmux"), see the Rust alternatives, and click Install. You do not need to know how an application is packaged, where its releases live, or what Rust is.
