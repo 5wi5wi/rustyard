@@ -7,8 +7,10 @@ use rustyard_core::manifest::Relation;
 use rustyard_core::paths::Paths;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
-use rustyard_core::{Result, bail, oxidize, pathenv, replace, search, version};
+use rustyard_core::{Result, bail, oxidize, pathenv, replace, search, self_update, version};
 use std::io::{IsTerminal, Write};
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Parser)]
 #[command(name = "rustyard", version, about = "There's a Rust alternative for that.")]
@@ -43,7 +45,8 @@ pub enum Command {
     },
     /// Undo `replace`: the old name opens the original program again.
     Restore { app: String },
-    /// Update installed applications.
+    /// Update installed applications, or Rustyard itself ("rustyard update
+    /// rustyard").
     Update {
         app: Option<String>,
         #[arg(long)]
@@ -185,6 +188,25 @@ fn progress(p: Progress) {
         Progress::Install => eprintln!("  installing"),
         Progress::Run(cmd) => eprintln!("  running: {cmd}"),
     }
+}
+
+/// Update Rustyard itself.
+fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
+    let Some(release) = self_update::available(&ctx.index, VERSION) else {
+        println!("Rustyard {VERSION} is the newest version.");
+        return Ok(());
+    };
+    let new = version::display(&release.version);
+    println!("Rustyard {VERSION} → {new}");
+    if !confirm("Update Rustyard?", yes) {
+        return Ok(());
+    }
+    let Some(exe) = self_update::this_program() else {
+        bail!("cannot find where Rustyard is installed");
+    };
+    self_update::update(release, ctx.host.platform, &exe, &ctx.paths, &mut progress)?;
+    println!("Rustyard updated to {new}.");
+    Ok(())
 }
 
 fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
@@ -375,7 +397,11 @@ pub fn run(cmd: Command) -> Result<()> {
             }
         }
         Command::AutoUpdate { app: Some(a), off } => {
-            let id = ctx.app(&a)?.id().to_string();
+            let id = if a == self_update::ID {
+                a
+            } else {
+                ctx.app(&a)?.id().to_string()
+            };
             let mut config = ctx.config.clone();
             if off {
                 config.auto_update.remove(&id);
@@ -417,9 +443,17 @@ pub fn run(cmd: Command) -> Result<()> {
                     Err(e) => eprintln!("{}: {e}", u.name),
                 }
             }
+            if ctx.config.auto_update.contains(self_update::ID) && self_update::available(&ctx.index, VERSION).is_some()
+            {
+                update_self(&ctx, true)?;
+            }
         }
         Command::Update { app, all, yes, .. } => {
             ctx.sync(true);
+            if app.as_deref() == Some(self_update::ID) {
+                return update_self(&ctx, yes);
+            }
+            let own = self_update::available(&ctx.index, VERSION).map(|r| version::display(&r.version));
             let installed = receipts::load_all(&ctx.paths);
             let updates = install::updates(&ctx.index, &installed);
             let selected: Vec<_> = match (&app, all) {
@@ -429,7 +463,10 @@ pub fn run(cmd: Command) -> Result<()> {
                 }
                 (None, true) => updates,
                 (None, false) => {
-                    if updates.is_empty() {
+                    if let Some(new) = own {
+                        println!("Rustyard {VERSION} → {new}. Run `rustyard update rustyard`.");
+                    }
+                    if updates.is_empty() && own.is_none() {
                         println!("Everything is up to date.");
                     }
                     for u in &updates {

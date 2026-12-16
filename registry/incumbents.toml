@@ -778,3 +778,17 @@ name = "dircolors"
 [[incumbent]]
 id = "systemctl"
 name = "systemctl"
+
+[[incumbent]]
+id = "task-manager"
+name = "Windows Task Manager"
+aliases = ["task manager", "taskmgr", "windows task manager"]
+commands = ["taskmgr"]
+os = ["windows"]
+
+[[incumbent]]
+id = "homebrew"
+name = "Homebrew"
+aliases = ["brew"]
+commands = ["brew"]
+os = ["macos", "linux"]

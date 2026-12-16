@@ -21,7 +21,7 @@ use crate::pkgmgr::{Manager, which};
 use crate::platform::{Os, Platform};
 use crate::receipts::{self, Method, Receipt, Verification};
 use crate::registry::{App, Index};
-use crate::{Error, Result, bail, github, net, version};
+use crate::{Error, Result, bail, github, net, start_menu, version};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -147,7 +147,12 @@ fn release_data(app: &App) -> Result<(String, Vec<Asset>)> {
     }
 }
 
-fn download_action(assets: &[Asset], asset: &Asset, format: Format, notes: &mut Vec<String>) -> (Action, Verification) {
+pub(crate) fn download_action(
+    assets: &[Asset],
+    asset: &Asset,
+    format: Format,
+    notes: &mut Vec<String>,
+) -> (Action, Verification) {
     let mut check = Check::default();
     if let Some(c) = assets::checksum_candidates(assets, &asset.name).first() {
         let single = c.name.to_lowercase().starts_with(&asset.name.to_lowercase());
@@ -370,7 +375,7 @@ pub enum Progress {
 }
 
 /// Removes the staging directory however `execute` ends.
-struct Cleanup(PathBuf);
+pub(crate) struct Cleanup(pub(crate) PathBuf);
 impl Drop for Cleanup {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
@@ -392,7 +397,7 @@ fn sanitize_file_name(name: &str) -> String {
     if s.is_empty() { "download".into() } else { s }
 }
 
-fn verify(check: &Check, original_name: &str, actual: &str) -> Result<Verification> {
+pub(crate) fn verify(check: &Check, original_name: &str, actual: &str) -> Result<Verification> {
     let mismatch = || {
         Error::new(format!(
             "{original_name} does not match its published checksum. It may have been corrupted or tampered with, so it was deleted and nothing was installed."
@@ -580,7 +585,7 @@ pub fn execute(
     Ok(receipt)
 }
 
-fn make_executable(_path: &Path) -> Result<()> {
+pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -872,6 +877,16 @@ fn place(
         receipts::write_atomic(&entry, text.as_bytes())?;
         r.files.push(entry);
     }
+    if cfg!(windows) && r.gui {
+        let entry = start_menu::entry(paths, &app.manifest.name);
+        // The app is installed either way; a shortcut someone else made
+        // stays theirs, and one Windows refuses to make is no reason to fail.
+        if (!entry.exists() || owned(&entry))
+            && start_menu::create(&entry, &target.join(main), "Installed by Rustyard").is_ok()
+        {
+            r.files.push(entry);
+        }
+    }
     remove_stale(paths, old.as_ref(), &r);
     Ok(r)
 }
@@ -1082,6 +1097,10 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
             out.removed.push(p.clone());
         }
     }
+    if cfg!(windows) {
+        // Only succeeds when the last shortcut in it is gone.
+        let _ = fs::remove_dir(&paths.desktop_entries);
+    }
     receipts::delete(paths, &r.id)?;
     if !r.replaces.is_empty() {
         crate::replace::sync(paths)?;
@@ -1282,6 +1301,7 @@ mod tests {
             generated_at: String::new(),
             apps: vec![a],
             incumbents: vec![],
+            rustyard: None,
         };
         let r = Receipt {
             id: "tool".into(),

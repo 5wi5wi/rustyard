@@ -19,11 +19,14 @@ use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method, Receipt};
 use rustyard_core::registry::{self, App, Index};
 use rustyard_core::replace::{self, Mode as NameMode};
-use rustyard_core::{oxidize, pathenv, search, version};
+use rustyard_core::start_menu::{self, Own};
+use rustyard_core::{oxidize, pathenv, search, self_update, version};
 use std::collections::{BTreeSet, HashMap};
+use std::path::PathBuf;
 use style::Tone;
 
 const FILL: Length = Length::Fill;
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run() -> Result<(), String> {
     iced::application(Rustyard::boot, Rustyard::update, Rustyard::view)
@@ -82,6 +85,15 @@ enum Dialog {
     Uninstall(Receipt),
 }
 
+/// Where an update of Rustyard itself stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OwnUpdate {
+    Idle,
+    Running,
+    /// The new version is in place and opens at the next start.
+    Done,
+}
+
 #[derive(Debug, Clone)]
 struct Found {
     incumbent: String,
@@ -132,6 +144,14 @@ enum Message {
     Pick(String, bool),
     SetTheme(ThemeChoice),
     UsePackageManagers(bool),
+    /// Put Rustyard in the Start menu, or take it out.
+    StartMenu(bool),
+    /// “Not now” to the offer on Discover.
+    SkipStartMenu,
+    UpdateSelf,
+    SelfUpdated(Result<(), String>),
+    Restart,
+    StartMenuDone(Result<Own, String>),
     AddPath,
     PathAdded(Result<String, String>),
     SystemTheme(Mode),
@@ -167,6 +187,11 @@ struct Rustyard {
     found: Option<Vec<Found>>,
     picked: BTreeSet<String>,
     path_status: Option<String>,
+    /// Rustyard's own Start menu entry; `None` where there is no Start menu.
+    start_menu: Option<Own>,
+    own_update: OwnUpdate,
+    /// This program's file, for updating and restarting it.
+    exe: Option<PathBuf>,
     icons: HashMap<String, img::Handle>,
     /// Updates available for installed apps, recomputed when the index or
     /// receipts change rather than on every frame.
@@ -330,7 +355,20 @@ impl Rustyard {
         let index = registry::load(&paths);
         let receipts = receipts::load_all(&paths);
         let pending = install::updates(&index, &receipts);
+        let own = cfg!(windows).then(|| start_menu::own_state(&paths));
+        // The copy it opened is gone, so it can only mean this one now.
+        let own = match own {
+            Some(Own::Broken) if start_menu::add_own(&paths).is_ok() => Some(Own::Here),
+            o => o,
+        };
+        let exe = self_update::this_program();
+        if let Some(exe) = &exe {
+            self_update::clean_up(exe);
+        }
         let state = Rustyard {
+            start_menu: own,
+            own_update: OwnUpdate::Idle,
+            exe,
             paths,
             config,
             host,
@@ -506,6 +544,84 @@ impl Rustyard {
         )
     }
 
+    /// The newer Rustyard, until it is in place.
+    fn own_release(&self) -> Option<&self_update::Release> {
+        self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)
+    }
+
+    /// Why this copy of Rustyard cannot update itself, if it cannot.
+    fn own_managed(&self) -> Option<&'static str> {
+        self.exe.as_deref().and_then(self_update::managed_elsewhere)
+    }
+
+    fn update_self(&mut self) -> Task<Message> {
+        let (Some(release), Some(exe)) = (self.own_release().cloned(), self.exe.clone()) else {
+            return Task::none();
+        };
+        if self.own_update != OwnUpdate::Idle {
+            return Task::none();
+        }
+        self.own_update = OwnUpdate::Running;
+        let (paths, platform) = (self.paths.clone(), self.host.platform);
+        work(
+            move || self_update::update(&release, platform, &exe, &paths, &mut |_| {}).map_err(|e| e.to_string()),
+            Message::SelfUpdated,
+        )
+    }
+
+    /// Everything the user lets update on its own.
+    fn auto_updates(&mut self) -> Task<Message> {
+        let own = if self.config.auto_update.contains(self_update::ID) && self.own_managed().is_none() {
+            self.update_self()
+        } else {
+            Task::none()
+        };
+        Task::batch([own, self.auto_update()])
+    }
+
+    /// One line about a newer Rustyard, with the step to take.
+    fn own_update_row(&self) -> Option<Element<'_, Message>> {
+        let act = |label: &'static str, m: Option<Message>| {
+            button(text(label).size(13))
+                .padding([6, 14])
+                .style(style::primary)
+                .on_press_maybe(m)
+        };
+        let (what, button) = if self.own_update == OwnUpdate::Done {
+            let what = "Rustyard is updated. Restart it to use the new version.".to_string();
+            (
+                what,
+                Some(act("Restart", self.busy.is_empty().then_some(Message::Restart))),
+            )
+        } else {
+            let new = version::display(&self.own_release()?.version);
+            match self.own_managed() {
+                Some(why) => (format!("Rustyard {new} is out. {why}"), None),
+                None if self.own_update == OwnUpdate::Running => {
+                    (format!("Rustyard {new} is out."), Some(act("Updating…", None)))
+                }
+                None => (
+                    format!("Rustyard {new} is out. You have {VERSION}."),
+                    Some(act("Update", Some(Message::UpdateSelf))),
+                ),
+            }
+        };
+        Some(
+            row![muted(what).size(13).width(FILL), button]
+                .spacing(8)
+                .align_y(Alignment::Center)
+                .into(),
+        )
+    }
+
+    /// Remember the answer, so the offer is made once.
+    fn answer_start_menu(&mut self) {
+        self.config.start_menu_answered = true;
+        if let Err(e) = self.config.save(&self.paths) {
+            self.notify(format!("Could not save settings: {e}"), true);
+        }
+    }
+
     fn notify(&mut self, msg: impl Into<String>, error: bool) {
         self.notice = Some((msg.into(), error));
     }
@@ -529,7 +645,7 @@ impl Rustyard {
                     self.notify(format!("Could not save settings: {e}"), true);
                 }
                 if on {
-                    return self.auto_update();
+                    return self.auto_updates();
                 }
             }
             Message::AutoPlans(plans) => {
@@ -822,11 +938,11 @@ impl Rustyard {
                         self.refresh_updates();
                         self.plans.clear();
                         self.sync_status = "updated".into();
-                        return Task::batch([self.load_icons(), self.auto_update()]);
+                        return Task::batch([self.load_icons(), self.auto_updates()]);
                     }
                     Ok(None) => {
                         self.sync_status = "up to date".into();
-                        return self.auto_update();
+                        return self.auto_updates();
                     }
                     Err(_) => self.sync_status = "offline, using cached".into(),
                 }
@@ -869,6 +985,50 @@ impl Rustyard {
                 self.plans.clear();
                 let _ = self.config.save(&self.paths);
             }
+            Message::StartMenu(on) => {
+                let paths = self.paths.clone();
+                self.answer_start_menu();
+                return work(
+                    move || {
+                        if on {
+                            start_menu::add_own(&paths)
+                        } else {
+                            start_menu::remove_own(&paths)
+                        }
+                        .map(|()| start_menu::own_state(&paths))
+                        .map_err(|e| e.to_string())
+                    },
+                    Message::StartMenuDone,
+                );
+            }
+            Message::SkipStartMenu => self.answer_start_menu(),
+            Message::UpdateSelf => return self.update_self(),
+            Message::SelfUpdated(r) => match r {
+                Ok(()) => self.own_update = OwnUpdate::Done,
+                Err(e) => {
+                    self.own_update = OwnUpdate::Idle;
+                    self.notify(format!("Rustyard was not updated: {e}"), true);
+                }
+            },
+            Message::Restart => {
+                let started = self.exe.as_ref().map(|exe| std::process::Command::new(exe).spawn());
+                match started {
+                    Some(Ok(_)) => return iced::exit(),
+                    _ => self.notify("Rustyard could not restart. Close it and open it again.", true),
+                }
+            }
+            Message::StartMenuDone(r) => match r {
+                Ok(state) => {
+                    self.start_menu = Some(state);
+                    let done = if state == Own::Missing {
+                        "Rustyard is no longer in the Start menu."
+                    } else {
+                        "Rustyard is in the Start menu. Search for it there."
+                    };
+                    self.notify(done, false);
+                }
+                Err(e) => self.notify(e, true),
+            },
             Message::AddPath => {
                 let paths = self.paths.clone();
                 return work(
@@ -958,7 +1118,7 @@ impl Rustyard {
     }
 
     fn sidebar(&self) -> Element<'_, Message> {
-        let updates = self.updates().len();
+        let updates = self.updates().len() + usize::from(self.own_release().is_some());
         let nav = |label: &'static str, page: Page, extra: Option<Element<'static, Message>>| {
             let active = self.page == page && self.detail.is_none();
             let mut r = row![
@@ -1333,6 +1493,28 @@ impl Rustyard {
             search_box,
         ]
         .spacing(10);
+        if self.query.is_empty() {
+            col = col.push(self.own_update_row());
+        }
+        if self.start_menu == Some(Own::Missing) && !self.config.start_menu_answered && self.query.is_empty() {
+            col = col.push(
+                row![
+                    muted("Add Rustyard to the Start menu, so you can search for it?")
+                        .size(13)
+                        .width(FILL),
+                    button(text("Not now").size(13))
+                        .padding([6, 14])
+                        .style(style::secondary)
+                        .on_press(Message::SkipStartMenu),
+                    button(text("Add").size(13))
+                        .padding([6, 14])
+                        .style(style::primary)
+                        .on_press(Message::StartMenu(true)),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            );
+        }
         if self.query.is_empty() {
             col = col.push(Space::new().height(16));
             col = match self.local_swaps() {
@@ -1828,9 +2010,11 @@ impl Rustyard {
             );
         }
         let mut col = column![top, faint(format!("Registry {}.", self.sync_status)).size(12)].spacing(12);
-        if updates.is_empty() {
+        let own = self.own_update_row();
+        if updates.is_empty() && own.is_none() {
             col = col.push(muted("Everything is up to date.").size(14));
         }
+        col = col.push(own.map(|r| container(r).padding([12, 16]).width(FILL).style(style::card)));
         for u in updates {
             let Some(app) = self.index.app(&u.id) else { continue };
             col = col.push(
@@ -2004,6 +2188,22 @@ impl Rustyard {
                     .on_press(Message::AddPath),
             );
         }
+        let start_menu = self.start_menu.map(|state| {
+            let (what, label, on) = match state {
+                Own::Missing | Own::Broken => ("Rustyard is not in the Start menu.", "Add to Start menu", true),
+                Own::Here => ("Rustyard is in the Start menu.", "Remove", false),
+                Own::Elsewhere => ("The Start menu opens another copy of Rustyard.", "Use this copy", true),
+            };
+            row![
+                muted(what).size(13).width(FILL),
+                button(text(label).size(13))
+                    .padding([6, 14])
+                    .style(style::secondary)
+                    .on_press(Message::StartMenu(on))
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center)
+        });
         let mut col = column![
             heading(
                 "Settings",
@@ -2026,6 +2226,7 @@ impl Rustyard {
             ))
             .size(12),
             path_row,
+            start_menu,
         ]
         .spacing(12);
         if let Some(s) = &self.path_status {
@@ -2053,14 +2254,14 @@ impl Rustyard {
             .push(faint(self.config.registry_url.clone()).size(11).font(Font::MONOSPACE))
             .push(rule::horizontal(1))
             .push(section("About"))
-            .push(
-                muted(format!(
-                    "Rustyard {} · MIT license · {}",
-                    env!("CARGO_PKG_VERSION"),
-                    self.host.platform
-                ))
-                .size(13),
-            )
+            .push(muted(format!("Rustyard {VERSION} · MIT license · {}", self.host.platform)).size(13))
+            .push(match self.own_managed() {
+                Some(why) => Element::from(muted(why).size(12)),
+                None => checkbox(self.config.auto_update.contains(self_update::ID))
+                    .label("Update Rustyard automatically")
+                    .on_toggle(|on| Message::AutoUpdate(self_update::ID.into(), on))
+                    .into(),
+            })
             .push(
                 faint(format!("Data: {}", self.paths.data.display()))
                     .size(11)

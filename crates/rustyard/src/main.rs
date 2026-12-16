@@ -96,12 +96,19 @@ fn detach_own_console() {
     unsafe extern "system" {
         fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
         fn FreeConsole() -> i32;
+        fn SetStdHandle(which: u32, handle: *mut std::ffi::c_void) -> i32;
     }
     let mut pids = [0u32; 2];
-    // SAFETY: the buffer is valid for `count` entries; both calls have no other preconditions.
+    // SAFETY: the buffer is valid for `count` entries; the calls have no other preconditions.
     unsafe {
         if GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) == 1 {
             FreeConsole();
+            // The standard handles still name the closed console. Left like
+            // that, starting a setup program, a package manager or Rustyard
+            // itself fails with "The request is not supported".
+            for which in [-10i32, -11, -12] {
+                SetStdHandle(which as u32, std::ptr::null_mut());
+            }
         }
     }
 }

@@ -9,7 +9,7 @@
 <p align="center">
 <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=111111&colorB=fd5501&label=release" alt="Latest release"></a>
 <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=111111&colorB=fd5501&label=stars" alt="GitHub stars"></a>
-<a href="registry/apps"><img src="https://img.shields.io/badge/apps-146-111111?style=flat&colorA=111111&colorB=fd5501" alt="Applications in the registry"></a>
+<a href="registry/apps"><img src="https://img.shields.io/badge/apps-148-111111?style=flat&colorA=111111&colorB=fd5501" alt="Applications in the registry"></a>
 <a href="#building"><img src="https://img.shields.io/badge/platforms-windows%20%7C%20macos%20%7C%20linux-111111?style=flat&colorA=111111&colorB=fd5501" alt="Windows, macOS and Linux"></a>
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=fd5501" alt="MIT license"></a>
 </p>
@@ -45,6 +45,8 @@ Download the binary for your platform from [Releases](https://github.com/rustyar
 cargo install --git https://github.com/rustyardorg/rustyard rustyard
 ```
 
+Rustyard tells you when a new version is out, and **Update** replaces it with the one from [Releases](https://github.com/rustyardorg/rustyard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update Rustyard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. Copies installed with Homebrew or Cargo are updated there instead.
+
 ## Use
 
 ```
@@ -53,6 +55,7 @@ rustyard search vscode
 rustyard install zed
 rustyard update --all
 rustyard auto-update ripgrep     # off by default; --off to undo
+rustyard update rustyard         # update Rustyard itself
 rustyard update --auto          # for a scheduled task
 rustyard uninstall zed
 rustyard list
@@ -191,7 +194,7 @@ These are honest gaps, not hidden ones:
 - **Verified on Windows x86-64 only so far.** The CLI flows (search, install of archive, standalone and multi-file apps, update, uninstall, Oxidize) were run end to end on Windows 11. The macOS paths (DMG mounting, `~/Applications`, Terminal launch) and Linux paths (symlinks, AppImage, `.desktop` entries, `pkexec`) are implemented and unit-tested where possible, but have not been run on those systems yet. CI builds and tests on all three.
 - **Default registry URL.** The client downloads the index from the `registry` release of `github.com/rustyardorg/rustyard`. Until that repository publishes it, Rustyard uses the snapshot compiled into the binary and says "offline, using cached". Change `registry_url` in Settings, or `registry::DEFAULT_URL`, to point at your fork.
 - **Signatures are not verified**, only checksums (see Security).
-- **Windows Start menu shortcuts** are not created for windowed apps installed from archives (that needs COM). They open from Rustyard's Installed page, and terminal programs are on PATH. Programs that need files next to them (like Helix's `runtime/`) get a small `.cmd` launcher in the bin directory instead of a copy.
+- **Windows Start menu**: windowed apps that Rustyard installs get an entry under "Rustyard Apps", removed again on uninstall; ones installed before 0.3.2 get theirs at their next update. Rustyard offers an entry for itself once, and in Settings. Terminal programs are on PATH instead. Programs that need files next to them (like Helix's `runtime/`) get a small `.cmd` launcher in the bin directory instead of a copy.
 - **Package-manager installs** are updated by that package manager, not by Rustyard.
 - **Assisted installs** (MSI, setup `.exe`, PKG, DEB, RPM) are finished and removed through the system installer; Rustyard says so instead of pretending otherwise.
 - **Application logos** come from GitHub: the owning organisation's avatar, or a square image named in the manifest. They are fetched on first start (from avatars.githubusercontent.com and raw.githubusercontent.com), shrunk to 96 px and cached. Apps owned by a personal account without a manifest `icon` show a monogram instead.

@@ -8,7 +8,7 @@ use crate::assets::Asset;
 use crate::manifest::{Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
-use crate::{Error, Result, bail, net, receipts};
+use crate::{Error, Result, bail, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: u32 = 1;
@@ -27,6 +27,9 @@ pub struct Index {
     pub apps: Vec<App>,
     #[serde(default)]
     pub incumbents: Vec<Incumbent>,
+    /// Rustyard's own newest release, so it can update itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rustyard: Option<self_update::Release>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
