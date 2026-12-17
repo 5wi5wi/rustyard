@@ -1,9 +1,13 @@
 name: CI
 
+# Adding applications changes no code. The Registry workflow checks those
+# entries; registry/index.json is built into the program, so it is tested here.
 on:
   push:
     branches: [main]
+    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "**.md"]
   pull_request:
+    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "**.md"]
 
 permissions:
   contents: read
