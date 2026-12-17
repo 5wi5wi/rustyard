@@ -168,11 +168,6 @@ name = "Vifm"
 commands = ["vifm"]
 
 [[incumbent]]
-id = "yazi"
-name = "Yazi"
-commands = ["yazi"]
-
-[[incumbent]]
 id = "lf"
 name = "lf"
 commands = ["lf"]
@@ -1021,7 +1016,7 @@ apps = ["Twinkle Tray"]
 [[incumbent]]
 id = "idm"
 name = "Internet Download Manager"
-aliases = ["IDM", "download manager", "Free Download Manager", "FDM"]
+aliases = ["IDM"]
 commands = ["idman"]
 apps = ["Internet Download Manager"]
 
