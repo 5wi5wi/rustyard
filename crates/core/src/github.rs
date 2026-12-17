@@ -87,10 +87,20 @@ pub struct License {
     pub spdx_id: Option<String>,
 }
 
-fn token() -> Option<String> {
+/// The token to send, and the variable it came from.
+fn token() -> Option<(&'static str, String)> {
     ["GITHUB_TOKEN", "GH_TOKEN"]
-        .iter()
-        .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+        .into_iter()
+        .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()).map(|v| (k, v)))
+}
+
+/// Which hourly limit ran out: the token's own, or the shared one for
+/// unauthenticated requests from this address.
+fn rate_limit_message(token_var: Option<&str>) -> String {
+    match token_var {
+        Some(var) => format!("GitHub's rate limit for the token in {var} is used up; try again later"),
+        None => "GitHub's rate limit for anonymous requests is used up; set GITHUB_TOKEN or try again later".into(),
+    }
 }
 
 /// GET a GitHub API path. `Ok(None)` for 404.
@@ -100,7 +110,8 @@ fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
         .timeout(Duration::from_secs(30))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
-    if let Some(t) = token() {
+    let token = token();
+    if let Some((_, t)) = &token {
         req = req.bearer_auth(t);
     }
     let resp = req.send()?;
@@ -114,7 +125,7 @@ fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
             .get("x-ratelimit-remaining")
             .and_then(|v| v.to_str().ok());
         if remaining == Some("0") {
-            bail!("GitHub's rate limit for anonymous requests is used up; try again later");
+            bail!("{}", rate_limit_message(token.as_ref().map(|(var, _)| *var)));
         }
     }
     if !status.is_success() {
@@ -177,5 +188,14 @@ mod tests {
         );
         let releases = serde_json::from_str(&json).unwrap();
         assert_eq!(newest_with_files(releases).unwrap().tag_name, "v2");
+    }
+
+    #[test]
+    fn the_rate_limit_message_names_the_limit_that_ran_out() {
+        let with_token = rate_limit_message(Some("GITHUB_TOKEN"));
+        assert!(with_token.contains("token in GITHUB_TOKEN"), "{with_token}");
+        assert!(!with_token.contains("anonymous"), "{with_token}");
+        let anonymous = rate_limit_message(None);
+        assert!(anonymous.contains("anonymous requests"), "{anonymous}");
     }
 }
