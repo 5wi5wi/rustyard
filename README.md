@@ -69,7 +69,7 @@ Linux needs glibc 2.35 or later and X11 or Wayland. Every file has a `.sha256` n
 <details>
 <summary>Notes for macOS and NixOS</summary>
 
-**macOS.** The app is ad-hoc signed but not notarized by Apple, so the cask clears the quarantine flag after installing. If you download the zip yourself, right-click `Rustyard.app` and choose **Open** the first time.
+**macOS.** Since 0.8.1 the app is signed with a Developer ID and notarized by Apple, so it opens like any other app, from Homebrew or from the downloaded zip.
 
 **NixOS.** Add `inputs.rustyard.url = "github:rustyardorg/rustyard";` to your flake and `inputs.rustyard.packages.${pkgs.stdenv.hostPlatform.system}.default` to `environment.systemPackages`. Most applications Rustyard installs are built for other Linux systems and need [`programs.nix-ld.enable = true;`](https://github.com/nix-community/nix-ld) to run.
 
