@@ -371,7 +371,7 @@ pub(crate) mod tests {
         };
         let dir = temp_dir("links");
         let ar = dir.join("a.tar.gz");
-        let mut run = |tag: &str, entries: &[(&str, Option<&str>)]| {
+        let run = |tag: &str, entries: &[(&str, Option<&str>)]| {
             fs::write(&ar, pack(entries)).unwrap();
             extract(&ar, Format::TarGz, &dir.join(tag))
         };
