@@ -953,3 +953,15 @@ os = ["linux"]
 id = "skydive"
 name = "OpenAI Skydive"
 aliases = ["Skydive", "computer use agent"]
+
+[[incumbent]]
+id = "file-explorer"
+name = "File Explorer"
+aliases = ["Windows Explorer", "explorer.exe"]
+os = ["windows"]
+
+[[incumbent]]
+id = "finder"
+name = "Finder"
+aliases = ["macOS Finder"]
+os = ["macos"]
