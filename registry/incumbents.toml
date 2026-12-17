@@ -930,3 +930,8 @@ id = "taskbar"
 name = "Built-in taskbar"
 aliases = ["system taskbar"]
 os = ["windows"]
+
+[[incumbent]]
+id = "skydive"
+name = "OpenAI Skydive"
+aliases = ["Skydive", "computer use agent"]
