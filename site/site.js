@@ -105,3 +105,13 @@ const pickDownload = async () => {
   }
 };
 pickDownload();
+
+// Once a download has started, say thanks and mention the star.
+const thanks = document.getElementById("thanks");
+if (thanks) {
+  document.querySelector("main").addEventListener("click", (e) => {
+    const link = e.target.closest(".downloads a, .others a");
+    // Without a direct file the link opens a list to choose from instead.
+    if (link?.href.includes("/releases/download/")) thanks.hidden = false;
+  });
+}

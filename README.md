@@ -7,15 +7,24 @@
 
 <h1 align="center">Rustyard</h1>
 
-<p align="center"><a href="https://rustyard.store"><b>rustyard.store</b></a>: browse the apps and download</p>
+<p align="center"><b>A free app store for apps written in Rust.</b><br>
+Type an app you use. See the Rust alternatives and what they can't do yet. Click Install.</p>
+
+<p align="center">
+<a href="https://rustyard.store/get/"><b>Download for Windows, Mac or Linux</b></a> ·
+<a href="https://rustyard.store">Browse the apps</a> ·
+<a href="CONTRIBUTING.md">Add an app</a>
+</p>
 
 <p align="center">
 <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=111111&colorB=2ea44f&label=release" alt="Latest release"></a>
 <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=111111&colorB=dfb317&label=stars" alt="GitHub stars"></a>
-<a href="registry/apps"><img src="https://img.shields.io/badge/apps-172-111111?style=flat&colorA=111111&colorB=2ea44f" alt="Applications in the registry"></a>
+<a href="registry/apps"><img src="https://img.shields.io/badge/apps-179-111111?style=flat&colorA=111111&colorB=2ea44f" alt="Applications in the registry"></a>
 <a href="#building"><img src="https://img.shields.io/badge/platforms-windows%20%7C%20macos%20%7C%20linux-111111?style=flat&colorA=111111&colorB=007ec6" alt="Windows, macOS and Linux"></a>
 <a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=007ec6" alt="MIT license"></a>
 </p>
+
+<p align="center">Like the idea? A ⭐ at the top of this page saves Rustyard to your list and tells us it helped.</p>
 
 Rustyard is a small, native, open-source app store for applications written in Rust. Search for software you already use ("VS Code", "grep", "tmux"), see the Rust alternatives, and click Install. You do not need to know how an application is packaged, where its releases live, or what Rust is.
 

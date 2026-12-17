@@ -18,6 +18,11 @@ on:
     workflows: [Release]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      full:
+        description: Look up every application, not only changed ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,10 +36,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Validate manifests (offline)
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
+      # Looking up every application takes over 500 of the 1,000 requests GitHub
+      # allows per hour. The daily run does that; others look up what changed.
       - name: Resolve repositories and release assets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json
+          FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
+        run: |
+          if [ "$FULL" = false ]; then gh release download registry -p index.json -O previous.json || rm -f previous.json; fi
+          cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json $(ls previous.json 2>/dev/null)
       - uses: actions/upload-artifact@v4
         with:
           name: index

@@ -114,7 +114,7 @@ fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
             .get("x-ratelimit-remaining")
             .and_then(|v| v.to_str().ok());
         if remaining == Some("0") {
-            bail!("GitHub's rate limit for anonymous requests is used up; try again later");
+            bail!("GitHub's hourly request limit is used up; try again later");
         }
     }
     if !status.is_success() {

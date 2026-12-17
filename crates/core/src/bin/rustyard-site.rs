@@ -19,6 +19,7 @@ use std::process::ExitCode;
 
 const SITE: &str = "https://rustyard.store";
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
+const GET: &str = "<p class=\"hint\">Rustyard installs these apps for you and keeps them up to date. <a href=\"/get/\">Get Rustyard</a>, it’s free.</p>\n";
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
 
 fn main() -> ExitCode {
@@ -310,8 +311,15 @@ fn llms(index: &Index) -> String {
     out
 }
 
+/// Rustyard's own stars, counted by the Site workflow when it builds the pages.
+/// The visitor's browser never asks GitHub.
+fn own_stars() -> Option<u64> {
+    std::env::var("RUSTYARD_STARS").ok()?.trim().parse().ok()
+}
+
 fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
+    let count = own_stars().map(|n| format!(" ({})", stars(n))).unwrap_or_default();
     format!(
         r##"<!doctype html>
 <html lang="en">
@@ -341,6 +349,7 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 {body}</main>
 <footer>
 <p>{SAFETY}</p>
+<p>Rustyard is free and open source. <a href="{REPO}">★ Star it on GitHub{count}</a></p>
 <p>No accounts, cookies or tracking. <a href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a></p>
 <p class="credit">Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 </footer>
@@ -647,6 +656,9 @@ fn app_page(index: &Index, app: &App) -> String {
             }
         }
     }
+    if m.kind == Kind::Application {
+        body.push_str(GET);
+    }
     if !similar.is_empty() {
         let _ = write!(body, "<h2>Similar apps</h2>\n<div class=\"list\">\n{similar}</div>\n");
     }
@@ -769,6 +781,7 @@ fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, O
         );
     }
     body.push_str("</div>\n");
+    body.push_str(GET);
     if !inc.aliases.is_empty() {
         let _ = writeln!(
             body,
@@ -861,9 +874,16 @@ fn get_page(index: &Index) -> String {
 <li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
 <li data-os="linux"><strong>Linux:</strong> unpack the downloaded file and open <b>rustyard</b> inside it.</li>
 </ul>
+<div id="thanks" class="thanks" hidden>
+<p><strong>Your download has started.</strong> Follow the step above to open it.</p>
+<p>Like the idea? If you have a GitHub account, <a href="{REPO}">★ give Rustyard a star</a>.{}</p>
+</div>
 <p class="hint"><a href="{}">All files and checksums</a></p>
 "#,
         download_buttons(&found),
+        own_stars()
+            .map(|n| format!(" {} people have so far.", stars(n)))
+            .unwrap_or_default(),
         esc(&releases),
     );
     layout(
