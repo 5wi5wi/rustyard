@@ -904,3 +904,10 @@ id = "emby"
 name = "Emby Server"
 aliases = ["Emby"]
 apps = ["EmbyServer", "Emby Server"]
+
+[[incumbent]]
+id = "mremoteng"
+name = "mRemoteNG"
+aliases = ["mRemote", "remote connections manager"]
+commands = ["mremoteng"]
+apps = ["mRemoteNG"]
