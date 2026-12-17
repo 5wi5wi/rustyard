@@ -830,3 +830,9 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "pm2"
+name = "PM2"
+aliases = ["pm2 process manager"]
+commands = ["pm2"]
