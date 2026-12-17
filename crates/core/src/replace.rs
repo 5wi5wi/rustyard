@@ -344,8 +344,10 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
     if new == old {
         return Ok(());
     }
-    if new.is_empty() {
-        // Only Rustyard's line was in it.
+    let symlink = fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_symlink());
+    if new.is_empty() && !symlink {
+        // Only Rustyard's line was in it. A symlink is kept and its target
+        // emptied below: the link belongs to someone's dotfiles setup.
         fs::remove_file(file)?;
         return Ok(());
     }
@@ -528,6 +530,26 @@ mod tests {
         edit_profile(&file, None).unwrap();
         assert!(!file.exists());
         edit_profile(&file, None).unwrap();
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlinked_profile_keeps_its_link_when_emptied() {
+        let dir = crate::archive::tests::temp_dir("replace-symlink");
+        let dotfiles = dir.join("dotfiles");
+        fs::create_dir_all(&dotfiles).unwrap();
+        let target = dotfiles.join("zshrc");
+        fs::write(&target, "").unwrap();
+        let link = dir.join(".zshrc");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+
+        edit_profile(&link, Some(&load_line(Family::Sh, &dir.join("x.sh")))).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap().matches(MARKER).count(), 1);
+        edit_profile(&link, None).unwrap();
+
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read_to_string(&target).unwrap(), "");
         fs::remove_dir_all(dir).ok();
     }
 
