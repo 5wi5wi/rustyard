@@ -1024,3 +1024,9 @@ name = "Internet Download Manager"
 aliases = ["IDM", "download manager", "Free Download Manager", "FDM"]
 commands = ["idman"]
 apps = ["Internet Download Manager"]
+
+[[incumbent]]
+id = "instagram"
+name = "Instagram"
+aliases = ["instagram.com"]
+apps = ["Instagram"]
