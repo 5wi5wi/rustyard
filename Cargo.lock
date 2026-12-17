@@ -3406,7 +3406,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rustyard"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "clap",
  "iced",
@@ -3417,7 +3417,7 @@ dependencies = [
 
 [[package]]
 name = "rustyard-core"
-version = "0.5.1"
+version = "0.5.2"
 dependencies = [
  "dirs",
  "flate2",
