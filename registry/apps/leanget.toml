@@ -1,0 +1,11 @@
+name = "LeanGet"
+repository = "https://github.com/rolarocka/LeanGet"
+icon = "https://raw.githubusercontent.com/rolarocka/LeanGet/HEAD/extension/icons/icon-128.png"
+alternatives_to = [{ name = "idm", relation = "partial", notes = "Windows 11 only, HTTP(S) downloads with multi-segment transfer and crash-safe resume; no video-site grabbing or scheduling like IDM." }]
+category = "productivity"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "LeanGet.App-win-Setup.exe"
+arches = ["x86_64"]
