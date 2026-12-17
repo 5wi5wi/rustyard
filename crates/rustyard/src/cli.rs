@@ -236,6 +236,9 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     println!("{} {}", app.manifest.name, version::display(&plan.version));
     println!("  {}", plan.summary());
     println!("  {}", plan.verification.label());
+    if let Some(n) = app.unofficial_note() {
+        println!("  {n}");
+    }
     for n in &plan.notes {
         println!("  note: {n}");
     }
@@ -299,6 +302,9 @@ pub fn run(cmd: Command) -> Result<()> {
                 if a.manifest.kind != rustyard_core::manifest::Kind::Application {
                     tags.push(a.manifest.kind.label().to_lowercase());
                 }
+                if a.unofficial().is_some() {
+                    tags.push("unofficial".into());
+                }
                 if installed.iter().any(|r| r.id == a.id()) {
                     tags.push("installed".into());
                 }
@@ -315,6 +321,9 @@ pub fn run(cmd: Command) -> Result<()> {
             let a = ctx.app(&app)?;
             println!("{} ({})", a.manifest.name, a.manifest.kind.label());
             println!("  {}", a.description());
+            if let Some(n) = a.unofficial_note() {
+                println!("  {n}");
+            }
             println!("  Repository: {}", a.manifest.repository);
             if let Some(v) = &a.meta.latest_version {
                 println!("  Latest:     {}", version::display(v));

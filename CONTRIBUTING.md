@@ -47,6 +47,8 @@ alternatives_to = [
 
 Do not claim an application is better because it is written in Rust. Notes should help someone decide, including when they should keep what they have.
 
+An unofficial client of someone else's service (one that uses its API or web endpoints without its approval) must set `unofficial` to the service's name. Rustyard, the CLI and rustyard.store then label it "Unofficial", say it is not made or approved by that service, and find it under a search for "unofficial". Say in its notes what users risk, such as an account being restricted.
+
 Libraries and frameworks are listed with `kind = "library"` or `kind = "framework"`. They appear in search but are never installed.
 
 ### Optional fields
@@ -60,6 +62,7 @@ icon = "https://raw.githubusercontent.com/<owner>/<repo>/HEAD/logo.png"
 binaries = ["rg"]            # programs to put on PATH (detected when omitted)
 gui = true                   # a windowed app: Open starts it directly
 kind = "application"         # or "library", "framework"
+unofficial = "Instagram"     # an unofficial client of this service (see below)
 
 [packages]                   # used only when no direct download fits
 homebrew = "ripgrep"

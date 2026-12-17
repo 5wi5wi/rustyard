@@ -400,9 +400,12 @@ fn card(index: &Index, app: &App) -> String {
         }
     }
     words.extend(app.manifest.binaries.iter().map(|b| normalize(b)));
+    if app.unofficial().is_some() {
+        words.insert("unofficial".into());
+    }
     let join = |s: BTreeSet<String>| s.into_iter().collect::<Vec<_>>().join(" ");
     format!(
-        r#"<a class="card" href="/apps/{id}/" data-names="{names}" data-old="{olds}" data-category="{category}">{tile}<span class="what">{old}<strong>{name}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
+        r#"<a class="card" href="/apps/{id}/" data-names="{names}" data-old="{olds}" data-category="{category}">{tile}<span class="what">{old}<strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
 "#,
         id = esc(app.id()),
         names = esc(&join(words)),
@@ -415,6 +418,11 @@ fn card(index: &Index, app: &App) -> String {
             format!("<s>{}</s>", esc(&old.join(", ")))
         },
         name = esc(&app.manifest.name),
+        flag = if app.unofficial().is_some() {
+            r#" <span class="flag">Unofficial</span>"#
+        } else {
+            ""
+        },
         about = esc(app.description()),
         stars = stars(app.meta.stars),
     )
@@ -616,6 +624,9 @@ fn app_page(index: &Index, app: &App) -> String {
         fact("Works on", systems.join(", "));
     }
     body.push_str("</dl>\n");
+    if let Some(note) = app.unofficial_note() {
+        let _ = writeln!(body, "<p class=\"warn\">{}</p>", esc(&note));
+    }
     if app.meta.archived {
         body.push_str("<p class=\"warn\">This project is archived: its makers no longer work on it.</p>\n");
     }

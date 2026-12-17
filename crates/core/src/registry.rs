@@ -61,6 +61,11 @@ pub struct Meta {
     /// Logo: the manifest's `icon`, else the owning organisation's avatar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
+    /// The manifest's `unofficial`: the service this is an unofficial
+    /// client for. Here rather than in the manifest so older clients, which
+    /// ignore unknown fields in `meta`, still accept the index.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unofficial: Option<String>,
 }
 
 /// Well-known existing software that Rust applications can replace.
@@ -90,6 +95,15 @@ impl App {
     }
     pub fn supports(&self, os: Os) -> bool {
         self.meta.platforms.contains(&os)
+    }
+    /// The service this is an unofficial client for, if it is one.
+    pub fn unofficial(&self) -> Option<&str> {
+        self.meta.unofficial.as_deref().or(self.manifest.unofficial.as_deref())
+    }
+    /// One sentence for people deciding whether to install it.
+    pub fn unofficial_note(&self) -> Option<String> {
+        self.unofficial()
+            .map(|s| format!("Unofficial {s} client: not made or approved by {s}."))
     }
 }
 
@@ -244,6 +258,28 @@ mod tests {
     fn normalize_names() {
         assert_eq!(normalize("VS Code"), "vscode");
         assert_eq!(normalize("Visual-Studio Code"), "visualstudiocode");
+    }
+
+    #[test]
+    fn unofficial_reaches_clients_through_meta() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let app = &mut index.apps[0];
+        app.manifest.unofficial = Some("Instagram".into());
+        app.meta.unofficial = Some("Instagram".into());
+        let json = serde_json::to_string(&index).unwrap();
+        let parsed = Index::parse(json.as_bytes()).unwrap();
+        let app = &parsed.apps[0];
+        assert_eq!(app.unofficial(), Some("Instagram"));
+        assert_eq!(
+            app.unofficial_note().as_deref(),
+            Some("Unofficial Instagram client: not made or approved by Instagram.")
+        );
+        // Older clients read `manifest` with unknown fields refused and
+        // ignore unknown fields in `meta`.
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(value["apps"][0]["manifest"].get("unofficial").is_none());
+        assert_eq!(value["apps"][0]["meta"]["unofficial"], "Instagram");
+        assert_eq!(parsed.apps[1].unofficial(), None);
     }
 
     #[test]

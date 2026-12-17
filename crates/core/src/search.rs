@@ -81,6 +81,9 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         if &cat == w {
                             score += 150;
                         }
+                        if w == "unofficial" && app.unofficial().is_some() {
+                            score += 150;
+                        }
                         if desc.split(|c: char| !c.is_alphanumeric()).any(|d| normalize(d) == *w) {
                             score += 100;
                         }
@@ -141,6 +144,16 @@ mod tests {
             es.contains(&"meilisearch".to_string()) && es.contains(&"quickwit".to_string()),
             "{es:?}"
         );
+    }
+
+    #[test]
+    fn finds_unofficial_clients() {
+        let mut index = index();
+        assert!(search(&index, "unofficial", None).is_empty());
+        let id = index.apps[0].id().to_string();
+        index.apps[0].meta.unofficial = Some("Instagram".into());
+        let hits: Vec<&str> = search(&index, "unofficial", None).iter().map(|h| h.app.id()).collect();
+        assert_eq!(hits, [id.as_str()]);
     }
 
     #[test]

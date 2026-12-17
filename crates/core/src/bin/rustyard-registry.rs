@@ -304,6 +304,7 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
                 (info.owner.kind == "Organization")
                     .then(|| format!("https://avatars.githubusercontent.com/u/{}?s=128&v=4", info.owner.id))
             }),
+            unofficial: m.unofficial.clone(),
         },
         manifest: m,
     };

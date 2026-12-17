@@ -38,6 +38,13 @@ pub struct Manifest {
     /// A windowed application rather than a terminal tool.
     #[serde(default, skip_serializing_if = "is_default")]
     pub gui: bool,
+    /// The service this is an unofficial client for (`"Instagram"`): made
+    /// without that service's approval. Clients read it from
+    /// [`Meta::unofficial`](crate::registry::Meta::unofficial): Rustyard 0.4
+    /// rejects an index whose manifests have fields it does not know, so it
+    /// is never written into the index's copy of the manifest.
+    #[serde(default, skip_serializing)]
+    pub unofficial: Option<String>,
     /// Package names in package managers, by manager key (`cargo`, `homebrew`, ...).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub packages: BTreeMap<String, String>,
@@ -281,6 +288,11 @@ impl Manifest {
                 p.push(format!("invalid package name `{pkg}`"));
             }
         }
+        if let Some(u) = &self.unofficial
+            && (u.trim().is_empty() || u.chars().count() > 64 || u.chars().any(char::is_control))
+        {
+            p.push("`unofficial` must name the service in at most 64 characters".into());
+        }
         for a in &self.alternatives_to {
             if a.name().trim().is_empty() {
                 p.push("empty entry in `alternatives_to`".into());
@@ -334,6 +346,19 @@ category = "terminal"
         assert_eq!(m.github(), Some(("BurntSushi", "ripgrep")));
         assert_eq!(m.alternatives_to.len(), 3);
         assert_eq!(m.alternatives_to[0].relation(), Relation::Direct);
+    }
+
+    #[test]
+    fn unofficial_clients_name_the_service() {
+        let text = |u: &str| format!("name = \"x\"\nrepository = \"https://github.com/a/x\"\nunofficial = \"{u}\"\n");
+        let m = Manifest::parse(&text("Instagram"), "x").unwrap();
+        assert_eq!(m.unofficial.as_deref(), Some("Instagram"));
+        assert!(Manifest::parse(&text(" "), "x").is_err());
+        assert!(Manifest::parse(&text(&"a".repeat(65)), "x").is_err());
+        // Never in the index's copy of the manifest: Rustyard 0.4 rejects
+        // manifests with fields it does not know.
+        let json = serde_json::to_value(&m).unwrap();
+        assert!(json.get("unofficial").is_none(), "{json}");
     }
 
     #[test]

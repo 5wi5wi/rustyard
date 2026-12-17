@@ -82,6 +82,9 @@ impl Rustyard {
         if app.manifest.kind != Kind::Application {
             title = title.push(badge(app.manifest.kind.label(), Tone::Neutral));
         }
+        if app.unofficial().is_some() {
+            title = title.push(badge("Unofficial", Tone::Warn));
+        }
         if self.receipt(app.id()).is_some() {
             title = title.push(badge("Installed", Tone::Patina));
         }
@@ -450,18 +453,22 @@ impl Rustyard {
         if app.meta.archived {
             kind_row = kind_row.push(badge("Archived", Tone::Warn));
         }
-        let header = row![
-            self.tile(app.id(), &app.manifest.name, 72.0),
-            column![
-                text(app.manifest.name.clone()).size(28).font(style::BOLD),
-                kind_row,
-                muted(app.description()).size(14)
-            ]
-            .spacing(6)
-            .width(FILL),
+        if app.unofficial().is_some() {
+            kind_row = kind_row.push(badge("Unofficial", Tone::Warn));
+        }
+        let mut about = column![
+            text(app.manifest.name.clone()).size(28).font(style::BOLD),
+            kind_row,
+            muted(app.description()).size(14)
         ]
-        .spacing(18)
-        .align_y(Alignment::Center);
+        .spacing(6)
+        .width(FILL);
+        if let Some(note) = app.unofficial_note() {
+            about = about.push(badge(note, Tone::Warn));
+        }
+        let header = row![self.tile(app.id(), &app.manifest.name, 72.0), about,]
+            .spacing(18)
+            .align_y(Alignment::Center);
 
         let fact = |k: &'static str, v: String| row![faint(k).size(12).width(120), text(v).size(13)].spacing(8);
         let facts = column![
