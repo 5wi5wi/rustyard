@@ -12,6 +12,6 @@ binaries = ["altair"]
 gui = true
 
 [install.windows]
-type = "zip"
-asset_pattern = "altair-*-windows-x64-portable.zip"
+type = "exe"
+asset_pattern = "altair-*-windows-x64-setup.exe"
 arches = ["x86_64"]
