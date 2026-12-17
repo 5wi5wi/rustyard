@@ -1,0 +1,8 @@
+name = "termscp"
+repository = "https://github.com/veeso/termscp"
+category = "terminal"
+icon = "https://raw.githubusercontent.com/veeso/termscp/HEAD/assets/images/termscp-512.png"
+alternatives_to = [
+  { name = "WinSCP", relation = "partial", notes = "A terminal UI for SCP, SFTP, FTP, S3, SMB and WebDAV on every OS; WinSCP is a Windows GUI with scripting." },
+  { name = "FileZilla", relation = "partial", notes = "Covers the same transfers from a terminal UI instead of a GUI." },
+]

@@ -1,0 +1,11 @@
+name = "Jan"
+repository = "https://github.com/janhq/jan"
+alternatives_to = [
+  { name = "ChatGPT", relation = "partial", notes = "Runs open models locally and offline, or connects to cloud APIs with your own key. Local models are smaller than ChatGPT's hosted ones and need a capable machine." },
+]
+category = "productivity"
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Jan_*_universal.dmg"

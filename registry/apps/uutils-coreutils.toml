@@ -1,0 +1,9 @@
+name = "uutils coreutils"
+repository = "https://github.com/uutils/coreutils"
+alternatives_to = [
+  { name = "GNU coreutils", relation = "partial", notes = "Aims to be a drop-in replacement for ls, cp, cat, cut and the rest. Some options and edge cases still differ from GNU; the project publishes a compatibility report worth checking before relying on it in scripts." },
+]
+category = "terminal"
+
+[packages]
+homebrew = "uutils-coreutils"
