@@ -1,6 +1,6 @@
 name = "Ferris IDEA"
 repository = "https://github.com/DamienDrash/ferris-idea"
-alternatives_to = [{ name = "vscode", relation = "partial", notes = "Covers code editing, development tools and database browsing. It does not share the VS Code extension ecosystem." }]
+alternatives_to = [{ name = "intellij-idea", relation = "partial", notes = "Targets IntelliJ IDEA Ultimate workflows, including Java and Kotlin development and database tools. Uses separate language servers and does not share the JetBrains plugin marketplace." }]
 category = "development"
 gui = true
 
