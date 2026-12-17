@@ -4,13 +4,18 @@
 //!       Offline checks: every manifest parses and validates, ids match file
 //!       names, no duplicate applications, incumbents are well-formed.
 //!
-//!   rustyard-registry build <registry-dir> <out.json> [previous.json]
+//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full]
 //!       Everything `validate` does, plus for each application: confirm the
-//!       repository exists and is mainly Rust, fetch its metadata and latest
-//!       release, check that release-asset matching is unambiguous on every
-//!       target platform, and write the compact index clients download.
+//!       repository exists and is mainly Rust, fetch its metadata and newest
+//!       release that is out of its cooldown and not blocked, check that
+//!       release-asset matching is unambiguous on every target platform, and
+//!       write the compact index clients download.
 //!       Applications whose manifest is the same in `previous.json` are taken
-//!       from there, which saves GitHub's hourly request limit.
+//!       from there, which saves GitHub's hourly request limit; `--full` looks
+//!       them all up. Every application looked up is compared with
+//!       `previous.json`: one whose repository was re-created or changed owner,
+//!       or whose release files were replaced, stays at its previous entry.
+//!       Those holds and other warnings go to `alerts.md` next to `out.json`.
 //!
 //!   rustyard-registry check <registry-dir> [<id>...]
 //!       Everything `validate` does, plus the online checks of `build` for the
@@ -23,6 +28,7 @@ use rustyard_core::assets::{self, Filter, Resolution};
 use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
+use rustyard_core::policy::{COOLDOWN_DAYS, Policy, now_secs, rfc3339};
 use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHEMA, normalize};
 use rustyard_core::{github, net, self_update, version};
 use serde::Deserialize;
@@ -33,14 +39,25 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["validate", dir] => validate(Path::new(dir)).map(|(apps, inc)| {
-            println!("{} manifests and {} incumbents are valid.", apps.len(), inc.len());
+        ["validate", dir] => validate(Path::new(dir)).map(|(apps, inc, policy)| {
+            println!(
+                "{} manifests, {} incumbents and {} blocks are valid.",
+                apps.len(),
+                inc.len(),
+                policy.block.len()
+            );
         }),
-        ["build", dir, out] => build(Path::new(dir), Path::new(out), None),
-        ["build", dir, out, previous] => build(Path::new(dir), Path::new(out), Some(Path::new(previous))),
+        ["build", dir, out, rest @ ..] => {
+            let full = rest.contains(&"--full");
+            match rest.iter().filter(|a| **a != "--full").collect::<Vec<_>>().as_slice() {
+                [] => build(Path::new(dir), Path::new(out), None, full),
+                [previous] => build(Path::new(dir), Path::new(out), Some(Path::new(previous)), full),
+                _ => Err(vec!["usage: build <dir> <out.json> [previous.json] [--full]".into()]),
+            }
+        }
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] | check <dir> [<id>...]"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] | check <dir> [<id>...]"
                 .into(),
         ]),
     };
@@ -61,7 +78,7 @@ struct IncumbentsFile {
     incumbent: Vec<Incumbent>,
 }
 
-fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>), Vec<String>> {
+fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<String>> {
     let mut errors = Vec::new();
     let mut manifests = Vec::new();
     let mut files: Vec<_> = std::fs::read_dir(dir.join("apps"))
@@ -149,23 +166,45 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>), Vec<String>> 
             }
         }
     }
+    // Missing means nothing is blocked; the file is optional so test registries need none.
+    let policy = match std::fs::read_to_string(dir.join("security.toml")) {
+        Ok(t) => Policy::parse(&t).unwrap_or_else(|e| {
+            errors.push(format!("security.toml: {e}"));
+            Policy::default()
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Policy::default(),
+        Err(e) => {
+            errors.push(format!("security.toml: {e}"));
+            Policy::default()
+        }
+    };
+    let ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
+    errors.extend(policy.validate(&ids).into_iter().map(|p| format!("security.toml: {p}")));
     if errors.is_empty() {
-        Ok((manifests, incumbents))
+        Ok((manifests, incumbents, policy))
     } else {
         Err(errors)
     }
 }
 
 /// Fetch everything the index needs for one application.
-fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
+fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
     let (owner, repo) = m.github().ok_or("not a GitHub repository")?;
     let at = |e: rustyard_core::Error| format!("{}: {e}", m.id);
     let info = github::repo(owner, repo)
         .map_err(at)?
         .ok_or_else(|| format!("{}: repository not found", m.id))?;
     let mut report = Vec::new();
+    let mut warn = Vec::new();
     if info.archived {
         report.push("repository is archived".to_string());
+    }
+    let canon = |u: &str| u.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+    if canon(&info.html_url) != canon(&m.repository) {
+        warn.push(format!(
+            "the repository is now {}; update `repository` in the manifest",
+            info.html_url
+        ));
     }
 
     let langs = github::languages(owner, repo).map_err(at)?;
@@ -188,8 +227,84 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
             .filter(|c| on_crates_io(c, owner, repo)),
     };
 
-    let release = github::latest_release(owner, repo).map_err(at)?;
-    let all_assets = release.as_ref().map(|r| r.assets()).unwrap_or_default();
+    let latest = github::latest_release(owner, repo).map_err(at)?;
+    let recent = || github::recent_releases(owner, repo).map_err(at);
+    let picked = pick_release(&m.id, latest, recent, rules, &mut report)?;
+    if picked.all_blocked {
+        println!("{}: left out: every recent release is blocked", m.id);
+        return Ok(None);
+    }
+    let mut release = picked.release;
+    let mut young = picked.young;
+    let mut found = files(&m, release.as_ref());
+    // An older release may predate the file names the manifest expects.
+    if let Some(newer) = picked.newer
+        && m.kind == rustyard_core::manifest::Kind::Application
+        && !found.as_ref().is_ok_and(|f| !f.platforms.is_empty())
+    {
+        report.push(format!(
+            "{} has no files this manifest can install; offering {} (still in its cooldown)",
+            release
+                .as_ref()
+                .map(|r| r.tag_name.as_str())
+                .unwrap_or("the older release"),
+            newer.tag_name
+        ));
+        found = files(&m, Some(&newer));
+        release = Some(newer);
+        young = true;
+    }
+    let Files {
+        assets: assets_kept,
+        platforms,
+        lines,
+    } = found?;
+    report.extend(lines);
+
+    let app = App {
+        meta: Meta {
+            description: info.description.unwrap_or_default(),
+            stars: info.stargazers_count,
+            license: info.license.and_then(|l| l.spdx_id).filter(|s| s != "NOASSERTION"),
+            homepage: info.homepage.filter(|h| h.starts_with("https://")),
+            archived: info.archived,
+            pushed_at: info.pushed_at,
+            rust_percent,
+            crate_name,
+            latest_version: release.as_ref().map(|r| r.tag_name.clone()),
+            released_at: release.and_then(|r| r.published_at),
+            assets: assets_kept,
+            platforms,
+            icon: m.icon.clone().or_else(|| {
+                (info.owner.kind == "Organization")
+                    .then(|| format!("https://avatars.githubusercontent.com/u/{}?s=128&v=4", info.owner.id))
+            }),
+            unofficial: m.unofficial.clone(),
+            partial_rust: share == RustShare::Partial,
+            repo_id: (info.id != 0).then_some(info.id),
+            owner_id: Some(info.owner.id),
+        },
+        manifest: m,
+    };
+    Ok(Some(Resolved {
+        app,
+        report,
+        young,
+        warn,
+    }))
+}
+
+/// The files of `release` that the index keeps, the systems they install on,
+/// and one line per target for the log.
+struct Files {
+    assets: Vec<assets::Asset>,
+    platforms: Vec<Os>,
+    lines: Vec<String>,
+}
+
+fn files(m: &Manifest, release: Option<&github::Release>) -> Result<Files, String> {
+    let mut lines = Vec::new();
+    let all_assets = release.map(|r| r.assets()).unwrap_or_default();
 
     // Keep installable assets and the checksum/signature files that cover them.
     let mut assets_kept: Vec<_> = all_assets
@@ -266,7 +381,7 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
                     }
                 }
             };
-            report.push(line);
+            lines.push(line);
         }
         let via_package = m
             .packages
@@ -278,30 +393,186 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
         }
     }
 
-    let app = App {
-        meta: Meta {
-            description: info.description.unwrap_or_default(),
-            stars: info.stargazers_count,
-            license: info.license.and_then(|l| l.spdx_id).filter(|s| s != "NOASSERTION"),
-            homepage: info.homepage.filter(|h| h.starts_with("https://")),
-            archived: info.archived,
-            pushed_at: info.pushed_at,
-            rust_percent,
-            crate_name,
-            latest_version: release.as_ref().map(|r| r.tag_name.clone()),
-            released_at: release.and_then(|r| r.published_at),
-            assets: assets_kept,
-            platforms,
-            icon: m.icon.clone().or_else(|| {
-                (info.owner.kind == "Organization")
-                    .then(|| format!("https://avatars.githubusercontent.com/u/{}?s=128&v=4", info.owner.id))
-            }),
-            unofficial: m.unofficial.clone(),
-            partial_rust: share == RustShare::Partial,
-        },
-        manifest: m,
+    Ok(Files {
+        assets: assets_kept,
+        platforms,
+        lines,
+    })
+}
+
+/// What applies to every application in one run.
+struct Rules<'a> {
+    policy: &'a Policy,
+    /// Releases published after this RFC 3339 time are still in their cooldown.
+    cutoff: String,
+}
+
+impl<'a> Rules<'a> {
+    fn new(policy: &'a Policy) -> Self {
+        Rules {
+            policy,
+            cutoff: rfc3339(now_secs().saturating_sub(COOLDOWN_DAYS * 86_400)),
+        }
+    }
+}
+
+/// One application looked up on GitHub.
+struct Resolved {
+    app: App,
+    /// What installs on each platform, for the log.
+    report: Vec<String>,
+    /// Its release is still in the cooldown, because no older one qualifies.
+    young: bool,
+    /// For a maintainer to look at.
+    warn: Vec<String>,
+}
+
+#[derive(Debug, Default)]
+struct Picked {
+    release: Option<github::Release>,
+    young: bool,
+    /// Every recent release is blocked.
+    all_blocked: bool,
+    /// When an older release was picked for the cooldown: the newest
+    /// unblocked one, to use if the older one has nothing to install.
+    newer: Option<github::Release>,
+}
+
+/// The release to offer: `latest`, unless it is blocked or still in its
+/// cooldown (and not allowed early). Then the newest recent release that is
+/// neither. A project with no such release keeps its newest unblocked one,
+/// marked `young`, so a new application still installs.
+/// `recent` is called only when `latest` does not qualify.
+fn pick_release(
+    id: &str,
+    latest: Option<github::Release>,
+    recent: impl FnOnce() -> Result<Vec<github::Release>, String>,
+    rules: &Rules,
+    report: &mut Vec<String>,
+) -> Result<Picked, String> {
+    let Some(latest) = latest else {
+        return Ok(Picked::default());
     };
-    Ok((app, report))
+    let blocked = |r: &github::Release| rules.policy.blocks_version(id, &r.tag_name).is_some();
+    let young = |r: &github::Release| {
+        !rules.policy.allows(id, &r.tag_name) && r.published_at.as_deref().is_some_and(|p| p > rules.cutoff.as_str())
+    };
+    if !blocked(&latest) && !young(&latest) {
+        return Ok(Picked {
+            release: Some(latest),
+            ..Picked::default()
+        });
+    }
+    report.push(if blocked(&latest) {
+        format!("{} is blocked in security.toml", latest.tag_name)
+    } else {
+        format!(
+            "{} was published {}: held back for the {COOLDOWN_DAYS}-day cooldown",
+            latest.tag_name,
+            latest.published_at.as_deref().unwrap_or("recently")
+        )
+    });
+    let recent = recent()?;
+    let newest_unblocked = std::iter::once(&latest).chain(&recent).find(|r| !blocked(r)).cloned();
+    if let Some(r) = recent.iter().find(|r| !blocked(r) && !young(r)) {
+        report.push(format!("offering {} instead", r.tag_name));
+        return Ok(Picked {
+            release: Some(r.clone()),
+            newer: newest_unblocked.filter(|n| n.tag_name != r.tag_name),
+            ..Picked::default()
+        });
+    }
+    match newest_unblocked {
+        Some(r) => {
+            report.push(format!("no older release qualifies; offering {}", r.tag_name));
+            Ok(Picked {
+                release: Some(r),
+                young: true,
+                ..Picked::default()
+            })
+        }
+        None => Ok(Picked {
+            all_blocked: true,
+            ..Picked::default()
+        }),
+    }
+}
+
+/// Changes since the previous index that a maintainer must check.
+#[derive(Debug, Default, PartialEq)]
+struct Verdict {
+    /// Keep the previous entry until a maintainer accepts or blocks.
+    hold: Vec<String>,
+    /// Publish, but tell a maintainer.
+    warn: Vec<String>,
+}
+
+fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
+    let id = fresh.manifest.id.as_str();
+    let (p, f) = (&prev.meta, &fresh.meta);
+    let mut v = Verdict::default();
+    if let (Some(a), Some(b)) = (p.repo_id, f.repo_id)
+        && a != b
+        && !policy.accepts_repo(id, b)
+    {
+        v.hold.push(format!(
+            "the repository's GitHub id changed from {a} to {b}: it was deleted and re-created, \
+             or the manifest now points to another repository. If that is expected, add \
+             `[[accept]] app = \"{id}\" repo_id = {b}` to security.toml"
+        ));
+    }
+    if let (Some(a), Some(b)) = (p.owner_id, f.owner_id)
+        && a != b
+        && !policy.accepts_owner(id, b)
+    {
+        v.hold.push(format!(
+            "the repository moved to another owner (GitHub owner id {a} to {b}). If that is expected, \
+             add `[[accept]] app = \"{id}\" owner_id = {b}` to security.toml"
+        ));
+    }
+    let version = f.latest_version.as_deref().unwrap_or("the release");
+    if p.latest_version.is_some() && p.latest_version == f.latest_version {
+        for fa in &f.assets {
+            if let Some(pa) = p.assets.iter().find(|pa| pa.name == fa.name)
+                && let (Some(x), Some(y)) = (&pa.digest, &fa.digest)
+                && x != y
+            {
+                v.hold.push(format!(
+                    "{version}: the file {} was replaced after it was released ({x} became {y})",
+                    fa.name
+                ));
+            }
+        }
+    }
+    if has_checksums(&p.assets) && !has_checksums(&f.assets) {
+        v.warn.push(format!(
+            "{version} has no checksum files; {} had them",
+            p.latest_version.as_deref().unwrap_or("the previous release")
+        ));
+    }
+    if has_portable(&p.assets) && !has_portable(&f.assets) && f.assets.iter().any(|a| installable(&a.name)) {
+        v.warn.push(format!(
+            "{version} has only installers; the previous release had downloads Rustyard places itself"
+        ));
+    }
+    v
+}
+
+fn installable(name: &str) -> bool {
+    let t = assets::classify(name);
+    !t.excluded && t.format.is_some()
+}
+
+fn has_checksums(list: &[assets::Asset]) -> bool {
+    list.iter()
+        .any(|a| installable(&a.name) && !assets::checksum_candidates(list, &a.name).is_empty())
+}
+
+fn has_portable(list: &[assets::Asset]) -> bool {
+    list.iter().any(|a| {
+        let t = assets::classify(&a.name);
+        !t.excluded && t.format.is_some_and(|f| f.is_managed())
+    })
 }
 
 /// The manifests named by `ids`, each once. An id without a manifest is an error.
@@ -319,9 +590,9 @@ fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manifest>, Vec<S
 
 /// Validate the whole registry, then resolve only the applications in `ids`.
 fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
-    let (manifests, incumbents) = validate(dir)?;
+    let (manifests, incumbents, policy) = validate(dir)?;
     let total = manifests.len();
-    let chosen = select(manifests, ids)?;
+    let chosen = without_blocked(select(manifests, ids)?, &policy);
     if chosen.is_empty() {
         println!(
             "{total} manifests and {} incumbents are valid; none to resolve.",
@@ -329,26 +600,145 @@ fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
         );
         return Ok(());
     }
-    let apps = resolve(chosen)?;
-    println!("{} of {total} applications resolve.", apps.len());
+    let resolved = resolve(chosen, &Rules::new(&policy))?;
+    for r in &resolved {
+        for w in &r.warn {
+            println!("warning: {}: {w}", r.app.manifest.id);
+        }
+    }
+    println!("{} of {total} applications resolve.", resolved.len());
     Ok(())
 }
 
-/// Split off the applications that `previous` already has with the same manifest.
-fn reuse(manifests: Vec<Manifest>, previous: Vec<App>) -> (Vec<App>, Vec<Manifest>) {
+/// Leave out applications that are blocked as a whole.
+fn without_blocked(manifests: Vec<Manifest>, policy: &Policy) -> Vec<Manifest> {
+    manifests
+        .into_iter()
+        .filter(|m| match policy.blocks_app(&m.id) {
+            Some(b) => {
+                println!("{}: left out: blocked in security.toml ({})", m.id, b.reason);
+                false
+            }
+            None => true,
+        })
+        .collect()
+}
+
+/// Split off the applications that `previous` already has with the same
+/// manifest and a release that is not blocked. The rest must be looked up.
+fn reuse(manifests: Vec<Manifest>, previous: Vec<App>, policy: &Policy) -> (Vec<App>, Vec<Manifest>) {
     let mut known: BTreeMap<String, App> = previous.into_iter().map(|a| (a.manifest.id.clone(), a)).collect();
     let (mut same, mut changed) = (Vec::new(), Vec::new());
     for m in manifests {
         match known.remove(&m.id) {
-            Some(a) if a.manifest == m => same.push(a),
+            Some(a) if a.manifest == m && !release_blocked(&a, policy) => same.push(a),
             _ => changed.push(m),
         }
     }
     (same, changed)
 }
 
-fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<String>> {
-    let (manifests, incumbents) = validate(dir)?;
+fn release_blocked(app: &App, policy: &Policy) -> bool {
+    app.meta
+        .latest_version
+        .as_deref()
+        .is_some_and(|v| policy.blocks_version(app.id(), v).is_some())
+}
+
+/// Holds and warnings per application, for `alerts.md`.
+#[derive(Debug, Default)]
+struct Alerts(BTreeMap<String, Vec<String>>);
+
+impl Alerts {
+    fn add(&mut self, id: &str, line: String) {
+        println!("{id}: {line}");
+        self.0.entry(id.to_string()).or_default().push(line);
+    }
+
+    /// One `### id` section per application. The workflow opens or updates an issue for each.
+    fn markdown(&self) -> String {
+        self.0
+            .iter()
+            .map(|(id, lines)| {
+                let items: String = lines.iter().map(|l| format!("- {l}\n")).collect();
+                format!("### {id}\n\n{items}\n")
+            })
+            .collect()
+    }
+}
+
+/// Choose each looked-up application's entry: the fresh one, or the previous
+/// one while a change waits for a maintainer or its release is in the cooldown.
+fn reconcile(
+    resolved: Vec<Resolved>,
+    before: &BTreeMap<String, App>,
+    policy: &Policy,
+    alerts: &mut Alerts,
+) -> Vec<App> {
+    let mut apps = Vec::new();
+    for r in resolved {
+        let id = r.app.manifest.id.clone();
+        for w in &r.warn {
+            alerts.add(&id, format!("Warning: {w}"));
+        }
+        let Some(prev) = before.get(&id) else {
+            apps.push(r.app);
+            continue;
+        };
+        let prev_ok = !release_blocked(prev, policy);
+        let verdict = compare(prev, &r.app, policy);
+        for w in verdict.warn {
+            alerts.add(&id, format!("Warning: {w}"));
+        }
+        let prev_version = prev.meta.latest_version.as_deref().unwrap_or("its previous entry");
+        if !verdict.hold.is_empty() {
+            for h in verdict.hold {
+                alerts.add(&id, format!("Held: {h}"));
+            }
+            if prev_ok {
+                alerts.add(
+                    &id,
+                    format!("Rustyard keeps offering {prev_version} until this is resolved."),
+                );
+                apps.push(prev.clone());
+            } else {
+                alerts.add(
+                    &id,
+                    format!("Left out: {prev_version} is blocked, so there is nothing safe to offer."),
+                );
+            }
+            continue;
+        }
+        let fresh_version = r.app.meta.latest_version.as_deref();
+        // Never go back to an older release than the index already offered,
+        // and offer a release still in its cooldown only to new applications.
+        let older = matches!(
+            (prev.meta.latest_version.as_deref(), fresh_version),
+            (Some(p), Some(f)) if version::compare(f, p) == std::cmp::Ordering::Less
+        );
+        if (r.young || older)
+            && prev_ok
+            && prev.meta.latest_version.is_some()
+            && prev.meta.latest_version.as_deref() != fresh_version
+        {
+            println!(
+                "{id}: keeping {prev_version} rather than {}",
+                fresh_version.unwrap_or("the new release")
+            );
+            // The ids passed the comparison, so record them for the next one.
+            let mut kept = prev.clone();
+            kept.meta.repo_id = r.app.meta.repo_id;
+            kept.meta.owner_id = r.app.meta.owner_id;
+            apps.push(kept);
+            continue;
+        }
+        apps.push(r.app);
+    }
+    apps
+}
+
+fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<(), Vec<String>> {
+    let (manifests, incumbents, policy) = validate(dir)?;
     let previous = match previous {
         Some(p) => {
             let at = |e: String| vec![format!("{}: {e}", p.display())];
@@ -357,9 +747,20 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<Stri
         }
         None => Vec::new(),
     };
-    let (mut apps, changed) = reuse(manifests, previous);
+    let before: BTreeMap<String, App> = previous.iter().map(|a| (a.manifest.id.clone(), a.clone())).collect();
+    let manifests = without_blocked(manifests, &policy);
+    let (mut apps, changed) = if full {
+        (Vec::new(), manifests)
+    } else {
+        reuse(manifests, previous, &policy)
+    };
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
-    apps.extend(resolve(changed)?);
+    let mut alerts = Alerts::default();
+    let resolved = resolve(changed, &Rules::new(&policy))?;
+    apps.extend(reconcile(resolved, &before, &policy, &mut alerts));
+    if let Some(a) = apps.iter().find(|a| release_blocked(a, &policy)) {
+        return Err(vec![format!("{}: the index would offer a blocked release", a.id())]);
+    }
     let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
         .map(|r| self_update::Release {
@@ -369,25 +770,41 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<Stri
     apps.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
     let index = Index {
         schema: SCHEMA,
-        generated_at: now_rfc3339(),
+        generated_at: rfc3339(now_secs()),
         apps,
         incumbents,
         rustyard,
+        blocked: policy.block.clone(),
     };
     index.validate().map_err(|e| vec![e.to_string()])?;
     let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;
     std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
     println!("wrote {} applications to {}", index.apps.len(), out.display());
+    let alerts_file = out.with_file_name("alerts.md");
+    if alerts.0.is_empty() {
+        let _ = std::fs::remove_file(&alerts_file);
+    } else {
+        std::fs::write(&alerts_file, alerts.markdown()).map_err(|e| vec![format!("{}: {e}", alerts_file.display())])?;
+        println!(
+            "{} applications need a maintainer: see {}",
+            alerts.0.len(),
+            alerts_file.display()
+        );
+    }
     Ok(())
 }
 
 /// Fetch and check every application, printing what each installs per platform.
-fn resolve(manifests: Vec<Manifest>) -> Result<Vec<App>, Vec<String>> {
+fn resolve(manifests: Vec<Manifest>, rules: &Rules) -> Result<Vec<Resolved>, Vec<String>> {
     // A few requests per application, eight applications at a time.
-    let mut results: Vec<Result<(App, Vec<String>), String>> = Vec::new();
+    let mut results: Vec<Result<Option<Resolved>, String>> = Vec::new();
     for chunk in manifests.chunks(8) {
         let batch: Vec<_> = std::thread::scope(|s| {
-            let handles: Vec<_> = chunk.iter().cloned().map(|m| s.spawn(move || enrich(m))).collect();
+            let handles: Vec<_> = chunk
+                .iter()
+                .cloned()
+                .map(|m| s.spawn(move || enrich(m, rules)))
+                .collect();
             handles
                 .into_iter()
                 .map(|h| h.join().unwrap_or_else(|_| Err("worker panicked".into())))
@@ -395,11 +812,12 @@ fn resolve(manifests: Vec<Manifest>) -> Result<Vec<App>, Vec<String>> {
         });
         results.extend(batch);
     }
-    let mut apps = Vec::new();
+    let mut resolved = Vec::new();
     let mut errors = Vec::new();
     for r in results {
         match r {
-            Ok((app, report)) => {
+            Ok(Some(r)) => {
+                let app = &r.app;
                 println!(
                     "{} {} ({}★, {}% Rust)",
                     app.manifest.id,
@@ -411,18 +829,19 @@ fn resolve(manifests: Vec<Manifest>) -> Result<Vec<App>, Vec<String>> {
                     app.meta.stars,
                     app.meta.rust_percent
                 );
-                for line in report {
+                for line in &r.report {
                     println!("    {line}");
                 }
                 if app.meta.platforms.is_empty() && app.manifest.kind == rustyard_core::manifest::Kind::Application {
                     errors.push(format!("{}: no installation method on any platform", app.manifest.id));
                 }
-                apps.push(app);
+                resolved.push(r);
             }
+            Ok(None) => {}
             Err(e) => errors.push(e),
         }
     }
-    if errors.is_empty() { Ok(apps) } else { Err(errors) }
+    if errors.is_empty() { Ok(resolved) } else { Err(errors) }
 }
 
 /// Whether the crate `name` on crates.io is the program from this repository.
@@ -458,30 +877,6 @@ fn is_program_from(json: &str, owner: &str, repo: &str) -> bool {
     same && program
 }
 
-fn now_rfc3339() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let (days, rem) = (secs / 86_400, secs % 86_400);
-    // Civil-from-days (Howard Hinnant's algorithm).
-    let z = days as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -493,7 +888,7 @@ mod tests {
         let mut manifests: Vec<_> = previous.iter().map(|a| a.manifest.clone()).collect();
         manifests[0].name.push('!');
         manifests[1].id = "new-app".into();
-        let (same, changed) = reuse(manifests, previous.clone());
+        let (same, changed) = reuse(manifests, previous.clone(), &Policy::default());
         assert_eq!(same, previous[2..]);
         assert_eq!(changed.len(), 2);
     }
@@ -519,7 +914,7 @@ mod tests {
 
     fn manifests(name: &str) -> Vec<Manifest> {
         let dir = registry(name, &[("one", "a/one"), ("two", "a/two"), ("three", "a/three")]);
-        let (m, _) = validate(&dir).unwrap();
+        let (m, _, _) = validate(&dir).unwrap();
         std::fs::remove_dir_all(dir).unwrap();
         m
     }
@@ -569,11 +964,331 @@ mod tests {
     }
 
     #[test]
+    fn validate_reads_security_toml() {
+        let dir = registry("security", &[("one", "a/one")]);
+        std::fs::write(
+            dir.join("security.toml"),
+            "[[block]]\napp = \"one\"\nreason = \"\"\ndate = \"2026-12-17\"\n\n[[allow]]\napp = \"two\"\nversion = \"v1\"\n",
+        )
+        .unwrap();
+        let errors = validate(&dir).unwrap_err();
+        std::fs::write(
+            dir.join("security.toml"),
+            "[[block]]\napp = \"one\"\nreason = \"x\"\ndate = \"2026-12-17\"\n",
+        )
+        .unwrap();
+        let (_, _, policy) = validate(&dir).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(
+            errors,
+            [
+                "security.toml: block `one`: `reason` is empty",
+                "security.toml: allow: no application `two`"
+            ]
+        );
+        assert!(policy.blocks_app("one").is_some());
+    }
+
+    #[test]
     fn check_rejects_an_unknown_id_before_any_request() {
         let dir = registry("missing", &[("one", "a/one")]);
         let errors = check(&dir, &["gone"]).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(errors, ["no manifest with id `gone` (expected apps/gone.toml)"]);
+    }
+
+    fn release(tag: &str, published: &str) -> github::Release {
+        github::Release {
+            tag_name: tag.into(),
+            published_at: Some(published.into()),
+            draft: false,
+            prerelease: false,
+            assets: vec![github::ReleaseAsset {
+                name: "tool-x86_64-unknown-linux-gnu.tar.gz".into(),
+                browser_download_url: format!("https://example.com/{tag}.tar.gz"),
+                size: 1,
+                digest: None,
+            }],
+        }
+    }
+
+    const CUTOFF: &str = "2026-12-14T12:00:00Z";
+    const OLD: &str = "2026-12-01T00:00:00Z";
+    const NEW: &str = "2026-12-16T00:00:00Z";
+
+    fn pick(policy: &Policy, latest: github::Release, recent: Vec<github::Release>) -> (Picked, bool) {
+        let rules = Rules {
+            policy,
+            cutoff: CUTOFF.into(),
+        };
+        let mut asked = false;
+        let picked = pick_release(
+            "tool",
+            Some(latest),
+            || {
+                asked = true;
+                Ok(recent)
+            },
+            &rules,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        (picked, asked)
+    }
+
+    fn tag(p: &Picked) -> Option<&str> {
+        p.release.as_ref().map(|r| r.tag_name.as_str())
+    }
+
+    #[test]
+    fn an_old_enough_release_is_offered_without_another_request() {
+        let (p, asked) = pick(&Policy::default(), release("v2", OLD), vec![]);
+        assert_eq!((tag(&p), p.young, asked), (Some("v2"), false, false));
+    }
+
+    #[test]
+    fn a_young_release_gives_way_to_an_older_one() {
+        let recent = vec![release("v3", NEW), release("v2", OLD), release("v1", OLD)];
+        let (p, asked) = pick(&Policy::default(), release("v3", NEW), recent);
+        assert_eq!((tag(&p), p.young, asked), (Some("v2"), false, true));
+        // Kept in reserve in case v2 has no files the manifest can install.
+        assert_eq!(p.newer.map(|r| r.tag_name).as_deref(), Some("v3"));
+    }
+
+    #[test]
+    fn an_allowed_young_release_is_offered() {
+        let policy = Policy::parse("[[allow]]\napp = \"tool\"\nversion = \"3\"\n").unwrap();
+        let (p, _) = pick(&policy, release("v3", NEW), vec![release("v2", OLD)]);
+        assert_eq!((tag(&p), p.young), (Some("v3"), false));
+    }
+
+    #[test]
+    fn a_blocked_release_gives_way_even_when_old() {
+        let policy =
+            Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v2\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n")
+                .unwrap();
+        let (p, _) = pick(
+            &policy,
+            release("v2", OLD),
+            vec![release("v2", OLD), release("v1", OLD)],
+        );
+        assert_eq!(tag(&p), Some("v1"));
+    }
+
+    #[test]
+    fn a_new_project_keeps_its_only_release() {
+        let (p, _) = pick(&Policy::default(), release("v1", NEW), vec![release("v1", NEW)]);
+        assert_eq!((tag(&p), p.young, p.all_blocked), (Some("v1"), true, false));
+    }
+
+    #[test]
+    fn nothing_is_offered_when_every_release_is_blocked() {
+        let policy = Policy::parse(
+            "[[block]]\napp = \"tool\"\nversions = [\"v1\", \"v2\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n",
+        )
+        .unwrap();
+        let (p, _) = pick(
+            &policy,
+            release("v2", NEW),
+            vec![release("v2", NEW), release("v1", OLD)],
+        );
+        assert_eq!((tag(&p), p.all_blocked), (None, true));
+    }
+
+    fn app(version: &str, repo_id: Option<u64>, owner_id: Option<u64>, files: &[(&str, &str)]) -> App {
+        let manifest = Manifest::parse(
+            "name = \"tool\"\nrepository = \"https://github.com/a/tool\"\nalternatives_to = [\"grep\"]\ncategory = \"terminal\"\n",
+            "tool",
+        )
+        .unwrap();
+        App {
+            manifest,
+            meta: Meta {
+                latest_version: Some(version.into()),
+                repo_id,
+                owner_id,
+                assets: files
+                    .iter()
+                    .map(|(name, digest)| assets::Asset {
+                        name: name.to_string(),
+                        url: format!("https://example.com/{name}"),
+                        size: 1,
+                        digest: Some(digest.to_string()),
+                    })
+                    .collect(),
+                ..Meta::default()
+            },
+        }
+    }
+
+    const TAR: &str = "tool-x86_64-unknown-linux-gnu.tar.gz";
+
+    #[test]
+    fn a_recreated_repository_is_held_unless_accepted() {
+        let prev = app("v1", Some(1), Some(9), &[]);
+        let fresh = app("v2", Some(2), Some(9), &[]);
+        let v = compare(&prev, &fresh, &Policy::default());
+        assert_eq!(v.hold.len(), 1, "{v:?}");
+        assert!(v.hold[0].contains("repo_id = 2"), "{v:?}");
+        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nrepo_id = 2\n").unwrap();
+        assert_eq!(compare(&prev, &fresh, &accepted), Verdict::default());
+    }
+
+    #[test]
+    fn a_new_owner_is_held_unless_accepted() {
+        let prev = app("v1", Some(1), Some(9), &[]);
+        let fresh = app("v1", Some(1), Some(10), &[]);
+        assert_eq!(compare(&prev, &fresh, &Policy::default()).hold.len(), 1);
+        let accepted = Policy::parse("[[accept]]\napp = \"tool\"\nowner_id = 10\n").unwrap();
+        assert!(compare(&prev, &fresh, &accepted).hold.is_empty());
+    }
+
+    #[test]
+    fn a_file_replaced_under_the_same_version_is_held() {
+        let prev = app("v1", Some(1), Some(9), &[(TAR, "sha256:aa")]);
+        let same = app("v1", Some(1), Some(9), &[(TAR, "sha256:aa")]);
+        let swapped = app("v1", Some(1), Some(9), &[(TAR, "sha256:bb")]);
+        let next = app("v2", Some(1), Some(9), &[(TAR, "sha256:bb")]);
+        assert_eq!(compare(&prev, &same, &Policy::default()), Verdict::default());
+        assert_eq!(compare(&prev, &swapped, &Policy::default()).hold.len(), 1);
+        assert_eq!(compare(&prev, &next, &Policy::default()), Verdict::default());
+    }
+
+    #[test]
+    fn the_first_run_with_ids_has_nothing_to_compare() {
+        let prev = app("v1", None, None, &[]);
+        let fresh = app("v1", Some(1), Some(9), &[]);
+        assert_eq!(compare(&prev, &fresh, &Policy::default()), Verdict::default());
+    }
+
+    #[test]
+    fn lost_checksums_and_a_switch_to_installers_are_warnings() {
+        let prev = app(
+            "v1",
+            None,
+            None,
+            &[(TAR, "x"), ("tool-x86_64-unknown-linux-gnu.tar.gz.sha256", "y")],
+        );
+        let fresh = app("v2", None, None, &[("tool-x86_64-pc-windows-msvc.msi", "z")]);
+        let v = compare(&prev, &fresh, &Policy::default());
+        assert!(v.hold.is_empty());
+        assert_eq!(v.warn.len(), 2, "{v:?}");
+    }
+
+    fn resolved(app: App, young: bool) -> Resolved {
+        Resolved {
+            app,
+            report: vec![],
+            young,
+            warn: vec![],
+        }
+    }
+
+    #[test]
+    fn a_hold_keeps_the_previous_entry_and_raises_an_alert() {
+        let prev = app("v1", Some(1), Some(9), &[]);
+        let before = BTreeMap::from([("tool".to_string(), prev.clone())]);
+        let mut alerts = Alerts::default();
+        let apps = reconcile(
+            vec![resolved(app("v2", Some(2), Some(9), &[]), false)],
+            &before,
+            &Policy::default(),
+            &mut alerts,
+        );
+        assert_eq!(apps, [prev]);
+        assert!(
+            alerts.markdown().starts_with("### tool\n\n- Held: "),
+            "{}",
+            alerts.markdown()
+        );
+    }
+
+    #[test]
+    fn a_hold_on_a_blocked_release_leaves_the_app_out() {
+        let policy =
+            Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v1\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n")
+                .unwrap();
+        let before = BTreeMap::from([("tool".to_string(), app("v1", Some(1), Some(9), &[]))]);
+        let mut alerts = Alerts::default();
+        let apps = reconcile(
+            vec![resolved(app("v2", Some(2), Some(9), &[]), false)],
+            &before,
+            &policy,
+            &mut alerts,
+        );
+        assert!(apps.is_empty());
+        assert!(alerts.markdown().contains("Left out"));
+    }
+
+    #[test]
+    fn a_young_release_waits_when_a_previous_one_is_known() {
+        let prev = app("v1", Some(1), Some(9), &[]);
+        // A kept entry from before ids were recorded picks them up.
+        let unpinned = app("v1", None, None, &[]);
+        let mut alerts = Alerts::default();
+        let kept = reconcile(
+            vec![resolved(app("v2", Some(1), Some(9), &[]), true)],
+            &BTreeMap::from([("tool".to_string(), unpinned)]),
+            &Policy::default(),
+            &mut alerts,
+        );
+        assert_eq!(kept, std::slice::from_ref(&prev));
+        let before = BTreeMap::from([("tool".to_string(), prev.clone())]);
+        let fresh = app("v2", Some(1), Some(9), &[]);
+        assert_eq!(
+            reconcile(
+                vec![resolved(fresh.clone(), true)],
+                &before,
+                &Policy::default(),
+                &mut alerts
+            ),
+            [prev]
+        );
+        assert_eq!(
+            reconcile(
+                vec![resolved(fresh.clone(), false)],
+                &before,
+                &Policy::default(),
+                &mut alerts
+            ),
+            std::slice::from_ref(&fresh)
+        );
+        // Nor does the cooldown take the registry back to an older release.
+        let older = app("v0.9", Some(1), Some(9), &[]);
+        assert_eq!(
+            reconcile(vec![resolved(older, false)], &before, &Policy::default(), &mut alerts),
+            std::slice::from_ref(&before["tool"])
+        );
+        // A new application has nothing older to keep.
+        assert_eq!(
+            reconcile(
+                vec![resolved(fresh.clone(), true)],
+                &BTreeMap::new(),
+                &Policy::default(),
+                &mut alerts
+            ),
+            [fresh]
+        );
+        assert!(alerts.0.is_empty());
+    }
+
+    #[test]
+    fn a_newly_blocked_release_is_looked_up_again() {
+        let previous = vec![app("v1", None, None, &[])];
+        let manifests = vec![previous[0].manifest.clone()];
+        let policy =
+            Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v1\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n")
+                .unwrap();
+        let (same, changed) = reuse(manifests.clone(), previous.clone(), &policy);
+        assert!(same.is_empty());
+        assert_eq!(changed.len(), 1);
+        assert_eq!(reuse(manifests, previous, &Policy::default()).0.len(), 1);
+    }
+
+    #[test]
+    fn an_app_blocked_as_a_whole_is_left_out() {
+        let policy = Policy::parse("[[block]]\napp = \"two\"\nreason = \"x\"\ndate = \"2026-12-17\"\n").unwrap();
+        assert_eq!(ids(&without_blocked(manifests("blocked"), &policy)), ["one", "three"]);
     }
 
     #[test]

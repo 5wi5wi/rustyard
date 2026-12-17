@@ -20,7 +20,7 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
    (declarative data)         releases, assets         attested            update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), fetches its metadata and latest release, checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json` with a build-provenance attestation. Clients download only that file, with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API per application.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), fetches its metadata and newest release that is at least three days old (see [Security](#security)), checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json` with a build-provenance attestation. Clients download only that file, with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API per application.
 2. **Resolution.** For your OS and CPU, Rustyard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file Rustyard created. Uninstall removes those files, and only if they are inside Rustyard's own directories.
 
@@ -57,6 +57,12 @@ On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and prog
 - **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file Rustyard generates. If PowerShell's execution policy blocks profiles, Rustyard says so and leaves the policy alone.
 - Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
 - The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
+
+**What happens after an application is accepted.** A maintainer reviews a manifest once, but projects keep publishing releases. If someone takes over a project's GitHub account, they can upload a harmful build together with a matching checksum. These rules limit the damage:
+
+- **New releases wait three days.** The registry offers a release only once it has been published for three days, so a hijacked release can be noticed and pulled before Rustyard offers it. A project whose only releases are newer than that (a new application) gets its newest one. Maintainers can let an urgent fix through early. The registry never goes back to an older release than it already offered.
+- **Upstream changes are held.** The registry records each repository's and owner's GitHub ids. If a repository is deleted and re-created, moves to another owner, or a file in a release is replaced under the same version, the application stays at the release the registry already offered, and the workflow opens an issue for a maintainer.
+- **Maintainers can pull a release or an application.** Pulled entries are listed in [`registry/security.toml`](../registry/security.toml) and published with the index within minutes. Rustyard refuses to install them and does not offer them as updates. If you already have one, the Installed page and `rustyard list`, `install`, `update` and `sync` say so and why. Rustyard never uninstalls anything on its own. Running copies see the change when they next check the registry: at start, and hourly while the window is open.
 
 Rustyard checks where software comes from, not what it does. Being open source, or written in Rust, does not make software safe.
 
@@ -118,6 +124,8 @@ rustyard replace eza
 Set `RUSTYARD_HOME` to keep everything in one directory (portable mode). `rustyard path --add`, or **Add to PATH** in Settings, adds the bin directory to your PATH when it is not there yet; Rustyard never edits PATH without being asked.
 
 ## Known limitations
+
+- **Package managers and Cargo follow their own releases.** The three-day wait and pulled versions apply to downloads Rustyard picks from GitHub. Homebrew, WinGet, Cargo and the rest install whatever version they offer; only pulling a whole application stops those installs.
 
 - **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
 - **Setup programs finish outside Rustyard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.

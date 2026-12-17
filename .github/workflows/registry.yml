@@ -5,6 +5,10 @@ name: Registry
 # request that changes crates/core resolves every application, since the
 # change can affect any of them.
 # main, daily and after a Rustyard release: rebuild the index and publish it as the `registry` release.
+# Each build compares what it looks up with the published index; an
+# application whose repository was re-created or changed owner, or whose
+# release files were replaced, stays at its published entry, and the publish
+# job opens an issue labelled `registry-alert` for it (see registry/security.toml).
 # The website generator lives in crates/core but builds nothing here, and
 # every run makes several GitHub API calls per app; leave it to the Site
 # workflow so site changes do not use up the hourly API limit.
@@ -65,19 +69,27 @@ jobs:
       # Looking up every application takes over 500 of the 1,000 requests GitHub
       # allows per hour. The daily run does that (or run this by hand with
       # `full`); others look up the manifests that differ from the published index.
+      # Both read the published index: to reuse entries, and to compare against.
       - name: Resolve repositories and release assets
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
-          if [ "$FULL" = false ]; then gh release download registry -p index.json -O previous.json || rm -f previous.json; fi
-          cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json $(ls previous.json 2>/dev/null)
+          gh release download registry -p index.json -O previous.json || rm -f previous.json
+          cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
+            $(ls previous.json 2>/dev/null) $([ "$FULL" = true ] && echo --full)
+          if [ -f alerts.md ]; then
+            { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:
           name: index
-          path: index.json
+          # alerts.md exists only when something needs a maintainer.
+          path: |
+            index.json
+            alerts.md
 
   publish:
     if: github.event_name != 'pull_request'
@@ -87,6 +99,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -103,3 +116,31 @@ jobs:
           sha256sum index.json > index.json.sha256
           gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated daily by the Registry workflow." --prerelease
           gh release upload registry index.json index.json.sha256 --clobber
+      # One open issue per application. A later run comments only with lines
+      # the issue does not have yet, so a hold that lasts days is not repeated.
+      - name: Open issues for held or flagged applications
+        if: hashFiles('alerts.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create registry-alert --color B60205 \
+            --description "The Registry workflow held or flagged an application" 2>/dev/null || true
+          mkdir -p alerts
+          awk '/^### /{f="alerts/" $2 ".md"} f{print > f}' alerts.md
+          for f in alerts/*.md; do
+            id=$(basename "$f" .md)
+            title="Registry alert: $id"
+            num=$(gh issue list --label registry-alert --state open --search "in:title $title" \
+              --json number,title --jq ".[] | select(.title == \"$title\") | .number" | head -n1)
+            if [ -z "$num" ]; then
+              gh issue create --title "$title" --label registry-alert \
+                --body "$(cat "$f")"$'\n\n'"Raised by $RUN_URL. To pull a release or accept the change, edit registry/security.toml."
+            else
+              seen=$(gh issue view "$num" --json body,comments --jq '[.body] + [.comments[].body] | join("\n")')
+              new=$(grep '^- ' "$f" | grep -vxF -f <(printf '%s\n' "$seen") || true)
+              if [ -n "$new" ]; then
+                gh issue comment "$num" --body "$new"$'\n\n'"Raised by $RUN_URL."
+              fi
+            fi
+          done

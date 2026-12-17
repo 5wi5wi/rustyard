@@ -250,9 +250,15 @@ pub(super) fn package_plan(app: &App, host: &Host, version: &str) -> Option<Plan
 /// Like [`plan`], for an application that may be installed already. One a
 /// package manager installed is updated by that manager: any other way would
 /// leave a second copy beside it.
-pub fn plan_installed(app: &App, installed: Option<&Receipt>, host: &Host, config: &Config) -> Result<Plan> {
+pub fn plan_installed(
+    app: &App,
+    installed: Option<&Receipt>,
+    host: &Host,
+    config: &Config,
+    blocked: &[Block],
+) -> Result<Plan> {
     let Some(Method::Package { manager, package }) = installed.map(|r| &r.method) else {
-        return plan(app, host, config);
+        return plan(app, host, config, blocked);
     };
     if !host.managers.contains(manager) {
         bail!(
@@ -262,6 +268,14 @@ pub fn plan_installed(app: &App, installed: Option<&Receipt>, host: &Host, confi
         );
     }
     let version = app.meta.latest_version.clone().unwrap_or_default();
+    if let Some(b) = blocked.iter().find(|b| b.covers(app.id(), Some(&version), None)) {
+        bail!(
+            "{} was pulled from Rustyard on {}: {}",
+            app.manifest.name,
+            b.date,
+            b.reason
+        );
+    }
     let note = format!(
         "{} installs the newest version it has, which can be older than {} for a while after a release.",
         manager.label(),
@@ -276,8 +290,35 @@ pub fn plan_installed(app: &App, installed: Option<&Receipt>, host: &Host, confi
 }
 
 /// Decide how to install `app` on this machine. May make one GitHub API
-/// call if the index lacks release data; makes no changes.
-pub fn plan(app: &App, host: &Host, config: &Config) -> Result<Plan> {
+/// call if the index lacks release data; makes no changes. Refuses what
+/// maintainers pulled: `blocked` is the index's list.
+pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Result<Plan> {
+    if let Some(b) = blocked.iter().find(|b| b.app == app.id() && b.whole_app()) {
+        bail!(
+            "{} was pulled from Rustyard on {}: {}",
+            app.manifest.name,
+            b.date,
+            b.reason
+        );
+    }
+    let p = choose(app, host, config)?;
+    let digest = match &p.action {
+        Action::Download { check, .. } => check.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")),
+        Action::Package { .. } => None,
+    };
+    if let Some(b) = blocked.iter().find(|b| b.covers(app.id(), Some(&p.version), digest)) {
+        bail!(
+            "{} {} was pulled from Rustyard on {}: {}",
+            app.manifest.name,
+            version::display(&p.version),
+            b.date,
+            b.reason
+        );
+    }
+    Ok(p)
+}
+
+fn choose(app: &App, host: &Host, config: &Config) -> Result<Plan> {
     if app.manifest.kind != Kind::Application {
         let crate_name = app.meta.crate_name.as_deref().unwrap_or(app.id());
         bail!(

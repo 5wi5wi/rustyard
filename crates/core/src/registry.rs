@@ -8,6 +8,7 @@ use crate::assets::Asset;
 use crate::manifest::{Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
+use crate::policy::Block;
 use crate::{Error, Result, bail, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -31,6 +32,11 @@ pub struct Index {
     /// Rustyard's own newest release, so it can update itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rustyard: Option<self_update::Release>,
+    /// Applications and releases maintainers pulled (`registry/security.toml`).
+    /// The builder already leaves them out; clients use the list to refuse
+    /// them and to warn about copies already installed. Older clients ignore it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub blocked: Vec<Block>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,6 +73,12 @@ pub struct Meta {
     /// ignore unknown fields in `meta`, still accept the index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unofficial: Option<String>,
+    /// GitHub's ids for the repository and its owner. They survive renames;
+    /// the registry builder holds an application whose ids change.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_id: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_id: Option<u64>,
     /// Rust is the repository's second largest language, not its largest.
     /// Such apps are listed and labelled, but Oxidize never suggests them
     /// as replacements. Derived from GitHub, never set in a manifest.
@@ -224,6 +236,22 @@ impl Index {
         Ok(())
     }
 
+    /// The block covering application `id` at `version`, or the download with this SHA-256.
+    pub fn block(&self, id: &str, version: Option<&str>, sha256: Option<&str>) -> Option<&Block> {
+        self.blocked.iter().find(|b| b.covers(id, version, sha256))
+    }
+
+    /// Installed copies that maintainers pulled, with the block that covers each.
+    pub fn blocked_installs<'a>(
+        &'a self,
+        installed: &'a [receipts::Receipt],
+    ) -> Vec<(&'a receipts::Receipt, &'a Block)> {
+        installed
+            .iter()
+            .filter_map(|r| Some((r, self.block(&r.id, Some(&r.version), r.sha256.as_deref())?)))
+            .collect()
+    }
+
     pub fn app(&self, id: &str) -> Option<&App> {
         self.apps.iter().find(|a| a.manifest.id == id)
     }
@@ -350,6 +378,70 @@ mod tests {
         assert!(value["apps"][0]["manifest"].get("unofficial").is_none());
         assert_eq!(value["apps"][0]["meta"]["unofficial"], "Instagram");
         assert_eq!(parsed.apps[1].unofficial(), None);
+    }
+
+    #[test]
+    fn blocks_reach_new_clients_and_older_ones_still_accept_the_index() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        index.blocked.push(Block {
+            app: "foo".into(),
+            versions: vec!["v1.4.0".into()],
+            sha256: vec![],
+            reason: "Compromised.".into(),
+            date: "2026-12-17".into(),
+        });
+        let json = serde_json::to_string(&index).unwrap();
+        let parsed = Index::parse(json.as_bytes()).unwrap();
+        assert_eq!(parsed.block("foo", Some("1.4.0"), None).unwrap().reason, "Compromised.");
+        assert!(parsed.block("foo", Some("1.4.1"), None).is_none());
+        assert!(parsed.block("bar", Some("1.4.0"), None).is_none());
+
+        // The index as clients before 0.6 read it: no `blocked`, unknown fields ignored.
+        #[derive(Deserialize)]
+        #[allow(dead_code)]
+        struct OldIndex {
+            schema: u32,
+            generated_at: String,
+            apps: Vec<App>,
+            #[serde(default)]
+            incumbents: Vec<Incumbent>,
+            #[serde(default)]
+            rustyard: Option<self_update::Release>,
+        }
+        let old: OldIndex = serde_json::from_str(&json).unwrap();
+        assert_eq!(old.apps.len(), index.apps.len());
+        // Installed copies are matched by version or by the download's digest.
+        let receipt = |version: &str, sha256: Option<&str>| receipts::Receipt {
+            id: "foo".into(),
+            name: "Foo".into(),
+            version: version.into(),
+            method: receipts::Method::Managed {
+                format: crate::assets::Format::Zip,
+            },
+            source: String::new(),
+            verification: receipts::Verification::Unverified,
+            installed_at: 0,
+            files: vec![],
+            executables: vec![],
+            launch: None,
+            gui: false,
+            replaces: vec![],
+            copies: Default::default(),
+            sha256: sha256.map(str::to_string),
+        };
+        let mut parsed = parsed;
+        parsed.blocked[0].sha256.push("ab".repeat(32));
+        let installed = [
+            receipt("v1.4.0", None),
+            receipt("v1.3.0", Some(&"AB".repeat(32))),
+            receipt("v1.3.0", None),
+        ];
+        let hits = parsed.blocked_installs(&installed);
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[1].0.version, "v1.3.0");
+        // Nothing blocked: the field is left out.
+        index.blocked.clear();
+        assert!(!serde_json::to_string(&index).unwrap().contains("\"blocked\""));
     }
 
     #[test]

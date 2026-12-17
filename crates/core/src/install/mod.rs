@@ -34,6 +34,7 @@ use crate::manifest::{Kind, Source, url_file_name};
 use crate::paths::Paths;
 use crate::pkgmgr::{CommandLine, Manager, which};
 use crate::platform::{Os, Platform};
+use crate::policy::Block;
 use crate::receipts::{self, Method, Receipt, Verification};
 use crate::registry::{App, Index};
 use crate::{Error, Result, bail, github, net, start_menu, version};
@@ -143,6 +144,7 @@ pub fn execute(
         // Updating keeps the names the app has taken over.
         replaces: receipts::load(paths, &plan.id).map(|r| r.replaces).unwrap_or_default(),
         copies: Default::default(),
+        sha256: None,
     };
 
     let receipt = match &plan.action {
@@ -186,6 +188,7 @@ pub fn execute(
             let base = Receipt {
                 source: url.clone(),
                 verification,
+                sha256: Some(sha.to_lowercase()),
                 ..base
             };
             let content = stage.join("content");
@@ -384,6 +387,10 @@ pub fn updates(index: &Index, installed: &[Receipt]) -> Vec<Update> {
         .iter()
         .filter_map(|r| {
             let latest = index.app(&r.id)?.meta.latest_version.clone()?;
+            // The registry never offers a pulled release; an old cached index might.
+            if index.block(&r.id, Some(&latest), None).is_some() {
+                return None;
+            }
             version::is_newer(&latest, &r.version).then(|| Update {
                 id: r.id.clone(),
                 name: r.name.clone(),

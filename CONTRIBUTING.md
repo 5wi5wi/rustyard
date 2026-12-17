@@ -105,6 +105,29 @@ type = "homebrew"
 package = "gitui"
 ```
 
+## Pull a release or an application (maintainers)
+
+[`registry/security.toml`](registry/security.toml) records decisions about releases. It is reviewed like any other change, and a merge publishes a new index within minutes.
+
+```toml
+[[block]]                    # never offer this
+app = "example"
+versions = ["v1.4.0"]        # leave out versions and sha256 to pull the whole application
+sha256 = ["<64 hex digits>"] # optional: an exact download, if a file was swapped under a version
+reason = "v1.4.0 was uploaded from a compromised account."   # shown to people who have it
+date = "2026-12-17"
+
+[[allow]]                    # offer a release before its three days are up, e.g. an urgent fix
+app = "example"
+version = "v1.4.1"
+
+[[accept]]                   # a repository move or re-creation you have checked
+app = "example"
+repo_id = 123456789          # and/or owner_id, as the alert issue gives them
+```
+
+When the daily build holds an application, the Registry workflow opens an issue titled `Registry alert: <id>` with the `registry-alert` label. Check what changed upstream, then add an `[[accept]]` to follow it, or a `[[block]]` if it looks wrong. Close the issue once it is resolved.
+
 ## Work on Rustyard itself
 
 - `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` must pass; CI runs them on Windows, macOS and Linux.

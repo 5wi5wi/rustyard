@@ -131,9 +131,10 @@ impl Rustyard {
     /// installed. Runs off the window's thread.
     fn planner(&self) -> impl Fn(&App) -> Result<Plan, String> + Send + 'static {
         let (host, config, installed) = (self.host.clone(), self.config.clone(), self.receipts.clone());
+        let pulled = self.index.blocked.clone();
         move |app| {
             let receipt = installed.iter().find(|r| r.id == app.id());
-            install::plan_installed(app, receipt, &host, &config).map_err(|e| e.to_string())
+            install::plan_installed(app, receipt, &host, &config, &pulled).map_err(|e| e.to_string())
         }
     }
 

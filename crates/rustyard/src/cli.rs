@@ -126,6 +126,22 @@ impl Ctx {
             }
             Err(e) => eprintln!("note: using the cached registry ({e})"),
         }
+        self.warn_pulled();
+    }
+
+    /// Tell the user about installed copies that maintainers pulled.
+    fn warn_pulled(&self) {
+        let installed = receipts::load_all(&self.paths);
+        for (r, b) in self.index.blocked_installs(&installed) {
+            eprintln!(
+                "warning: {} {} was pulled from Rustyard on {}: {} Remove it with `rustyard uninstall {}`.",
+                r.name,
+                version::display(&r.version),
+                b.date,
+                b.reason,
+                r.id
+            );
+        }
     }
 
     fn app(&self, name: &str) -> Result<&registry::App> {
@@ -233,7 +249,7 @@ fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
 fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     let app = ctx.app(id)?;
     let installed = receipts::load(&ctx.paths, app.id());
-    let plan = install::plan_installed(app, installed.as_ref(), &ctx.host, &ctx.config)?;
+    let plan = install::plan_installed(app, installed.as_ref(), &ctx.host, &ctx.config, &ctx.index.blocked)?;
     println!("{} {}", app.manifest.name, version::display(&plan.version));
     println!("  {}", plan.summary());
     println!("  {}", plan.verification.label());
@@ -358,7 +374,7 @@ pub fn run(cmd: Command) -> Result<()> {
                     alt.notes().map(|n| format!(" – {n}")).unwrap_or_default()
                 );
             }
-            match install::plan(a, &ctx.host, &ctx.config) {
+            match install::plan(a, &ctx.host, &ctx.config, &ctx.index.blocked) {
                 Ok(p) => println!("  Install:    {} ({})", p.summary(), p.verification.label()),
                 Err(e) => println!("  Install:    {e}"),
             }
@@ -470,7 +486,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 }
                 let Some(app) = ctx.index.app(&u.id) else { continue };
                 let receipt = installed.iter().find(|r| r.id == u.id);
-                match install::plan_installed(app, receipt, &ctx.host, &ctx.config) {
+                match install::plan_installed(app, receipt, &ctx.host, &ctx.config, &ctx.index.blocked) {
                     Ok(plan) if install::unattended(&plan) => {
                         match install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut |_| {}) {
                             Ok(r) => println!("{} updated to {}.", r.name, version::display(&r.version)),
@@ -553,6 +569,7 @@ pub fn run(cmd: Command) -> Result<()> {
             }
         }
         Command::List => {
+            ctx.warn_pulled();
             let installed = receipts::load_all(&ctx.paths);
             if installed.is_empty() {
                 println!("Nothing installed yet. Try `rustyard search grep`.");
@@ -661,6 +678,7 @@ mod tests {
             gui: false,
             replaces: Vec::new(),
             copies: Default::default(),
+            sha256: None,
         };
         receipts::save(&paths, &r).unwrap();
         assert_eq!(id("rg"), "rg");

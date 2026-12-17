@@ -171,6 +171,14 @@ impl Rustyard {
                             .spacing(8)
                             .align_y(Alignment::Center),
                         (!r.replaces.is_empty()).then(|| self.replaced(r)),
+                        self.index
+                            .block(&r.id, Some(&r.version), r.sha256.as_deref())
+                            .map(|b| row![
+                                badge("Pulled from Rustyard", Tone::Danger),
+                                text(format!("{} Uninstall it.", b.reason)).size(12),
+                            ]
+                            .spacing(8)
+                            .align_y(Alignment::Center)),
                     ]
                     .spacing(4)
                     .width(FILL)

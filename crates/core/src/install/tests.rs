@@ -102,8 +102,21 @@ fn plans_from_index_without_network() {
         dpkg: false,
         rpm: false,
     };
-    let p = plan(&a, &host, &Config::default()).unwrap();
+    let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert_eq!(p.version, "v1.2.0");
+    // Pulled releases are refused, by version, by digest or as a whole app.
+    let block = |versions: &[&str], sha256: &[&str]| crate::policy::Block {
+        app: "tool".into(),
+        versions: versions.iter().map(|v| v.to_string()).collect(),
+        sha256: sha256.iter().map(|v| v.to_string()).collect(),
+        reason: "Compromised.".into(),
+        date: "2026-12-17".into(),
+    };
+    let err = plan(&a, &host, &Config::default(), &[block(&["1.2.0"], &[])]).unwrap_err();
+    assert_eq!(err.0, "Tool 1.2.0 was pulled from Rustyard on 2026-12-17: Compromised.");
+    assert!(plan(&a, &host, &Config::default(), &[block(&[], &[&"c".repeat(64)])]).is_err());
+    assert!(plan(&a, &host, &Config::default(), &[block(&[], &[])]).is_err());
+    assert!(plan(&a, &host, &Config::default(), &[block(&["1.1.0"], &[&"d".repeat(64)])]).is_ok());
     assert_eq!(p.verification, Verification::GithubDigest);
     assert!(p.is_automatic());
     let mac = Host {
@@ -113,14 +126,14 @@ fn plans_from_index_without_network() {
         },
         ..host.clone()
     };
-    assert!(plan(&a, &mac, &Config::default()).is_err());
+    assert!(plan(&a, &mac, &Config::default(), &[]).is_err());
     // With Cargo available and a crate known, building from source is the fallback.
     a.meta.crate_name = Some("tool".into());
     let mac_cargo = Host {
         managers: vec![Manager::Cargo],
         ..mac
     };
-    let p = plan(&a, &mac_cargo, &Config::default()).unwrap();
+    let p = plan(&a, &mac_cargo, &Config::default(), &[]).unwrap();
     assert!(matches!(
         p.action,
         Action::Package {
@@ -168,6 +181,7 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
             gui: false,
             replaces: Vec::new(),
             copies: Default::default(),
+            sha256: None,
         };
         let r = place(&app, &host, &paths, &content, &[ex(&name, true)], r)?;
         receipts::save(&paths, &r)?;
@@ -236,7 +250,12 @@ fn libraries_are_not_installed() {
     let mut a = app(&[]);
     a.manifest.kind = Kind::Library;
     let host = Host::detect().unwrap();
-    assert!(plan(&a, &host, &Config::default()).unwrap_err().0.contains("cargo add"));
+    assert!(
+        plan(&a, &host, &Config::default(), &[])
+            .unwrap_err()
+            .0
+            .contains("cargo add")
+    );
 }
 
 #[test]
@@ -249,6 +268,7 @@ fn updates_compare_versions() {
         apps: vec![a],
         incumbents: vec![],
         rustyard: None,
+        blocked: vec![],
     };
     let r = Receipt {
         id: "tool".into(),
@@ -264,13 +284,24 @@ fn updates_compare_versions() {
         gui: false,
         replaces: vec![],
         copies: Default::default(),
+        sha256: None,
     };
     assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
     let current = Receipt {
         version: "2.0.0".into(),
-        ..r
+        ..r.clone()
     };
     assert!(updates(&index, &[current]).is_empty());
+    // A pulled release is not offered as an update.
+    let mut pulled = index.clone();
+    pulled.blocked.push(crate::policy::Block {
+        app: "tool".into(),
+        versions: vec!["2.0.0".into()],
+        sha256: vec![],
+        reason: "x".into(),
+        date: "2026-12-17".into(),
+    });
+    assert!(updates(&pulled, std::slice::from_ref(&r)).is_empty());
 }
 
 #[test]
@@ -303,6 +334,7 @@ fn package_installs_update_through_their_manager() {
         gui: false,
         replaces: vec![],
         copies: Default::default(),
+        sha256: None,
     };
     let index = Index {
         schema: 1,
@@ -310,10 +342,11 @@ fn package_installs_update_through_their_manager() {
         apps: vec![a.clone()],
         incumbents: vec![],
         rustyard: None,
+        blocked: vec![],
     };
     assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
 
-    let p = plan_installed(&a, Some(&r), &host, &Config::default()).unwrap();
+    let p = plan_installed(&a, Some(&r), &host, &Config::default(), &[]).unwrap();
     assert_eq!(
         p.action,
         Action::Package {
@@ -354,6 +387,17 @@ fn package_installs_update_through_their_manager() {
         managers: vec![],
         ..host
     };
-    let err = plan_installed(&a, Some(&r), &gone, &Config::default()).unwrap_err();
+    let err = plan_installed(&a, Some(&r), &gone, &Config::default(), &[]).unwrap_err();
     assert!(err.0.contains("no longer finds"), "{err}");
+
+    // A pulled application is not updated through its package manager either.
+    let pulled = crate::policy::Block {
+        app: "tool".into(),
+        versions: vec![],
+        sha256: vec![],
+        reason: "Compromised.".into(),
+        date: "2026-12-17".into(),
+    };
+    let err = plan_installed(&a, Some(&r), &host, &Config::default(), &[pulled]).unwrap_err();
+    assert!(err.0.contains("was pulled from Rustyard"), "{err}");
 }

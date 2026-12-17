@@ -39,6 +39,10 @@ pub struct Receipt {
     /// Rustyard left it. Links need none.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub copies: BTreeMap<String, String>,
+    /// SHA-256 of the download, lowercase hex, so a pulled file can be
+    /// recognised later. None for package-manager installs and older receipts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -195,6 +199,7 @@ mod tests {
                 program: "rg".into(),
             }],
             copies: [("rg.exe".to_string(), "ab".to_string())].into(),
+            sha256: Some("cd".repeat(32)),
         };
         save(&paths, &r).unwrap();
         assert_eq!(load(&paths, "ripgrep").unwrap(), r);
@@ -205,13 +210,18 @@ mod tests {
                 manager: Manager::Homebrew,
                 package: "zed".into(),
             },
-            ..r
+            ..r.clone()
         };
         save(&paths, &pkg).unwrap();
         assert_eq!(load(&paths, "zed").unwrap(), pkg);
         delete(&paths, "zed").unwrap();
         assert!(load(&paths, "zed").is_none());
         assert!(load(&paths, "../evil").is_none());
+        // Receipts written before `sha256` existed still load.
+        let old = toml::to_string(&Receipt { sha256: None, ..r }).unwrap();
+        assert!(!old.contains("sha256"));
+        std::fs::write(paths.receipts.join("old.toml"), old).unwrap();
+        assert_eq!(load(&paths, "old").map(|r| r.sha256), Some(None));
         std::fs::remove_dir_all(dir).ok();
     }
 }

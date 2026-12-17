@@ -52,6 +52,9 @@ impl Release {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Repo {
+    /// Stays the same through renames and transfers; a re-created repository gets a new one.
+    #[serde(default)]
+    pub id: u64,
     #[serde(default)]
     pub description: Option<String>,
     #[serde(default)]
@@ -146,14 +149,20 @@ pub fn latest_release(owner: &str, name: &str) -> Result<Option<Release>> {
     if latest.as_ref().is_none_or(|r| !r.assets.is_empty()) {
         return Ok(latest);
     }
-    let recent: Vec<Release> = api(&format!("/repos/{owner}/{name}/releases?per_page=10"))?.unwrap_or_default();
-    Ok(newest_with_files(recent).or(latest))
+    Ok(recent_releases(owner, name)?.into_iter().next().or(latest))
 }
 
-fn newest_with_files(releases: Vec<Release>) -> Option<Release> {
+/// The newest stable releases that have files, newest first.
+pub fn recent_releases(owner: &str, name: &str) -> Result<Vec<Release>> {
+    let recent: Vec<Release> = api(&format!("/repos/{owner}/{name}/releases?per_page=20"))?.unwrap_or_default();
+    Ok(stable_with_files(recent))
+}
+
+fn stable_with_files(releases: Vec<Release>) -> Vec<Release> {
     releases
         .into_iter()
-        .find(|r| !r.draft && !r.prerelease && !r.assets.is_empty())
+        .filter(|r| !r.draft && !r.prerelease && !r.assets.is_empty())
+        .collect()
 }
 
 /// Bytes of code per language.
@@ -187,7 +196,7 @@ mod tests {
                 {{"tag_name":"v2","assets":{file}}}]"#
         );
         let releases = serde_json::from_str(&json).unwrap();
-        assert_eq!(newest_with_files(releases).unwrap().tag_name, "v2");
+        assert_eq!(stable_with_files(releases)[0].tag_name, "v2");
     }
 
     #[test]

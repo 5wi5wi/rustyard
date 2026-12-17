@@ -13,6 +13,7 @@ pub mod pathenv;
 pub mod paths;
 pub mod pkgmgr;
 pub mod platform;
+pub mod policy;
 pub mod receipts;
 pub mod registry;
 pub mod replace;

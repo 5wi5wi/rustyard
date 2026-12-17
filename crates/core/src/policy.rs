@@ -1,0 +1,361 @@
+//! Maintainer decisions about releases, from `registry/security.toml`:
+//! releases and applications that must not be installed (`[[block]]`),
+//! releases that may skip the cooldown (`[[allow]]`), and upstream identity
+//! changes a maintainer has checked (`[[accept]]`).
+//!
+//! Blocks also travel in the index, so clients can refuse them and warn
+//! about copies already installed. In the index they are read leniently;
+//! the file is read strictly.
+
+use crate::manifest::is_valid_id;
+use crate::version;
+use serde::{Deserialize, Serialize};
+
+/// Days a release must have been published before the registry offers it.
+pub const COOLDOWN_DAYS: u64 = 3;
+
+/// Applications or releases that must not be installed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Block {
+    pub app: String,
+    /// Release tags. With `sha256` also empty, the whole application is blocked.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<String>,
+    /// SHA-256 of exact downloads, lowercase hex.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sha256: Vec<String>,
+    /// Shown to people who have it installed.
+    pub reason: String,
+    /// `YYYY-MM-DD`.
+    pub date: String,
+}
+
+impl Block {
+    pub fn whole_app(&self) -> bool {
+        self.versions.is_empty() && self.sha256.is_empty()
+    }
+
+    /// Whether this block covers the application `id` at `version`, or the
+    /// download with this SHA-256. A whole-application block covers every version.
+    pub fn covers(&self, id: &str, version: Option<&str>, sha256: Option<&str>) -> bool {
+        self.app == id
+            && (self.whole_app()
+                || version.is_some_and(|v| self.versions.iter().any(|b| same_version(b, v)))
+                || sha256.is_some_and(|s| self.sha256.iter().any(|b| b.eq_ignore_ascii_case(s))))
+    }
+
+    /// Whether this block covers the release `version` of `id`.
+    pub fn covers_version(&self, id: &str, version: &str) -> bool {
+        self.app == id && (self.whole_app() || self.versions.iter().any(|b| same_version(b, version)))
+    }
+}
+
+/// `v1.2.0` and `1.2.0` are the same release; `1.2` and `1.2.0` are not.
+fn same_version(a: &str, b: &str) -> bool {
+    version::display(a) == version::display(b)
+}
+
+/// A release that may be offered before the cooldown ends, such as an urgent fix.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Allow {
+    pub app: String,
+    pub version: String,
+}
+
+/// A checked change of repository or owner: the registry follows it instead
+/// of holding the application at its previous release.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Accept {
+    pub app: String,
+    #[serde(default)]
+    pub repo_id: Option<u64>,
+    #[serde(default)]
+    pub owner_id: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Policy {
+    pub block: Vec<Block>,
+    pub allow: Vec<Allow>,
+    pub accept: Vec<Accept>,
+}
+
+/// The file's form of [`Block`], which refuses unknown fields.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BlockEntry {
+    app: String,
+    #[serde(default)]
+    versions: Vec<String>,
+    #[serde(default)]
+    sha256: Vec<String>,
+    reason: String,
+    date: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyFile {
+    #[serde(default)]
+    block: Vec<BlockEntry>,
+    #[serde(default)]
+    allow: Vec<Allow>,
+    #[serde(default)]
+    accept: Vec<Accept>,
+}
+
+impl Policy {
+    pub fn parse(text: &str) -> Result<Policy, String> {
+        let file: PolicyFile = toml::from_str(text).map_err(|e| e.to_string())?;
+        Ok(Policy {
+            block: file
+                .block
+                .into_iter()
+                .map(|b| Block {
+                    app: b.app,
+                    versions: b.versions,
+                    sha256: b.sha256.into_iter().map(|s| s.to_lowercase()).collect(),
+                    reason: b.reason,
+                    date: b.date,
+                })
+                .collect(),
+            allow: file.allow,
+            accept: file.accept,
+        })
+    }
+
+    /// Problems with the entries. `apps` are the ids in the registry: allows
+    /// and accepts must name one; a block may outlive its manifest.
+    pub fn validate(&self, apps: &[&str]) -> Vec<String> {
+        let mut problems = Vec::new();
+        let known = |id: &str| apps.contains(&id);
+        for b in &self.block {
+            if !is_valid_id(&b.app) {
+                problems.push(format!("block: invalid app id `{}`", b.app));
+            }
+            if b.reason.trim().is_empty() {
+                problems.push(format!("block `{}`: `reason` is empty", b.app));
+            }
+            if !is_date(&b.date) {
+                problems.push(format!(
+                    "block `{}`: `date` must be YYYY-MM-DD, not `{}`",
+                    b.app, b.date
+                ));
+            }
+            if b.versions.iter().any(|v| v.trim().is_empty()) {
+                problems.push(format!("block `{}`: empty version", b.app));
+            }
+            for s in &b.sha256 {
+                if s.len() != 64 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
+                    problems.push(format!("block `{}`: `{s}` is not a SHA-256", b.app));
+                }
+            }
+        }
+        for a in &self.allow {
+            if !known(&a.app) {
+                problems.push(format!("allow: no application `{}`", a.app));
+            }
+            if a.version.trim().is_empty() {
+                problems.push(format!("allow `{}`: empty version", a.app));
+            }
+        }
+        for a in &self.accept {
+            if !known(&a.app) {
+                problems.push(format!("accept: no application `{}`", a.app));
+            }
+            if a.repo_id.is_none() && a.owner_id.is_none() {
+                problems.push(format!("accept `{}`: name `repo_id`, `owner_id` or both", a.app));
+            }
+        }
+        problems
+    }
+
+    pub fn blocks_version(&self, id: &str, version: &str) -> Option<&Block> {
+        self.block.iter().find(|b| b.covers_version(id, version))
+    }
+
+    pub fn blocks_app(&self, id: &str) -> Option<&Block> {
+        self.block.iter().find(|b| b.app == id && b.whole_app())
+    }
+
+    pub fn allows(&self, id: &str, version: &str) -> bool {
+        self.allow
+            .iter()
+            .any(|a| a.app == id && same_version(&a.version, version))
+    }
+
+    pub fn accepts_repo(&self, id: &str, repo_id: u64) -> bool {
+        self.accept.iter().any(|a| a.app == id && a.repo_id == Some(repo_id))
+    }
+
+    pub fn accepts_owner(&self, id: &str, owner_id: u64) -> bool {
+        self.accept.iter().any(|a| a.app == id && a.owner_id == Some(owner_id))
+    }
+}
+
+fn is_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+        && matches!(s[5..7].parse::<u8>(), Ok(1..=12))
+        && matches!(s[8..10].parse::<u8>(), Ok(1..=31))
+}
+
+/// RFC 3339 UTC timestamp (`2026-12-17T08:30:00Z`) for seconds since the Unix epoch.
+/// GitHub writes its timestamps in this form, so they compare as strings.
+pub fn rfc3339(secs: u64) -> String {
+    let (days, rem) = (secs / 86_400, secs % 86_400);
+    // Civil-from-days (Howard Hinnant's algorithm).
+    let z = days as i64 + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
+}
+
+pub fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILE: &str = r#"
+[[block]]
+app = "foo"
+versions = ["v1.4.0"]
+reason = "Uploaded from a compromised account."
+date = "2026-12-17"
+
+[[block]]
+app = "gone"
+reason = "Malware."
+date = "2026-12-17"
+
+[[block]]
+app = "bar"
+sha256 = ["ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789"]
+reason = "Swapped file."
+date = "2026-12-17"
+
+[[allow]]
+app = "foo"
+version = "v1.4.1"
+
+[[accept]]
+app = "foo"
+repo_id = 42
+"#;
+
+    #[test]
+    fn a_valid_file() {
+        let p = Policy::parse(FILE).unwrap();
+        assert_eq!(p.validate(&["foo", "bar"]), Vec::<String>::new());
+        assert!(p.blocks_version("foo", "1.4.0").is_some());
+        assert!(p.blocks_version("foo", "v1.4.1").is_none());
+        assert!(p.blocks_app("gone").is_some());
+        assert!(p.blocks_app("foo").is_none());
+        assert!(p.blocks_version("gone", "anything").is_some());
+        assert!(p.allows("foo", "1.4.1"));
+        assert!(!p.allows("foo", "1.4.2"));
+        assert!(p.accepts_repo("foo", 42));
+        assert!(!p.accepts_owner("foo", 42));
+        // Digests are stored lowercase and compared without case.
+        assert_eq!(
+            p.block[2].sha256[0],
+            "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+        );
+        assert!(p.block[2].covers(
+            "bar",
+            Some("v9"),
+            Some("ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789")
+        ));
+        assert!(!p.block[2].covers("bar", Some("v9"), None));
+    }
+
+    #[test]
+    fn an_empty_file_is_valid() {
+        let p = Policy::parse("# nothing blocked\n").unwrap();
+        assert_eq!(p, Policy::default());
+        assert!(p.validate(&[]).is_empty());
+    }
+
+    #[test]
+    fn unknown_fields_are_refused() {
+        let err = Policy::parse("[[block]]\napp = \"foo\"\nreason = \"x\"\ndate = \"2026-12-17\"\nversion = \"v1\"\n")
+            .unwrap_err();
+        assert!(err.contains("unknown field `version`"), "{err}");
+        assert!(Policy::parse("[[blocks]]\napp = \"foo\"\n").is_err());
+    }
+
+    #[test]
+    fn problems_are_named() {
+        let p = Policy::parse(
+            r#"
+[[block]]
+app = "Foo"
+reason = " "
+date = "17.12.2026"
+sha256 = ["abc"]
+
+[[allow]]
+app = "nope"
+version = "v1"
+
+[[accept]]
+app = "foo"
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            p.validate(&["foo"]),
+            [
+                "block: invalid app id `Foo`",
+                "block `Foo`: `reason` is empty",
+                "block `Foo`: `date` must be YYYY-MM-DD, not `17.12.2026`",
+                "block `Foo`: `abc` is not a SHA-256",
+                "allow: no application `nope`",
+                "accept `foo`: name `repo_id`, `owner_id` or both",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_block_may_outlive_its_manifest() {
+        let p = Policy::parse(FILE).unwrap();
+        assert!(!p.validate(&["foo", "bar"]).iter().any(|e| e.contains("gone")));
+    }
+
+    #[test]
+    fn index_blocks_ignore_fields_added_later() {
+        let b: Block =
+            serde_json::from_str(r#"{"app":"foo","reason":"x","date":"2026-12-17","severity":"high"}"#).unwrap();
+        assert!(b.whole_app());
+    }
+
+    #[test]
+    fn timestamps() {
+        assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
+        assert_eq!(rfc3339(1_797_500_000), "2026-12-17T09:33:20Z");
+    }
+}
