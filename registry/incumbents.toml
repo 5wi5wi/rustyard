@@ -965,3 +965,23 @@ id = "finder"
 name = "Finder"
 aliases = ["macOS Finder"]
 os = ["macos"]
+
+[[incumbent]]
+id = "apple-music"
+name = "Apple Music"
+aliases = ["iTunes", "Apple Music app"]
+apps = ["Music", "Apple Music", "iTunes"]
+
+[[incumbent]]
+id = "cider"
+name = "Cider"
+aliases = ["Cider Apple Music"]
+commands = ["cider"]
+apps = ["Cider"]
+
+[[incumbent]]
+id = "taiga"
+name = "Taiga"
+os = ["windows"]
+commands = ["taiga"]
+apps = ["Taiga"]
