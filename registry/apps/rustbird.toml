@@ -1,0 +1,7 @@
+name = "Rustbird"
+repository = "https://github.com/PycKamil/rustbird"
+alternatives_to = [
+  { name = "thunderbird", relation = "partial", notes = "Covers mail (IMAP, POP3, SMTP, filters, address book) and local/CalDAV calendars. Add-ons, chat, RSS feeds, newsgroups and Exchange (EWS) are not supported; keep Thunderbird if you rely on them." },
+]
+category = "productivity"
+gui = true
