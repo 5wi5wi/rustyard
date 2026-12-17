@@ -1,4 +1,4 @@
 name = "Pyrefly"
-repository = "https://github.com/facebook/pyrefly"
+repository = "https://github.com/pyrefly-org/pyrefly"
 category = "development"
 alternatives_to = [{ name = "mypy", relation = "partial", notes = "Python type checker; inference and plugins differ from mypy." }, { name = "pyright", relation = "partial", notes = "Type checker and language server; rule coverage differs." }]

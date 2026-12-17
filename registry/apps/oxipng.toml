@@ -1,5 +1,5 @@
 name = "oxipng"
-repository = "https://github.com/shssoichiro/oxipng"
+repository = "https://github.com/oxipng/oxipng"
 category = "terminal"
 alternatives_to = [{ name = "optipng", relation = "partial", notes = "Lossless PNG optimiser; flags differ." }]
 
