@@ -503,7 +503,7 @@ pub fn run(cmd: Command) -> Result<()> {
             let out = install::uninstall(&r, &ctx.paths, true)?;
             println!("{} uninstalled ({} items removed).", r.name, out.removed.len());
             for k in out.kept {
-                println!("  left in place (outside Rustyard's directories): {}", k.display());
+                println!("  left in place, because it is not Rustyard's: {}", k.display());
             }
             if let Some(m) = out.message {
                 println!("  {m}");

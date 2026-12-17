@@ -826,6 +826,12 @@ impl Rustyard {
                                     if let Some(m) = out.message {
                                         msg = format!("{msg} {m}");
                                     }
+                                    for k in out.kept {
+                                        msg = format!(
+                                            "{msg} Left in place, because it is not Rustyard's: {}",
+                                            k.display()
+                                        );
+                                    }
                                     msg
                                 })
                                 .map_err(|e| e.to_string())

@@ -432,6 +432,17 @@ pub(crate) fn verify(check: &Check, original_name: &str, actual: &str) -> Result
     Ok(result)
 }
 
+/// The user, or the rule for automatic updates, agreed to a download that
+/// would be checked. Without the check it is a different agreement.
+fn keeps_promise(planned: Verification, actual: Verification, file_name: &str) -> Result<()> {
+    if planned.is_verified() && !actual.is_verified() {
+        bail!(
+            "The published checksum for {file_name} could not be read, so the download was not checked and nothing was installed. Try again later."
+        );
+    }
+    Ok(())
+}
+
 /// Run the plan. `interactive` is true when a terminal is attached (CLI).
 pub fn execute(
     plan: &Plan,
@@ -490,6 +501,7 @@ pub fn execute(
             })?;
             progress(Progress::Verify);
             let verification = verify(check, file_name, &sha)?;
+            keeps_promise(plan.verification, verification, file_name)?;
             let base = Receipt {
                 source: url.clone(),
                 verification,
@@ -633,13 +645,68 @@ fn remove_path(p: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Delete copies an earlier change had to leave because they were running:
+/// `prefix` followed by a number of at least `digits` digits, in `dir`.
+fn clear_left_behind(dir: Option<&Path>, prefix: &str, digits: usize) {
+    for e in dir.and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let number = name.to_str().and_then(|n| n.strip_prefix(prefix));
+        if number.is_some_and(|n| n.len() >= digits && n.chars().all(|c| c.is_ascii_digit())) {
+            let _ = remove_path(&e.path());
+        }
+    }
+}
+
+fn aside_prefix(dst: &Path) -> String {
+    format!(".{}.old-", dst.file_name().unwrap_or_default().to_string_lossy())
+}
+
+/// Whether what is at `link` in the bin directory is still what Rustyard put
+/// there for the app in `app_dir`. Someone may have installed their own
+/// program under the same name since.
+fn still_ours(link: &Path, app_dir: &Path) -> bool {
+    let Ok(meta) = fs::symlink_metadata(link) else {
+        return false;
+    };
+    if meta.file_type().is_symlink() {
+        return fs::read_link(link).is_ok_and(|to| to.starts_with(app_dir));
+    }
+    if link.extension().is_some_and(|x| x == "cmd") {
+        let start = format!("@echo off\r\n\"{}", app_dir.display());
+        return meta.is_file() && fs::read_to_string(link).is_ok_and(|t| t.starts_with(&start));
+    }
+    let mut stack = vec![app_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let Ok(m) = e.metadata() else { continue };
+            if m.is_dir() {
+                stack.push(e.path());
+            } else if Some(e.file_name().as_os_str()) == link.file_name()
+                && m.len() == meta.len()
+                && net::sha256_file(&e.path()).ok() == net::sha256_file(link).ok()
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// The paths in a receipt that Rustyard may remove, programs first, and those
+/// it must leave alone.
+fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let app_dir = paths.apps.join(&r.id);
+    r.executables.iter().chain(&r.files).cloned().partition(|p| {
+        let replaced = r.executables.contains(p) && fs::symlink_metadata(p).is_ok() && !still_ours(p, &app_dir);
+        paths.is_managed(p) && !replaced
+    })
+}
+
 /// Replace `dst` with `src` so that `dst` is either fully old or fully new.
 fn swap_into(src: &Path, dst: &Path) -> Result<()> {
-    let aside = dst.with_file_name(format!(
-        ".{}.old-{}",
-        dst.file_name().unwrap_or_default().to_string_lossy(),
-        std::process::id()
-    ));
+    let prefix = aside_prefix(dst);
+    clear_left_behind(dst.parent(), &prefix, 1);
+    let aside = dst.with_file_name(format!("{prefix}{}", std::process::id()));
     let had_old = fs::symlink_metadata(dst).is_ok();
     if had_old {
         fs::rename(dst, &aside).map_err(|e| {
@@ -729,10 +796,13 @@ fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
     while let Some((d, level)) = stack.pop() {
         for e in fs::read_dir(&d).ok()?.flatten() {
             let p = e.path();
-            if p.extension().is_some_and(|x| x == "app") && p.is_dir() {
+            // Disk images carry a link to /Applications; what is in there
+            // is not part of the download.
+            let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+            if p.extension().is_some_and(|x| x == "app") && is_dir {
                 return Some(p);
             }
-            if level < 1 && p.is_dir() {
+            if level < 1 && is_dir {
                 stack.push((p, level + 1));
             }
         }
@@ -792,6 +862,8 @@ fn place(
             .is_some_and(|o| o.files.iter().chain(&o.executables).any(|f| f == p))
     };
     let os = host.platform.os;
+    // Decided now, while the old files are there to compare with.
+    let stale: Vec<PathBuf> = old.iter().flat_map(|o| own_files(o, paths).0).collect();
 
     // macOS application bundles go to ~/Applications, like a drag-install.
     if os == Os::Macos
@@ -809,7 +881,7 @@ fn place(
         r.files = vec![target.clone()];
         r.launch = Some(target);
         r.gui = true;
-        remove_stale(paths, old.as_ref(), &r);
+        remove_stale(&stale, &r);
         return Ok(r);
     }
 
@@ -837,6 +909,12 @@ fn place(
         } else {
             paths.bin.join(file_name)
         };
+        if owned(&link) && fs::symlink_metadata(&link).is_ok() && !still_ours(&link, &target) {
+            bail!(
+                "{} was changed after Rustyard installed it, so Rustyard will not overwrite it. Move it away and try again.",
+                link.display()
+            );
+        }
         if fs::symlink_metadata(&link).is_ok() && !owned(&link) {
             bail!(
                 "{} already exists and was not installed by Rustyard, so Rustyard will not overwrite it.",
@@ -887,21 +965,26 @@ fn place(
             r.files.push(entry);
         }
     }
-    remove_stale(paths, old.as_ref(), &r);
+    remove_stale(&stale, &r);
     Ok(r)
 }
 
 /// Remove files the previous version created that the new one did not.
-fn remove_stale(paths: &Paths, old: Option<&Receipt>, new: &Receipt) {
-    let Some(old) = old else { return };
-    for p in old.files.iter().chain(&old.executables) {
-        if !new.files.contains(p) && !new.executables.contains(p) && paths.is_managed(p) {
+fn remove_stale(old: &[PathBuf], new: &Receipt) {
+    for p in old {
+        if !new.files.contains(p) && !new.executables.contains(p) {
             let _ = remove_path(p);
         }
     }
 }
 
 fn expose(target: &Path, link: &Path) -> Result<()> {
+    if cfg!(windows)
+        && let Some(stem) = link.file_stem()
+    {
+        // Ten digits: the time, as written below. Shorter could be the user's.
+        clear_left_behind(link.parent(), &format!("{}.old-", stem.to_string_lossy()), 10);
+    }
     if fs::symlink_metadata(link).is_ok() && remove_path(link).is_err() {
         // A running .exe cannot be deleted on Windows, but can be renamed.
         let aside = link.with_extension(format!("old-{}", receipts::now()));
@@ -1090,11 +1173,10 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
         }
         Method::Managed { .. } => {}
     }
-    for p in r.executables.iter().chain(&r.files) {
-        if !paths.is_managed(p) {
-            out.kept.push(p.clone());
-            continue;
-        }
+    let (own, kept) = own_files(r, paths);
+    out.kept = kept;
+    for p in &own {
+        clear_left_behind(p.parent(), &aside_prefix(p), 1);
         if fs::symlink_metadata(p).is_ok() {
             remove_path(p)
                 .map_err(|e| Error::new(format!("could not remove {} (is it running?): {e}", p.display())))?;
@@ -1286,6 +1368,87 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn a_missing_check_stops_the_installation() {
+        use Verification::*;
+        assert!(keeps_promise(PublisherChecksum, Unverified, "x").is_err());
+        assert!(keeps_promise(PublisherChecksum, GithubDigest, "x").is_ok());
+        assert!(keeps_promise(Unverified, Unverified, "x").is_ok());
+    }
+
+    #[test]
+    fn someone_elses_program_is_never_removed_or_overwritten() {
+        let dir = crate::archive::tests::temp_dir("ours");
+        let paths = Paths::under(dir.clone());
+        let host = Host {
+            platform: Platform::current().unwrap(),
+            managers: Vec::new(),
+            dpkg: false,
+            rpm: false,
+        };
+        let name = format!("tool{}", host.platform.exe_suffix());
+        let app = app(&["tool"]);
+        let install = |data: &str| {
+            let content = dir.join("content");
+            fs::create_dir_all(&content).unwrap();
+            fs::write(content.join(&name), data).unwrap();
+            let r = Receipt {
+                id: app.id().into(),
+                name: "Tool".into(),
+                version: "1".into(),
+                method: Method::Managed { format: Format::Zip },
+                source: String::new(),
+                verification: Verification::GithubDigest,
+                installed_at: 0,
+                files: Vec::new(),
+                executables: Vec::new(),
+                launch: None,
+                gui: false,
+                replaces: Vec::new(),
+            };
+            let r = place(&app, &host, &paths, &content, &[ex(&name, true)], r)?;
+            receipts::save(&paths, &r)?;
+            Ok::<_, Error>(r)
+        };
+        install("one").unwrap();
+        let r = install("two").unwrap();
+        let link = paths.bin.join(&name);
+        assert_eq!(fs::read_to_string(&link).unwrap(), "two");
+
+        // The user puts their own program there.
+        fs::remove_file(&link).unwrap();
+        fs::write(&link, "own").unwrap();
+        assert!(install("three").unwrap_err().0.contains("was changed"));
+        let out = uninstall(&r, &paths, false).unwrap();
+        assert_eq!(out.kept, std::slice::from_ref(&link));
+        assert_eq!(fs::read_to_string(&link).unwrap(), "own");
+        assert!(!paths.apps.join(app.id()).exists());
+
+        // Without that, everything goes, also what an update had to leave.
+        fs::remove_file(&link).unwrap();
+        let r = install("four").unwrap();
+        let left = paths.apps.join(format!(".{}.old-123", app.id()));
+        let mine = paths.apps.join(format!(".{}.old-mine", app.id()));
+        fs::create_dir_all(&left).unwrap();
+        fs::create_dir_all(&mine).unwrap();
+        assert!(uninstall(&r, &paths, false).unwrap().kept.is_empty());
+        assert!(!link.exists() && !left.exists() && mine.exists());
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn apps_are_not_taken_from_behind_links() {
+        let dir = crate::archive::tests::temp_dir("bundle");
+        fs::create_dir_all(dir.join("system/Other.app")).unwrap();
+        fs::create_dir_all(dir.join("image")).unwrap();
+        std::os::unix::fs::symlink(dir.join("system"), dir.join("image/Applications")).unwrap();
+        assert_eq!(find_app_bundle(&dir.join("image")), None);
+        fs::create_dir_all(dir.join("image/Tool.app")).unwrap();
+        assert_eq!(find_app_bundle(&dir.join("image")), Some(dir.join("image/Tool.app")));
+        fs::remove_dir_all(dir).ok();
     }
 
     #[test]
