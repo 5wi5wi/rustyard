@@ -16,6 +16,7 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
+  actions: write
   contents: write
   id-token: write
   attestations: write
@@ -182,6 +183,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+      # Installed copies learn about a release from the registry index. A
+      # workflow_run trigger there would miss releases, because a called
+      # workflow runs under its caller's name.
+      - name: Tell installed copies
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run registry.yml -R "$GITHUB_REPOSITORY" --ref main
       # The tap also checks for new releases on a schedule; with this token
       # set, it updates the cask right away instead.
       - name: Update the Homebrew cask

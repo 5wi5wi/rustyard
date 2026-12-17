@@ -16,10 +16,8 @@ on:
     paths: ["registry/**", "crates/core/**", "!crates/core/src/bin/rustyard-site.rs"]
   schedule:
     - cron: "17 4 * * *"
-  # The index tells installed copies about a new Rustyard.
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
+  # release.yml starts this after publishing: the index is what tells installed
+  # copies about a new Rustyard.
   workflow_dispatch:
     inputs:
       full:
