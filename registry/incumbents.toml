@@ -830,3 +830,15 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "claude-code"
+name = "Claude Code"
+aliases = ["claude", "Anthropic Claude Code", "AI coding agent", "coding agent"]
+commands = ["claude"]
+
+[[incumbent]]
+id = "codex-cli"
+name = "Codex CLI"
+aliases = ["codex", "OpenAI Codex", "OpenAI Codex CLI"]
+commands = ["codex"]
