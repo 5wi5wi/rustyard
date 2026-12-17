@@ -180,11 +180,11 @@ Pushing a `v*` tag runs the Release workflow, which builds every platform, attac
 
 The workspace has two crates: `rustyard-core` (registry, search, asset resolution, installation engine, and the `rustyard-registry` CI tool) and `rustyard` (CLI and iced GUI). The GUI draws with the GPU (wgpu) so scrolling stays smooth, and falls back to iced's software renderer (tiny-skia) where no GPU is available. The GPU path costs about 200 MB of mostly driver memory; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
-Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HTTPS), `serde`/`serde_json`/`toml` (index, manifests, receipts), `clap` (CLI), `sha2` (checksums), `zip`, `tar`, `flate2`, `lzma-rust2` (archives, pure Rust), `dirs` (platform directories). Tokio is not a direct dependency; background work in the GUI runs on short-lived threads.
+Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HTTPS), `serde`/`serde_json`/`toml` (index, manifests, receipts), `clap` (CLI), `sha2` (checksums), `zip`, `tar`, `flate2`, `lzma-rust2` (archives, pure Rust), `dirs` (platform directories), `image` (logos, PNG and JPEG only), `windows` (Start menu shortcuts, Windows only). Tokio is not a direct dependency; background work in the GUI runs on short-lived threads.
 
 ## Performance
 
-Targets, checked in CI on every platform (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
+Targets. CI checks the binary size and times CLI `search` on every platform; the GUI numbers are measured by hand (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
 
 | Metric | Target |
 |---|---|

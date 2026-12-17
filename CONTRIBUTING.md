@@ -2,7 +2,7 @@
 
 ## Add an application
 
-1. Create `registry/apps/<id>.toml`. The file name is the application's id: lowercase letters, digits, `-`, `_`, `.`.
+1. Create `registry/apps/<id>.toml`. The file name is the application's id: lowercase letters, digits, `-`, `_`, `.`, starting with a letter or digit.
 2. Write the minimum:
 
    ```toml
