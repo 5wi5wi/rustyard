@@ -52,12 +52,12 @@ pub(super) fn remove_path(p: &Path) -> std::io::Result<()> {
 }
 
 /// Delete copies an earlier change had to leave because they were running:
-/// `prefix` followed by a number of at least `digits` digits, in `dir`.
-pub(super) fn clear_left_behind(dir: Option<&Path>, prefix: &str, digits: usize) {
+/// `prefix` followed by a number, in `dir`.
+pub(super) fn clear_left_behind(dir: Option<&Path>, prefix: &str) {
     for e in dir.and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten() {
         let name = e.file_name();
         let number = name.to_str().and_then(|n| n.strip_prefix(prefix));
-        if number.is_some_and(|n| n.len() >= digits && n.chars().all(|c| c.is_ascii_digit())) {
+        if number.is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit())) {
             let _ = remove_path(&e.path());
         }
     }
@@ -116,7 +116,7 @@ pub(super) fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBu
 /// Replace `dst` with `src` so that `dst` is either fully old or fully new.
 pub(super) fn swap_into(src: &Path, dst: &Path) -> Result<()> {
     let prefix = aside_prefix(dst);
-    clear_left_behind(dst.parent(), &prefix, 1);
+    clear_left_behind(dst.parent(), &prefix);
     let aside = dst.with_file_name(format!("{prefix}{}", std::process::id()));
     let had_old = fs::symlink_metadata(dst).is_ok();
     if had_old {
@@ -397,18 +397,33 @@ pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
 }
 
 /// Copies of a program in the bin directory that `expose` had to move aside
-/// while it was running. Ten digits: the time, as written there. Shorter
-/// could be the user's.
+/// while it was running, which only Windows makes necessary. Elsewhere that
+/// directory is the user's own `~/.local/bin`. Only files with exactly ten
+/// digits, the time as written there: anything else could be the user's.
 pub(super) fn clear_link_left_behind(link: &Path) {
-    if let Some(stem) = link.file_stem() {
-        clear_left_behind(link.parent(), &format!("{}.old-", stem.to_string_lossy()), 10);
+    let (true, Some(stem)) = (cfg!(windows), link.file_stem()) else {
+        return;
+    };
+    let prefix = format!("{}.old-", stem.to_string_lossy());
+    for e in link
+        .parent()
+        .and_then(|d| fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let name = e.file_name();
+        let time = name.to_str().and_then(|n| n.strip_prefix(&prefix));
+        if time.is_some_and(|t| t.len() == 10 && t.chars().all(|c| c.is_ascii_digit()))
+            && e.file_type().is_ok_and(|t| t.is_file())
+        {
+            let _ = fs::remove_file(e.path());
+        }
     }
 }
 
 pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
-    if cfg!(windows) {
-        clear_link_left_behind(link);
-    }
+    clear_link_left_behind(link);
     if fs::symlink_metadata(link).is_ok() && remove_path(link).is_err() {
         // A running .exe cannot be deleted on Windows, but can be renamed.
         let aside = link.with_extension(format!("old-{}", receipts::now()));

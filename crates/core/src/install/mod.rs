@@ -310,7 +310,7 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
     let (own, kept) = own_files(r, paths);
     out.kept = kept;
     for p in &own {
-        clear_left_behind(p.parent(), &aside_prefix(p), 1);
+        clear_left_behind(p.parent(), &aside_prefix(p));
         if r.executables.contains(p) {
             clear_link_left_behind(p);
         }

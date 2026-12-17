@@ -202,12 +202,19 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     fs::create_dir_all(&mine).unwrap();
     // A program that was running during an update was moved aside in bin.
     let running = paths.bin.join("tool.old-1797530285");
-    let own_old = paths.bin.join("tool.old-1");
     fs::write(&running, "two").unwrap();
-    fs::write(&own_old, "own").unwrap();
+    // The user's own backups look much the same, dated or not.
+    let backups = ["tool.old-1", "tool.old-20261217193000"].map(|n| paths.bin.join(n));
+    for b in &backups {
+        fs::write(b, "own").unwrap();
+    }
+    let folder = paths.bin.join("tool.old-1797530286");
+    fs::create_dir_all(&folder).unwrap();
     assert!(uninstall(&r, &paths, false).unwrap().kept.is_empty());
     assert!(!link.exists() && !left.exists() && mine.exists());
-    assert!(!running.exists() && own_old.exists());
+    // Only Windows needs to move programs aside, so elsewhere it is not ours.
+    assert_eq!(running.exists(), !cfg!(windows));
+    assert!(backups.iter().all(|b| b.exists()) && folder.exists());
     fs::remove_dir_all(dir).ok();
 }
 
