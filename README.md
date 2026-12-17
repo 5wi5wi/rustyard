@@ -35,13 +35,13 @@ Type an app you use. See the Rust alternatives and what they can't do yet. Click
 |---|---|---|
 | **Windows** | 10 and 11 · x64, Arm64 | `winget install Rustyard.Rustyard` ¹ |
 | **macOS** | 11 or later · Apple silicon, Intel | `brew install --cask rustyardorg/tap/rustyard` |
-| **Arch Linux** | x86-64, ARM64 | `yay -S rustyard-bin` |
+| **Arch Linux** | x86-64, ARM64 | `yay -S rustyard-bin` ¹ |
 | **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` ² |
 | **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` ² |
 | **Nix** | Linux x86-64 and ARM64, Apple silicon | `nix profile install github:rustyardorg/rustyard` |
 | **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard rustyard` ³ |
 
-¹ New to WinGet. Until `winget search Rustyard.Rustyard` finds it, [download it](#download) instead.<br>
+¹ Not listed yet. Until `winget search Rustyard.Rustyard` or `yay -Ss rustyard-bin` finds it, [download it](#download) instead.<br>
 ² Download the `.deb` or `.rpm` for your CPU from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) first. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.<br>
 ³ On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
 
@@ -94,9 +94,10 @@ Install Rustyard (https://github.com/rustyardorg/rustyard) on this computer.
    - Fedora or RHEL 10: the .rpm for this CPU, then sudo dnf install ./<file>.rpm
    - openSUSE: the .rpm, then sudo zypper install --allow-unsigned-rpm ./<file>.rpm
    - Nix: nix profile install github:rustyardorg/rustyard
-   - Anything else, or if a method fails: unpack the zip or tar.gz for this system and
-     put the rustyard program (rustyard.exe on Windows) in a folder on PATH. On macOS,
-     move Rustyard.app from the macos-universal zip to /Applications.
+   - Anything else, or if a method fails or finds no Rustyard package: unpack the zip
+     or tar.gz for this system and put the rustyard program (rustyard.exe on Windows)
+     in a folder on PATH. On macOS, move Rustyard.app from the macos-universal zip to
+     /Applications.
 3. Take files from https://github.com/rustyardorg/rustyard/releases/latest and check
    each against its .sha256 file before using it.
 4. Run rustyard --version to confirm it works, then tell me how to open it.
