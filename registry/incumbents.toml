@@ -948,3 +948,8 @@ name = "Rhythmbox"
 commands = ["rhythmbox"]
 apps = ["Rhythmbox"]
 os = ["linux"]
+
+[[incumbent]]
+id = "skydive"
+name = "OpenAI Skydive"
+aliases = ["Skydive", "computer use agent"]
