@@ -79,9 +79,6 @@ impl Rustyard {
                 .size(12),
             );
         }
-        if app.manifest.kind != Kind::Application {
-            title = title.push(badge(app.manifest.kind.label(), Tone::Neutral));
-        }
         if app.unofficial().is_some() {
             title = title.push(badge("Unofficial", Tone::Warn));
         }
@@ -130,7 +127,7 @@ impl Rustyard {
 
     pub(super) fn local_swaps(&self) -> Option<Element<'_, Message>> {
         let os = self.host.platform.os;
-        let entries: Vec<(&str, &App, Relation, bool)> = self
+        let found: Vec<(&str, &App, Relation, bool)> = self
             .found
             .as_ref()?
             .iter()
@@ -146,8 +143,26 @@ impl Rustyard {
                 })
             })
             .collect();
-        if entries.is_empty() {
+        if found.is_empty() {
             return None;
+        }
+        // One card per app, however many of the tools here it stands in for
+        // (ripgrep for grep, ag and ack). Like Replace, a card shows the
+        // direct matches when there are any.
+        let mut entries: Vec<(String, &App, Relation, bool)> = Vec::new();
+        for (_, app, ..) in &found {
+            if entries.iter().any(|(_, a, ..)| a.id() == app.id()) {
+                continue;
+            }
+            let mine: Vec<_> = found.iter().filter(|(_, a, ..)| a.id() == app.id()).collect();
+            let rel = if mine.iter().any(|(_, _, r, _)| *r == Relation::Direct) {
+                Relation::Direct
+            } else {
+                Relation::Partial
+            };
+            let mine: Vec<_> = mine.into_iter().filter(|(_, _, r, _)| *r == rel).collect();
+            let names = mine.iter().map(|(inc, ..)| *inc).collect::<Vec<_>>().join(", ");
+            entries.push((names, *app, rel, mine.iter().any(|(.., caveat)| *caveat)));
         }
         let todo: Vec<String> = entries
             .iter()
@@ -155,10 +170,29 @@ impl Rustyard {
             .filter(|(_, a, rel, caveat)| *rel == Relation::Direct && !caveat && self.replaceable(a))
             .map(|(_, a, ..)| a.id().to_string())
             .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
             .collect();
         let n = todo.len();
+        // Say exactly what the button takes over, in the names typed today.
+        let mut swaps: Vec<String> = todo
+            .iter()
+            .filter_map(|id| {
+                let app = self.index.app(id)?;
+                Some(format!(
+                    "{} \u{2192} {}",
+                    self.old_names(id).join(", "),
+                    app.manifest.name
+                ))
+            })
+            .collect();
+        swaps.sort_by_key(|s| s.to_lowercase());
+        const LISTED: usize = 6;
+        let mut why = swaps.iter().take(LISTED).cloned().collect::<Vec<_>>().join("\n");
+        if swaps.len() > LISTED {
+            why.push_str(&format!("\nand {} more", swaps.len() - LISTED));
+        }
+        if entries.len() > n {
+            why.push_str("\n\nThe rest work differently or come with a note, so they are replaced one at a time.");
+        }
         // Sidebar and page padding take about 320 px; each card wants 240.
         let cols = (((self.width - 320.0).min(1000.0) / 240.0) as usize).clamp(1, 4);
         // Two rows here; the full list is on Oxidize.
@@ -166,7 +200,7 @@ impl Rustyard {
         let mut head = row![
             column![
                 label("On this computer"),
-                muted(format!("{} tools you use have a Rust alternative.", entries.len())).size(13)
+                muted(format!("{} tools you use have a Rust alternative.", found.len())).size(13)
             ]
             .spacing(4)
             .width(FILL)
@@ -175,7 +209,7 @@ impl Rustyard {
         .align_y(Alignment::Center);
         if entries.len() > shown {
             head = head.push(
-                button(text(format!("See all {}", entries.len())).size(13))
+                button(text(format!("See all {}", found.len())).size(13))
                     .padding([7, 14])
                     .style(style::secondary)
                     .on_press(Message::Nav(Page::Oxidize)),
@@ -183,13 +217,22 @@ impl Rustyard {
         }
         if n > 0 {
             head = head.push(
-                button(text(format!("Replace all ({n})")).size(13).font(style::SEMIBOLD))
-                    .padding([7, 16])
-                    .style(style::primary)
-                    .on_press(Message::Install(todo, Intent::Replace)),
+                tooltip(
+                    button(text(format!("Replace all ({n})")).size(13).font(style::SEMIBOLD))
+                        .padding([7, 16])
+                        .style(style::primary)
+                        .on_press(Message::Install(todo, Intent::Replace)),
+                    container(text(why).size(12))
+                        .padding([7, 10])
+                        .max_width(320)
+                        .style(style::hint),
+                    tooltip::Position::Bottom,
+                )
+                .gap(6)
+                .snap_within_viewport(true),
             );
         }
-        let card = |(inc, app, rel, _): &(&str, &App, Relation, bool)| -> Element<'_, Message> {
+        let card = |(inc, app, rel, _): &(String, &App, Relation, bool)| -> Element<'_, Message> {
             let id = app.id().to_string();
             let control: Element<'_, Message> = if let Some(state) = self.busy.get(app.id()) {
                 muted(*state).size(12).into()
@@ -207,11 +250,18 @@ impl Rustyard {
             } else {
                 // Soft, not orange: a filled button on every card drowns
                 // out "Replace all", the one primary action of this section.
-                button(text("Replace").size(12).font(style::SEMIBOLD))
-                    .padding([5, 10])
-                    .style(style::secondary)
-                    .on_press(Message::Install(vec![id.clone()], Intent::Replace))
-                    .into()
+                tooltip(
+                    button(text("Replace").size(12).font(style::SEMIBOLD))
+                        .padding([5, 10])
+                        .style(style::secondary)
+                        .on_press(Message::Install(vec![id.clone()], Intent::Replace)),
+                    container(text(format!("Takes over {}", self.old_names(&id).join(", "))).size(12))
+                        .padding([7, 10])
+                        .style(style::hint),
+                    tooltip::Position::Top,
+                )
+                .gap(6)
+                .into()
             };
             // The whole card opens the app; the control sits top-right.
             let head = row![
@@ -456,7 +506,7 @@ impl Rustyard {
         let mut kind_row = row![badge(app.manifest.kind.label(), Tone::Neutral)].spacing(6);
         if let Some(c) = &app.manifest.category {
             kind_row = kind_row.push(faint("·").size(12));
-            kind_row = kind_row.push(badge(c.clone(), Tone::Neutral));
+            kind_row = kind_row.push(badge(capitalized(c), Tone::Neutral));
         }
         if app.meta.archived {
             kind_row = kind_row.push(badge("Archived", Tone::Warn));
@@ -632,4 +682,12 @@ impl Rustyard {
         }
         container(c).padding(14).width(FILL).style(style::code).into()
     }
+}
+
+/// "development" as "Development".
+fn capitalized(s: &str) -> String {
+    let mut c = s.chars();
+    c.next()
+        .map(|f| f.to_uppercase().chain(c).collect())
+        .unwrap_or_default()
 }

@@ -302,7 +302,7 @@ fn capitalize(s: &str) -> String {
 
 fn short_number(n: u64) -> String {
     if n >= 1000 {
-        format!("{:.1}k", n as f64 / 1000.0)
+        format!("{:.1}k", n as f64 / 1000.0).replace(".0k", "k")
     } else {
         n.to_string()
     }
@@ -366,7 +366,8 @@ fn relation<'a>(rel: Relation) -> Element<'a, Message> {
     tooltip(
         tag,
         container(text(meaning).size(12)).padding([7, 10]).style(style::hint),
-        tooltip::Position::Bottom,
+        // Beside the tag, not below it: below sits the note it explains.
+        tooltip::Position::Right,
     )
     .gap(6)
     .into()
@@ -645,7 +646,7 @@ impl Rustyard {
                         bottom: 36.0,
                         left: 44.0,
                     })
-                    .width(FILL),
+                    .center_x(FILL),
             )
             .height(FILL),
         );
