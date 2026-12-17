@@ -1,8 +1,19 @@
 name: Release
 
+# semantic-release.yml calls this with the tag it created. Pushing a v* tag
+# by hand still builds that tag.
 on:
   push:
     tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to build and publish, such as v0.4.0
+        required: true
+        type: string
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -25,6 +36,8 @@ jobs:
           - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu, archive: tar.gz }
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Linux GUI build dependencies
         if: runner.os == 'Linux'
@@ -36,7 +49,7 @@ jobs:
           for target in ${{ matrix.targets }}; do
             rustup target add "$target"
             cargo build --release --locked -p rustyard --target "$target"
-            name=rustyard-${GITHUB_REF_NAME}-$target
+            name=rustyard-${TAG}-$target
             mkdir "$name"
             cp README.md LICENSE "$name/"
             if [ "${{ matrix.archive }}" = zip ]; then
@@ -98,7 +111,7 @@ jobs:
       - name: macOS app bundle (universal)
         if: runner.os == 'macOS'
         run: |
-          scripts/macos-app.sh "$GITHUB_REF_NAME" \
+          scripts/macos-app.sh "$TAG" \
             target/aarch64-apple-darwin/release/rustyard \
             target/x86_64-apple-darwin/release/rustyard \
             dist
@@ -119,8 +132,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Rustyard $GITHUB_REF_NAME" --generate-notes --draft
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rustyard $TAG" --generate-notes --draft
+          gh release upload "$TAG" dist/* --clobber
 
   publish:
     name: Publish release
@@ -130,7 +143,7 @@ jobs:
       - name: Take the release out of draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft=false --latest
+        run: gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
       # The tap also checks for new releases on a schedule; with this token
       # set, it updates the cask right away instead.
       - name: Update the Homebrew cask

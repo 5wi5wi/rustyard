@@ -105,3 +105,16 @@ package = "gitui"
 - Discovery and installation are deterministic rules. No AI or remote services decide what gets installed.
 - Prefer teaching the asset matcher a general naming convention (with a test in `crates/core/src/assets.rs`) over per-application code. Adding an application should never need a change to Rust code.
 - Report outcomes honestly in the UI: if Rustyard cannot verify, automate or undo something, it says so.
+
+## Releases
+
+Releases are automatic. Every merge to `main` runs semantic-release, which reads the commit messages since the last tag. Pull requests are squash-merged, so write the pull request title as a [Conventional Commit](https://www.conventionalcommits.org):
+
+| Title | Release |
+| --- | --- |
+| `feat: …`, `feat(gui): …` | minor (0.3.5 → 0.4.0) |
+| `fix: …`, `perf: …`, `feat(registry): …` | patch (0.3.5 → 0.3.6) |
+| `BREAKING CHANGE:` in the body | major |
+| `docs`, `ci`, `chore`, `refactor`, `test`, anything with the `site` scope, or a title that is not a Conventional Commit | none |
+
+The release commits the new version to `Cargo.toml` and `Cargo.lock`, tags it, and builds, signs and publishes the binaries. Do not change the version by hand.
