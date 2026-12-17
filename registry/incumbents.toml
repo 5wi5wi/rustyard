@@ -830,3 +830,8 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "gitleaks"
+name = "Gitleaks"
+commands = ["gitleaks"]
