@@ -1,0 +1,24 @@
+name = "Rodeo"
+repository = "https://github.com/lordgreg/rodeo"
+alternatives_to = [
+  { name = "midnight-commander", relation = "partial", notes = "Both use two panes; Rodeo favors Vim-style keys, while Midnight Commander offers remote virtual filesystems and an integrated editor." },
+  { name = "vifm", relation = "partial", notes = "Both support dual-pane navigation and Vim-style keys; Vifm offers its own Vim-like command language and configuration." },
+  { name = "yazi", relation = "partial", notes = "Both offer terminal browsing and previews; Rodeo emphasizes a dual-pane layout, while Yazi has a Lua plugin ecosystem." },
+  { name = "ranger", relation = "partial", notes = "Both offer terminal file browsing and Vim-style keys; Rodeo uses a dual-pane layout rather than ranger's column-based workflow." },
+  { name = "lf", relation = "partial", notes = "Both support terminal file management; Rodeo uses two panes and built-in previews, while lf offers a client-server model and configurable commands." },
+  { name = "nnn", relation = "partial", notes = "Both cover interactive file management; Rodeo uses dual panes and built-in previews, while nnn favors a compact workflow and plugins." },
+]
+category = "terminal"
+binaries = ["rodeo"]
+
+# The crates.io crate named rodeo is unrelated to this project.
+# Explicit release-only routes prevent the inferred Cargo fallback,
+# including on platforms without a published binary.
+[install.linux]
+type = "github-release"
+
+[install.macos]
+type = "github-release"
+
+[install.windows]
+type = "github-release"
