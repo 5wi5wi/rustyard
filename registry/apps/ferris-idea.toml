@@ -1,0 +1,14 @@
+name = "Ferris IDEA"
+repository = "https://github.com/DamienDrash/ferris-idea"
+alternatives_to = [{ name = "vscode", relation = "partial", notes = "Covers code editing, development tools and database browsing. It does not share the VS Code extension ecosystem." }]
+category = "development"
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "FerrisIDEA-*-macos-arm64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "ferris-idea-*-unsigned.AppImage"
