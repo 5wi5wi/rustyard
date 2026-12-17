@@ -1,0 +1,11 @@
+name = "Muelle"
+repository = "https://github.com/crafter-station/Muelle"
+category = "productivity"
+alternatives_to = [
+  { name = "taskbar", relation = "partial", notes = "Replaces the taskbar with a macOS-style dock and an optional menu bar, on 64-bit Windows 10 (1903 or later) and 11. The built-in taskbar is hidden while it runs and comes back when you quit. Windows SmartScreen may warn about the installer. Keep the built-in taskbar if you want the stock layout." },
+]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "Muelle_*_x64-setup.exe"

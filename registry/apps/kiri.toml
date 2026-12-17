@@ -1,0 +1,20 @@
+name = "Kiri"
+repository = "https://github.com/libracoder/kiri"
+category = "development"
+alternatives_to = [
+  { name = "docker-desktop", relation = "partial", notes = "Runs Docker images and works with the docker command, Compose and buildx, with its own window for containers, images, volumes and networks. Windows needs WSL 2. Keep Docker Desktop if you rely on its extensions or on Docker's commercial support." },
+]
+icon = "https://raw.githubusercontent.com/libracoder/kiri/HEAD/brand/icon/png/kiri-app-icon-256.png"
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "Kiri-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Kiri-*.dmg"
+
+[install.linux]
+type = "deb"
+asset_pattern = "kiri_*.deb"

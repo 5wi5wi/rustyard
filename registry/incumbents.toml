@@ -1024,3 +1024,21 @@ name = "Internet Download Manager"
 aliases = ["IDM", "download manager", "Free Download Manager", "FDM"]
 commands = ["idman"]
 apps = ["Internet Download Manager"]
+
+[[incumbent]]
+id = "docker-desktop"
+name = "Docker Desktop"
+aliases = ["Docker"]
+apps = ["Docker Desktop", "Docker"]
+
+[[incumbent]]
+id = "youtube-music"
+name = "YouTube Music"
+aliases = ["YT Music", "YTM"]
+apps = ["YouTube Music"]
+
+[[incumbent]]
+id = "whatsapp"
+name = "WhatsApp"
+aliases = ["WhatsApp Web", "WhatsApp Desktop"]
+apps = ["WhatsApp"]
