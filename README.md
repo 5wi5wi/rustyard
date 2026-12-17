@@ -187,7 +187,7 @@ Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HT
 
 ## Performance
 
-Targets. CI checks the binary size and times CLI `search` on every platform; the GUI numbers are measured by hand (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
+Targets. CI checks the binary size and times CLI `search` on Linux (x86-64 and ARM); the GUI numbers are measured by hand (see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)):
 
 | Metric | Target |
 |---|---|

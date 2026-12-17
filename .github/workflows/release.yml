@@ -30,8 +30,10 @@ jobs:
         include:
           - { os: windows-latest,   targets: x86_64-pc-windows-msvc,   archive: zip }
           - { os: windows-11-arm,   targets: aarch64-pc-windows-msvc,  archive: zip }
-          # Both Macs on one Apple silicon runner; the Intel build is cross-compiled.
-          - { os: macos-15,         targets: "aarch64-apple-darwin x86_64-apple-darwin", archive: tar.gz }
+          # Both Macs build at the same time on Apple silicon; the Intel one is
+          # cross-compiled. The macos-app job joins them into one universal app.
+          - { os: macos-15,         targets: aarch64-apple-darwin,     archive: tar.gz }
+          - { os: macos-15,         targets: x86_64-apple-darwin,      archive: tar.gz }
           - { os: ubuntu-22.04,     targets: x86_64-unknown-linux-gnu, archive: tar.gz }
           - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu, archive: tar.gz }
     steps:
@@ -64,10 +66,39 @@ jobs:
             if command -v sha256sum >/dev/null; then sha256sum "$asset" > "$asset.sha256"; else shasum -a 256 "$asset" > "$asset.sha256"; fi
             cd ..
           done
+      - name: Keep the macOS binary for the universal app
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.targets }}
+          path: target/${{ matrix.targets }}/release/rustyard
+          retention-days: 1
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.${{ matrix.archive }}
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rustyard $TAG" --generate-notes --draft
+          gh release upload "$TAG" dist/* --clobber
+
+  macos-app:
+    name: macOS app (universal)
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macos-*
+          path: bin
       # Developer ID certificate and App Store Connect API key, from secrets.
       # Without them the app is ad-hoc signed and not notarized, as in forks.
       - name: macOS signing keychain
-        if: runner.os == 'macOS'
         env:
           CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -109,35 +140,28 @@ jobs:
             echo "::warning::No APPLE_API_KEY_P8 secret: the app is signed but not notarized."
           fi
       - name: macOS app bundle (universal)
-        if: runner.os == 'macOS'
         run: |
+          chmod +x bin/*/rustyard
           scripts/macos-app.sh "$TAG" \
-            target/aarch64-apple-darwin/release/rustyard \
-            target/x86_64-apple-darwin/release/rustyard \
+            bin/macos-aarch64-apple-darwin/rustyard \
+            bin/macos-x86_64-apple-darwin/rustyard \
             dist
       - name: Remove the signing keychain
-        if: always() && runner.os == 'macOS' && env.MACOS_KEYCHAIN != ''
+        if: always() && env.MACOS_KEYCHAIN != ''
         run: |
           security delete-keychain "$MACOS_KEYCHAIN"
           rm -f "$RUNNER_TEMP/notary.p8"
       - uses: actions/attest-build-provenance@v2
         with:
-          subject-path: dist/*.${{ matrix.archive }}
-      - uses: actions/attest-build-provenance@v2
-        if: runner.os == 'macOS'
-        with:
           subject-path: dist/*.zip
       - name: Upload
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rustyard $TAG" --generate-notes --draft
-          gh release upload "$TAG" dist/* --clobber
+        run: gh release upload "$TAG" dist/* --clobber
 
   publish:
     name: Publish release
-    needs: build
+    needs: [build, macos-app]
     runs-on: ubuntu-latest
     steps:
       - name: Take the release out of draft

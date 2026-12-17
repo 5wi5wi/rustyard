@@ -2,12 +2,13 @@ name: CI
 
 # Adding applications changes no code. The Registry workflow checks those
 # entries; registry/index.json is built into the program, so it is tested here.
+# The website (site/) is not part of the program; the Site workflow builds it.
 on:
   push:
     branches: [main]
-    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "**.md"]
+    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "site/**", "**.md"]
   pull_request:
-    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "**.md"]
+    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "site/**", "**.md"]
 
 permissions:
   contents: read
@@ -48,7 +49,11 @@ jobs:
       - run: cargo test --workspace
       - name: Validate registry manifests
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
+      # The release build costs about 1.5 minutes on Windows and macOS, so only
+      # Linux builds it for the size and speed check. The other systems run the
+      # install tests with a debug build.
       - name: Benchmark (size and CLI cold start)
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           cargo build --release -p rustyard
@@ -58,15 +63,22 @@ jobs:
           start=$(date +%s%N); for i in $(seq 20); do "$bin" search grep > /dev/null; done; end=$(date +%s%N)
           echo "mean 'rustyard search grep': $(( (end - start) / 20000000 )) ms"
           test "$size" -lt 31457280 || { echo "binary exceeds the 30 MiB budget"; exit 1; }
+      - name: Debug build for the install tests
+        if: runner.os != 'Linux'
+        run: cargo build -p rustyard
       - name: Install, update and remove real applications
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get install -y desktop-file-utils; fi
-          bash scripts/e2e.sh "$PWD/target/release/rustyard"
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y desktop-file-utils
+            bash scripts/e2e.sh "$PWD/target/release/rustyard"
+          else
+            bash scripts/e2e.sh "$PWD/target/debug/rustyard"
+          fi
       - name: Install, update and remove real applications (Windows)
         if: runner.os == 'Windows'
         shell: bash
         env:
           RUSTYARD_HOME: ${{ runner.temp }}\rustyard
-        run: bash scripts/e2e.sh "$PWD/target/release/rustyard.exe"
+        run: bash scripts/e2e.sh "$PWD/target/debug/rustyard.exe"
