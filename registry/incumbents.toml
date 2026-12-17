@@ -835,3 +835,9 @@ commands = ["flutter"]
 id = "wispr-flow"
 name = "Wispr Flow"
 apps = ["Wispr Flow"]
+
+[[incumbent]]
+id = "intellij-idea"
+name = "IntelliJ IDEA Ultimate"
+aliases = ["IntelliJ IDEA", "IntelliJ IDEA with Ultimate"]
+apps = ["IntelliJ IDEA", "IntelliJ IDEA Ultimate"]
