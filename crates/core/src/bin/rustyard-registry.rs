@@ -24,7 +24,7 @@ use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
 use rustyard_core::registry::{App, Incumbent, Index, Meta, SCHEMA, normalize};
-use rustyard_core::{github, self_update, version};
+use rustyard_core::{github, net, self_update, version};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -193,7 +193,8 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
                 let pkg = v.get("package")?;
                 let publish = pkg.get("publish").and_then(|p| p.as_bool()).unwrap_or(true);
                 publish.then(|| pkg.get("name")?.as_str().map(str::to_string)).flatten()
-            }),
+            })
+            .filter(|c| on_crates_io(c, owner, repo)),
     };
 
     let release = github::latest_release(owner, repo).map_err(at)?;
@@ -432,6 +433,39 @@ fn resolve(manifests: Vec<Manifest>) -> Result<Vec<App>, Vec<String>> {
     if errors.is_empty() { Ok(apps) } else { Err(errors) }
 }
 
+/// Whether the crate `name` on crates.io is the program from this repository.
+/// Anyone can publish a name that another project only uses in its Cargo.toml,
+/// and Rustyard would install it. No answer counts as no.
+fn on_crates_io(name: &str, owner: &str, repo: &str) -> bool {
+    // crates.io allows one request a second.
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let turn = TURN.lock();
+    let reply = net::get_text(&format!("https://crates.io/api/v1/crates/{name}"));
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    drop(turn);
+    reply.is_ok_and(|json| is_program_from(&json, owner, repo))
+}
+
+/// Read a crates.io reply: the crate names this repository as its own, and
+/// its default version has a program to install.
+fn is_program_from(json: &str, owner: &str, repo: &str) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return false;
+    };
+    let krate = &v["crate"];
+    let url = krate["repository"].as_str().unwrap_or_default().to_lowercase();
+    let mut parts = url.trim_start_matches("https://").split('/');
+    let same = parts.next() == Some("github.com")
+        && parts.next() == Some(owner.to_lowercase().as_str())
+        && parts.next().map(|r| r.trim_end_matches(".git")) == Some(repo.to_lowercase().as_str());
+    let program = v["versions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .any(|r| r["num"] == krate["default_version"] && r["bin_names"].as_array().is_some_and(|b| !b.is_empty()));
+    same && program
+}
+
 fn now_rfc3339() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -548,5 +582,31 @@ mod tests {
         let errors = check(&dir, &["gone"]).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(errors, ["no manifest with id `gone` (expected apps/gone.toml)"]);
+    }
+
+    #[test]
+    fn only_the_projects_own_crate_is_installable() {
+        let reply = |repository: &str, bins: &str| {
+            format!(
+                r#"{{"crate":{{"default_version":"1.0.0","repository":{repository}}},
+                "versions":[{{"num":"0.9.0","bin_names":["old"]}},{{"num":"1.0.0","bin_names":{bins}}}]}}"#
+            )
+        };
+        let ours = |r: &str| is_program_from(&reply(r, r#"["tool"]"#), "Owner", "Tool");
+        assert!(ours(r#""https://github.com/owner/tool""#));
+        assert!(ours(r#""https://github.com/Owner/Tool.git""#));
+        assert!(ours(r#""https://github.com/owner/tool/tree/main/cli""#));
+        assert!(!ours(r#""https://github.com/someone/tool""#));
+        assert!(!ours(r#""https://gitlab.com/owner/tool""#));
+        assert!(!ours(r#""https://github.com/owner/tool-fork""#));
+        assert!(!ours("null"));
+        // A library with that name has nothing to run.
+        let library = reply(r#""https://github.com/owner/tool""#, "[]");
+        assert!(!is_program_from(&library, "Owner", "Tool"));
+        assert!(!is_program_from(
+            r#"{"errors":[{"detail":"does not exist"}]}"#,
+            "Owner",
+            "Tool"
+        ));
     }
 }

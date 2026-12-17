@@ -2,3 +2,6 @@ name = "oxipng"
 repository = "https://github.com/shssoichiro/oxipng"
 category = "terminal"
 alternatives_to = [{ name = "optipng", relation = "partial", notes = "Lossless PNG optimiser; flags differ." }]
+
+[packages]
+cargo = "oxipng"

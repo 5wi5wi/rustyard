@@ -3,3 +3,6 @@ repository = "https://github.com/MilesCranmer/rip2"
 category = "terminal"
 alternatives_to = [{ name = "rm", relation = "partial", notes = "Moves files to a graveyard so they can be restored." }]
 binaries = ["rip"]
+
+[packages]
+cargo = "rip2"
