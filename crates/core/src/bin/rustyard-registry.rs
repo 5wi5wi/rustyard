@@ -12,6 +12,11 @@
 //!       Applications whose manifest is the same in `previous.json` are taken
 //!       from there, which saves GitHub's hourly request limit.
 //!
+//!   rustyard-registry check <registry-dir> [<id>...]
+//!       Everything `validate` does, plus the online checks of `build` for the
+//!       named applications only. Writes nothing. Pull requests use it so a
+//!       new manifest costs a few API requests instead of a full rebuild.
+//!
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use rustyard_core::assets::{self, Filter, Resolution};
@@ -36,8 +41,10 @@ fn main() -> ExitCode {
         }),
         ["build", dir, out] => build(Path::new(dir), Path::new(out), None),
         ["build", dir, out, previous] => build(Path::new(dir), Path::new(out), Some(Path::new(previous))),
+        ["check", dir, ids @ ..] => check(Path::new(dir), ids),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json]".into(),
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] | check <dir> [<id>...]"
+                .into(),
         ]),
     };
     match result {
@@ -303,6 +310,36 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
     Ok((app, report))
 }
 
+/// The manifests named by `ids`, each once. An id without a manifest is an error.
+fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manifest>, Vec<String>> {
+    let missing: Vec<String> = ids
+        .iter()
+        .filter(|id| !manifests.iter().any(|m| m.id == **id))
+        .map(|id| format!("no manifest with id `{id}` (expected apps/{id}.toml)"))
+        .collect();
+    if !missing.is_empty() {
+        return Err(missing);
+    }
+    Ok(manifests.into_iter().filter(|m| ids.contains(&m.id.as_str())).collect())
+}
+
+/// Validate the whole registry, then resolve only the applications in `ids`.
+fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
+    let (manifests, incumbents) = validate(dir)?;
+    let total = manifests.len();
+    let chosen = select(manifests, ids)?;
+    if chosen.is_empty() {
+        println!(
+            "{total} manifests and {} incumbents are valid; none to resolve.",
+            incumbents.len()
+        );
+        return Ok(());
+    }
+    let apps = resolve(chosen)?;
+    println!("{} of {total} applications resolve.", apps.len());
+    Ok(())
+}
+
 /// Split off the applications that `previous` already has with the same manifest.
 fn reuse(manifests: Vec<Manifest>, previous: Vec<App>) -> (Vec<App>, Vec<Manifest>) {
     let mut known: BTreeMap<String, App> = previous.into_iter().map(|a| (a.manifest.id.clone(), a)).collect();
@@ -326,8 +363,32 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<Stri
         }
         None => Vec::new(),
     };
-    let (mut apps, manifests) = reuse(manifests, previous);
-    println!("{} applications unchanged, {} to look up", apps.len(), manifests.len());
+    let (mut apps, changed) = reuse(manifests, previous);
+    println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
+    apps.extend(resolve(changed)?);
+    let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
+        .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
+        .map(|r| self_update::Release {
+            version: r.tag_name.clone(),
+            assets: r.assets(),
+        });
+    apps.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
+    let index = Index {
+        schema: SCHEMA,
+        generated_at: now_rfc3339(),
+        apps,
+        incumbents,
+        rustyard,
+    };
+    index.validate().map_err(|e| vec![e.to_string()])?;
+    let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;
+    std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
+    println!("wrote {} applications to {}", index.apps.len(), out.display());
+    Ok(())
+}
+
+/// Fetch and check every application, printing what each installs per platform.
+fn resolve(manifests: Vec<Manifest>) -> Result<Vec<App>, Vec<String>> {
     // A few requests per application, eight applications at a time.
     let mut results: Vec<Result<(App, Vec<String>), String>> = Vec::new();
     for chunk in manifests.chunks(8) {
@@ -340,6 +401,7 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<Stri
         });
         results.extend(batch);
     }
+    let mut apps = Vec::new();
     let mut errors = Vec::new();
     for r in results {
         match r {
@@ -366,28 +428,7 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>) -> Result<(), Vec<Stri
             Err(e) => errors.push(e),
         }
     }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
-        .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
-        .map(|r| self_update::Release {
-            version: r.tag_name.clone(),
-            assets: r.assets(),
-        });
-    apps.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
-    let index = Index {
-        schema: SCHEMA,
-        generated_at: now_rfc3339(),
-        apps,
-        incumbents,
-        rustyard,
-    };
-    index.validate().map_err(|e| vec![e.to_string()])?;
-    let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;
-    std::fs::write(out, json + "\n").map_err(|e| vec![format!("{}: {e}", out.display())])?;
-    println!("wrote {} applications to {}", index.apps.len(), out.display());
-    Ok(())
+    if errors.is_empty() { Ok(apps) } else { Err(errors) }
 }
 
 fn now_rfc3339() -> String {
@@ -428,5 +469,83 @@ mod tests {
         let (same, changed) = reuse(manifests, previous.clone());
         assert_eq!(same, previous[2..]);
         assert_eq!(changed.len(), 2);
+    }
+
+    /// A throwaway registry with the given manifests and one incumbent.
+    fn registry(name: &str, apps: &[(&str, &str)]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("rustyard-registry-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("apps")).unwrap();
+        for (id, repo) in apps {
+            let text = format!(
+                "name = \"{id}\"\nrepository = \"https://github.com/{repo}\"\nalternatives_to = [\"grep\"]\ncategory = \"terminal\"\n"
+            );
+            std::fs::write(dir.join("apps").join(format!("{id}.toml")), text).unwrap();
+        }
+        std::fs::write(
+            dir.join("incumbents.toml"),
+            "[[incumbent]]\nid = \"grep\"\nname = \"grep\"\ncommands = [\"grep\"]\n",
+        )
+        .unwrap();
+        dir
+    }
+
+    fn manifests(name: &str) -> Vec<Manifest> {
+        let dir = registry(name, &[("one", "a/one"), ("two", "a/two"), ("three", "a/three")]);
+        let (m, _) = validate(&dir).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        m
+    }
+
+    fn ids(m: &[Manifest]) -> Vec<&str> {
+        m.iter().map(|m| m.id.as_str()).collect()
+    }
+
+    #[test]
+    fn select_keeps_only_the_named_manifests() {
+        let chosen = select(manifests("subset"), &["two", "one"]).unwrap();
+        assert_eq!(ids(&chosen), ["one", "two"]);
+    }
+
+    #[test]
+    fn select_lists_each_manifest_once() {
+        let chosen = select(manifests("dupes"), &["two", "two"]).unwrap();
+        assert_eq!(ids(&chosen), ["two"]);
+    }
+
+    #[test]
+    fn select_with_no_ids_selects_nothing() {
+        assert!(select(manifests("none"), &[]).unwrap().is_empty());
+    }
+
+    #[test]
+    fn select_rejects_an_id_without_a_manifest() {
+        let errors = select(manifests("unknown"), &["one", "four"]).unwrap_err();
+        assert_eq!(errors, ["no manifest with id `four` (expected apps/four.toml)"]);
+    }
+
+    #[test]
+    fn check_still_validates_the_whole_registry() {
+        // `two` duplicates `one`'s repository; checking only `three` must still fail.
+        let dir = registry("whole", &[("one", "a/one"), ("two", "a/one"), ("three", "a/three")]);
+        let errors = check(&dir, &[]).unwrap_err();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(errors, ["`two` and `one` list the same repository"]);
+    }
+
+    #[test]
+    fn check_without_ids_needs_no_network() {
+        let dir = registry("offline", &[("one", "a/one")]);
+        let result = check(&dir, &[]);
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(result, Ok(()));
+    }
+
+    #[test]
+    fn check_rejects_an_unknown_id_before_any_request() {
+        let dir = registry("missing", &[("one", "a/one")]);
+        let errors = check(&dir, &["gone"]).unwrap_err();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(errors, ["no manifest with id `gone` (expected apps/gone.toml)"]);
     }
 }

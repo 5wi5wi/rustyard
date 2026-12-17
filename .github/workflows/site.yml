@@ -37,7 +37,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download registry -p index.json
+          # The Registry workflow replaces this asset with --clobber, which
+          # leaves a moment without it.
+          for i in 1 2 3 4 5; do
+            gh release download registry -p index.json --clobber && break
+            [ "$i" = 5 ] && exit 1
+            sleep 10
+          done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
           export RUSTYARD_STARS
           cargo run -q -p rustyard-core --bin rustyard-site -- index.json _site

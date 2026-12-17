@@ -1,6 +1,9 @@
 name: Registry
 
-# Pull requests: validate manifests and check that release assets resolve.
+# Pull requests: validate every manifest offline, and check that release
+# assets resolve for the manifests the pull request adds or changes. A pull
+# request that changes crates/core resolves every application, since the
+# change can affect any of them.
 # main, daily and after a Rustyard release: rebuild the index and publish it as the `registry` release.
 # The website generator lives in crates/core but builds nothing here, and
 # every run makes several GitHub API calls per app; leave it to the Site
@@ -27,18 +30,45 @@ on:
 permissions:
   contents: read
 
+# Runs that publish go one at a time, so two merges a minute apart cannot
+# upload to the `registry` release at once; a newer waiting run replaces an
+# older waiting one, so the last merge's index is the one published.
+# A pull request cancels its own earlier run.
+concurrency:
+  group: registry-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # On a pull request HEAD is the merge commit; HEAD^1 is the base.
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Validate manifests (offline)
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
+      - name: Resolve changed manifests
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD)
+          if grep '^crates/core/' <<<"$changed" | grep -qv '^crates/core/src/bin/rustyard-site\.rs$'; then
+            echo "crates/core changed: resolving every application."
+            cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json
+            exit
+          fi
+          mapfile -t ids < <(sed -n 's#^registry/apps/\([^/]*\)\.toml$#\1#p' <<<"$changed")
+          echo "Resolving: ${ids[*]:-(none)}"
+          cargo run -q -p rustyard-core --bin rustyard-registry -- check registry "${ids[@]}"
       # Looking up every application takes over 500 of the 1,000 requests GitHub
-      # allows per hour. The daily run does that; others look up what changed.
+      # allows per hour. The daily run does that (or run this by hand with
+      # `full`); others look up the manifests that differ from the published index.
       - name: Resolve repositories and release assets
+        if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
@@ -46,6 +76,7 @@ jobs:
           if [ "$FULL" = false ]; then gh release download registry -p index.json -O previous.json || rm -f previous.json; fi
           cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json $(ls previous.json 2>/dev/null)
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request'
         with:
           name: index
           path: index.json

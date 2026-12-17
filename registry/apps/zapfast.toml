@@ -1,0 +1,9 @@
+name = "ZapFast"
+repository = "https://github.com/crmne/zapfast"
+category = "productivity"
+alternatives_to = [
+  { name = "whatsapp", relation = "partial", notes = "Links to your phone as a companion device, without a browser engine. It is an unofficial client: using one may be against WhatsApp's terms and could get an account suspended. Keep the official app if you cannot risk that." },
+]
+icon = "https://raw.githubusercontent.com/crmne/zapfast/HEAD/packaging/macos/icon-1024.png"
+binaries = ["zapfast"]
+gui = true

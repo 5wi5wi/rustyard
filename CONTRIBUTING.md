@@ -16,10 +16,10 @@
 
    ```
    cargo run -p rustyard-core --bin rustyard-registry -- validate registry
-   GITHUB_TOKEN=... cargo run -p rustyard-core --bin rustyard-registry -- build registry /tmp/index.json
+   GITHUB_TOKEN=... cargo run -p rustyard-core --bin rustyard-registry -- check registry <id>
    ```
 
-   `build` prints, for every platform, which release asset will be installed. Read it: that is what users will get.
+   `check` validates the whole registry and then resolves only the applications you name. It prints, for every platform, which release asset will be installed. Read it: that is what users will get. (`build registry /tmp/index.json` does the same for every application and writes the index.)
 4. Open a pull request.
 
 Everything else (description, license, stars, latest release, assets, checksums, supported platforms, crate name) is derived from GitHub.
