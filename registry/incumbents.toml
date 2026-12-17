@@ -911,3 +911,10 @@ name = "mRemoteNG"
 aliases = ["mRemote", "remote connections manager"]
 commands = ["mremoteng"]
 apps = ["mRemoteNG"]
+
+[[incumbent]]
+id = "pingnoo"
+name = "Pingnoo"
+aliases = ["pingnoo"]
+commands = ["pingnoo"]
+apps = ["Pingnoo"]
