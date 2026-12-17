@@ -90,10 +90,7 @@ impl Rustyard {
              Replacing changes what the old name opens; the old program stays installed.",
         )
         .size(12);
-        let legend = row![relation(Relation::Direct, false), relation(Relation::Partial, false)]
-            .spacing(24)
-            .wrap();
-        let mut col = column![top, note, legend].spacing(12);
+        let mut col = column![top, note].spacing(12);
         let Some(found) = &self.found else {
             return col
                 .push(Space::new().height(8))
@@ -143,7 +140,7 @@ impl Rustyard {
                 let mut info = column![
                     row![
                         text(app.manifest.name.clone()).size(14).font(style::BOLD),
-                        relation_tag(*rel),
+                        relation(*rel),
                         self.stars(app.meta.stars),
                     ]
                     .spacing(10)

@@ -165,6 +165,20 @@ pub fn card(theme: &Theme) -> container::Style {
     }
 }
 
+/// A short explanation beside the mouse.
+pub fn hint(theme: &Theme) -> container::Style {
+    let panel = panel(theme);
+    container::Style {
+        border: panel.border.rounded(8),
+        shadow: Shadow {
+            offset: iced::Vector::new(0.0, 4.0),
+            blur_radius: 14.0,
+            ..panel.shadow
+        },
+        ..panel
+    }
+}
+
 pub fn panel(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(theme.palette().background.into()),

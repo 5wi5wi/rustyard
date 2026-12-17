@@ -231,7 +231,7 @@ impl Rustyard {
             .spacing(10)
             .align_y(Alignment::Center);
             // The relation runs under the logo, across the card's full width.
-            let body = column![head, relation(*rel, true),].spacing(12);
+            let body = column![head, relation(*rel)].spacing(12);
             button(body)
                 .padding(14)
                 .width(FILL)
@@ -274,7 +274,7 @@ impl Rustyard {
                         color: Some(style::faint(t)),
                     }),
                 text(app.manifest.name.clone()).size(20).font(style::BOLD),
-                relation(rel, true),
+                relation(rel),
             ]
             .spacing(6);
             r = r.push(
@@ -527,7 +527,7 @@ impl Rustyard {
                     text(self.index.incumbent_name(alt.name()).to_string())
                         .size(14)
                         .font(style::SEMIBOLD),
-                    relation(alt.relation(), false)
+                    relation(alt.relation())
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center)

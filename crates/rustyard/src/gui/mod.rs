@@ -15,7 +15,7 @@ mod style;
 
 use iced::widget::{
     Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, radio, rich_text, row,
-    scrollable, span, stack, text, text_input,
+    scrollable, span, stack, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Length, Task, Theme, mouse, theme::Mode};
 use rustyard_core::config::{Config, ThemeChoice};
@@ -328,35 +328,16 @@ fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Mess
         .into()
 }
 
-/// How closely an alternative matches what it replaces: a mark, the name,
-/// and what it means. `stacked` puts the meaning on its own line, for cards.
-fn relation<'a>(rel: Relation, stacked: bool) -> Element<'a, Message> {
+/// How closely an alternative matches what it replaces: a mark and the name.
+/// What it means shows while the mouse is over it.
+fn relation<'a>(rel: Relation) -> Element<'a, Message> {
     let direct = rel == Relation::Direct;
-    let meaning = if direct {
-        "Same job, same way of working"
+    let (name, meaning) = if direct {
+        ("Direct replacement", "Same job, same way of working")
     } else {
-        "Overlaps, but works differently"
+        ("Partial alternative", "Overlaps, but works differently")
     };
-    if stacked {
-        column![relation_tag(rel), faint(meaning).size(12)].spacing(3).into()
-    } else {
-        row![relation_tag(rel), faint(meaning).size(12)]
-            .spacing(7)
-            .align_y(Alignment::Center)
-            .into()
-    }
-}
-
-/// The relation's mark and name alone, for lists where the meaning is
-/// explained once above.
-fn relation_tag<'a>(rel: Relation) -> Element<'a, Message> {
-    let direct = rel == Relation::Direct;
-    let name = if direct {
-        "Direct replacement"
-    } else {
-        "Partial alternative"
-    };
-    row![
+    let tag = row![
         container(Space::new())
             .width(8)
             .height(8)
@@ -369,7 +350,13 @@ fn relation_tag<'a>(rel: Relation) -> Element<'a, Message> {
             }),
     ]
     .spacing(7)
-    .align_y(Alignment::Center)
+    .align_y(Alignment::Center);
+    tooltip(
+        tag,
+        container(text(meaning).size(12)).padding([7, 10]).style(style::hint),
+        tooltip::Position::Bottom,
+    )
+    .gap(6)
     .into()
 }
 
