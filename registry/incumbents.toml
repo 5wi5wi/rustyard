@@ -830,3 +830,24 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "microsoft-store"
+name = "Microsoft Store"
+aliases = ["Windows Store", "msstore"]
+apps = ["Microsoft Store"]
+os = ["windows"]
+
+[[incumbent]]
+id = "unigetui"
+name = "UniGetUI"
+aliases = ["WingetUI"]
+apps = ["UniGetUI", "WingetUI"]
+os = ["windows"]
+
+[[incumbent]]
+id = "winget"
+name = "winget"
+aliases = ["Windows Package Manager", "WinGet CLI"]
+commands = ["winget"]
+os = ["windows"]
