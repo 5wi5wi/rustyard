@@ -818,3 +818,10 @@ name = "Homebrew"
 aliases = ["brew"]
 commands = ["brew"]
 os = ["macos", "linux"]
+
+[[incumbent]]
+id = "chrome"
+name = "Chrome"
+aliases = ["Google Chrome", "Chromium", "Firefox", "Microsoft Edge", "Safari", "Brave", "web browser", "browser"]
+commands = ["google-chrome", "chromium"]
+apps = ["Google Chrome", "Chromium"]

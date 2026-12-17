@@ -73,6 +73,10 @@ button[aria-pressed="true"], .button { background: var(--primary); border-color:
 .others a { margin-right: 10px; }
 .steps { list-style: none; padding: 0; max-width: 620px; }
 .steps li { margin-bottom: 12px; }
+.qa { max-width: 680px; }
+.qa h2 { font-size: 18px; margin: 28px 0 6px; }
+.qa p { margin: 0; line-height: 1.6; }
+.intro { max-width: 680px; line-height: 1.6; margin-bottom: 24px; }
 .hint { color: var(--muted); margin: 0; font-size: 14px; }
 dl { margin: 32px 0; border-top: 1px solid var(--line); }
 dl div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
