@@ -830,3 +830,22 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "plex"
+name = "Plex Media Server"
+aliases = ["Plex", "PMS"]
+apps = ["Plex Media Server"]
+
+[[incumbent]]
+id = "jellyfin"
+name = "Jellyfin"
+aliases = ["Jellyfin Server"]
+commands = ["jellyfin"]
+apps = ["Jellyfin", "Jellyfin Server"]
+
+[[incumbent]]
+id = "emby"
+name = "Emby Server"
+aliases = ["Emby"]
+apps = ["EmbyServer", "Emby Server"]
