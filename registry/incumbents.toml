@@ -924,3 +924,9 @@ id = "smartgit"
 name = "SmartGit"
 commands = ["smartgit"]
 apps = ["SmartGit"]
+
+[[incumbent]]
+id = "taskbar"
+name = "Built-in taskbar"
+aliases = ["system taskbar"]
+os = ["windows"]
