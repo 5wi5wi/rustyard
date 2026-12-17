@@ -2,3 +2,10 @@ name = "dysk"
 repository = "https://github.com/Canop/dysk"
 category = "system"
 alternatives_to = [{ name = "df", relation = "partial", notes = "Readable table of filesystems with usage bars and JSON output; not a drop-in for df's flags." }]
+
+[packages]
+scoop = "dysk"
+homebrew = "dysk"
+apt = "dysk"
+pacman = "dysk"
+cargo = "dysk"

@@ -7,4 +7,8 @@ category = "terminal"
 binaries = ["coreutils"]
 
 [packages]
+winget = "uutils.coreutils"
+scoop = "uutils-coreutils"
 homebrew = "uutils-coreutils"
+pacman = "uutils-coreutils"
+cargo = "coreutils"

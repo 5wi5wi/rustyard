@@ -4,6 +4,9 @@ category = "productivity"
 alternatives_to = [{ name = "i3", relation = "partial", notes = "Tiling windows in the style of i3, on Windows and macOS." }, { name = "fancyzones", relation = "partial", notes = "Tiles windows automatically instead of snapping to zones." }]
 gui = true
 
+[packages]
+winget = "glzr-io.glazewm"
+
 [install.macos]
 type = "dmg"
 asset_pattern = "glazewm-v*.dmg"

@@ -2,3 +2,10 @@ name = "Deno"
 repository = "https://github.com/denoland/deno"
 alternatives_to = [{ name = "node", relation = "partial", notes = "Largely Node-compatible, but some npm packages and Node APIs behave differently." }]
 category = "development"
+
+[packages]
+winget = "DenoLand.Deno"
+scoop = "deno"
+homebrew = "deno"
+pacman = "deno"
+cargo = "deno"

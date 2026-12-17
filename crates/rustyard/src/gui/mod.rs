@@ -22,8 +22,9 @@ use rustyard_core::config::{Config, ThemeChoice};
 use rustyard_core::install::{self, Action, Host, Plan};
 use rustyard_core::manifest::{Kind, Relation};
 use rustyard_core::paths::Paths;
+use rustyard_core::pkgmgr::{Manager, Task as Job};
 use rustyard_core::platform::Os;
-use rustyard_core::receipts::{self, Method, Receipt};
+use rustyard_core::receipts::{self, Method, Receipt, Verification};
 use rustyard_core::registry::{self, App, Index};
 use rustyard_core::replace::{self, Mode as NameMode};
 use rustyard_core::start_menu::{self, Own};
@@ -158,6 +159,8 @@ enum Message {
     Pick(String, bool),
     SetTheme(ThemeChoice),
     UsePackageManagers(bool),
+    /// Install new apps with this manager, or download them directly.
+    InstallWith(Option<Manager>),
     /// Put Rustyard in the Start menu, or take it out.
     StartMenu(bool),
     /// “Not now” to the offer on Discover.
@@ -326,6 +329,15 @@ fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Mess
             color: Some(style::tone(t, tone)),
         })
         .into()
+}
+
+/// The color that goes with who checked a download.
+fn checked(v: Verification) -> Tone {
+    match v {
+        Verification::PackageManager => Tone::Neutral,
+        v if v.is_verified() => Tone::Patina,
+        _ => Tone::Warn,
+    }
 }
 
 /// How closely an alternative matches what it replaces: a mark and the name.

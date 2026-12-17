@@ -3,3 +3,12 @@ repository = "https://github.com/helix-editor/helix"
 alternatives_to = [{ name = "vim", relation = "partial", notes = "Modal like Vim, but selection-first keybindings; no Vimscript plugins." }]
 category = "development"
 binaries = ["hx"]
+
+[packages]
+winget = "Helix.Helix"
+scoop = "helix"
+homebrew = "helix"
+flatpak = "com.helix_editor.Helix"
+apt = "hx"
+dnf = "helix"
+pacman = "helix"

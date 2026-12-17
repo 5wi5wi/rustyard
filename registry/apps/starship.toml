@@ -2,3 +2,11 @@ name = "Starship"
 repository = "https://github.com/starship/starship"
 alternatives_to = ["oh-my-posh"]
 category = "terminal"
+
+[packages]
+winget = "Starship.Starship"
+scoop = "starship"
+homebrew = "starship"
+apt = "starship"
+pacman = "starship"
+cargo = "starship"

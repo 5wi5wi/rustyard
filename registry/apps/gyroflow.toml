@@ -5,6 +5,10 @@ alternatives_to = [{ name = "warp-stabilizer", relation = "partial", notes = "St
 binaries = ["Gyroflow"]
 gui = true
 
+[packages]
+winget = "Gyroflow.Gyroflow"
+homebrew-cask = "gyroflow"
+
 [install.windows]
 type = "zip"
 asset_pattern = "Gyroflow-windows64.zip"

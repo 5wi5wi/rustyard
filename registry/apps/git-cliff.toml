@@ -2,3 +2,10 @@ name = "git-cliff"
 repository = "https://github.com/orhun/git-cliff"
 category = "development"
 alternatives_to = ["conventional-changelog"]
+
+[packages]
+winget = "orhun.git-cliff"
+scoop = "git-cliff"
+homebrew = "git-cliff"
+pacman = "git-cliff"
+cargo = "git-cliff"

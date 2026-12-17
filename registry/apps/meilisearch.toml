@@ -3,3 +3,7 @@ repository = "https://github.com/meilisearch/meilisearch"
 alternatives_to = [{ name = "elasticsearch", relation = "partial", notes = "Focused on instant end-user search rather than log analytics." }]
 category = "server"
 binaries = ["meilisearch"]
+
+[packages]
+scoop = "meilisearch"
+homebrew = "meilisearch"

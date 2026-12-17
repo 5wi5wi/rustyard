@@ -3,6 +3,14 @@ repository = "https://github.com/gitui-org/gitui"
 alternatives_to = ["lazygit"]
 category = "development"
 
+[packages]
+winget = "StephanDilly.gitui"
+scoop = "gitui"
+homebrew = "gitui"
+dnf = "gitui"
+pacman = "gitui"
+cargo = "gitui"
+
 [install.windows]
 type = "tar.gz"
 asset_pattern = "gitui-win.tar.gz"

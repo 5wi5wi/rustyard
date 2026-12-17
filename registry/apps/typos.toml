@@ -2,3 +2,10 @@ name = "typos"
 repository = "https://github.com/crate-ci/typos"
 category = "development"
 alternatives_to = [{ name = "codespell", relation = "direct" }]
+
+[packages]
+winget = "Crate-CI.Typos"
+scoop = "typos"
+homebrew = "typos-cli"
+pacman = "typos"
+cargo = "typos-cli"

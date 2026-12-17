@@ -73,7 +73,47 @@ impl Rustyard {
                 ),
             )
         });
+        // How new apps are installed, as another segmented control. It has its
+        // own line, since some computers have many package managers.
+        let choice = self.config.install_with;
+        // A chosen manager stays visible when it has gone.
+        let missing = choice.filter(|m| !self.host.has(*m));
+        let mut tools = Manager::tools(&self.host.managers);
+        tools.extend(missing);
+        let way = |label: &'static str, to: Option<Manager>| {
+            let chosen = match (choice, to) {
+                (Some(a), Some(b)) => a.same_tool(b),
+                (a, b) => a.is_none() && b.is_none(),
+            };
+            button(text(label).size(13))
+                .padding([5, 14])
+                .style(style::segment(chosen))
+                .on_press(Message::InstallWith(to))
+        };
+        let mut ways = row![way("Direct download", None)].spacing(2);
+        for m in tools {
+            ways = ways.push(way(m.label(), Some(m)));
+        }
+        let about = match (choice, missing) {
+            (None, _) => "Rustyard downloads from the project itself, and checks the file when there is a checksum to check it against.".to_string(),
+            (_, Some(m)) => format!("{} is not on this computer, so apps are downloaded directly.", m.label()),
+            (Some(m), _) => format!(
+                "{0} does the download and any checks, not Rustyard. If {0} does not have an app, it is downloaded directly; Rustyard tells you before it installs.{1}",
+                m.label(),
+                if m == Manager::Cargo { " Cargo builds apps from source, which is slow." } else { "" }
+            ),
+        };
+        let install_with = column![
+            setting(
+                "Install new apps with".into(),
+                vec![muted(format!("{about} Apps you already have are not changed.")).size(12)],
+                None,
+            ),
+            container(ways.wrap()).padding(3).style(style::segments),
+        ]
+        .spacing(10);
         let mut installation = vec![
+            install_with.into(),
             setting(
                 "Use package managers on this computer".into(),
                 vec![

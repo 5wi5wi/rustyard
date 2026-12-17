@@ -3,3 +3,7 @@ repository = "https://github.com/magic-wormhole/magic-wormhole.rs"
 category = "terminal"
 alternatives_to = ["magic-wormhole"]
 binaries = ["wormhole-rs"]
+
+[packages]
+scoop = "magic-wormhole-rs"
+homebrew = "magic-wormhole.rs"

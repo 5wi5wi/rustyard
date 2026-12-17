@@ -3,3 +3,8 @@ repository = "https://github.com/rustdesk/rustdesk"
 category = "productivity"
 alternatives_to = [{ name = "teamviewer", relation = "partial", notes = "Remote access with self-hostable servers; some commercial TeamViewer features are missing." }]
 gui = true
+
+[packages]
+homebrew-cask = "rustdesk"
+flatpak = "com.rustdesk.RustDesk"
+pacman = "rustdesk"

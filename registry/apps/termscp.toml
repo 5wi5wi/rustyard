@@ -6,3 +6,9 @@ alternatives_to = [
   { name = "WinSCP", relation = "partial", notes = "A terminal UI for SCP, SFTP, FTP, S3, SMB and WebDAV on every OS; WinSCP is a Windows GUI with scripting." },
   { name = "FileZilla", relation = "partial", notes = "Covers the same transfers from a terminal UI instead of a GUI." },
 ]
+
+[packages]
+scoop = "termscp"
+homebrew = "termscp"
+pacman = "termscp"
+cargo = "termscp"

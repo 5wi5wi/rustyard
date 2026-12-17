@@ -2,3 +2,12 @@ name = "Atuin"
 repository = "https://github.com/atuinsh/atuin"
 category = "terminal"
 alternatives_to = [{ name = "shell-history", relation = "partial", notes = "Replaces Ctrl-R with a searchable history database and optional sync; it extends your shell rather than replacing it." }]
+
+[packages]
+winget = "Atuinsh.Atuin"
+scoop = "atuin"
+homebrew = "atuin"
+apt = "atuin"
+dnf = "atuin"
+pacman = "atuin"
+cargo = "atuin"

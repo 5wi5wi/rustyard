@@ -2,3 +2,11 @@ name = "sd"
 repository = "https://github.com/chmln/sd"
 alternatives_to = [{ name = "sed", relation = "partial", notes = "Covers find-and-replace, not sed's full stream-editing language." }]
 category = "terminal"
+
+[packages]
+winget = "chmln.sd"
+scoop = "sd"
+homebrew = "sd"
+apt = "sd"
+pacman = "sd"
+cargo = "sd"

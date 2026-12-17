@@ -3,3 +3,9 @@ repository = "https://github.com/GitoxideLabs/gitoxide"
 category = "development"
 alternatives_to = [{ name = "git", relation = "partial", notes = "Covers a growing subset of Git, not all of it." }]
 binaries = ["gix", "ein"]
+
+[packages]
+scoop = "gitoxide"
+homebrew = "gitoxide"
+pacman = "gitoxide"
+cargo = "gitoxide"

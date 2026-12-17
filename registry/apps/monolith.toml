@@ -3,6 +3,13 @@ repository = "https://github.com/Y2Z/monolith"
 category = "terminal"
 alternatives_to = [{ name = "singlefile", relation = "partial", notes = "Saves a page as one HTML file; does not run JavaScript." }]
 
+[packages]
+winget = "Y2Z.Monolith"
+scoop = "monolith"
+homebrew = "monolith"
+pacman = "monolith"
+cargo = "monolith"
+
 [install.windows]
 type = "binary"
 asset_pattern = "monolith-cli.exe"

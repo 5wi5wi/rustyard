@@ -4,6 +4,12 @@ category = "terminal"
 alternatives_to = ["terminal"]
 gui = true
 
+[packages]
+winget = "raphamorim.rio"
+homebrew-cask = "rio"
+flatpak = "com.rioterm.Rio"
+pacman = "rio"
+
 [install.macos]
 type = "dmg"
 asset_pattern = "rio.dmg"

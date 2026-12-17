@@ -2,3 +2,10 @@ name = "csvlens"
 repository = "https://github.com/YS-L/csvlens"
 category = "data"
 alternatives_to = [{ name = "less", relation = "partial", notes = "CSV-aware viewer only; not a general pager." }]
+
+[packages]
+winget = "YS-L.csvlens"
+scoop = "csvlens"
+homebrew = "csvlens"
+pacman = "csvlens"
+cargo = "csvlens"

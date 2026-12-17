@@ -3,6 +3,10 @@ repository = "https://github.com/curlpipe/ox"
 category = "development"
 alternatives_to = [{ name = "nano", relation = "partial", notes = "Friendly terminal editor with Lua plugins; fewer built-in features." }]
 
+[packages]
+winget = "curlpipe.ox"
+homebrew = "ox"
+
 [install.windows]
 type = "binary"
 asset_pattern = "ox.exe"

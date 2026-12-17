@@ -4,8 +4,9 @@ alternatives_to = ["cloc"]
 category = "development"
 
 [packages]
-homebrew = "tokei"
 scoop = "tokei"
+homebrew = "tokei"
 apt = "tokei"
 dnf = "tokei"
 pacman = "tokei"
+cargo = "tokei"

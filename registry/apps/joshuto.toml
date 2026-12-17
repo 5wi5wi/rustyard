@@ -5,3 +5,4 @@ alternatives_to = ["ranger"]
 
 [packages]
 homebrew = "joshuto"
+cargo = "joshuto"

@@ -4,6 +4,11 @@ category = "development"
 alternatives_to = [{ name = "vscode", relation = "partial", notes = "Native code editor with LSP and remote development; far smaller extension ecosystem." }]
 gui = true
 
+[packages]
+winget = "Lapce.Lapce"
+homebrew-cask = "lapce"
+flatpak = "dev.lapce.lapce"
+
 [install.windows]
 type = "zip"
 asset_pattern = "Lapce-windows-portable.zip"

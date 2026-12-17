@@ -2,3 +2,10 @@ name = "watchexec"
 repository = "https://github.com/watchexec/watchexec"
 category = "terminal"
 alternatives_to = [{ name = "entr", relation = "partial", notes = "Watches a directory tree with glob and ignore filters instead of reading a file list from stdin." }, { name = "nodemon", relation = "partial", notes = "Language-agnostic; no Node-specific defaults." }]
+
+[packages]
+winget = "watchexec.watchexec"
+scoop = "watchexec"
+homebrew = "watchexec"
+pacman = "watchexec"
+cargo = "watchexec-cli"

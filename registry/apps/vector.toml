@@ -2,3 +2,7 @@ name = "Vector"
 repository = "https://github.com/vectordotdev/vector"
 category = "server"
 alternatives_to = ["logstash", { name = "fluentd", relation = "partial", notes = "Collects, transforms and routes logs and metrics with a different plugin ecosystem." }]
+
+[packages]
+scoop = "vector"
+pacman = "vector"

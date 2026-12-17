@@ -2,3 +2,12 @@ name = "dust"
 repository = "https://github.com/bootandy/dust"
 alternatives_to = ["du"]
 category = "system"
+
+[packages]
+winget = "bootandy.dust"
+scoop = "dust"
+homebrew = "dust"
+apt = "du-dust"
+dnf = "du-dust"
+pacman = "dust"
+cargo = "du-dust"

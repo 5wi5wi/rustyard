@@ -5,6 +5,9 @@ alternatives_to = [{ name = "vscode", relation = "partial", notes = "Supports VS
 category = "development"
 gui = true
 
+[packages]
+homebrew-cask = "rscode"
+
 [install.windows]
 type = "exe"
 asset_pattern = "RSCodeUserSetup-*.exe"

@@ -2,3 +2,8 @@ name = "jless"
 repository = "https://github.com/PaulJuliusMartinez/jless"
 category = "data"
 alternatives_to = [{ name = "jq", relation = "partial", notes = "Interactive JSON/YAML viewer; does not transform data." }]
+
+[packages]
+homebrew = "jless"
+pacman = "jless"
+cargo = "jless"

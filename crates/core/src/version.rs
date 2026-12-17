@@ -3,6 +3,11 @@
 
 use std::cmp::Ordering;
 
+/// "Zed 1.2.0", or just "Zed" when a package manager decides the version.
+pub fn titled(name: &str, tag: &str) -> String {
+    format!("{name} {}", display(tag)).trim_end().to_string()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct Parsed {
     nums: Vec<u64>,

@@ -3,6 +3,11 @@ repository = "https://github.com/espanso/espanso"
 category = "productivity"
 alternatives_to = ["textexpander"]
 
+[packages]
+winget = "Espanso.Espanso"
+scoop = "espanso"
+homebrew-cask = "espanso"
+
 [install.linux]
 type = "appimage"
 asset_pattern = "Espanso-X11.AppImage"

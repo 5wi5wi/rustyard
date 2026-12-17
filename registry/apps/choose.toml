@@ -3,6 +3,12 @@ repository = "https://github.com/theryangeary/choose"
 category = "terminal"
 alternatives_to = [{ name = "cut", relation = "partial", notes = "Simpler field selection with its own syntax." }]
 
+[packages]
+scoop = "choose"
+homebrew = "choose-rust"
+pacman = "choose"
+cargo = "choose"
+
 [install.windows]
 type = "binary"
 asset_pattern = "choose-x86_64-pc-windows-gnu.exe"

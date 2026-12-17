@@ -7,6 +7,9 @@ category = "productivity"
 binaries = ["sonora"]
 gui = true
 
+[packages]
+winget = "SonoraHQ.Sonora"
+
 [install.macos]
 type = "dmg"
 asset_pattern = "sonora-*-macos.dmg"

@@ -2,3 +2,10 @@ name = "dprint"
 repository = "https://github.com/dprint/dprint"
 category = "development"
 alternatives_to = [{ name = "prettier", relation = "partial", notes = "Pluggable formatter; output differs from Prettier in places." }]
+
+[packages]
+winget = "dprint.dprint"
+scoop = "dprint"
+homebrew = "dprint"
+pacman = "dprint"
+cargo = "dprint"

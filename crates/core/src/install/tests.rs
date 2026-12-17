@@ -1,3 +1,4 @@
+use super::plan::Offers;
 use super::*;
 use crate::manifest::Manifest;
 use crate::platform::Arch;
@@ -127,11 +128,38 @@ fn plans_from_index_without_network() {
         ..host.clone()
     };
     assert!(plan(&a, &mac, &Config::default(), &[]).is_err());
-    // With Cargo available and a crate known, building from source is the fallback.
+    // With Cargo available and a crate in the registry, building from source is
+    // the fallback. The name in Cargo.toml alone is not enough: that crate can
+    // be someone else's.
     a.meta.crate_name = Some("tool".into());
     let mac_cargo = Host {
-        managers: vec![Manager::Cargo],
+        managers: vec![Manager::Cargo, Manager::CargoBinstall],
         ..mac
+    };
+    assert!(plan(&a, &mac_cargo, &Config::default(), &[]).is_err());
+    let with_cargo = Config {
+        install_with: Some(Manager::Cargo),
+        ..Config::default()
+    };
+    assert!(plan(&a, &mac_cargo, &with_cargo, &[]).is_err());
+    a.manifest.packages.insert("cargo".into(), "tool".into());
+    // A release-only route in the registry stays release-only.
+    let mut release_only = a.clone();
+    release_only.manifest.install.insert(
+        Os::Macos,
+        crate::manifest::InstallOverride {
+            kind: "github-release".into(),
+            url: None,
+            asset_pattern: None,
+            arches: Vec::new(),
+            sha256: None,
+            package: None,
+        },
+    );
+    assert!(plan(&release_only, &mac_cargo, &Config::default(), &[]).is_err());
+    let mac_cargo = Host {
+        managers: vec![Manager::Cargo],
+        ..mac_cargo
     };
     let p = plan(&a, &mac_cargo, &Config::default(), &[]).unwrap();
     assert!(matches!(
@@ -346,18 +374,18 @@ fn package_installs_update_through_their_manager() {
     };
     assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
 
-    let p = plan_installed(&a, Some(&r), &host, &Config::default(), &[]).unwrap();
+    let p = plan_for(&a, &host, &Config::default(), Some(&r), &[]).unwrap();
     assert_eq!(
         p.action,
         Action::Package {
             manager: Manager::Homebrew,
             package: "tool".into(),
-            upgrade: true,
+            update: true,
         }
     );
     assert_eq!(p.version, "v2.0.0");
     assert!(
-        p.summary().starts_with("Update `tool` with Homebrew"),
+        p.summary().starts_with("Ask Homebrew to update `tool`"),
         "{}",
         p.summary()
     );
@@ -387,8 +415,8 @@ fn package_installs_update_through_their_manager() {
         managers: vec![],
         ..host
     };
-    let err = plan_installed(&a, Some(&r), &gone, &Config::default(), &[]).unwrap_err();
-    assert!(err.0.contains("no longer finds"), "{err}");
+    let err = plan_for(&a, &gone, &Config::default(), Some(&r), &[]).unwrap_err();
+    assert!(err.0.contains("not available on this computer"), "{err}");
 
     // A pulled application is not updated through its package manager either.
     let pulled = crate::policy::Block {
@@ -398,6 +426,213 @@ fn package_installs_update_through_their_manager() {
         reason: "Compromised.".into(),
         date: "2026-12-17".into(),
     };
-    let err = plan_installed(&a, Some(&r), &host, &Config::default(), &[pulled]).unwrap_err();
+    let err = plan_for(&a, &host, &Config::default(), Some(&r), &[pulled]).unwrap_err();
     assert!(err.0.contains("was pulled from Rustyard"), "{err}");
+}
+
+/// An app with a download for Linux, in WinGet, Scoop, APT and Homebrew's casks.
+fn packaged(binaries: &[&str]) -> App {
+    let mut a = app(binaries);
+    a.meta.latest_version = Some("v2.0.0".into());
+    a.meta.assets = vec![Asset {
+        name: "tool-x86_64-unknown-linux-musl.tar.gz".into(),
+        url: "https://github.com/a/tool/releases/download/v2.0.0/tool-x86_64-unknown-linux-musl.tar.gz".into(),
+        size: 10,
+        digest: Some(format!("sha256:{}", "c".repeat(64))),
+    }];
+    for (k, v) in [("winget", "A.Tool"), ("apt", "tool"), ("homebrew-cask", "tool-app")] {
+        a.manifest.packages.insert(k.into(), v.into());
+    }
+    a
+}
+
+fn host(os: Os, managers: &[Manager]) -> Host {
+    Host {
+        platform: Platform { os, arch: Arch::X86_64 },
+        managers: managers.to_vec(),
+        dpkg: false,
+        rpm: false,
+    }
+}
+
+fn with(choice: Manager) -> Config {
+    Config {
+        install_with: Some(choice),
+        ..Config::default()
+    }
+}
+
+fn receipt(method: Method) -> Receipt {
+    Receipt {
+        id: "tool".into(),
+        name: "Tool".into(),
+        version: "v1.0.0".into(),
+        method,
+        source: String::new(),
+        verification: Verification::GithubDigest,
+        installed_at: 0,
+        files: vec![],
+        executables: vec![],
+        launch: None,
+        gui: false,
+        replaces: vec![],
+        copies: Default::default(),
+        sha256: None,
+    }
+}
+
+/// The manager and package of a plan; `None` for a direct download.
+fn via(p: &Plan) -> Option<(Manager, &str, bool)> {
+    match &p.action {
+        Action::Package {
+            manager,
+            package,
+            update,
+        } => Some((*manager, package, *update)),
+        Action::Download { .. } => None,
+    }
+}
+
+const ALL: Offers = &|_, _| true;
+
+#[test]
+fn direct_download_stays_the_default() {
+    let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
+    let p = plan_with(&packaged(&[]), &h, &Config::default(), ALL).unwrap();
+    assert_eq!(via(&p), None);
+    assert!(p.notes.is_empty());
+}
+
+#[test]
+fn the_chosen_manager_is_used_when_it_has_the_app() {
+    let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
+    let p = plan_with(&packaged(&[]), &h, &with(Manager::Apt), ALL).unwrap();
+    assert_eq!(via(&p), Some((Manager::Apt, "tool", false)));
+    // APT does the checking; the receipt keeps the newest known release.
+    assert_eq!(p.version, "v2.0.0");
+    assert_eq!(p.verification, Verification::PackageManager);
+    assert!(p.elevated && !unattended(&p));
+    // It is used even if other managers are only allowed as a fallback.
+    let only = Config {
+        use_package_managers: false,
+        ..with(Manager::Apt)
+    };
+    assert!(via(&plan_with(&packaged(&[]), &h, &only, ALL).unwrap()).is_some());
+    // Choosing Homebrew covers its apps too.
+    let mac = host(Os::Macos, &[Manager::Homebrew, Manager::HomebrewCask]);
+    let p = plan_with(&packaged(&[]), &mac, &with(Manager::Homebrew), ALL).unwrap();
+    assert_eq!(via(&p), Some((Manager::HomebrewCask, "tool-app", false)));
+    // Where it has both, windowed programs come as Mac apps.
+    let mut both = packaged(&[]);
+    both.manifest.packages.insert("homebrew".into(), "tool".into());
+    for (gui, pkg) in [(false, "tool"), (true, "tool-app")] {
+        both.manifest.gui = gui;
+        let p = plan_with(&both, &mac, &with(Manager::Homebrew), ALL).unwrap();
+        assert_eq!(via(&p).unwrap().1, pkg);
+    }
+    // A crate for another system is not built here.
+    both.manifest.packages.insert("cargo".into(), "tool".into());
+    both.meta.platforms = vec![Os::Linux];
+    assert!(plan_with(&both, &host(Os::Macos, &[Manager::Cargo]), &with(Manager::Cargo), ALL).is_err());
+    assert!(plan_with(&both, &h, &with(Manager::Cargo), ALL).is_ok());
+}
+
+#[test]
+fn falls_back_and_says_so() {
+    let a = packaged(&[]);
+    let note = |h: &Host, choice, offers| {
+        let p = plan_with(&a, h, &with(choice), offers).unwrap();
+        assert_eq!(via(&p), None);
+        assert_eq!(p.verification, Verification::GithubDigest);
+        p.notes[0].clone()
+    };
+    let h = host(Os::Linux, &[Manager::Apt, Manager::Pacman]);
+    assert_eq!(
+        note(&h, Manager::Dnf, ALL),
+        "DNF is not on this computer. It will be downloaded directly instead."
+    );
+    assert_eq!(
+        note(&h, Manager::Pacman, ALL),
+        "Rustyard knows of no pacman package for Tool. It will be downloaded directly instead."
+    );
+    assert_eq!(
+        note(&h, Manager::Apt, &|_, _| false),
+        "APT on this computer does not have Tool. It will be downloaded directly instead."
+    );
+    // No download for this system: another manager, named, if that is allowed.
+    let win = host(Os::Windows, &[Manager::Winget, Manager::Scoop]);
+    let p = plan_with(&a, &win, &with(Manager::Scoop), ALL).unwrap();
+    assert_eq!(via(&p), Some((Manager::Winget, "A.Tool", false)));
+    assert!(
+        p.notes[0].ends_with("It will be installed with WinGet instead."),
+        "{:?}",
+        p.notes
+    );
+    let never = Config {
+        use_package_managers: false,
+        ..with(Manager::Scoop)
+    };
+    let e = plan_with(&a, &win, &never, ALL).unwrap_err().0;
+    assert!(
+        e.contains("no Scoop package") && e.contains("cannot be installed"),
+        "{e}"
+    );
+}
+
+#[test]
+fn updates_stay_with_what_installed_the_app() {
+    let a = packaged(&[]);
+    let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
+    // Downloaded, then the user chose a manager.
+    let direct = receipt(Method::Managed { format: Format::TarGz });
+    let p = plan_for(&a, &h, &with(Manager::Apt), Some(&direct), &[]).unwrap();
+    assert_eq!(via(&p), None);
+    assert!(p.notes.is_empty() && unattended(&p));
+    // From a manager, then the user went back to direct downloads. The name
+    // in the receipt counts, also when the registry has changed since.
+    let apt = receipt(Method::Package {
+        manager: Manager::Apt,
+        package: "tool-old".into(),
+    });
+    for config in [Config::default(), with(Manager::Cargo)] {
+        let p = plan_for(&a, &h, &config, Some(&apt), &[]).unwrap();
+        assert_eq!(via(&p), Some((Manager::Apt, "tool-old", true)));
+        assert!(!unattended(&p));
+    }
+    // The manager is gone: nothing else takes over.
+    let e = plan_for(&a, &host(Os::Linux, &[]), &Config::default(), Some(&apt), &[]).unwrap_err();
+    assert!(e.0.contains("installed with APT"), "{e}");
+    // A download never turns into a package behind the user's back.
+    let mut moved = a.clone();
+    moved.meta.assets.clear();
+    moved.meta.assets.push(Asset {
+        name: "tool.txt".into(),
+        url: "https://github.com/a/tool/releases/download/v3/tool.txt".into(),
+        size: 1,
+        digest: None,
+    });
+    assert!(plan_for(&moved, &h, &Config::default(), Some(&direct), &[]).is_err());
+    let text = "type = \"apt\"\npackage = \"tool\"";
+    moved.manifest.install.insert(Os::Linux, toml::from_str(text).unwrap());
+    let e = plan_for(&moved, &h, &Config::default(), Some(&direct), &[]).unwrap_err();
+    assert!(e.0.contains("uninstall it and install it again"), "{e}");
+}
+
+#[test]
+fn uninstall_asks_the_manager_in_the_receipt() {
+    let dir = crate::archive::tests::temp_dir("pkg-remove");
+    let paths = Paths::under(dir.clone());
+    // A name no manager accepts shows which path is taken without running it.
+    let r = receipt(Method::Package {
+        manager: Manager::Apt,
+        package: "--bad".into(),
+    });
+    receipts::save(&paths, &r).unwrap();
+    let e = uninstall(&r, &paths, false).unwrap_err();
+    assert!(e.0.contains("invalid package name"), "{e}");
+    assert!(
+        receipts::load(&paths, "tool").is_some(),
+        "a failed removal keeps the receipt"
+    );
+    fs::remove_dir_all(dir).ok();
 }

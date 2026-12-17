@@ -2,3 +2,8 @@ name = "brush"
 repository = "https://github.com/reubeno/brush"
 category = "terminal"
 alternatives_to = [{ name = "bash", relation = "partial", notes = "Aims at bash compatibility but is pre-1.0, so some features and edge cases are missing." }]
+
+[packages]
+homebrew = "brush"
+pacman = "brush"
+cargo = "brush"

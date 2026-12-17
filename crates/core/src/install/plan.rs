@@ -23,12 +23,19 @@ impl Host {
             rpm: linux && !dpkg && which("rpm").is_some(),
         })
     }
+
+    /// Whether the program behind a manager is on this computer.
+    pub fn has(&self, manager: Manager) -> bool {
+        self.managers.iter().any(|m| m.same_tool(manager))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plan {
     pub id: String,
     pub name: String,
+    /// For a package manager, the newest release Rustyard knows of: the
+    /// manager decides which version it installs.
     pub version: String,
     pub action: Action,
     /// The verification the plan expects to achieve.
@@ -51,25 +58,13 @@ pub enum Action {
     Package {
         manager: Manager,
         package: String,
-        /// The package is installed already: ask the manager for its newest
-        /// version rather than to install it.
-        upgrade: bool,
+        /// The manager already installed it; get its newest version.
+        update: bool,
     },
 }
 
-impl Action {
-    /// The command a package action runs.
-    pub fn package_command(&self) -> Option<Result<CommandLine>> {
-        match self {
-            Action::Package {
-                manager,
-                package,
-                upgrade: true,
-            } => Some(manager.upgrade(package)),
-            Action::Package { manager, package, .. } => Some(manager.command(true, package)),
-            Action::Download { .. } => None,
-        }
-    }
+pub(super) fn package_task(update: bool) -> Task {
+    if update { Task::Update } else { Task::Install }
 }
 
 /// Ways to verify a download, strongest first.
@@ -108,9 +103,28 @@ impl Plan {
             Action::Package {
                 manager,
                 package,
-                upgrade: true,
-            } => format!("Update `{package}` with {}.", manager.label()),
-            Action::Package { manager, package, .. } => format!("Install `{package}` with {}.", manager.label()),
+                update: false,
+            } => format!("Install `{package}` with {}.", manager.label()),
+            Action::Package {
+                manager,
+                package,
+                update: true,
+            } => format!("Ask {} to update `{package}`.", manager.label()),
+        }
+    }
+
+    /// The exact command that will run, when a package manager does the work.
+    pub fn command(&self) -> Option<String> {
+        match &self.action {
+            Action::Package {
+                manager,
+                package,
+                update,
+            } => {
+                let cmd = manager.command(package_task(*update), package);
+                Some(cmd.map_or_else(|e| e.to_string(), |c| c.display()))
+            }
+            Action::Download { .. } => None,
         }
     }
 
@@ -203,11 +217,11 @@ pub(super) fn finish(
     }
     if let Action::Package {
         manager: Manager::Cargo,
-        upgrade: false,
+        update: false,
         ..
     } = &action
     {
-        notes.push("No prebuilt download fits this computer, so Cargo will compile it from source. This can take several minutes.".into());
+        notes.push("Cargo compiles it from source on this computer. This can take several minutes.".into());
     }
     Plan {
         id: app.manifest.id.clone(),
@@ -220,73 +234,76 @@ pub(super) fn finish(
     }
 }
 
-pub(super) fn package_plan(app: &App, host: &Host, version: &str) -> Option<Plan> {
+/// Whether a manager on this computer can deliver a package.
+pub(super) type Offers<'a> = &'a dyn Fn(Manager, &str) -> bool;
+
+/// The receipt records the newest release Rustyard knows of, so the Updates
+/// page can tell when the manager may have a newer one.
+fn package(app: &App, manager: Manager, package: &str, update: bool, mut notes: Vec<String>) -> Plan {
+    let version = app.meta.latest_version.clone().unwrap_or_default();
+    if update {
+        notes.push(format!(
+            "{} installs the newest version it has, which can be older than {} for a while after a release.",
+            manager.label(),
+            version::display(&version)
+        ));
+    }
+    let action = Action::Package {
+        manager,
+        package: package.to_string(),
+        update,
+    };
+    finish(app, version, action, Verification::PackageManager, notes)
+}
+
+/// Crates can be fetched on every system, also when the program is not made
+/// for it.
+fn wrong_system(app: &App, host: &Host, m: Manager) -> bool {
+    matches!(m, Manager::Cargo | Manager::CargoBinstall)
+        && !app.meta.platforms.is_empty()
+        && !app.supports(host.platform.os)
+}
+
+/// Install with the manager the user chose, or say why that cannot be done.
+fn chosen_plan(app: &App, host: &Host, choice: Manager, offers: Offers) -> std::result::Result<Plan, String> {
+    let label = choice.label();
+    let name = &app.manifest.name;
+    let here: Vec<Manager> = host.managers.iter().copied().filter(|m| m.same_tool(choice)).collect();
+    if here.is_empty() {
+        return Err(format!("{label} is not on this computer."));
+    }
+    let mut listed: Vec<(Manager, &str)> = here
+        .into_iter()
+        .filter_map(|m| Some((m, app.manifest.package(m)?)))
+        .collect();
+    // Homebrew's casks are the real Mac apps, with a window and an icon.
+    listed.sort_by_key(|(m, _)| app.manifest.gui != (*m == Manager::HomebrewCask));
+    if wrong_system(app, host, choice) {
+        return Err(format!("{name} is not made for {}.", host.platform.os.label()));
+    }
+    if listed.is_empty() {
+        return Err(format!("Rustyard knows of no {label} package for {name}."));
+    }
+    listed
+        .into_iter()
+        .find(|(m, pkg)| offers(*m, pkg))
+        .map(|(m, pkg)| package(app, m, pkg, false, Vec::new()))
+        .ok_or_else(|| format!("{label} on this computer does not have {name}."))
+}
+
+fn package_plan(app: &App, host: &Host, offers: Offers) -> Option<Plan> {
     for &m in Manager::preference(host.platform.os) {
-        if !host.managers.contains(&m) {
+        if !host.managers.contains(&m) || wrong_system(app, host, m) {
             continue;
         }
-        let pkg = app.manifest.packages.get(m.key()).cloned().or_else(|| match m {
-            Manager::Cargo | Manager::CargoBinstall => app.meta.crate_name.clone(),
-            _ => None,
-        });
-        if let Some(package) = pkg {
-            let action = Action::Package {
-                manager: m,
-                package,
-                upgrade: false,
-            };
-            return Some(finish(
-                app,
-                version.to_string(),
-                action,
-                Verification::PackageManager,
-                Vec::new(),
-            ));
+        // Only ids from the registry: the crate with the name in the project's
+        // Cargo.toml can be someone else's.
+        if let Some(pkg) = app.manifest.package(m).filter(|p| offers(m, p)) {
+            let why = "No direct download fits this computer.".to_string();
+            return Some(package(app, m, pkg, false, vec![why]));
         }
     }
     None
-}
-
-/// Like [`plan`], for an application that may be installed already. One a
-/// package manager installed is updated by that manager: any other way would
-/// leave a second copy beside it.
-pub fn plan_installed(
-    app: &App,
-    installed: Option<&Receipt>,
-    host: &Host,
-    config: &Config,
-    blocked: &[Block],
-) -> Result<Plan> {
-    let Some(Method::Package { manager, package }) = installed.map(|r| &r.method) else {
-        return plan(app, host, config, blocked);
-    };
-    if !host.managers.contains(manager) {
-        bail!(
-            "{} was installed with {}, which Rustyard no longer finds on this computer.",
-            app.manifest.name,
-            manager.label()
-        );
-    }
-    let version = app.meta.latest_version.clone().unwrap_or_default();
-    if let Some(b) = blocked.iter().find(|b| b.covers(app.id(), Some(&version), None)) {
-        bail!(
-            "{} was pulled from Rustyard on {}: {}",
-            app.manifest.name,
-            b.date,
-            b.reason
-        );
-    }
-    let note = format!(
-        "{} installs the newest version it has, which can be older than {} for a while after a release.",
-        manager.label(),
-        version::display(&version)
-    );
-    let action = Action::Package {
-        manager: *manager,
-        package: package.clone(),
-        upgrade: true,
-    };
-    Ok(finish(app, version, action, Verification::PackageManager, vec![note]))
 }
 
 /// Decide how to install `app` on this machine. May make one GitHub API
@@ -301,7 +318,12 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
             b.reason
         );
     }
-    let p = choose(app, host, config)?;
+    let p = plan_with(app, host, config, &|m, pkg| m.offers(pkg))?;
+    refuse_pulled(app, p, blocked)
+}
+
+/// The plan, unless it would install a release or download that was pulled.
+fn refuse_pulled(app: &App, p: Plan, blocked: &[Block]) -> Result<Plan> {
     let digest = match &p.action {
         Action::Download { check, .. } => check.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")),
         Action::Package { .. } => None,
@@ -318,7 +340,47 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
     Ok(p)
 }
 
-fn choose(app: &App, host: &Host, config: &Config) -> Result<Plan> {
+/// Like [`plan`], or how to update `app` if it is already installed. The
+/// receipt decides that, not the settings: an application stays with
+/// whatever installed it.
+pub fn plan_for(
+    app: &App,
+    host: &Host,
+    config: &Config,
+    installed: Option<&Receipt>,
+    blocked: &[Block],
+) -> Result<Plan> {
+    let Some(r) = installed else {
+        return plan(app, host, config, blocked);
+    };
+    if let Method::Package { manager, package: pkg } = &r.method {
+        if !host.managers.contains(manager) {
+            bail!(
+                "{} was installed with {}, which is not available on this computer.",
+                r.name,
+                manager.label()
+            );
+        }
+        // A pulled application is not updated through its package manager either.
+        return refuse_pulled(app, package(app, *manager, pkg, true, Vec::new()), blocked);
+    }
+    let direct = Config {
+        install_with: None,
+        use_package_managers: false,
+        ..config.clone()
+    };
+    let p = plan(app, host, &direct, blocked)?;
+    if let Action::Package { manager, .. } = &p.action {
+        bail!(
+            "{} was downloaded directly, but new versions now come from {}. To switch, uninstall it and install it again.",
+            r.name,
+            manager.label()
+        );
+    }
+    Ok(p)
+}
+
+pub(super) fn plan_with(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
     if app.manifest.kind != Kind::Application {
         let crate_name = app.meta.crate_name.as_deref().unwrap_or(app.id());
         bail!(
@@ -327,6 +389,24 @@ fn choose(app: &App, host: &Host, config: &Config) -> Result<Plan> {
             app.manifest.kind.label().to_lowercase()
         );
     }
+    let Some(choice) = config.install_with else {
+        return default_plan(app, host, config, offers);
+    };
+    let why = match chosen_plan(app, host, choice, offers) {
+        Ok(p) => return Ok(p),
+        Err(why) => why,
+    };
+    let mut p = default_plan(app, host, config, offers).map_err(|e| Error::new(format!("{why} {e}")))?;
+    let instead = match &p.action {
+        Action::Download { .. } => "It will be downloaded directly instead.".to_string(),
+        Action::Package { manager, .. } => format!("It will be installed with {} instead.", manager.label()),
+    };
+    p.notes.insert(0, format!("{why} {instead}"));
+    Ok(p)
+}
+
+/// A direct download if one fits, else a package manager.
+fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Result<Plan> {
     let os = host.platform.os;
     let mut notes = Vec::new();
 
@@ -341,19 +421,7 @@ fn choose(app: &App, host: &Host, config: &Config) -> Result<Plan> {
                         m.label()
                     );
                 }
-                let package = ov.package.clone().unwrap_or_default();
-                let v = app.meta.latest_version.clone().unwrap_or_default();
-                return Ok(finish(
-                    app,
-                    v,
-                    Action::Package {
-                        manager: m,
-                        package,
-                        upgrade: false,
-                    },
-                    Verification::PackageManager,
-                    notes,
-                ));
+                return Ok(package(app, m, ov.package.as_deref().unwrap_or_default(), false, notes));
             }
             Source::Url(format) => {
                 let url = ov.url.clone().unwrap_or_default();
@@ -441,7 +509,7 @@ fn choose(app: &App, host: &Host, config: &Config) -> Result<Plan> {
         Resolution::NoMatch(why) => why,
     };
     if config.use_package_managers
-        && let Some(p) = package_plan(app, host, &version)
+        && let Some(p) = package_plan(app, host, offers)
     {
         return Ok(p);
     }

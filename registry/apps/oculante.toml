@@ -4,6 +4,11 @@ category = "productivity"
 alternatives_to = [{ name = "irfanview", relation = "partial", notes = "Fast viewer with basic editing; fewer batch and plugin features." }]
 gui = true
 
+[packages]
+flatpak = "io.github.woelper.Oculante"
+pacman = "oculante"
+cargo = "oculante"
+
 [install.windows]
 type = "binary"
 asset_pattern = "oculante.exe"

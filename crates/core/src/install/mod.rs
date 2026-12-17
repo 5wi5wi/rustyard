@@ -3,8 +3,10 @@
 //! underlying distribution mechanism is.
 //!
 //! 1. [`plan`] decides *how* to install on this machine, deterministically:
+//!    the package manager chosen in the settings, if it has the application →
 //!    manifest override → best GitHub release asset → an installed package
-//!    manager → building from source with Cargo. Nothing is downloaded or
+//!    manager → building from source with Cargo. Updates stay with whatever
+//!    installed the application ([`plan_for`]). Nothing is downloaded or
 //!    changed yet; the plan is shown to the user for explicit approval.
 //! 2. [`execute`] downloads into a private staging directory, verifies the
 //!    checksum, extracts safely, swaps the result into place atomically and
@@ -25,14 +27,17 @@ use launch::open_installer;
 pub(crate) use place::make_executable;
 use place::*;
 pub(crate) use plan::download_action;
-pub use plan::{Action, Check, Host, Plan, plan, plan_installed};
+use plan::package_task;
+#[cfg(test)]
+use plan::plan_with;
+pub use plan::{Action, Check, Host, Plan, plan, plan_for};
 
 use crate::archive::{self, Extracted};
 use crate::assets::{self, Asset, Filter, Format, Resolution};
 use crate::config::Config;
 use crate::manifest::{Kind, Source, url_file_name};
 use crate::paths::Paths;
-use crate::pkgmgr::{CommandLine, Manager, which};
+use crate::pkgmgr::{Manager, Task, which};
 use crate::platform::{Os, Platform};
 use crate::policy::Block;
 use crate::receipts::{self, Method, Receipt, Verification};
@@ -148,8 +153,19 @@ pub fn execute(
     };
 
     let receipt = match &plan.action {
-        Action::Package { manager, package, .. } => {
-            let cmd = plan.action.package_command().expect("a package action")?;
+        Action::Package {
+            manager,
+            package,
+            update,
+        } => {
+            let cmd = manager.command(package_task(*update), package)?;
+            if !update && manager.has_installed(package) {
+                bail!(
+                    "{0} is already installed with {1}, but not by Rustyard, so it was left as it is. Use {1} to update or remove it.",
+                    plan.name,
+                    manager.label()
+                );
+            }
             progress(Progress::Run(cmd.display()));
             cmd.run(interactive)?;
             // What the manager installed, which can be older than the
@@ -294,7 +310,7 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
     let mut out = Removal::default();
     match &r.method {
         Method::Package { manager, package } => {
-            manager.command(false, package)?.run(interactive)?;
+            manager.command(Task::Remove, package)?.run(interactive)?;
         }
         Method::Assisted { format } => {
             if cfg!(windows) && matches!(format, Format::Msi | Format::Installer) {
@@ -381,7 +397,7 @@ pub fn behind(r: &Receipt, latest: &str) -> Option<String> {
 
 /// Updates known from the (synced) index; costs no network requests.
 /// Package-manager installs are updated through their package manager, see
-/// [`plan_installed`].
+/// [`plan_for`].
 pub fn updates(index: &Index, installed: &[Receipt]) -> Vec<Update> {
     installed
         .iter()

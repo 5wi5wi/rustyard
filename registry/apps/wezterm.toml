@@ -6,8 +6,10 @@ binaries = ["wezterm-gui", "wezterm"]
 gui = true
 
 [packages]
-flatpak = "org.wezfurlong.wezterm"
+winget = "wez.wezterm"
 homebrew-cask = "wezterm"
+flatpak = "org.wezfurlong.wezterm"
+pacman = "wezterm"
 
 [install.windows]
 type = "zip"

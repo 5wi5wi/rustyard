@@ -2,3 +2,10 @@ name = "ast-grep"
 repository = "https://github.com/ast-grep/ast-grep"
 category = "development"
 alternatives_to = [{ name = "semgrep", relation = "partial", notes = "AST-based search, lint and rewrite; different rule syntax and a smaller ruleset." }]
+
+[packages]
+winget = "ast-grep.ast-grep"
+scoop = "ast-grep"
+homebrew = "ast-grep"
+pacman = "ast-grep"
+cargo = "ast-grep"

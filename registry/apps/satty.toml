@@ -3,3 +3,7 @@ repository = "https://github.com/Satty-org/Satty"
 category = "productivity"
 alternatives_to = [{ name = "flameshot", relation = "partial", notes = "Annotation only; takes input from a screenshot tool such as grim. Linux only." }]
 gui = true
+
+[packages]
+pacman = "satty"
+cargo = "satty"

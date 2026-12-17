@@ -2,3 +2,12 @@ name = "sccache"
 repository = "https://github.com/mozilla/sccache"
 category = "development"
 alternatives_to = [{ name = "ccache", relation = "partial", notes = "Also caches Rust builds and supports shared storage." }]
+
+[packages]
+winget = "Mozilla.sccache"
+scoop = "sccache"
+homebrew = "sccache"
+apt = "sccache"
+dnf = "sccache"
+pacman = "sccache"
+cargo = "sccache"

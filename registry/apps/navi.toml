@@ -3,6 +3,13 @@ repository = "https://github.com/denisidoro/navi"
 category = "terminal"
 alternatives_to = [{ name = "cheat", relation = "partial", notes = "Interactive cheatsheets that can run the command." }]
 
+[packages]
+scoop = "navi"
+homebrew = "navi"
+dnf = "navi"
+pacman = "navi"
+cargo = "navi"
+
 [install.linux]
 type = "tar.gz"
 asset_pattern = "navi-v*-x86_64-unknown-linux-musl.tar.gz"

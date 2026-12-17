@@ -2,3 +2,11 @@ name = "Ruff"
 repository = "https://github.com/astral-sh/ruff"
 alternatives_to = [{ name = "flake8", notes = "Linting is `ruff check`." }, { name = "black", notes = "Formatting is `ruff format`." }]
 category = "development"
+
+[packages]
+winget = "astral-sh.ruff"
+scoop = "ruff"
+homebrew = "ruff"
+dnf = "ruff"
+pacman = "ruff"
+cargo = "ruff"

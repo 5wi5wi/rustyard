@@ -2,3 +2,10 @@ name = "Zellij"
 repository = "https://github.com/zellij-org/zellij"
 alternatives_to = ["tmux", "screen"]
 category = "terminal"
+
+[packages]
+winget = "Zellij.Zellij"
+scoop = "zellij"
+homebrew = "zellij"
+pacman = "zellij"
+cargo = "zellij"

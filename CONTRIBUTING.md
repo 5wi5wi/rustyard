@@ -22,7 +22,7 @@
    `check` validates the whole registry and then resolves only the applications you name. It prints, for every platform, which release asset will be installed. Read it: that is what users will get. (`build registry /tmp/index.json` does the same for every application and writes the index.)
 4. Open a pull request.
 
-Everything else (description, license, stars, latest release, assets, checksums, supported platforms, crate name) is derived from GitHub.
+Everything else (description, license, stars, latest release, assets, checksums, supported platforms) is derived from GitHub.
 
 ### Acceptance rules
 
@@ -68,7 +68,7 @@ gui = true                   # a windowed app: Open starts it directly
 kind = "application"         # or "library", "framework"
 unofficial = "Instagram"     # an unofficial client of this service (see below)
 
-[packages]                   # used only when no direct download fits
+[packages]                   # for users who chose a package manager, or when no direct download fits
 homebrew = "ripgrep"
 homebrew-cask = "zed"
 winget = "BurntSushi.ripgrep.MSVC"
@@ -77,9 +77,11 @@ flatpak = "org.wezfurlong.wezterm"
 apt = "ripgrep"
 dnf = "ripgrep"
 pacman = "ripgrep"
-cargo = "ripgrep"            # crate name, normally read from Cargo.toml
+cargo = "ripgrep"            # crate name; without it, Cargo is never used
 cargo-binstall = "ripgrep"
 ```
+
+Only list a package after looking it up in that manager's own source (the winget-pkgs repository, formulae.brew.sh, Scoop's main bucket, Flathub, your distribution's package site, crates.io) and seeing that it points to the application's repository or website. The same name is not enough: `rage` on Arch Linux is a video player, not the encryption tool. The app and the website show these managers for each application.
 
 ### Unusual distribution: platform overrides
 

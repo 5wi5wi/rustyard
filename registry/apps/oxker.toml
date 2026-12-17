@@ -2,3 +2,7 @@ name = "oxker"
 repository = "https://github.com/mrjackwills/oxker"
 category = "terminal"
 alternatives_to = [{ name = "lazydocker", relation = "partial", notes = "Views and controls containers, not images or volumes." }]
+
+[packages]
+homebrew = "oxker"
+cargo = "oxker"

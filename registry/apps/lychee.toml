@@ -2,3 +2,10 @@ name = "lychee"
 repository = "https://github.com/lycheeverse/lychee"
 category = "development"
 alternatives_to = [{ name = "linkchecker", relation = "partial", notes = "Checks links in files and on websites." }]
+
+[packages]
+winget = "lycheeverse.lychee"
+scoop = "lychee"
+homebrew = "lychee"
+pacman = "lychee"
+cargo = "lychee"

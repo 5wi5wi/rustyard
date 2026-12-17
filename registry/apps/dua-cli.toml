@@ -3,3 +3,11 @@ repository = "https://github.com/Byron/dua-cli"
 category = "terminal"
 alternatives_to = ["ncdu", { name = "du", relation = "partial", notes = "Interactive TUI for exploring and deleting; its plain output is not a drop-in for du flags." }]
 binaries = ["dua"]
+
+[packages]
+winget = "Byron.dua-cli"
+scoop = "dua"
+homebrew = "dua-cli"
+dnf = "dua-cli"
+pacman = "dua-cli"
+cargo = "dua-cli"

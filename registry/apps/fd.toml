@@ -3,3 +3,12 @@ repository = "https://github.com/sharkdp/fd"
 icon = "https://raw.githubusercontent.com/sharkdp/fd/HEAD/doc/logo.png"
 alternatives_to = [{ name = "find", relation = "direct", notes = "Simpler syntax with different defaults: ignores hidden and .gitignored files unless asked." }]
 category = "terminal"
+
+[packages]
+winget = "sharkdp.fd"
+scoop = "fd"
+homebrew = "fd"
+apt = "fd-find"
+dnf = "fd-find"
+pacman = "fd"
+cargo = "fd-find"

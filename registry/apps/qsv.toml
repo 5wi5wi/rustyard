@@ -4,4 +4,7 @@ category = "data"
 alternatives_to = [{ name = "csvkit", relation = "partial", notes = "Fast CSV toolkit; commands do not map one-to-one to csvkit's." }]
 
 [packages]
+scoop = "qsv"
+homebrew = "qsv"
+pacman = "qsv"
 cargo = "qsv"

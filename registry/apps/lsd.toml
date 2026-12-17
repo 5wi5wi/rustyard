@@ -2,3 +2,12 @@ name = "lsd"
 repository = "https://github.com/lsd-rs/lsd"
 category = "terminal"
 alternatives_to = ["ls"]
+
+[packages]
+winget = "lsd-rs.lsd"
+scoop = "lsd"
+homebrew = "lsd"
+apt = "lsd"
+dnf = "lsd"
+pacman = "lsd"
+cargo = "lsd"

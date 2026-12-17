@@ -2,3 +2,7 @@ name = "hwatch"
 repository = "https://github.com/blacknon/hwatch"
 category = "system"
 alternatives_to = ["watch"]
+
+[packages]
+homebrew = "hwatch"
+cargo = "hwatch"

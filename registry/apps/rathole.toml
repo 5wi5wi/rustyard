@@ -2,3 +2,7 @@ name = "rathole"
 repository = "https://github.com/rathole-org/rathole"
 category = "terminal"
 alternatives_to = [{ name = "ngrok", relation = "partial", notes = "Self-hosted reverse tunnel; you run your own server and there is no hosted dashboard." }]
+
+[packages]
+homebrew = "rathole"
+cargo = "rathole"

@@ -8,7 +8,7 @@
 use crate::assets::{self, Asset, Filter, Resolution};
 use crate::install::{self, Action, Cleanup, Progress};
 use crate::paths::Paths;
-use crate::pkgmgr::{self, Manager};
+use crate::pkgmgr::{self, Manager, Task};
 use crate::platform::Platform;
 use crate::registry::Index;
 use crate::{Error, Result, archive, bail, net, receipts, version};
@@ -86,7 +86,7 @@ impl Managed {
     fn through(advice: &'static str, manager: Manager, package: &'static str) -> Self {
         Managed {
             package: Some((manager, package)),
-            command: Some(manager.upgrade_text(package)),
+            command: Some(manager.command_text(Task::Update, package)),
             ..Managed::says(advice)
         }
     }
@@ -161,7 +161,7 @@ fn update_through(
     interactive: bool,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
-    let cmd = manager.upgrade(package)?;
+    let cmd = manager.command(Task::Update, package)?;
     progress(Progress::Run(cmd.display()));
     cmd.run(interactive)?;
     if running_version(exe).is_none_or(|v| v != version::display(&release.version)) {

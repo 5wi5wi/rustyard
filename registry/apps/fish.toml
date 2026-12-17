@@ -6,6 +6,11 @@ alternatives_to = [
   { name = "zsh", relation = "partial", notes = "Features work out of the box, but uses its own syntax and has no zsh plugin compatibility." },
 ]
 
+[packages]
+homebrew = "fish"
+dnf = "fish"
+pacman = "fish"
+
 [install.macos]
 type = "homebrew"
 package = "fish"

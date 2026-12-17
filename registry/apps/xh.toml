@@ -2,3 +2,11 @@ name = "xh"
 repository = "https://github.com/ducaale/xh"
 alternatives_to = ["httpie", { name = "curl", relation = "partial", notes = "Covers HTTP requests; curl supports many more protocols." }]
 category = "development"
+
+[packages]
+winget = "ducaale.xh"
+scoop = "xh"
+homebrew = "xh"
+apt = "xh"
+pacman = "xh"
+cargo = "xh"

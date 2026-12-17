@@ -4,4 +4,10 @@ alternatives_to = ["ls"]
 category = "terminal"
 
 [packages]
+winget = "eza-community.eza"
+scoop = "eza"
 homebrew = "eza"
+apt = "eza"
+dnf = "eza"
+pacman = "eza"
+cargo = "eza"

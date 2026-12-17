@@ -128,7 +128,14 @@ impl Rustyard {
             match busy {
                 Some(s) => actions = actions.push(muted(*s).size(13)),
                 None => {
-                    if !matches!(r.method, Method::Package { .. }) {
+                    if matches!(r.method, Method::Package { .. }) {
+                        actions = actions.push(
+                            button(text("Update").size(13))
+                                .padding([6, 14])
+                                .style(style::secondary)
+                                .on_press(Message::Install(vec![r.id.clone()], Intent::Update)),
+                        );
+                    } else {
                         let id = r.id.clone();
                         actions = actions.push(
                             checkbox(self.config.auto_update.contains(&r.id))
@@ -152,11 +159,6 @@ impl Rustyard {
                         );
                 }
             }
-            let tone = if r.verification.is_verified() {
-                Tone::Patina
-            } else {
-                Tone::Warn
-            };
             let info = mouse_area(
                 row![
                     self.tile(&r.id, &r.name, 40.0),
@@ -167,9 +169,12 @@ impl Rustyard {
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),
-                        row![muted(r.method.label()).size(12), badge(r.verification.label(), tone)]
-                            .spacing(8)
-                            .align_y(Alignment::Center),
+                        row![
+                            muted(r.method.label()).size(12),
+                            badge(r.verification.label(), checked(r.verification))
+                        ]
+                        .spacing(8)
+                        .align_y(Alignment::Center),
                         (!r.replaces.is_empty()).then(|| self.replaced(r)),
                         self.index
                             .block(&r.id, Some(&r.version), r.sha256.as_deref())

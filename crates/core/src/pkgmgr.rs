@@ -23,6 +23,14 @@ pub enum Manager {
     Cargo,
 }
 
+/// What a manager is asked to do with a package.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Task {
+    Install,
+    Update,
+    Remove,
+}
+
 impl Manager {
     pub const ALL: [Manager; 10] = [
         Manager::Winget,
@@ -78,7 +86,7 @@ impl Manager {
             Manager::Dnf => "DNF",
             Manager::Pacman => "pacman",
             Manager::CargoBinstall => "cargo-binstall",
-            Manager::Cargo => "Cargo (builds from source)",
+            Manager::Cargo => "Cargo",
         }
     }
 
@@ -129,6 +137,22 @@ impl Manager {
         }
     }
 
+    /// Both kinds of Homebrew package come from the one `brew` the user has.
+    pub fn same_tool(self, other: Manager) -> bool {
+        self.program() == other.program()
+    }
+
+    /// `managers` as the user knows them: each program once.
+    pub fn tools(managers: &[Manager]) -> Vec<Manager> {
+        let mut out: Vec<Manager> = Vec::new();
+        for m in managers {
+            if !out.iter().any(|o| o.same_tool(*m)) {
+                out.push(*m);
+            }
+        }
+        out
+    }
+
     /// Installed package managers on this machine.
     pub fn detect(os: Os) -> Vec<Manager> {
         Manager::ALL
@@ -144,77 +168,103 @@ impl Manager {
         matches!(self, Manager::Apt | Manager::Dnf | Manager::Pacman)
     }
 
-    fn args(self, op: Op, pkg: &str) -> Vec<String> {
-        use Op::*;
-        let a: &[&str] = match (self, op) {
+    /// Whether the manager on this computer knows the package, as far as it
+    /// can tell without the network. Distributions carry different packages,
+    /// and Flatpak only reaches Flathub when it has been set up.
+    pub fn offers(self, pkg: &str) -> bool {
+        match self {
+            Manager::Apt => query("apt-cache", &["show", pkg]).is_some(),
+            Manager::Pacman => query("pacman", &["-Si", pkg]).is_some(),
+            Manager::Flatpak => query("flatpak", &["remotes", "--columns=name"])
+                .is_some_and(|remotes| remotes.lines().any(|l| l.trim() == "flathub")),
+            _ => true,
+        }
+    }
+
+    /// Whether the package is already on this computer. Installing it again
+    /// could upgrade something the user set up without Rustyard, and
+    /// uninstalling it later would remove it.
+    pub fn has_installed(self, pkg: &str) -> bool {
+        match self {
+            Manager::Winget => query("winget", &["list", "--exact", "--source", "winget", "--id", pkg]).is_some(),
+            Manager::Scoop => std::env::var_os("SCOOP")
+                .map(PathBuf::from)
+                .or_else(|| Some(dirs::home_dir()?.join("scoop")))
+                .is_some_and(|s| s.join("apps").join(pkg).exists()),
+            Manager::Homebrew => query("brew", &["list", "--formula", pkg]).is_some(),
+            Manager::HomebrewCask => query("brew", &["list", "--cask", pkg]).is_some(),
+            Manager::Flatpak => query("flatpak", &["info", pkg]).is_some(),
+            Manager::Apt => query("dpkg-query", &["-W", "-f=${Status}", pkg])
+                .is_some_and(|status| status.ends_with(" ok installed")),
+            Manager::Dnf => query("rpm", &["-q", pkg]).is_some(),
+            Manager::Pacman => query("pacman", &["-Q", pkg]).is_some(),
+            Manager::CargoBinstall | Manager::Cargo => query("cargo", &["install", "--list"])
+                .is_some_and(|list| list.lines().any(|l| l.split(" v").next() == Some(pkg))),
+        }
+    }
+
+    fn args(self, task: Task, pkg: &str) -> Vec<String> {
+        use Task::*;
+        let a: &[&str] = match (self, task) {
             (Manager::Winget, Install) => &["install", "--exact", "--source", "winget", "--id"],
-            (Manager::Winget, Upgrade) => &["upgrade", "--exact", "--source", "winget", "--id"],
-            (Manager::Winget, Uninstall) => &["uninstall", "--exact", "--id"],
+            (Manager::Winget, Update) => &["upgrade", "--exact", "--source", "winget", "--id"],
+            (Manager::Winget, Remove) => &["uninstall", "--exact", "--id"],
             (Manager::Scoop, Install) => &["install"],
-            (Manager::Scoop, Upgrade) => &["update"],
-            (Manager::Scoop, Uninstall) => &["uninstall"],
+            (Manager::Scoop, Update) => &["update"],
+            (Manager::Scoop, Remove) => &["uninstall"],
             (Manager::Homebrew, Install) => &["install"],
-            (Manager::Homebrew, Upgrade) => &["upgrade"],
-            (Manager::Homebrew, Uninstall) => &["uninstall"],
+            (Manager::Homebrew, Update) => &["upgrade"],
+            (Manager::Homebrew, Remove) => &["uninstall"],
             (Manager::HomebrewCask, Install) => &["install", "--cask"],
-            (Manager::HomebrewCask, Upgrade) => &["upgrade", "--cask"],
-            (Manager::HomebrewCask, Uninstall) => &["uninstall", "--cask"],
+            (Manager::HomebrewCask, Update) => &["upgrade", "--cask"],
+            (Manager::HomebrewCask, Remove) => &["uninstall", "--cask"],
             (Manager::Flatpak, Install) => &["install", "-y", "flathub"],
-            (Manager::Flatpak, Upgrade) => &["update", "-y"],
-            (Manager::Flatpak, Uninstall) => &["uninstall", "-y"],
+            (Manager::Flatpak, Update) => &["update", "-y"],
+            (Manager::Flatpak, Remove) => &["uninstall", "-y"],
             (Manager::Apt, Install) => &["install", "-y"],
-            (Manager::Apt, Upgrade) => &["install", "--only-upgrade", "-y"],
-            (Manager::Apt, Uninstall) => &["remove", "-y"],
+            (Manager::Apt, Update) => &["install", "-y", "--only-upgrade"],
+            (Manager::Apt, Remove) => &["remove", "-y"],
             (Manager::Dnf, Install) => &["install", "-y"],
-            (Manager::Dnf, Upgrade) => &["upgrade", "-y"],
-            (Manager::Dnf, Uninstall) => &["remove", "-y"],
+            (Manager::Dnf, Update) => &["upgrade", "-y"],
+            (Manager::Dnf, Remove) => &["remove", "-y"],
             // Without `-y`: refreshing the database alone would be a partial upgrade.
-            (Manager::Pacman, Install | Upgrade) => &["-S", "--noconfirm"],
-            (Manager::Pacman, Uninstall) => &["-R", "--noconfirm"],
-            // Both install a newer version over an older one.
-            (Manager::CargoBinstall, Install | Upgrade) => &["--no-confirm"],
-            (Manager::Cargo, Install | Upgrade) => &["install", "--locked"],
-            (Manager::CargoBinstall | Manager::Cargo, Uninstall) => &["uninstall"],
+            (Manager::Pacman, Install | Update) => &["-S", "--noconfirm", "--needed"],
+            (Manager::Pacman, Remove) => &["-R", "--noconfirm"],
+            // Both build or fetch only what is newer than the installed one.
+            (Manager::CargoBinstall, Install | Update) => &["--no-confirm"],
+            (Manager::Cargo, Install | Update) => &["install", "--locked"],
+            (Manager::CargoBinstall | Manager::Cargo, Remove) => &["uninstall"],
         };
         let mut v: Vec<String> = a.iter().map(|s| s.to_string()).collect();
         v.push(pkg.to_string());
         v
     }
 
-    /// The exact command line, for display and execution.
-    pub fn command(self, install: bool, pkg: &str) -> Result<CommandLine> {
-        self.command_for(if install { Op::Install } else { Op::Uninstall }, pkg)
-    }
-
-    /// The command that brings `pkg` to the newest version this manager has.
-    pub fn upgrade(self, pkg: &str) -> Result<CommandLine> {
-        self.command_for(Op::Upgrade, pkg)
-    }
-
-    /// [`Manager::upgrade`] as the user would type it, without looking the
+    /// The command for `task` as the user would type it, without looking the
     /// program up.
-    pub fn upgrade_text(self, pkg: &str) -> String {
+    pub fn command_text(self, task: Task, pkg: &str) -> String {
         let mut words = Vec::new();
         if self.needs_pkexec() {
             words.push("sudo".to_string());
         }
         words.push(self.program().to_string());
-        words.extend(self.args(Op::Upgrade, pkg));
+        words.extend(self.args(task, pkg));
         words.join(" ")
     }
 
-    fn command_for(self, op: Op, pkg: &str) -> Result<CommandLine> {
+    /// The exact command line, for display and execution.
+    pub fn command(self, task: Task, pkg: &str) -> Result<CommandLine> {
         if !crate::manifest::is_valid_package(pkg) {
             bail!("invalid package name `{pkg}`");
         }
         // cargo-binstall installs are removed with `cargo uninstall`.
-        let program = if op == Op::Uninstall && self == Manager::CargoBinstall {
+        let program = if task == Task::Remove && self == Manager::CargoBinstall {
             "cargo"
         } else {
             self.program()
         };
         let path = which(program).ok_or_else(|| crate::Error::new(format!("{} is not installed", self.label())))?;
-        let mut args = self.args(op, pkg);
+        let mut args = self.args(task, pkg);
         if self.needs_pkexec() {
             args.insert(0, path.to_string_lossy().into_owned());
             let pkexec = which("pkexec").ok_or_else(|| crate::Error::new("pkexec is not installed"))?;
@@ -320,13 +370,6 @@ fn upstream(manager: Manager, v: &str) -> &str {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Op {
-    Install,
-    Upgrade,
-    Uninstall,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandLine {
     pub program: PathBuf,
@@ -364,11 +407,35 @@ impl CommandLine {
             }
         }
         let status = cmd.status()?;
-        if !status.success() {
+        if !status.success() && !nothing_newer(&self.args, status.code()) {
             bail!("`{}` failed ({status})", self.display());
         }
         Ok(())
     }
+}
+
+/// `winget upgrade` reports "no newer version" as a failure (0x8A15002B).
+fn nothing_newer(args: &[String], code: Option<i32>) -> bool {
+    args.first().is_some_and(|a| a == "upgrade") && code == Some(0x8A15_002B_u32 as i32)
+}
+
+/// Ask a manager something. Its answer, or `None` if that is no, an error, or
+/// the program is missing. Changes nothing and shows no window.
+fn query(program: &str, args: &[&str]) -> Option<String> {
+    let mut cmd = Command::new(which(program)?);
+    cmd.args(args)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let out = cmd.output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 /// Find an executable on PATH, honouring PATHEXT on Windows.
@@ -422,11 +489,15 @@ mod tests {
 
     #[test]
     fn package_is_one_argument() {
-        let a = Manager::Winget.args(Op::Install, "Zed.Zed");
-        assert_eq!(a.last().unwrap(), "Zed.Zed");
-        assert!(Manager::Homebrew.command(true, "x; rm -rf /").is_err());
-        assert!(Manager::Homebrew.command(true, "--force").is_err());
-        assert!(Manager::Homebrew.upgrade("x; rm -rf /").is_err());
+        for m in Manager::ALL {
+            for task in [Task::Install, Task::Update, Task::Remove] {
+                assert_eq!(m.args(task, "Zed.Zed").last().unwrap(), "Zed.Zed");
+                for bad in ["x; rm -rf /", "--force", ""] {
+                    let e = m.command(task, bad).unwrap_err();
+                    assert!(e.0.contains("invalid package name"), "{e}");
+                }
+            }
+        }
     }
 
     #[test]
@@ -466,18 +537,30 @@ mod tests {
     }
 
     #[test]
-    fn upgrade_commands_read_as_typed() {
+    fn update_commands_read_as_typed() {
+        let update = |m: Manager, pkg| m.command_text(Task::Update, pkg);
         assert_eq!(
-            Manager::HomebrewCask.upgrade_text("rustyard"),
+            update(Manager::HomebrewCask, "rustyard"),
             "brew upgrade --cask rustyard"
         );
         assert_eq!(
-            Manager::Winget.upgrade_text("Rustyard.Rustyard"),
+            update(Manager::Winget, "Rustyard.Rustyard"),
             "winget upgrade --exact --source winget --id Rustyard.Rustyard"
         );
-        assert_eq!(
-            Manager::Apt.upgrade_text("x"),
-            "sudo apt-get install --only-upgrade -y x"
-        );
+        assert_eq!(update(Manager::Apt, "x"), "sudo apt-get install -y --only-upgrade x");
+    }
+
+    #[test]
+    fn homebrew_is_one_choice() {
+        use Manager::*;
+        assert_eq!(Manager::tools(&[Homebrew, HomebrewCask, Cargo]), [Homebrew, Cargo]);
+    }
+
+    #[test]
+    fn no_newer_version_is_not_a_failure() {
+        let args = |task| Manager::Winget.args(task, "Zed.Zed");
+        assert!(nothing_newer(&args(Task::Update), Some(-1978335189)));
+        assert!(!nothing_newer(&args(Task::Install), Some(-1978335189)));
+        assert!(!nothing_newer(&args(Task::Update), Some(1)));
     }
 }

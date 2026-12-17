@@ -3,3 +3,12 @@ repository = "https://github.com/BurntSushi/ripgrep"
 alternatives_to = ["grep", "ag", "ack"]
 category = "terminal"
 binaries = ["rg"]
+
+[packages]
+winget = "BurntSushi.ripgrep.MSVC"
+scoop = "ripgrep"
+homebrew = "ripgrep"
+apt = "ripgrep"
+dnf = "ripgrep"
+pacman = "ripgrep"
+cargo = "ripgrep"

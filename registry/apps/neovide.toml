@@ -4,6 +4,14 @@ category = "development"
 alternatives_to = [{ name = "vim", relation = "partial", notes = "Graphical front end for Neovim; requires Neovim to be installed." }]
 gui = true
 
+[packages]
+winget = "Neovide.Neovide"
+homebrew = "neovide"
+homebrew-cask = "neovide-app"
+flatpak = "dev.neovide.neovide"
+pacman = "neovide"
+cargo = "neovide"
+
 [install.linux]
 type = "appimage"
 asset_pattern = "neovide.AppImage"

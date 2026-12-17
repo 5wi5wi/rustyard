@@ -2,3 +2,8 @@ name = "iamb"
 repository = "https://github.com/ulyssa/iamb"
 category = "productivity"
 alternatives_to = [{ name = "element", relation = "partial", notes = "Vim-style Matrix TUI; no voice or video calls." }]
+
+[packages]
+homebrew = "iamb"
+flatpak = "chat.iamb.iamb"
+cargo = "iamb"

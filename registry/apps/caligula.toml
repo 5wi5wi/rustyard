@@ -2,3 +2,7 @@ name = "caligula"
 repository = "https://github.com/ifd3f/caligula"
 category = "terminal"
 alternatives_to = [{ name = "etcher", relation = "partial", notes = "Writes disk images from the terminal, on Linux and macOS." }]
+
+[packages]
+pacman = "caligula"
+cargo = "caligula"

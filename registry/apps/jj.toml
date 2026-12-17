@@ -3,3 +3,10 @@ repository = "https://github.com/jj-vcs/jj"
 alternatives_to = [{ name = "git", relation = "partial", notes = "Works on top of Git repositories with a different workflow; Git remains the storage and remote format." }]
 category = "development"
 binaries = ["jj"]
+
+[packages]
+winget = "jj-vcs.jj"
+scoop = "jj"
+homebrew = "jj"
+pacman = "jujutsu"
+cargo = "jj-cli"

@@ -3,3 +3,9 @@ repository = "https://github.com/alexpasmantier/television"
 category = "terminal"
 alternatives_to = [{ name = "fzf", relation = "partial", notes = "Fuzzy finder built around channels (files, git, env) with its own CLI rather than fzf's pipe-first flags." }]
 binaries = ["tv"]
+
+[packages]
+winget = "alexpasmantier.television"
+homebrew = "television"
+pacman = "television"
+cargo = "television"

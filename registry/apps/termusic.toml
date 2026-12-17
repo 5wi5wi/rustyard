@@ -3,3 +3,8 @@ repository = "https://github.com/tramhao/termusic"
 category = "productivity"
 alternatives_to = [{ name = "cmus", relation = "partial", notes = "Terminal music and podcast player." }]
 binaries = ["termusic", "termusic-server"]
+
+[packages]
+scoop = "termusic"
+homebrew = "termusic"
+pacman = "termusic"

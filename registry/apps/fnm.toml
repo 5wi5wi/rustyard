@@ -3,6 +3,13 @@ repository = "https://github.com/Schniz/fnm"
 category = "development"
 alternatives_to = ["nvm"]
 
+[packages]
+winget = "Schniz.fnm"
+scoop = "fnm"
+homebrew = "fnm"
+pacman = "fnm"
+cargo = "fnm"
+
 [install.windows]
 type = "zip"
 asset_pattern = "fnm-windows.zip"

@@ -6,6 +6,11 @@ alternatives_to = [
 category = "productivity"
 gui = true
 
+[packages]
+winget = "Jan.Jan"
+homebrew-cask = "jan"
+flatpak = "ai.jan.Jan"
+
 [install.macos]
 type = "dmg"
 asset_pattern = "Jan_*_universal.dmg"

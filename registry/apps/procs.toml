@@ -2,3 +2,12 @@ name = "procs"
 repository = "https://github.com/dalance/procs"
 alternatives_to = ["ps"]
 category = "system"
+
+[packages]
+winget = "dalance.procs"
+scoop = "procs"
+homebrew = "procs"
+apt = "procs"
+dnf = "procs"
+pacman = "procs"
+cargo = "procs"

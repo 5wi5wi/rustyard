@@ -2,3 +2,10 @@ name = "prek"
 repository = "https://github.com/j178/prek"
 category = "development"
 alternatives_to = ["pre-commit"]
+
+[packages]
+winget = "j178.Prek"
+scoop = "prek"
+homebrew = "prek"
+pacman = "prek"
+cargo = "prek"

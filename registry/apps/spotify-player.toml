@@ -3,3 +3,10 @@ repository = "https://github.com/aome510/spotify-player"
 category = "productivity"
 alternatives_to = [{ name = "spotify", relation = "partial", notes = "Terminal client; needs Spotify Premium." }]
 binaries = ["spotify_player"]
+
+[packages]
+winget = "aome510.spotify-player"
+scoop = "spotify-player"
+homebrew = "spotify_player"
+pacman = "spotify-player"
+cargo = "spotify_player"

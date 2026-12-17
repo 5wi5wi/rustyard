@@ -7,6 +7,9 @@ alternatives_to = [
 icon = "https://raw.githubusercontent.com/libracoder/kiri/HEAD/brand/icon/png/kiri-app-icon-256.png"
 gui = true
 
+[packages]
+homebrew-cask = "kiri"
+
 [install.windows]
 type = "msi"
 asset_pattern = "Kiri-*.msi"

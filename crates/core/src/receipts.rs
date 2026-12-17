@@ -91,7 +91,7 @@ impl Verification {
             Verification::PublisherChecksum => "Verified: publisher checksum",
             Verification::RegistryPin => "Verified: registry checksum",
             Verification::GithubDigest => "Verified: GitHub upload digest",
-            Verification::PackageManager => "Verified by package manager",
+            Verification::PackageManager => "Left to the package manager",
             Verification::Unverified => "Unverified: no checksum published",
         }
     }
@@ -108,7 +108,9 @@ impl Verification {
                 "The download matched the SHA-256 digest GitHub computed when the file was uploaded to the release. \
                  This proves the file was not altered in transit; it does not prove who built it."
             }
-            Verification::PackageManager => "The package manager verified the package with its own mechanisms.",
+            Verification::PackageManager => {
+                "The package manager does the download and any checks, not Rustyard. It may have an older version than the project."
+            }
             Verification::Unverified => {
                 "The project published no checksum, so Rustyard could not confirm the file's integrity beyond HTTPS."
             }

@@ -2,3 +2,12 @@ name = "hyperfine"
 repository = "https://github.com/sharkdp/hyperfine"
 alternatives_to = [{ name = "time", relation = "partial", notes = "A benchmarking tool with statistics, rather than a single timing." }]
 category = "development"
+
+[packages]
+winget = "sharkdp.hyperfine"
+scoop = "hyperfine"
+homebrew = "hyperfine"
+apt = "hyperfine"
+dnf = "hyperfine"
+pacman = "hyperfine"
+cargo = "hyperfine"

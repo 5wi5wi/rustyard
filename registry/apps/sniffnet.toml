@@ -3,3 +3,8 @@ repository = "https://github.com/GyulyVGC/sniffnet"
 category = "terminal"
 alternatives_to = [{ name = "wireshark", relation = "partial", notes = "Friendly traffic monitor with charts and notifications; no deep packet dissection or capture-file analysis." }]
 gui = true
+
+[packages]
+homebrew = "sniffnet"
+pacman = "sniffnet"
+cargo = "sniffnet"

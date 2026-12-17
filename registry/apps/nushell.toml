@@ -7,3 +7,11 @@ alternatives_to = [
 ]
 category = "terminal"
 binaries = ["nu"]
+
+[packages]
+winget = "Nushell.Nushell"
+scoop = "nu"
+homebrew = "nushell"
+dnf = "nushell"
+pacman = "nushell"
+cargo = "nu"

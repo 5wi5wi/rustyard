@@ -2,3 +2,7 @@ name = "sleepytoken"
 repository = "https://github.com/erkamyaman/sleepytoken"
 category = "productivity"
 binaries = ["sleepytoken"]
+
+[packages]
+homebrew = "sleepytoken"
+cargo = "sleepytoken"

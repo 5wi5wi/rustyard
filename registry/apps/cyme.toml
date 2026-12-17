@@ -2,3 +2,11 @@ name = "cyme"
 repository = "https://github.com/tuna-f1sh/cyme"
 category = "terminal"
 alternatives_to = [{ name = "lsusb", relation = "direct" }]
+
+[packages]
+winget = "tuna-f1sh.cyme"
+scoop = "cyme"
+homebrew = "cyme"
+apt = "cyme"
+pacman = "cyme"
+cargo = "cyme"

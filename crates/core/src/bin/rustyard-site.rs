@@ -637,6 +637,10 @@ fn app_page(index: &Index, app: &App) -> String {
             .map(|o| o.label())
             .collect();
         fact("Works on", systems.join(", "));
+        let managers: Vec<&str> = m.managers().iter().map(|m| m.label()).collect();
+        if !managers.is_empty() {
+            fact("Package managers", managers.join(", "));
+        }
     }
     body.push_str("</dl>\n");
     if let Some(note) = app.unofficial_note() {
@@ -1034,6 +1038,18 @@ mod tests {
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn app_pages_name_package_managers() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        app.manifest.packages = [("winget", "A.Rg"), ("homebrew", "rg-x"), ("homebrew-cask", "rg-y")]
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .into();
+        let html = app_page(&index, index.app("ripgrep").unwrap());
+        assert!(html.contains("<dt>Package managers</dt><dd>WinGet, Homebrew</dd>"));
+        assert!(!html.contains("A.Rg") && !html.contains("rg-x"));
     }
 
     #[test]

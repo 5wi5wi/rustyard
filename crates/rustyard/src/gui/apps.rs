@@ -498,7 +498,10 @@ impl Rustyard {
             fact(
                 "Installed",
                 receipt
-                    .map(|r| version::display(&r.version).to_string())
+                    .map(|r| match &r.method {
+                        Method::Package { manager, .. } => format!("With {}", manager.label()),
+                        _ => version::display(&r.version).to_string(),
+                    })
                     .unwrap_or_else(|| "No".into())
             ),
             fact("License", app.meta.license.clone().unwrap_or_else(|| "–".into())),
@@ -515,7 +518,26 @@ impl Rustyard {
             ),
         ]
         .spacing(6);
-        let platforms = column![faint("Platforms").size(12), self.platforms(app)].spacing(6);
+        let managers = app.manifest.managers();
+        let mut platforms = column![faint("Platforms").size(12), self.platforms(app)].spacing(6);
+        if !managers.is_empty() {
+            let (here, other): (Vec<Manager>, Vec<Manager>) = managers.into_iter().partition(|m| self.host.has(*m));
+            let names = |v: Vec<Manager>| v.iter().map(|m| m.label()).collect::<Vec<_>>().join(", ");
+            platforms = platforms
+                .push(Space::new().height(6))
+                .push(faint("Package managers").size(12));
+            if !here.is_empty() {
+                platforms = platforms.push(
+                    row![text(names(here)).size(13), badge("On this computer", Tone::Patina)]
+                        .spacing(8)
+                        .align_y(Alignment::Center)
+                        .wrap(),
+                );
+            }
+            if !other.is_empty() {
+                platforms = platforms.push(muted(names(other)).size(13));
+            }
+        }
 
         let mut replaces = column![label("Replaces")].spacing(10);
         if app.manifest.alternatives_to.is_empty() {
@@ -588,11 +610,7 @@ impl Rustyard {
                         c = c.push(mono(format!("source:       {url}")));
                     }
                     Action::Package { .. } => {
-                        let cmd = (p.action.package_command())
-                            .expect("a package action")
-                            .map(|c| c.display())
-                            .unwrap_or_else(|e| e.to_string());
-                        c = c.push(mono(format!("command:      {cmd}")));
+                        c = c.push(mono(format!("command:      {}", p.command().unwrap_or_default())));
                     }
                 }
                 c = c.push(mono(format!("verification: {}", p.verification.label())));

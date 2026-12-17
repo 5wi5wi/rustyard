@@ -256,6 +256,35 @@ impl Manifest {
         github_repo(&self.repository)
     }
 
+    /// The application's name in a package manager.
+    pub fn package(&self, m: Manager) -> Option<&str> {
+        let listed = |m| {
+            self.packages
+                .iter()
+                .find(|(key, _)| Manager::from_key(key) == Some(m))
+                .map(|(_, pkg)| pkg.as_str())
+        };
+        listed(m)
+            .or_else(|| {
+                let own = self.install.values().find(|o| o.source() == Ok(Source::Package(m)))?;
+                own.package.as_deref()
+            })
+            // It installs the same crates.
+            .or_else(|| (m == Manager::CargoBinstall).then(|| listed(Manager::Cargo)).flatten())
+    }
+
+    /// The package managers that have the application, each program once.
+    pub fn managers(&self) -> Vec<Manager> {
+        if self.kind != Kind::Application {
+            return Vec::new();
+        }
+        let all: Vec<Manager> = Manager::ALL
+            .into_iter()
+            .filter(|m| self.package(*m).is_some())
+            .collect();
+        Manager::tools(&all)
+    }
+
     /// Every rule a manifest must satisfy. Empty means valid.
     pub fn validate(&self) -> Vec<String> {
         let mut p = Vec::new();
@@ -391,6 +420,31 @@ asset_pattern = "*.AppImage"
             Ok(Source::Release(Some(Format::AppImage)))
         );
         assert_eq!(m.alternatives_to[0].relation(), Relation::Partial);
+    }
+
+    #[test]
+    fn says_which_managers_have_it() {
+        let m = Manifest::parse(
+            r#"
+name = "x"
+repository = "https://github.com/a/b"
+[packages]
+brew = "x"
+homebrew-cask = "x-app"
+cargo = "x-cli"
+[install.windows]
+type = "winget"
+package = "A.X"
+"#,
+            "x",
+        )
+        .unwrap();
+        use Manager::*;
+        assert_eq!(m.managers(), [Winget, Homebrew, CargoBinstall, Cargo]);
+        assert_eq!(m.package(Winget), Some("A.X"));
+        assert_eq!(m.package(HomebrewCask), Some("x-app"));
+        assert_eq!(m.package(CargoBinstall), Some("x-cli"));
+        assert_eq!(m.package(Scoop), None);
     }
 
     #[test]

@@ -4,6 +4,10 @@ category = "terminal"
 alternatives_to = [{ name = "k9s", relation = "partial", notes = "A simpler Kubernetes dashboard with fewer actions." }]
 binaries = ["kdash"]
 
+[packages]
+homebrew = "kdash"
+cargo = "kdash"
+
 [install.windows]
 type = "tar.gz"
 asset_pattern = "kdash-windows.tar.gz"

@@ -3,3 +3,10 @@ repository = "https://github.com/ClementTsang/bottom"
 alternatives_to = ["top"]
 category = "system"
 binaries = ["btm"]
+
+[packages]
+winget = "Clement.bottom"
+scoop = "bottom"
+homebrew = "bottom"
+pacman = "bottom"
+cargo = "bottom"

@@ -119,6 +119,7 @@ impl Rustyard {
     }
 
     /// Work out how to install `id`, for its page.
+    /// The receipt decides how an installed app is updated.
     fn plan(&self, id: String) -> Task<Message> {
         let Some(app) = self.index.app(&id).cloned().filter(|_| !self.plans.contains_key(&id)) else {
             return Task::none();
@@ -134,7 +135,7 @@ impl Rustyard {
         let pulled = self.index.blocked.clone();
         move |app| {
             let receipt = installed.iter().find(|r| r.id == app.id());
-            install::plan_installed(app, receipt, &host, &config, &pulled).map_err(|e| e.to_string())
+            install::plan_for(app, &host, &config, receipt, &pulled).map_err(|e| e.to_string())
         }
     }
 
@@ -370,7 +371,10 @@ impl Rustyard {
                     self.busy.remove(&id);
                     self.plans.remove(&id);
                     match r {
-                        Ok(r) => lines.push(match r.method {
+                        Ok(r) => lines.push(match &r.method {
+                            Method::Package { manager, .. } => {
+                                format!("{} is installed and up to date in {}.", r.name, manager.label())
+                            }
                             Method::Assisted { .. } => {
                                 format!("{}: finish the installation in the installer window.", r.name)
                             }
@@ -417,6 +421,7 @@ impl Rustyard {
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 self.notify(lines.join("\n"), failed);
+                return self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
             }
             Message::AskUninstall(id) => {
                 if let Some(r) = self.receipt(&id).cloned() {
@@ -425,12 +430,14 @@ impl Rustyard {
             }
             Message::Uninstalled(id, res) => {
                 self.busy.remove(&id);
+                self.plans.remove(&id);
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 match res {
                     Ok(m) => self.notify(m, false),
                     Err(e) => self.notify(e, true),
                 }
+                return self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
             }
             Message::Launch(id) => {
                 if let Some(r) = self.receipt(&id)
@@ -516,6 +523,13 @@ impl Rustyard {
                 self.config.use_package_managers = on;
                 self.plans.clear();
                 let _ = self.config.save(&self.paths);
+            }
+            Message::InstallWith(choice) => {
+                self.config.install_with = choice;
+                self.plans.clear();
+                if let Err(e) = self.config.save(&self.paths) {
+                    self.notify(format!("Could not save settings: {e}"), true);
+                }
             }
             Message::StartMenu(on) => {
                 let paths = self.paths.clone();

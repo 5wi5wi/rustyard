@@ -2,3 +2,7 @@ name = "systemctl-tui"
 repository = "https://github.com/rgwood/systemctl-tui"
 category = "terminal"
 alternatives_to = [{ name = "systemctl", relation = "partial", notes = "Terminal interface for browsing and controlling services." }]
+
+[packages]
+pacman = "systemctl-tui"
+cargo = "systemctl-tui"

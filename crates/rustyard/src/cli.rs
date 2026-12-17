@@ -5,6 +5,7 @@ use rustyard_core::config::Config;
 use rustyard_core::install::{self, Host, Progress};
 use rustyard_core::manifest::Relation;
 use rustyard_core::paths::Paths;
+use rustyard_core::pkgmgr::{Manager, Task};
 use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
@@ -66,6 +67,9 @@ pub enum Command {
         #[arg(long)]
         off: bool,
     },
+    /// Choose how applications are installed: `direct`, or a package manager
+    /// on this computer such as `winget`. Without a choice, show it.
+    InstallWith { choice: Option<String> },
     /// Remove an application Rustyard installed.
     Uninstall {
         app: String,
@@ -249,10 +253,15 @@ fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
 fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     let app = ctx.app(id)?;
     let installed = receipts::load(&ctx.paths, app.id());
-    let plan = install::plan_installed(app, installed.as_ref(), &ctx.host, &ctx.config, &ctx.index.blocked)?;
-    println!("{} {}", app.manifest.name, version::display(&plan.version));
+    let plan = install::plan_for(app, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked)?;
+    println!("{}", version::titled(&app.manifest.name, &plan.version));
     println!("  {}", plan.summary());
-    println!("  {}", plan.verification.label());
+    if let Some(cmd) = plan.command() {
+        println!("  Command: {cmd}");
+        println!("  {}", plan.verification.explain());
+    } else {
+        println!("  {}", plan.verification.label());
+    }
     if let Some(n) = app.unofficial_note() {
         println!("  {n}");
     }
@@ -269,6 +278,10 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
         return Ok(false);
     }
     let r = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
+    if let Method::Package { manager, .. } = &r.method {
+        println!("{} is installed and up to date in {}.", r.name, manager.label());
+        return Ok(true);
+    }
     println!(
         "{} {} {}.",
         r.name,
@@ -374,9 +387,28 @@ pub fn run(cmd: Command) -> Result<()> {
                     alt.notes().map(|n| format!(" – {n}")).unwrap_or_default()
                 );
             }
-            match install::plan(a, &ctx.host, &ctx.config, &ctx.index.blocked) {
-                Ok(p) => println!("  Install:    {} ({})", p.summary(), p.verification.label()),
-                Err(e) => println!("  Install:    {e}"),
+            let managers: Vec<String> = a
+                .manifest
+                .managers()
+                .into_iter()
+                .map(|m| {
+                    let here = if ctx.host.has(m) { " (on this computer)" } else { "" };
+                    format!("{}{here}", m.label())
+                })
+                .collect();
+            if !managers.is_empty() {
+                println!("  Also from:  {}", managers.join(", "));
+            }
+            let installed = receipts::load(&ctx.paths, a.id());
+            let step = if installed.is_some() { "Update: " } else { "Install:" };
+            match install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked) {
+                Ok(p) => {
+                    println!("  {step}    {} ({})", p.summary(), p.verification.label());
+                    for n in &p.notes {
+                        println!("              {n}");
+                    }
+                }
+                Err(e) => println!("  {step}    {e}"),
             }
         }
         Command::Install { app, yes } => {
@@ -384,9 +416,8 @@ pub fn run(cmd: Command) -> Result<()> {
             let id = ctx.app(&app)?.id().to_string();
             if let Some(r) = receipts::load(&ctx.paths, &id) {
                 println!(
-                    "{} {} is already installed. Use `rustyard update {id}`.",
-                    r.name,
-                    version::display(&r.version)
+                    "{} is already installed. Use `rustyard update {id}`.",
+                    version::titled(&r.name, &r.version)
                 );
                 return Ok(());
             }
@@ -446,6 +477,39 @@ pub fn run(cmd: Command) -> Result<()> {
         Command::Restore { app } => {
             println!("{}", replace::restore(&ctx.paths, &ctx.installed_id(&app))?);
         }
+        Command::InstallWith { choice: None } => {
+            println!(
+                "Apps are installed with: {}",
+                ctx.config.install_with.map_or("direct download", Manager::label)
+            );
+            let keys: Vec<&str> = Manager::tools(&ctx.host.managers).iter().map(|m| m.key()).collect();
+            println!(
+                "You can choose: direct{}",
+                keys.iter().map(|k| format!(", {k}")).collect::<String>()
+            );
+        }
+        Command::InstallWith { choice: Some(choice) } => {
+            let install_with = match choice.as_str() {
+                "direct" => None,
+                key => match Manager::from_key(key).filter(|m| ctx.host.has(*m)) {
+                    Some(m) => Some(m),
+                    None => bail!("`{key}` is not a package manager on this computer. See `rustyard install-with`."),
+                },
+            };
+            let config = Config {
+                install_with,
+                ..ctx.config.clone()
+            };
+            config.save(&ctx.paths)?;
+            match install_with {
+                None => println!("New apps are downloaded directly."),
+                Some(m) => println!(
+                    "New apps are installed with {0}. If {0} does not have an app, it is downloaded directly; Rustyard tells you first.",
+                    m.label()
+                ),
+            }
+            println!("Apps you already have stay as they are.");
+        }
         Command::AutoUpdate { app: None, .. } => {
             if ctx.config.auto_update.is_empty() {
                 println!("Auto-update is off for every application. Turn it on with `rustyard auto-update <app>`.");
@@ -486,7 +550,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 }
                 let Some(app) = ctx.index.app(&u.id) else { continue };
                 let receipt = installed.iter().find(|r| r.id == u.id);
-                match install::plan_installed(app, receipt, &ctx.host, &ctx.config, &ctx.index.blocked) {
+                match install::plan_for(app, &ctx.host, &ctx.config, receipt, &ctx.index.blocked) {
                     Ok(plan) if install::unattended(&plan) => {
                         match install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut |_| {}) {
                             Ok(r) => println!("{} updated to {}.", r.name, version::display(&r.version)),
@@ -515,9 +579,19 @@ pub fn run(cmd: Command) -> Result<()> {
             let own = self_update::available(&ctx.index, VERSION).map(|r| version::display(&r.version));
             let installed = receipts::load_all(&ctx.paths);
             let updates = install::updates(&ctx.index, &installed);
+            let packaged = installed.iter().any(|r| matches!(r.method, Method::Package { .. }));
+            if app.is_none() && packaged {
+                println!(
+                    "Apps installed with a package manager are not checked here. Use `rustyard update <app>` or the package manager."
+                );
+            }
             let selected: Vec<_> = match (&app, all) {
                 (Some(a), _) => {
                     let id = ctx.app(a)?.id().to_string();
+                    let receipt = installed.iter().find(|r| r.id == id);
+                    if receipt.is_some_and(|r| matches!(r.method, Method::Package { .. })) {
+                        return install_one(&ctx, &id, yes, "Update").map(|_| ());
+                    }
                     updates.into_iter().filter(|u| u.id == id).collect()
                 }
                 (None, true) => updates,
@@ -556,7 +630,10 @@ pub fn run(cmd: Command) -> Result<()> {
             let Some(r) = receipts::load(&ctx.paths, &id) else {
                 bail!("`{id}` was not installed by Rustyard, so Rustyard will not remove it.");
             };
-            if !confirm(&format!("Uninstall {} {}?", r.name, version::display(&r.version)), yes) {
+            if let Method::Package { manager, package } = &r.method {
+                println!("  Command: {}", manager.command(Task::Remove, package)?.display());
+            }
+            if !confirm(&format!("Uninstall {}?", version::titled(&r.name, &r.version)), yes) {
                 return Ok(());
             }
             let out = install::uninstall(&r, &ctx.paths, true)?;

@@ -3,6 +3,9 @@ repository = "https://github.com/rustfs/rustfs"
 category = "server"
 alternatives_to = [{ name = "minio", relation = "partial", notes = "S3-compatible object storage; newer, with a smaller admin surface." }]
 
+[packages]
+cargo = "rustfs"
+
 [install.windows]
 type = "zip"
 asset_pattern = "rustfs-windows-x86_64-v*.zip"

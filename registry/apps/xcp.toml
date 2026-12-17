@@ -2,3 +2,6 @@ name = "xcp"
 repository = "https://github.com/tarka/xcp"
 category = "terminal"
 alternatives_to = [{ name = "cp", relation = "partial", notes = "Adds progress and parallel copying; not every cp option." }]
+
+[packages]
+cargo = "xcp"

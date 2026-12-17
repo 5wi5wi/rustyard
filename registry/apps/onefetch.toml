@@ -3,6 +3,13 @@ repository = "https://github.com/o2sh/onefetch"
 category = "development"
 alternatives_to = [{ name = "neofetch", relation = "partial", notes = "Summarises a Git repository instead of system information." }]
 
+[packages]
+winget = "o2sh.onefetch"
+homebrew = "onefetch"
+dnf = "onefetch"
+pacman = "onefetch"
+cargo = "onefetch"
+
 [install.windows]
 type = "tar.gz"
 asset_pattern = "onefetch-win.tar.gz"

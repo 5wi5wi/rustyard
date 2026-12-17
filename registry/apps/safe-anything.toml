@@ -7,3 +7,6 @@ alternatives_to = [
 category = "development"
 icon = "https://raw.githubusercontent.com/erkamyaman/safe-anything/HEAD/docs/assets/logo.png"
 binaries = ["safe-anything"]
+
+[packages]
+cargo = "safe-anything"

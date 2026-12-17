@@ -6,8 +6,10 @@ binaries = ["zed"]
 gui = true
 
 [packages]
-homebrew-cask = "zed"
 winget = "ZedIndustries.Zed"
+homebrew-cask = "zed"
+flatpak = "dev.zed.Zed"
+pacman = "zed"
 
 [install.windows]
 type = "exe"

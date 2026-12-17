@@ -3,3 +3,12 @@ repository = "https://github.com/rust-lang/mdBook"
 category = "development"
 alternatives_to = [{ name = "gitbook", relation = "partial", notes = "Builds books from Markdown; fewer plugins and themes than Sphinx or MkDocs." }]
 binaries = ["mdbook"]
+
+[packages]
+winget = "Rustlang.mdBook"
+scoop = "mdbook"
+homebrew = "mdbook"
+apt = "mdbook"
+dnf = "mdbook"
+pacman = "mdbook"
+cargo = "mdbook"

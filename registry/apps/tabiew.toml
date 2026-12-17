@@ -3,3 +3,9 @@ repository = "https://github.com/shshemi/tabiew"
 category = "terminal"
 alternatives_to = [{ name = "visidata", relation = "partial", notes = "Views and queries tables; fewer editing features." }]
 binaries = ["tw"]
+
+[packages]
+scoop = "tabiew"
+homebrew = "tabiew"
+pacman = "tabiew"
+cargo = "tabiew"

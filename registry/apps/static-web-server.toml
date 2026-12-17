@@ -2,3 +2,8 @@ name = "static-web-server"
 repository = "https://github.com/static-web-server/static-web-server"
 category = "server"
 alternatives_to = [{ name = "nginx", relation = "partial", notes = "Static files only; no general reverse proxying or load balancing." }]
+
+[packages]
+scoop = "static-web-server"
+homebrew = "static-web-server"
+cargo = "static-web-server"

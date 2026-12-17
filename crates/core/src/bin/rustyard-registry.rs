@@ -25,7 +25,7 @@
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use rustyard_core::assets::{self, Filter, Resolution};
-use rustyard_core::manifest::{Manifest, Source};
+use rustyard_core::manifest::{Kind, Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
 use rustyard_core::policy::{COOLDOWN_DAYS, Policy, now_secs, rfc3339};
@@ -215,6 +215,9 @@ fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
 
     let crate_name = match m.packages.get("cargo") {
         Some(c) => Some(c.clone()),
+        // Versions before this rule install an application from this crate, and
+        // it can be someone else's.
+        None if m.kind == Kind::Application => None,
         None => github::raw_file(owner, repo, &info.default_branch, "Cargo.toml")
             .ok()
             .flatten()
@@ -832,7 +835,7 @@ fn resolve(manifests: Vec<Manifest>, rules: &Rules) -> Result<Vec<Resolved>, Vec
                 for line in &r.report {
                     println!("    {line}");
                 }
-                if app.meta.platforms.is_empty() && app.manifest.kind == rustyard_core::manifest::Kind::Application {
+                if app.meta.platforms.is_empty() && app.manifest.kind == Kind::Application {
                     errors.push(format!("{}: no installation method on any platform", app.manifest.id));
                 }
                 resolved.push(r);

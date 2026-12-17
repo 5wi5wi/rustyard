@@ -3,6 +3,11 @@ repository = "https://github.com/sayanarijit/xplr"
 category = "terminal"
 alternatives_to = [{ name = "ranger", relation = "partial", notes = "Minimal explorer configured in Lua; no built-in previews like ranger's." }]
 
+[packages]
+homebrew = "xplr"
+pacman = "xplr"
+cargo = "xplr"
+
 [install.macos]
 type = "tar.gz"
 asset_pattern = "xplr-macos.tar.gz"

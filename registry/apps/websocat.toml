@@ -2,3 +2,9 @@ name = "websocat"
 repository = "https://github.com/vi/websocat"
 category = "terminal"
 alternatives_to = [{ name = "netcat", relation = "partial", notes = "netcat-style tool focused on WebSockets; not every netcat mode." }]
+
+[packages]
+scoop = "websocat"
+homebrew = "websocat"
+pacman = "websocat"
+cargo = "websocat"

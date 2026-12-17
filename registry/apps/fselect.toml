@@ -2,3 +2,9 @@ name = "fselect"
 repository = "https://github.com/jhspetersson/fselect"
 category = "terminal"
 alternatives_to = [{ name = "find", relation = "partial", notes = "SQL-like queries instead of find's expression syntax, so existing find commands must be rewritten." }]
+
+[packages]
+winget = "fselect.fselect"
+scoop = "fselect"
+homebrew = "fselect"
+cargo = "fselect"

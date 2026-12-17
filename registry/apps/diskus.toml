@@ -5,3 +5,6 @@ alternatives_to = [{ name = "du", relation = "partial", notes = "Only the equiva
 
 [packages]
 homebrew = "diskus"
+dnf = "diskus"
+pacman = "diskus"
+cargo = "diskus"

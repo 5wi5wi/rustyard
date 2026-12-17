@@ -95,27 +95,26 @@ impl Rustyard {
                 } else if replace.is_some() {
                     format!("Replace with {} applications?", plans.len())
                 } else if plans.len() == 1 {
-                    format!("{verb} {} {}?", plans[0].name, version::display(&plans[0].version))
+                    format!("{verb} {}?", version::titled(&plans[0].name, &plans[0].version))
                 } else {
                     format!("{verb} {} applications?", plans.len())
                 };
                 let mut col = column![text(title).size(20).font(style::BOLD)].spacing(14);
+                let mut list = column![].spacing(14);
                 for p in plans {
-                    let tone = if p.verification.is_verified() {
-                        Tone::Patina
-                    } else {
-                        Tone::Warn
-                    };
                     let mut c = column![
                         row![
                             text(p.name.clone()).size(14).font(style::SEMIBOLD),
-                            badge(p.verification.label(), tone)
+                            badge(p.verification.label(), checked(p.verification))
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),
                         muted(p.summary()).size(13),
                     ]
                     .spacing(4);
+                    if let Some(cmd) = p.command() {
+                        c = c.push(text(cmd).size(12).font(style::MONO));
+                    }
                     if !p.verification.is_verified() {
                         c = c.push(text(p.verification.explain()).size(12).style(|t: &Theme| text::Style {
                             color: Some(t.palette().warning),
@@ -127,7 +126,16 @@ impl Rustyard {
                     if p.elevated {
                         c = c.push(text("Your system will ask for an administrator password.").size(12));
                     }
-                    col = col.push(c);
+                    list = list.push(c);
+                }
+                // Many at once must not push the buttons out of the window.
+                col = col.push(if plans.len() > 2 {
+                    container(scrollable(list).width(FILL)).max_height(300)
+                } else {
+                    container(list)
+                });
+                if plans.iter().any(|p| p.command().is_some()) {
+                    col = col.push(muted(Verification::PackageManager.explain()).size(12));
                 }
                 if let Some(mode) = replace {
                     let auto = plans.iter().filter(|p| p.is_automatic()).map(|p| p.id.as_str());
@@ -142,7 +150,9 @@ impl Rustyard {
                         );
                     }
                 }
-                if !pathenv::bin_on_path(&self.paths) {
+                // A package manager puts programs in its own folder.
+                let ours = replace.is_some() || plans.iter().any(|p| p.command().is_none());
+                if ours && !pathenv::bin_on_path(&self.paths) {
                     col = col.push(
                         checkbox(*add_path)
                             .label(format!(
@@ -200,6 +210,12 @@ impl Rustyard {
             .spacing(14)
             .into(),
             Dialog::Uninstall(r) => {
+                let command = match &r.method {
+                    Method::Package { manager, package } => {
+                        manager.command(Job::Remove, package).ok().map(|c| c.display())
+                    }
+                    _ => None,
+                };
                 let what = match &r.method {
                     Method::Package { manager, package } => format!("Rustyard will ask {} to remove `{package}`.", manager.label()),
                     Method::Assisted { .. } => {
@@ -213,6 +229,7 @@ impl Rustyard {
                 column![
                     text(format!("Uninstall {}?", r.name)).size(20).font(style::BOLD),
                     muted(what).size(13),
+                    command.map(|c| text(c).size(12).font(style::MONO)),
                     row![
                         Space::new().width(FILL),
                         button(text("Cancel").size(13))

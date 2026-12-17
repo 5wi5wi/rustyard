@@ -4,3 +4,11 @@ icon = "https://raw.githubusercontent.com/sxyazi/yazi/HEAD/assets/logo.png"
 alternatives_to = ["ranger"]
 category = "terminal"
 binaries = ["yazi", "ya"]
+
+[packages]
+winget = "sxyazi.yazi"
+scoop = "yazi"
+homebrew = "yazi"
+flatpak = "io.github.sxyazi.yazi"
+pacman = "yazi"
+cargo = "yazi-cli"

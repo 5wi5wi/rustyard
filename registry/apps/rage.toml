@@ -3,3 +3,10 @@ repository = "https://github.com/str4d/rage"
 category = "terminal"
 alternatives_to = [{ name = "age", relation = "direct", notes = "Uses the same file format as age." }]
 binaries = ["rage", "rage-keygen"]
+
+[packages]
+winget = "str4d.rage"
+scoop = "rage"
+homebrew = "rage"
+pacman = "rage-encryption"
+cargo = "rage"

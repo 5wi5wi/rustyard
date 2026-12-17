@@ -4,4 +4,8 @@ category = "terminal"
 alternatives_to = [{ name = "optipng", relation = "partial", notes = "Lossless PNG optimiser; flags differ." }]
 
 [packages]
+winget = "Shssoichiro.Oxipng"
+homebrew = "oxipng"
+dnf = "oxipng"
+pacman = "oxipng"
 cargo = "oxipng"

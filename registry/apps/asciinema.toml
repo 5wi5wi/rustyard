@@ -2,3 +2,9 @@ name = "asciinema"
 repository = "https://github.com/asciinema/asciinema"
 category = "terminal"
 alternatives_to = [{ name = "script", relation = "partial", notes = "Records terminal sessions you can replay and share." }]
+
+[packages]
+homebrew = "asciinema"
+dnf = "asciinema"
+pacman = "asciinema"
+cargo = "asciinema"

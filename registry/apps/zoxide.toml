@@ -2,3 +2,12 @@ name = "zoxide"
 repository = "https://github.com/ajeetdsouza/zoxide"
 alternatives_to = [{ name = "cd", relation = "partial", notes = "Adds frecency-based jumping on top of cd." }]
 category = "terminal"
+
+[packages]
+winget = "ajeetdsouza.zoxide"
+scoop = "zoxide"
+homebrew = "zoxide"
+apt = "zoxide"
+dnf = "zoxide"
+pacman = "zoxide"
+cargo = "zoxide"

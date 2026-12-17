@@ -4,6 +4,12 @@ category = "productivity"
 alternatives_to = ["hexchat"]
 gui = true
 
+[packages]
+winget = "squidowl.halloy"
+homebrew-cask = "halloy"
+flatpak = "org.squidowl.halloy"
+pacman = "halloy"
+
 [install.windows]
 type = "installer"
 asset_pattern = "halloy-installer.exe"
