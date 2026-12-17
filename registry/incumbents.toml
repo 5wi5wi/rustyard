@@ -885,3 +885,22 @@ id = "intellij-idea"
 name = "IntelliJ IDEA Ultimate"
 aliases = ["IntelliJ IDEA", "IntelliJ IDEA with Ultimate"]
 apps = ["IntelliJ IDEA", "IntelliJ IDEA Ultimate"]
+
+[[incumbent]]
+id = "plex"
+name = "Plex Media Server"
+aliases = ["Plex", "PMS"]
+apps = ["Plex Media Server"]
+
+[[incumbent]]
+id = "jellyfin"
+name = "Jellyfin"
+aliases = ["Jellyfin Server"]
+commands = ["jellyfin"]
+apps = ["Jellyfin", "Jellyfin Server"]
+
+[[incumbent]]
+id = "emby"
+name = "Emby Server"
+aliases = ["Emby"]
+apps = ["EmbyServer", "Emby Server"]
