@@ -930,3 +930,9 @@ id = "taskbar"
 name = "Built-in taskbar"
 aliases = ["system taskbar"]
 os = ["windows"]
+
+[[incumbent]]
+id = "instagram"
+name = "Instagram"
+aliases = ["instagram.com"]
+apps = ["Instagram"]

@@ -1,0 +1,12 @@
+name = "taqueria"
+repository = "https://github.com/3otxe/taqueria"
+description = "Native Instagram client for Windows: feed, reels, stories, DMs and calls in under 250 MB of RAM."
+alternatives_to = [{ name = "instagram", relation = "partial", notes = "Unofficial: it uses Instagram's web endpoints with your own session, which is against Instagram's terms and can get an account restricted. Windows only, and it can't post photos, reels or stories yet. Keep the official app or instagram.com if you need those." }]
+category = "social"
+icon = "https://raw.githubusercontent.com/3otxe/taqueria/HEAD/.github/assets/logo.png"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "taqueria-setup.exe"
+arches = ["x86_64"]
