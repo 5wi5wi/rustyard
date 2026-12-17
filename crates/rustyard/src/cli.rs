@@ -133,10 +133,9 @@ impl Ctx {
     }
 
     /// The id an installed app's receipt is stored under. Accepts the same
-    /// names as `install` (display name, binary), and falls back to the name
-    /// as typed for apps no longer in the registry.
+    /// names as `install` (display name, binary).
     fn installed_id(&self, name: &str) -> String {
-        installed_id(&self.index, name, self.host.platform.os)
+        installed_id(&self.paths, &self.index, name, self.host.platform.os)
     }
 }
 
@@ -159,7 +158,12 @@ fn resolve<'a>(index: &'a Index, name: &str, os: Os) -> Result<&'a registry::App
     }
 }
 
-fn installed_id(index: &Index, name: &str, os: Os) -> String {
+fn installed_id(paths: &Paths, index: &Index, name: &str, os: Os) -> String {
+    // An installed app's own id comes first: it may have left the registry,
+    // and its id may be the name of another app's program.
+    if receipts::load(paths, name).is_some() {
+        return name.to_string();
+    }
     resolve(index, name, os).map_or_else(|_| name.to_string(), |a| a.id().to_string())
 }
 
@@ -603,14 +607,36 @@ mod tests {
 
     #[test]
     fn installed_id_accepts_what_install_accepts() {
+        let dir = std::env::temp_dir().join(format!("rustyard-test-installed-id-{}", std::process::id()));
+        let paths = Paths::under(dir.clone());
         let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let id = |name| installed_id(&paths, &index, name, Os::Linux);
         // `rustyard install rg` installs ripgrep, so `uninstall rg` must find it.
-        assert_eq!(installed_id(&index, "rg", Os::Linux), "ripgrep");
-        assert_eq!(installed_id(&index, "ripgrep", Os::Linux), "ripgrep");
+        assert_eq!(id("rg"), "ripgrep");
+        assert_eq!(id("ripgrep"), "ripgrep");
         // Apps that left the registry keep the name as typed.
-        assert_eq!(
-            installed_id(&index, "gone-from-registry", Os::Linux),
-            "gone-from-registry"
-        );
+        assert_eq!(id("gone-from-registry"), "gone-from-registry");
+
+        // An installed app called `rg` is not ripgrep.
+        let r = receipts::Receipt {
+            id: "rg".into(),
+            name: "rg".into(),
+            version: "1".into(),
+            method: Method::Managed {
+                format: rustyard_core::assets::Format::Zip,
+            },
+            source: String::new(),
+            verification: receipts::Verification::Unverified,
+            installed_at: 0,
+            files: Vec::new(),
+            executables: Vec::new(),
+            launch: None,
+            gui: false,
+            replaces: Vec::new(),
+            copies: Default::default(),
+        };
+        receipts::save(&paths, &r).unwrap();
+        assert_eq!(id("rg"), "rg");
+        std::fs::remove_dir_all(dir).ok();
     }
 }

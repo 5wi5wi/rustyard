@@ -173,6 +173,12 @@ fn tokens(n: &str) -> impl Iterator<Item = &str> {
     n.split(|c: char| !c.is_ascii_alphanumeric()).filter(|t| !t.is_empty())
 }
 
+/// `aarch64-linux-android` names Linux, but needs Android's libc. Only the
+/// triple counts: a program about Android is still a Linux build.
+fn is_android(lowercase_name: &str) -> bool {
+    lowercase_name.contains("linux-android")
+}
+
 pub fn classify(name: &str) -> Traits {
     let n = name.to_lowercase();
     let toks: Vec<&str> = tokens(&n).collect();
@@ -209,8 +215,7 @@ pub fn classify(name: &str) -> Traits {
         Some(Os::Windows)
     } else if n.contains("darwin") || n.contains("macos") || n.contains("apple") || has("osx") || has("mac") {
         Some(Os::Macos)
-    } else if n.contains("android") {
-        // `aarch64-linux-android` names Linux, but needs Android's libc.
+    } else if is_android(&n) {
         None
     } else if n.contains("linux") {
         Some(Os::Linux)
@@ -303,6 +308,10 @@ pub fn resolve<'a>(assets: &'a [Asset], platform: Platform, filter: Filter<'_>) 
         if let Some(p) = filter.pattern
             && !wildcard::matches(p, &asset.name)
         {
+            continue;
+        }
+        // A pattern wide enough to match it does not make it run here.
+        if is_android(&asset.name.to_lowercase()) {
             continue;
         }
         let t = classify(&asset.name);
@@ -685,6 +694,32 @@ mod tests {
             pick(&["t-aarch64-linux-android.tar.gz"], Os::Linux, Arch::Aarch64),
             None
         );
+        // A program about Android is still a Linux build.
+        let flasher = "android-flasher-x86_64-unknown-linux-gnu.tar.gz";
+        assert_eq!(pick(&[flasher], Os::Linux, Arch::X86_64).unwrap(), flasher);
+    }
+
+    #[test]
+    fn patterns_do_not_pick_android_builds() {
+        let a = assets(&["t-aarch64-linux-android.tar.gz", "t-aarch64-unknown-linux-gnu.tar.gz"]);
+        let filter = Filter {
+            pattern: Some("t-*"),
+            ..Filter::default()
+        };
+        let pick = |os| match resolve(
+            &a,
+            Platform {
+                os,
+                arch: Arch::Aarch64,
+            },
+            filter,
+        ) {
+            Resolution::Selected { asset, .. } => Some(asset.name.as_str()),
+            _ => None,
+        };
+        assert_eq!(pick(Os::Linux), Some("t-aarch64-unknown-linux-gnu.tar.gz"));
+        assert_eq!(pick(Os::Macos), None);
+        assert_eq!(pick(Os::Windows), None);
     }
 
     #[test]
