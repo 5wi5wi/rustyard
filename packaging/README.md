@@ -47,7 +47,7 @@ What the manifests say about the program:
 
 ## Nix
 
-`nix/package.nix` builds the `rustyard` package with `rustPlatform.buildRustPackage` from `Cargo.lock`, so a dependency update needs no hash. On Linux it adds the window libraries to the program's runpath, because nothing links them. `nix flake update` moves `flake.lock` to a newer nixpkgs; the Nix workflow builds the flake on Linux and macOS when the flake, `Cargo.lock` or `packaging/linux` change.
+`nix/package.nix` builds the `rustyard` package with `rustPlatform.buildRustPackage` from `Cargo.lock`, so a dependency update needs no hash. On Linux it adds the window libraries to the program's runpath, because nothing links them. `nix flake update` moves `flake.lock` to a newer nixpkgs; the Nix workflow builds the flake on Linux when the flake, `Cargo.lock` or `packaging/linux` change. Start it by hand (Actions, Nix, Run workflow) to also build it on Apple silicon.
 
 Not in nixpkgs yet. nixpkgs asks that a package be used by others first; when Rustyard is, submit `pkgs/by-name/ru/rustyard/package.nix` with `fetchFromGitHub` and `cargoHash` in place of the local source and `cargoLock`.
 

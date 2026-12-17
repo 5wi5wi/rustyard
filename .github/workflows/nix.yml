@@ -41,9 +41,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # x86-64 Linux on every run; aarch64-linux is built by hand. Apple silicon
+      # (macos-latest) only when the workflow is started by hand: its runners
+      # waited up to 21 minutes in GitHub's queue and were then cancelled. The
+      # Linux job still evaluates the Apple silicon package (flake check).
       matrix:
-        # x86-64 Linux and Apple silicon; aarch64-linux is built by hand.
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch'
+          && '["ubuntu-latest", "macos-latest"]'
+          || '["ubuntu-latest"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
