@@ -116,6 +116,36 @@ impl Rustyard {
         self.notice = Some((msg.into(), error));
     }
 
+    /// Work out how to install `id`, for its page.
+    fn plan(&self, id: String) -> Task<Message> {
+        let Some(app) = self.index.app(&id).cloned().filter(|_| !self.plans.contains_key(&id)) else {
+            return Task::none();
+        };
+        let (host, config) = (self.host.clone(), self.config.clone());
+        work(
+            move || install::plan(&app, &host, &config).map_err(|e| e.to_string()),
+            move |r| Message::Planned(id.clone(), r),
+        )
+    }
+
+    /// Download the registry if it changed.
+    fn sync(&mut self) -> Task<Message> {
+        if self.syncing {
+            return Task::none();
+        }
+        self.syncing = true;
+        self.sync_status = "checking…".into();
+        let (paths, url, index) = (self.paths.clone(), self.config.registry_url.clone(), self.index.clone());
+        work(
+            move || match registry::sync(&paths, &url, &index) {
+                Ok(registry::SyncOutcome::Updated(i)) => Ok(Some(i)),
+                Ok(registry::SyncOutcome::Unchanged) => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+            Message::Synced,
+        )
+    }
+
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Nav(p) => {
@@ -165,15 +195,7 @@ impl Rustyard {
             Message::Open(id) => {
                 self.detail = Some(id.clone());
                 self.show_tech = false;
-                if !self.plans.contains_key(&id)
-                    && let Some(app) = self.index.app(&id).cloned()
-                {
-                    let (host, config) = (self.host.clone(), self.config.clone());
-                    return work(
-                        move || install::plan(&app, &host, &config).map_err(|e| e.to_string()),
-                        move |r| Message::Planned(id.clone(), r),
-                    );
-                }
+                return self.plan(id);
             }
             Message::Back => self.detail = None,
             Message::ToggleTech => self.show_tech = !self.show_tech,
@@ -413,20 +435,12 @@ impl Rustyard {
                 }
             }
             Message::Sync => {
-                if self.syncing {
-                    return Task::none();
-                }
-                self.syncing = true;
-                self.sync_status = "checking…".into();
-                let (paths, url, index) = (self.paths.clone(), self.config.registry_url.clone(), self.index.clone());
-                return work(
-                    move || match registry::sync(&paths, &url, &index) {
-                        Ok(registry::SyncOutcome::Updated(i)) => Ok(Some(i)),
-                        Ok(registry::SyncOutcome::Unchanged) => Ok(None),
-                        Err(e) => Err(e.to_string()),
-                    },
-                    Message::Synced,
-                );
+                self.auto_updated = false;
+                return self.sync();
+            }
+            Message::Recheck => {
+                let next = work(|| std::thread::sleep(RECHECK), |()| Message::Recheck);
+                return Task::batch([self.sync(), next]);
             }
             Message::Synced(r) => {
                 self.syncing = false;
@@ -436,11 +450,16 @@ impl Rustyard {
                         self.refresh_updates();
                         self.plans.clear();
                         self.sync_status = "updated".into();
-                        return Task::batch([self.load_icons(), self.auto_updates()]);
+                        self.auto_updated = true;
+                        let open = self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
+                        return Task::batch([self.load_icons(), self.auto_updates(), open]);
                     }
                     Ok(None) => {
                         self.sync_status = "up to date".into();
-                        return self.auto_updates();
+                        if !self.auto_updated {
+                            self.auto_updated = true;
+                            return self.auto_updates();
+                        }
                     }
                     Err(_) => self.sync_status = "offline, using cached".into(),
                 }

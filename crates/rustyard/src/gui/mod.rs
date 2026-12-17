@@ -148,6 +148,8 @@ enum Message {
     Launch(String),
     Url(String),
     Sync,
+    /// Sync now and again every hour for as long as the window is open.
+    Recheck,
     Synced(Result<Option<Index>, String>),
     Scan,
     Scanned(Vec<Found>),
@@ -193,6 +195,9 @@ struct Rustyard {
     show_tech: bool,
     notice: Option<(String, bool)>,
     syncing: bool,
+    /// Automatic updates were started for the index in use. Until it changes
+    /// or the user asks, an hourly check does not repeat them or what they say.
+    auto_updated: bool,
     sync_status: String,
     found: Option<Vec<Found>>,
     picked: BTreeSet<String>,
@@ -211,6 +216,9 @@ struct Rustyard {
     /// Window width, so card grids drop columns instead of squashing.
     width: f32,
 }
+
+/// How long an open window waits before it looks for updates again.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// Discover results laid out at first. Keeps every frame (typing, scrolling,
 /// resizing, restoring the window) cheap however large the registry grows.
@@ -469,7 +477,10 @@ fn heading<'a>(title: &'a str, subtitle: &'a str) -> Element<'a, Message> {
 
 impl Rustyard {
     fn boot() -> (Self, Task<Message>) {
-        let paths = Paths::detect().unwrap_or_else(|_| Paths::under(std::env::temp_dir().join("rustyard")));
+        Self::boot_in(Paths::detect().unwrap_or_else(|_| Paths::under(std::env::temp_dir().join("rustyard"))))
+    }
+
+    fn boot_in(paths: Paths) -> (Self, Task<Message>) {
         let config = Config::load(&paths);
         let host = Host::detect().unwrap_or(Host {
             platform: rustyard_core::platform::Platform {
@@ -512,6 +523,7 @@ impl Rustyard {
             show_tech: false,
             notice: None,
             syncing: false,
+            auto_updated: false,
             sync_status: "cached".into(),
             found: None,
             picked: BTreeSet::new(),
@@ -521,9 +533,9 @@ impl Rustyard {
             shown: PAGE,
             width: 1180.0,
         };
-        // One conditional request on start keeps the registry (and so
-        // update information) fresh; nothing else touches the network
-        // until the user acts.
+        // One conditional request on start, and one an hour after that, keeps
+        // the registry (and so update information) fresh; nothing else
+        // touches the network until the user acts.
         let replaced = state.receipts.iter().any(|r| !r.replaces.is_empty());
         let paths = state.paths.clone();
         let tasks = Task::batch([
@@ -534,7 +546,7 @@ impl Rustyard {
                 Task::none()
             },
             iced::system::theme().map(Message::SystemTheme),
-            Task::done(Message::Sync),
+            Task::done(Message::Recheck),
             Task::done(Message::Scan),
             state.load_icons(),
         ]);
@@ -684,5 +696,66 @@ impl Rustyard {
             ));
         }
         chrome::frame(layers.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An open Rustyard that has nothing installed. Its start tasks do not run.
+    fn opened() -> Rustyard {
+        let dir = std::env::temp_dir().join(format!("rustyard-gui-test-{}", std::process::id()));
+        Rustyard::boot_in(Paths::under(dir)).0
+    }
+
+    #[test]
+    fn looks_for_updates_again_while_open() {
+        let mut app = opened();
+        let task = app.update(Message::Recheck);
+        assert!(app.syncing);
+        assert_eq!(task.units(), 2, "this check and the wait for the next one");
+        // A check still under way must not end the series.
+        let task = app.update(Message::Recheck);
+        assert_eq!(task.units(), 1, "only the wait for the next one");
+    }
+
+    #[test]
+    fn an_hourly_check_without_news_does_not_repeat_automatic_updates() {
+        let mut app = opened();
+        let _ = app.update(Message::Synced(Ok(None)));
+        assert!(app.auto_updated);
+        let _ = app.update(Message::Recheck);
+        assert!(app.auto_updated);
+        let _ = app.update(Message::Synced(Ok(None)));
+        // Asking for a check does try them again, such as after a failure.
+        let _ = app.update(Message::Sync);
+        assert!(!app.auto_updated);
+    }
+
+    #[test]
+    fn a_release_published_while_open_is_offered() {
+        let mut app = opened();
+        app.index.rustyard = None;
+        assert!(app.own_release().is_none());
+        let mut index = app.index.clone();
+        index.rustyard = Some(self_update::Release {
+            version: "v999.0.0".into(),
+            assets: Vec::new(),
+        });
+        let _ = app.update(Message::Synced(Ok(Some(index))));
+        assert_eq!(app.own_release().unwrap().version, "v999.0.0");
+    }
+
+    #[test]
+    fn a_new_index_keeps_an_open_app_page_filled_in() {
+        let mut app = opened();
+        let id = app.index.apps[0].id().to_string();
+        let _ = app.update(Message::Open(id.clone()));
+        let _ = app.update(Message::Planned(id, Err("old".into())));
+        let before = app.load_icons().units();
+        let index = app.index.clone();
+        let task = app.update(Message::Synced(Ok(Some(index))));
+        assert_eq!(task.units(), before + 1, "logos and a new plan for the open page");
     }
 }

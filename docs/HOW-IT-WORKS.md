@@ -84,7 +84,7 @@ Finds programs you already have that a Rust application can replace. It looks fo
 
 ## Updates
 
-Auto-update is per application and off unless you turn it on (the Installed page has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and syncs, or when a scheduler you set up runs `rustyard update --auto`.
+Auto-update is per application and off unless you turn it on (the Installed page has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rustyard update --auto`.
 
 Rustyard tells you when a new version is out, and **Update** replaces a downloaded copy with the one from [Releases](https://github.com/rustyardorg/rustyard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update Rustyard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. Copies installed with WinGet, Homebrew, the AUR, a `.deb` or `.rpm`, Nix or Cargo are updated there instead, and Rustyard says how.
 
