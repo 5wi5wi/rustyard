@@ -207,6 +207,9 @@ struct Rustyard {
     own_update: OwnUpdate,
     /// This program's file, for updating and restarting it.
     exe: Option<PathBuf>,
+    /// What updates this copy when something else put it here. Looked up
+    /// once: it reads the disk.
+    managed: Option<self_update::Managed>,
     icons: HashMap<String, img::Handle>,
     /// Updates available for installed apps, recomputed when the index or
     /// receipts change rather than on every frame.
@@ -504,10 +507,12 @@ impl Rustyard {
         if let Some(exe) = &exe {
             self_update::clean_up(exe);
         }
+        let managed = exe.as_deref().and_then(self_update::managed_elsewhere);
         let state = Rustyard {
             start_menu: own,
             own_update: OwnUpdate::Idle,
             exe,
+            managed,
             paths,
             config,
             host,
@@ -613,9 +618,9 @@ impl Rustyard {
         self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)
     }
 
-    /// Why this copy of Rustyard cannot update itself, if it cannot.
-    fn own_managed(&self) -> Option<&'static str> {
-        self.exe.as_deref().and_then(self_update::managed_elsewhere)
+    /// What updates this copy of Rustyard, when it does not replace itself.
+    fn own_managed(&self) -> Option<&self_update::Managed> {
+        self.managed.as_ref()
     }
 
     fn view(&self) -> Element<'_, Message> {

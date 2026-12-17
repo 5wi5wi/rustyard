@@ -573,9 +573,9 @@ impl Rustyard {
                         c = c.push(mono(format!("asset:        {file_name} ({size} bytes)")));
                         c = c.push(mono(format!("source:       {url}")));
                     }
-                    Action::Package { manager, package } => {
-                        let cmd = manager
-                            .command(true, package)
+                    Action::Package { .. } => {
+                        let cmd = (p.action.package_command())
+                            .expect("a package action")
                             .map(|c| c.display())
                             .unwrap_or_else(|e| e.to_string());
                         c = c.push(mono(format!("command:      {cmd}")));

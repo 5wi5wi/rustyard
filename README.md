@@ -77,7 +77,7 @@ Linux needs glibc 2.35 or later and X11 or Wayland. Every file has a `.sha256` n
 
 ### Updates
 
-Rustyard tells you when a new version is out. A downloaded copy [updates itself](docs/HOW-IT-WORKS.md#updates). A copy from a package manager updates there: `winget upgrade Rustyard.Rustyard`, `brew upgrade --cask rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.
+Rustyard tells you when a new version is out. A downloaded copy [updates itself](docs/HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you. Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.
 
 ### Let an AI assistant install it
 

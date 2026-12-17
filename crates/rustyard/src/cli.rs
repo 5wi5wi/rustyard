@@ -225,14 +225,15 @@ fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
     let Some(exe) = self_update::this_program() else {
         bail!("cannot find where Rustyard is installed");
     };
-    self_update::update(release, ctx.host.platform, &exe, &ctx.paths, &mut progress)?;
+    self_update::update(release, ctx.host.platform, &exe, &ctx.paths, true, &mut progress)?;
     println!("Rustyard updated to {new}.");
     Ok(())
 }
 
 fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     let app = ctx.app(id)?;
-    let plan = install::plan(app, &ctx.host, &ctx.config)?;
+    let installed = receipts::load(&ctx.paths, app.id());
+    let plan = install::plan_installed(app, installed.as_ref(), &ctx.host, &ctx.config)?;
     println!("{} {}", app.manifest.name, version::display(&plan.version));
     println!("  {}", plan.summary());
     println!("  {}", plan.verification.label());
@@ -456,7 +457,8 @@ pub fn run(cmd: Command) -> Result<()> {
                     continue;
                 }
                 let Some(app) = ctx.index.app(&u.id) else { continue };
-                match install::plan(app, &ctx.host, &ctx.config) {
+                let receipt = installed.iter().find(|r| r.id == u.id);
+                match install::plan_installed(app, receipt, &ctx.host, &ctx.config) {
                     Ok(plan) if install::unattended(&plan) => {
                         match install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut |_| {}) {
                             Ok(r) => println!("{} updated to {}.", r.name, version::display(&r.version)),

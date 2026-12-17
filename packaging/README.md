@@ -13,7 +13,7 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 
 The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
 
-Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages) and tells the user how to update instead. A new channel that installs somewhere else needs a line there.
+Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there.
 
 ## Linux packages
 

@@ -51,7 +51,25 @@ pub enum Action {
     Package {
         manager: Manager,
         package: String,
+        /// The package is installed already: ask the manager for its newest
+        /// version rather than to install it.
+        upgrade: bool,
     },
+}
+
+impl Action {
+    /// The command a package action runs.
+    pub fn package_command(&self) -> Option<Result<CommandLine>> {
+        match self {
+            Action::Package {
+                manager,
+                package,
+                upgrade: true,
+            } => Some(manager.upgrade(package)),
+            Action::Package { manager, package, .. } => Some(manager.command(true, package)),
+            Action::Download { .. } => None,
+        }
+    }
 }
 
 /// Ways to verify a download, strongest first.
@@ -87,7 +105,12 @@ impl Plan {
                     format!("Download {file_name}{mb} from {host} and open it in the system installer.")
                 }
             }
-            Action::Package { manager, package } => format!("Install `{package}` with {}.", manager.label()),
+            Action::Package {
+                manager,
+                package,
+                upgrade: true,
+            } => format!("Update `{package}` with {}.", manager.label()),
+            Action::Package { manager, package, .. } => format!("Install `{package}` with {}.", manager.label()),
         }
     }
 
@@ -180,6 +203,7 @@ pub(super) fn finish(
     }
     if let Action::Package {
         manager: Manager::Cargo,
+        upgrade: false,
         ..
     } = &action
     {
@@ -206,7 +230,11 @@ pub(super) fn package_plan(app: &App, host: &Host, version: &str) -> Option<Plan
             _ => None,
         });
         if let Some(package) = pkg {
-            let action = Action::Package { manager: m, package };
+            let action = Action::Package {
+                manager: m,
+                package,
+                upgrade: false,
+            };
             return Some(finish(
                 app,
                 version.to_string(),
@@ -217,6 +245,34 @@ pub(super) fn package_plan(app: &App, host: &Host, version: &str) -> Option<Plan
         }
     }
     None
+}
+
+/// Like [`plan`], for an application that may be installed already. One a
+/// package manager installed is updated by that manager: any other way would
+/// leave a second copy beside it.
+pub fn plan_installed(app: &App, installed: Option<&Receipt>, host: &Host, config: &Config) -> Result<Plan> {
+    let Some(Method::Package { manager, package }) = installed.map(|r| &r.method) else {
+        return plan(app, host, config);
+    };
+    if !host.managers.contains(manager) {
+        bail!(
+            "{} was installed with {}, which Rustyard no longer finds on this computer.",
+            app.manifest.name,
+            manager.label()
+        );
+    }
+    let version = app.meta.latest_version.clone().unwrap_or_default();
+    let note = format!(
+        "{} installs the newest version it has, which can be older than {} for a while after a release.",
+        manager.label(),
+        version::display(&version)
+    );
+    let action = Action::Package {
+        manager: *manager,
+        package: package.clone(),
+        upgrade: true,
+    };
+    Ok(finish(app, version, action, Verification::PackageManager, vec![note]))
 }
 
 /// Decide how to install `app` on this machine. May make one GitHub API
@@ -249,7 +305,11 @@ pub fn plan(app: &App, host: &Host, config: &Config) -> Result<Plan> {
                 return Ok(finish(
                     app,
                     v,
-                    Action::Package { manager: m, package },
+                    Action::Package {
+                        manager: m,
+                        package,
+                        upgrade: false,
+                    },
                     Verification::PackageManager,
                     notes,
                 ));

@@ -68,11 +68,11 @@ impl Rustyard {
         for a in &apps {
             self.busy.insert(a.id().to_string(), "Preparing…");
         }
-        let (host, config) = (self.host.clone(), self.config.clone());
+        let plan = self.planner();
         work(
             move || {
                 apps.iter()
-                    .map(|a| install::plan(a, &host, &config).map_err(|e| format!("{}: {e}", a.manifest.name)))
+                    .map(|a| plan(a).map_err(|e| format!("{}: {e}", a.manifest.name)))
                     .collect()
             },
             Message::AutoPlans,
@@ -89,7 +89,9 @@ impl Rustyard {
         self.own_update = OwnUpdate::Running;
         let (paths, platform) = (self.paths.clone(), self.host.platform);
         work(
-            move || self_update::update(&release, platform, &exe, &paths, &mut |_| {}).map_err(|e| e.to_string()),
+            move || {
+                self_update::update(&release, platform, &exe, &paths, false, &mut |_| {}).map_err(|e| e.to_string())
+            },
             Message::SelfUpdated,
         )
     }
@@ -121,11 +123,18 @@ impl Rustyard {
         let Some(app) = self.index.app(&id).cloned().filter(|_| !self.plans.contains_key(&id)) else {
             return Task::none();
         };
-        let (host, config) = (self.host.clone(), self.config.clone());
-        work(
-            move || install::plan(&app, &host, &config).map_err(|e| e.to_string()),
-            move |r| Message::Planned(id.clone(), r),
-        )
+        let plan = self.planner();
+        work(move || plan(&app), move |r| Message::Planned(id.clone(), r))
+    }
+
+    /// Works out how to install an app, or to update it the way it was
+    /// installed. Runs off the window's thread.
+    fn planner(&self) -> impl Fn(&App) -> Result<Plan, String> + Send + 'static {
+        let (host, config, installed) = (self.host.clone(), self.config.clone(), self.receipts.clone());
+        move |app| {
+            let receipt = installed.iter().find(|r| r.id == app.id());
+            install::plan_installed(app, receipt, &host, &config).map_err(|e| e.to_string())
+        }
     }
 
     /// Download the registry if it changed.
@@ -220,12 +229,12 @@ impl Rustyard {
                 for a in &apps {
                     self.busy.insert(a.id().to_string(), "Preparing…");
                 }
-                let (host, config) = (self.host.clone(), self.config.clone());
+                let plan = self.planner();
                 return work(
                     move || {
                         let plans = apps
                             .iter()
-                            .map(|a| install::plan(a, &host, &config).map_err(|e| format!("{}: {e}", a.manifest.name)))
+                            .map(|a| plan(a).map_err(|e| format!("{}: {e}", a.manifest.name)))
                             .collect();
                         let blocked = (intent == Intent::Replace).then(replace::blocked).flatten();
                         (plans, blocked)

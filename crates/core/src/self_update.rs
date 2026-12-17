@@ -8,6 +8,7 @@
 use crate::assets::{self, Asset, Filter, Resolution};
 use crate::install::{self, Action, Cleanup, Progress};
 use crate::paths::Paths;
+use crate::pkgmgr::{self, Manager};
 use crate::platform::Platform;
 use crate::registry::Index;
 use crate::{Error, Result, archive, bail, net, receipts, version};
@@ -48,33 +49,140 @@ pub fn this_program() -> Option<PathBuf> {
     }
 }
 
+/// The Homebrew cask, by the name that needs no trusted tap.
+const CASK: &str = "rustyardorg/tap/rustyard";
+
+/// The page with every release, for copies nothing else updates.
+pub const RELEASES: &str = "https://github.com/rustyardorg/rustyard/releases/latest";
+
+/// How a copy that something else put here gets a new version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Managed {
+    /// Who put it here, or what to do, in a sentence.
+    pub advice: &'static str,
+    /// A package manager Rustyard can ask to update it, with the package name.
+    pub package: Option<(Manager, &'static str)>,
+    /// The command that updates it, for the user to run in a terminal.
+    pub command: Option<String>,
+}
+
+impl Managed {
+    fn says(advice: &'static str) -> Self {
+        Managed {
+            advice,
+            package: None,
+            command: None,
+        }
+    }
+
+    fn runs(advice: &'static str, command: &str) -> Self {
+        Managed {
+            command: Some(command.into()),
+            ..Managed::says(advice)
+        }
+    }
+
+    /// Rustyard itself can run the update.
+    fn through(advice: &'static str, manager: Manager, package: &'static str) -> Self {
+        Managed {
+            package: Some((manager, package)),
+            command: Some(manager.upgrade_text(package)),
+            ..Managed::says(advice)
+        }
+    }
+
+    /// One line for the terminal or an error message.
+    pub fn sentence(&self) -> String {
+        match &self.command {
+            Some(c) => format!("{} Update it with `{c}`.", self.advice),
+            None => self.advice.to_string(),
+        }
+    }
+}
+
+/// Whether Homebrew installed the `rustyard` cask, which puts the app in
+/// /Applications and keeps the record of it in its Caskroom.
+fn homebrew_cask() -> bool {
+    pkgmgr::which("brew")
+        .and_then(|brew| brew.parent()?.parent().map(|prefix| prefix.join("Caskroom").join(ID)))
+        .is_some_and(|dir| dir.is_dir())
+}
+
 /// What to do instead, when something else put this copy here and would lose
 /// track of it.
-pub fn managed_elsewhere(exe: &Path) -> Option<&'static str> {
+pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     let parts: Vec<String> = exe
         .components()
         .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
         .collect();
     let has = |name: &str| parts.iter().any(|p| p == name);
-    if parts.iter().any(|p| p.ends_with(".app")) {
+    Some(if parts.iter().any(|p| p.ends_with(".app")) {
         // Changing a file inside the bundle would break its signature.
-        Some("Update it with `brew upgrade --cask rustyard`, or download the new Rustyard.app.")
+        if homebrew_cask() {
+            // The full name: Homebrew loads a tap's cask by its short name only
+            // once the user trusts the tap.
+            Managed::through("Homebrew installed this copy.", Manager::HomebrewCask, CASK)
+        } else {
+            Managed::says("Download the new Rustyard.app and put it in place of this one.")
+        }
     } else if has(".cargo") {
-        Some("It was installed with Cargo. Run the same `cargo install` command again to update it.")
+        Managed::runs(
+            "It was installed with Cargo.",
+            "cargo install --git https://github.com/rustyardorg/rustyard rustyard",
+        )
     } else if has("winget") {
-        Some("It was installed with WinGet. Update it with `winget upgrade Rustyard.Rustyard`.")
+        // Windows cannot replace a running program, so the user runs it
+        // with Rustyard closed.
+        Managed::runs(
+            "It was installed with WinGet. Close Rustyard first.",
+            "winget upgrade --exact --id Rustyard.Rustyard",
+        )
     } else if exe.starts_with("/nix") {
-        Some("It was installed with Nix. Update it with Nix.")
+        Managed::runs("It was installed with Nix.", "nix profile upgrade rustyard")
     } else if exe.starts_with("/usr/bin") {
         // The .deb and .rpm from the release page, the AUR, or a distribution.
-        Some(
+        Managed::says(
             "It was installed as a system package. Update it with your package manager, or install the new .deb or .rpm from the release page.",
         )
     } else if has("cellar") || has("scoop") {
-        Some("It was installed with a package manager. Update it there.")
+        Managed::says("It was installed with a package manager. Update it there.")
     } else {
-        None
+        return None;
+    })
+}
+
+/// Ask the package manager that installed this copy for the new version, and
+/// check that it came.
+fn update_through(
+    manager: Manager,
+    package: &str,
+    release: &Release,
+    exe: &Path,
+    interactive: bool,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<()> {
+    let cmd = manager.upgrade(package)?;
+    progress(Progress::Run(cmd.display()));
+    cmd.run(interactive)?;
+    if running_version(exe).is_none_or(|v| v != version::display(&release.version)) {
+        bail!(
+            "{} does not have Rustyard {} yet. Try again later.",
+            manager.label(),
+            version::display(&release.version)
+        );
     }
+    Ok(())
+}
+
+/// The version the program at `exe` says it is.
+fn running_version(exe: &Path) -> Option<String> {
+    said_version(&quiet(exe).arg("--version").output().ok()?)
+}
+
+fn said_version(out: &std::process::Output) -> Option<String> {
+    let said = String::from_utf8_lossy(&out.stdout);
+    let v = said.trim().strip_prefix("rustyard ")?;
+    out.status.success().then(|| v.to_string())
 }
 
 fn exe_name(exe: &Path) -> String {
@@ -125,21 +233,26 @@ fn swap(new: &Path, exe: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Start the program and check that it is the version it should be.
-fn check_runs(program: &Path, expected: &str) -> Result<()> {
+/// A command for `program` that opens no console window on Windows.
+fn quiet(program: &Path) -> std::process::Command {
     let mut cmd = std::process::Command::new(program);
-    cmd.arg("--version").stdin(std::process::Stdio::null());
+    cmd.stdin(std::process::Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = cmd
+    cmd
+}
+
+/// Start the program and check that it is the version it should be.
+fn check_runs(program: &Path, expected: &str) -> Result<()> {
+    let out = quiet(program)
+        .arg("--version")
         .output()
         .map_err(|e| Error::new(format!("the new version does not start on this computer: {e}")))?;
-    let said = String::from_utf8_lossy(&out.stdout);
-    if !out.status.success() || said.trim() != format!("rustyard {}", version::display(expected)) {
+    if said_version(&out).is_none_or(|v| v != version::display(expected)) {
         bail!("the new version does not run correctly on this computer, so nothing was changed");
     }
     Ok(())
@@ -156,17 +269,25 @@ fn programs(release: &Release) -> Vec<Asset> {
         .collect()
 }
 
-/// Download `release`, check it and put it where `exe` is. The running
-/// program carries on as the old version until it is started again.
+/// Download `release`, check it and put it where `exe` is, or have the
+/// package manager that put it there update it. The running program carries
+/// on as the old version until it is started again. `interactive`: a package
+/// manager shares the terminal.
 pub fn update(
     release: &Release,
     platform: Platform,
     exe: &Path,
     paths: &Paths,
+    interactive: bool,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
-    if let Some(why) = managed_elsewhere(exe) {
-        bail!("{why}");
+    match managed_elsewhere(exe) {
+        Some(Managed {
+            package: Some((manager, package)),
+            ..
+        }) => return update_through(manager, package, release, exe, interactive, progress),
+        Some(m) => bail!("{}", m.sentence()),
+        None => {}
     }
     clean_up(exe);
     let own = programs(release);
@@ -251,7 +372,7 @@ mod tests {
             "v9.0.0",
             "https://github.com/someone/rustyard/releases/download/v9/x.zip",
         );
-        let err = update(&r, Platform::TARGETS[0], &exe, &paths, &mut |_| {}).unwrap_err();
+        let err = update(&r, Platform::TARGETS[0], &exe, &paths, false, &mut |_| {}).unwrap_err();
         assert!(err.0.contains("no download"), "{err}");
         assert_eq!(fs::read_to_string(&exe).unwrap(), "old");
         fs::remove_dir_all(dir).unwrap();
@@ -313,6 +434,19 @@ mod tests {
         assert!(managed_elsewhere(Path::new("/nix/store/abc-rustyard-1.0.0/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/usr/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/home/a/Downloads/rustyard")).is_none());
+    }
+
+    #[test]
+    fn says_the_command_to_run() {
+        let cargo = managed_elsewhere(Path::new("/home/a/.cargo/bin/rustyard")).unwrap();
+        assert!(cargo.package.is_none());
+        assert!(
+            cargo.sentence().contains("`cargo install --git"),
+            "{}",
+            cargo.sentence()
+        );
+        let deb = managed_elsewhere(Path::new("/usr/bin/rustyard")).unwrap();
+        assert!(deb.command.is_none() && !deb.sentence().contains('`'));
     }
 
     #[cfg(windows)]

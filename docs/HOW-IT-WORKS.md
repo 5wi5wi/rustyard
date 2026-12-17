@@ -32,7 +32,7 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
 | AppImage (Linux) | Same, plus a desktop launcher for windowed apps | Automatic | Automatic |
 | DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
 | MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which Rustyard opens on Windows |
-| WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | By that package manager | Automatic |
+| WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | Rustyard asks the same package manager to update it | Automatic |
 | cargo-binstall, Cargo | Last resort when no prebuilt download fits; Cargo compiles from source | By re-install | Automatic |
 
 Rustyard never installs a package manager, and never asks you to.
@@ -86,7 +86,9 @@ Finds programs you already have that a Rust application can replace. It looks fo
 
 Auto-update is per application and off unless you turn it on (the Installed page has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rustyard update --auto`.
 
-Rustyard tells you when a new version is out, and **Update** replaces a downloaded copy with the one from [Releases](https://github.com/rustyardorg/rustyard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update Rustyard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. Copies installed with WinGet, Homebrew, the AUR, a `.deb` or `.rpm`, Nix or Cargo are updated there instead, and Rustyard says how.
+Rustyard tells you when a new version is out, and **Update** replaces a downloaded copy with the one from [Releases](https://github.com/rustyardorg/rustyard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update Rustyard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. A copy from the Homebrew cask is updated the same way with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` and checks that the new version came. Copies installed with WinGet, the AUR, a `.deb` or `.rpm`, Nix or Cargo are updated there instead, and the Updates page gives the command to copy where there is one.
+
+An application Rustyard installed through a package manager shows up on the Updates page like any other, marked with the manager's name. **Update** asks that same manager for its newest version (`brew upgrade`, `winget upgrade`, `scoop update`, `flatpak update` and so on), never a download beside it. The version shown comes from the project's releases; the package manager can be a little behind.
 
 ## Command line
 

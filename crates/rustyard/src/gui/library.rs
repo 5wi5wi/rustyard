@@ -6,37 +6,73 @@ use iced::widget::column;
 impl Rustyard {
     /// One line about a newer Rustyard, with the step to take.
     pub(super) fn own_update_row(&self) -> Option<Element<'_, Message>> {
-        let act = |label: &'static str, m: Option<Message>| {
+        let act = |label: String, m: Option<Message>| {
             button(text(label).size(13))
                 .padding([6, 14])
                 .style(style::primary)
                 .on_press_maybe(m)
         };
-        let (what, button) = if self.own_update == OwnUpdate::Done {
-            let what = "Rustyard is updated. Restart it to use the new version.".to_string();
-            (
-                what,
-                Some(act("Restart", self.busy.is_empty().then_some(Message::Restart))),
-            )
-        } else {
-            let new = version::display(&self.own_release()?.version);
-            match self.own_managed() {
-                Some(why) => (format!("Rustyard {new} is out. {why}"), None),
-                None if self.own_update == OwnUpdate::Running => {
-                    (format!("Rustyard {new} is out."), Some(act("Updating…", None)))
-                }
-                None => (
-                    format!("Rustyard {new} is out. You have {VERSION}."),
-                    Some(act("Update", Some(Message::UpdateSelf))),
-                ),
-            }
-        };
-        Some(
+        let line = |what: String, button| -> Element<'_, Message> {
             row![muted(what).size(13).width(FILL), button]
                 .spacing(8)
                 .align_y(Alignment::Center)
-                .into(),
-        )
+                .into()
+        };
+        if self.own_update == OwnUpdate::Done {
+            let what = "Rustyard is updated. Restart it to use the new version.".to_string();
+            let restart = act("Restart".into(), self.busy.is_empty().then_some(Message::Restart));
+            return Some(line(what, Some(restart)));
+        }
+        let new = version::display(&self.own_release()?.version);
+        let running = self.own_update == OwnUpdate::Running;
+        let update = |label: String| {
+            if running {
+                act("Updating…".into(), None)
+            } else {
+                act(label, Some(Message::UpdateSelf))
+            }
+        };
+        let Some(managed) = self.own_managed() else {
+            let what = format!("Rustyard {new} is out. You have {VERSION}.");
+            return Some(line(what, Some(update("Update".into()))));
+        };
+        let what = format!("Rustyard {new} is out. You have {VERSION}. {}", managed.advice);
+        Some(match (managed.package, &managed.command) {
+            // Rustyard runs the package manager itself.
+            (Some((manager, _)), command) => column![
+                line(what, Some(update(format!("Update with {}", manager.label())))),
+                command
+                    .as_ref()
+                    .map(|c| faint(format!("Runs {c}")).size(11).font(style::MONO)),
+            ]
+            .spacing(6)
+            .into(),
+            // A command for the terminal, ready to paste.
+            (None, Some(command)) => column![
+                line(what, None),
+                row![
+                    container(text(command.clone()).size(12).font(style::MONO))
+                        .padding([6, 10])
+                        .width(FILL)
+                        .style(style::code),
+                    button(text("Copy command").size(13))
+                        .padding([6, 14])
+                        .style(style::primary)
+                        .on_press(Message::Copy(command.clone())),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ]
+            .spacing(8)
+            .into(),
+            (None, None) => {
+                let page = button(text("Open release page").size(13))
+                    .padding([6, 14])
+                    .style(style::secondary)
+                    .on_press(Message::Url(self_update::RELEASES.into()));
+                line(what, Some(page))
+            }
+        })
     }
 
     /// What an app replaced, and the way back.
@@ -209,13 +245,18 @@ impl Rustyard {
         let mut rows = Vec::new();
         for u in updates {
             let Some(app) = self.index.app(&u.id) else { continue };
+            // Updated by the package manager that installed it.
+            let through = match self.receipt(&u.id).map(|r| &r.method) {
+                Some(Method::Package { manager, .. }) => format!(" · through {}", manager.label()),
+                _ => String::new(),
+            };
             rows.push(
                 row![
                     self.tile(&u.id, &u.name, 40.0),
                     column![
                         text(u.name.clone()).size(15).font(style::BOLD),
                         muted(format!(
-                            "{} → {}",
+                            "{} → {}{through}",
                             version::display(&u.installed),
                             version::display(&u.latest)
                         ))
@@ -233,9 +274,6 @@ impl Rustyard {
         if !rows.is_empty() {
             col = col.push(group(rows));
         }
-        col.push(
-            faint("Applications installed through a package manager are updated by that package manager.").size(12),
-        )
-        .into()
+        col.into()
     }
 }

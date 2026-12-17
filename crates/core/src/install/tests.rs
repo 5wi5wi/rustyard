@@ -272,3 +272,69 @@ fn updates_compare_versions() {
     };
     assert!(updates(&index, &[current]).is_empty());
 }
+
+#[test]
+fn package_installs_update_through_their_manager() {
+    let mut a = app(&[]);
+    a.meta.latest_version = Some("v2.0.0".into());
+    let host = Host {
+        platform: Platform {
+            os: Os::Macos,
+            arch: Arch::Aarch64,
+        },
+        managers: vec![Manager::Homebrew],
+        dpkg: false,
+        rpm: false,
+    };
+    let r = Receipt {
+        id: "tool".into(),
+        name: "Tool".into(),
+        version: "v1.0.0".into(),
+        method: Method::Package {
+            manager: Manager::Homebrew,
+            package: "tool".into(),
+        },
+        source: "homebrew:tool".into(),
+        verification: Verification::PackageManager,
+        installed_at: 0,
+        files: vec![],
+        executables: vec![],
+        launch: None,
+        gui: false,
+        replaces: vec![],
+        copies: Default::default(),
+    };
+    let index = Index {
+        schema: 1,
+        generated_at: String::new(),
+        apps: vec![a.clone()],
+        incumbents: vec![],
+        rustyard: None,
+    };
+    assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
+
+    let p = plan_installed(&a, Some(&r), &host, &Config::default()).unwrap();
+    assert_eq!(
+        p.action,
+        Action::Package {
+            manager: Manager::Homebrew,
+            package: "tool".into(),
+            upgrade: true,
+        }
+    );
+    assert_eq!(p.version, "v2.0.0");
+    assert!(
+        p.summary().starts_with("Update `tool` with Homebrew"),
+        "{}",
+        p.summary()
+    );
+    assert!(!unattended(&p), "a package manager never runs unasked");
+
+    // Without the manager it does not fall back to a second copy.
+    let gone = Host {
+        managers: vec![],
+        ..host
+    };
+    let err = plan_installed(&a, Some(&r), &gone, &Config::default()).unwrap_err();
+    assert!(err.0.contains("no longer finds"), "{err}");
+}

@@ -144,27 +144,37 @@ impl Manager {
         matches!(self, Manager::Apt | Manager::Dnf | Manager::Pacman)
     }
 
-    fn args(self, install: bool, pkg: &str) -> Vec<String> {
-        let a: &[&str] = match (self, install) {
-            (Manager::Winget, true) => &["install", "--exact", "--source", "winget", "--id"],
-            (Manager::Winget, false) => &["uninstall", "--exact", "--id"],
-            (Manager::Scoop, true) => &["install"],
-            (Manager::Scoop, false) => &["uninstall"],
-            (Manager::Homebrew, true) => &["install"],
-            (Manager::HomebrewCask, true) => &["install", "--cask"],
-            (Manager::Homebrew, false) => &["uninstall"],
-            (Manager::HomebrewCask, false) => &["uninstall", "--cask"],
-            (Manager::Flatpak, true) => &["install", "-y", "flathub"],
-            (Manager::Flatpak, false) => &["uninstall", "-y"],
-            (Manager::Apt, true) => &["install", "-y"],
-            (Manager::Apt, false) => &["remove", "-y"],
-            (Manager::Dnf, true) => &["install", "-y"],
-            (Manager::Dnf, false) => &["remove", "-y"],
-            (Manager::Pacman, true) => &["-S", "--noconfirm"],
-            (Manager::Pacman, false) => &["-R", "--noconfirm"],
-            (Manager::CargoBinstall, true) => &["--no-confirm"],
-            (Manager::Cargo, true) => &["install", "--locked"],
-            (Manager::CargoBinstall | Manager::Cargo, false) => &["uninstall"],
+    fn args(self, op: Op, pkg: &str) -> Vec<String> {
+        use Op::*;
+        let a: &[&str] = match (self, op) {
+            (Manager::Winget, Install) => &["install", "--exact", "--source", "winget", "--id"],
+            (Manager::Winget, Upgrade) => &["upgrade", "--exact", "--source", "winget", "--id"],
+            (Manager::Winget, Uninstall) => &["uninstall", "--exact", "--id"],
+            (Manager::Scoop, Install) => &["install"],
+            (Manager::Scoop, Upgrade) => &["update"],
+            (Manager::Scoop, Uninstall) => &["uninstall"],
+            (Manager::Homebrew, Install) => &["install"],
+            (Manager::Homebrew, Upgrade) => &["upgrade"],
+            (Manager::Homebrew, Uninstall) => &["uninstall"],
+            (Manager::HomebrewCask, Install) => &["install", "--cask"],
+            (Manager::HomebrewCask, Upgrade) => &["upgrade", "--cask"],
+            (Manager::HomebrewCask, Uninstall) => &["uninstall", "--cask"],
+            (Manager::Flatpak, Install) => &["install", "-y", "flathub"],
+            (Manager::Flatpak, Upgrade) => &["update", "-y"],
+            (Manager::Flatpak, Uninstall) => &["uninstall", "-y"],
+            (Manager::Apt, Install) => &["install", "-y"],
+            (Manager::Apt, Upgrade) => &["install", "--only-upgrade", "-y"],
+            (Manager::Apt, Uninstall) => &["remove", "-y"],
+            (Manager::Dnf, Install) => &["install", "-y"],
+            (Manager::Dnf, Upgrade) => &["upgrade", "-y"],
+            (Manager::Dnf, Uninstall) => &["remove", "-y"],
+            // Without `-y`: refreshing the database alone would be a partial upgrade.
+            (Manager::Pacman, Install | Upgrade) => &["-S", "--noconfirm"],
+            (Manager::Pacman, Uninstall) => &["-R", "--noconfirm"],
+            // Both install a newer version over an older one.
+            (Manager::CargoBinstall, Install | Upgrade) => &["--no-confirm"],
+            (Manager::Cargo, Install | Upgrade) => &["install", "--locked"],
+            (Manager::CargoBinstall | Manager::Cargo, Uninstall) => &["uninstall"],
         };
         let mut v: Vec<String> = a.iter().map(|s| s.to_string()).collect();
         v.push(pkg.to_string());
@@ -173,17 +183,38 @@ impl Manager {
 
     /// The exact command line, for display and execution.
     pub fn command(self, install: bool, pkg: &str) -> Result<CommandLine> {
+        self.command_for(if install { Op::Install } else { Op::Uninstall }, pkg)
+    }
+
+    /// The command that brings `pkg` to the newest version this manager has.
+    pub fn upgrade(self, pkg: &str) -> Result<CommandLine> {
+        self.command_for(Op::Upgrade, pkg)
+    }
+
+    /// [`Manager::upgrade`] as the user would type it, without looking the
+    /// program up.
+    pub fn upgrade_text(self, pkg: &str) -> String {
+        let mut words = Vec::new();
+        if self.needs_pkexec() {
+            words.push("sudo".to_string());
+        }
+        words.push(self.program().to_string());
+        words.extend(self.args(Op::Upgrade, pkg));
+        words.join(" ")
+    }
+
+    fn command_for(self, op: Op, pkg: &str) -> Result<CommandLine> {
         if !crate::manifest::is_valid_package(pkg) {
             bail!("invalid package name `{pkg}`");
         }
         // cargo-binstall installs are removed with `cargo uninstall`.
-        let program = if !install && self == Manager::CargoBinstall {
+        let program = if op == Op::Uninstall && self == Manager::CargoBinstall {
             "cargo"
         } else {
             self.program()
         };
         let path = which(program).ok_or_else(|| crate::Error::new(format!("{} is not installed", self.label())))?;
-        let mut args = self.args(install, pkg);
+        let mut args = self.args(op, pkg);
         if self.needs_pkexec() {
             args.insert(0, path.to_string_lossy().into_owned());
             let pkexec = which("pkexec").ok_or_else(|| crate::Error::new("pkexec is not installed"))?;
@@ -191,6 +222,13 @@ impl Manager {
         }
         Ok(CommandLine { program: path, args })
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Op {
+    Install,
+    Upgrade,
+    Uninstall,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -288,9 +326,26 @@ mod tests {
 
     #[test]
     fn package_is_one_argument() {
-        let a = Manager::Winget.args(true, "Zed.Zed");
+        let a = Manager::Winget.args(Op::Install, "Zed.Zed");
         assert_eq!(a.last().unwrap(), "Zed.Zed");
         assert!(Manager::Homebrew.command(true, "x; rm -rf /").is_err());
         assert!(Manager::Homebrew.command(true, "--force").is_err());
+        assert!(Manager::Homebrew.upgrade("x; rm -rf /").is_err());
+    }
+
+    #[test]
+    fn upgrade_commands_read_as_typed() {
+        assert_eq!(
+            Manager::HomebrewCask.upgrade_text("rustyard"),
+            "brew upgrade --cask rustyard"
+        );
+        assert_eq!(
+            Manager::Winget.upgrade_text("Rustyard.Rustyard"),
+            "winget upgrade --exact --source winget --id Rustyard.Rustyard"
+        );
+        assert_eq!(
+            Manager::Apt.upgrade_text("x"),
+            "sudo apt-get install --only-upgrade -y x"
+        );
     }
 }

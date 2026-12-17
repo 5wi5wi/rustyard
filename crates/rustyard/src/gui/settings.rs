@@ -92,7 +92,7 @@ impl Rustyard {
         ];
         installation.extend(start_menu);
         let auto_update: Element<'static, Message> = match self.own_managed() {
-            Some(why) => setting("Updates".into(), vec![muted(why).size(12)], None),
+            Some(m) => setting("Updates".into(), vec![muted(m.sentence()).size(12)], None),
             None => setting(
                 "Update Rustyard automatically".into(),
                 vec![muted("Installs new versions of Rustyard when they come out.").size(12)],

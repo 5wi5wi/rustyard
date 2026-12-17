@@ -25,14 +25,14 @@ use launch::open_installer;
 pub(crate) use place::make_executable;
 use place::*;
 pub(crate) use plan::download_action;
-pub use plan::{Action, Check, Host, Plan, plan};
+pub use plan::{Action, Check, Host, Plan, plan, plan_installed};
 
 use crate::archive::{self, Extracted};
 use crate::assets::{self, Asset, Filter, Format, Resolution};
 use crate::config::Config;
 use crate::manifest::{Kind, Source, url_file_name};
 use crate::paths::Paths;
-use crate::pkgmgr::{Manager, which};
+use crate::pkgmgr::{CommandLine, Manager, which};
 use crate::platform::{Os, Platform};
 use crate::receipts::{self, Method, Receipt, Verification};
 use crate::registry::{App, Index};
@@ -146,8 +146,8 @@ pub fn execute(
     };
 
     let receipt = match &plan.action {
-        Action::Package { manager, package } => {
-            let cmd = manager.command(true, package)?;
+        Action::Package { manager, package, .. } => {
+            let cmd = plan.action.package_command().expect("a package action")?;
             progress(Progress::Run(cmd.display()));
             cmd.run(interactive)?;
             Receipt {
@@ -356,11 +356,11 @@ pub fn unattended(plan: &Plan) -> bool {
 }
 
 /// Updates known from the (synced) index; costs no network requests.
-/// Package-manager installs are updated by their package manager.
+/// Package-manager installs are updated through their package manager, see
+/// [`plan_installed`].
 pub fn updates(index: &Index, installed: &[Receipt]) -> Vec<Update> {
     installed
         .iter()
-        .filter(|r| !matches!(r.method, Method::Package { .. }))
         .filter_map(|r| {
             let latest = index.app(&r.id)?.meta.latest_version.clone()?;
             version::is_newer(&latest, &r.version).then(|| Update {
