@@ -851,3 +851,9 @@ name = "winget"
 aliases = ["Windows Package Manager", "WinGet CLI"]
 commands = ["winget"]
 os = ["windows"]
+
+[[incumbent]]
+id = "pm2"
+name = "PM2"
+aliases = ["pm2 process manager"]
+commands = ["pm2"]
