@@ -869,3 +869,8 @@ id = "codex-cli"
 name = "Codex CLI"
 aliases = ["codex", "OpenAI Codex", "OpenAI Codex CLI"]
 commands = ["codex"]
+
+[[incumbent]]
+id = "gitleaks"
+name = "Gitleaks"
+commands = ["gitleaks"]
