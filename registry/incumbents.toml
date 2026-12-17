@@ -830,3 +830,10 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "mremoteng"
+name = "mRemoteNG"
+aliases = ["mRemote", "remote connections manager"]
+commands = ["mremoteng"]
+apps = ["mRemoteNG"]
