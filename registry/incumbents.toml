@@ -825,3 +825,8 @@ name = "Chrome"
 aliases = ["Google Chrome", "Chromium", "Firefox", "Microsoft Edge", "Safari", "Brave", "web browser", "browser"]
 commands = ["google-chrome", "chromium"]
 apps = ["Google Chrome", "Chromium"]
+
+[[incumbent]]
+id = "flutter"
+name = "Flutter"
+commands = ["flutter"]
