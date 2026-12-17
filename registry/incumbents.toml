@@ -930,3 +930,21 @@ id = "taskbar"
 name = "Built-in taskbar"
 aliases = ["system taskbar"]
 os = ["windows"]
+
+[[incumbent]]
+id = "musicbee"
+name = "MusicBee"
+apps = ["MusicBee"]
+os = ["windows"]
+
+[[incumbent]]
+id = "foobar2000"
+name = "foobar2000"
+apps = ["foobar2000"]
+
+[[incumbent]]
+id = "rhythmbox"
+name = "Rhythmbox"
+commands = ["rhythmbox"]
+apps = ["Rhythmbox"]
+os = ["linux"]
