@@ -68,9 +68,9 @@ pub(super) fn aside_prefix(dst: &Path) -> String {
 }
 
 /// Whether what is at `link` in the bin directory is still what Rustyard put
-/// there for the app in `app_dir`. Someone may have installed their own
-/// program under the same name since.
-pub(super) fn still_ours(link: &Path, app_dir: &Path) -> bool {
+/// there for the app `r`, which lives in `app_dir`. Someone may have installed
+/// their own program under the same name since.
+pub(super) fn still_ours(r: &Receipt, link: &Path, app_dir: &Path) -> bool {
     let Ok(meta) = fs::symlink_metadata(link) else {
         return false;
     };
@@ -81,6 +81,11 @@ pub(super) fn still_ours(link: &Path, app_dir: &Path) -> bool {
         let start = format!("@echo off\r\n\"{}", app_dir.display());
         return meta.is_file() && fs::read_to_string(link).is_ok_and(|t| t.starts_with(&start));
     }
+    let name = link.file_name().unwrap_or_default().to_string_lossy();
+    if let Some(sha) = r.copies.get(name.as_ref()) {
+        return net::sha256_file(link).is_ok_and(|now| now == *sha);
+    }
+    // Receipts from before 0.3.5 have no hash; compare with the app's copy.
     let mut stack = vec![app_dir.to_path_buf()];
     while let Some(dir) = stack.pop() {
         for e in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -103,7 +108,7 @@ pub(super) fn still_ours(link: &Path, app_dir: &Path) -> bool {
 pub(super) fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let app_dir = paths.apps.join(&r.id);
     r.executables.iter().chain(&r.files).cloned().partition(|p| {
-        let replaced = r.executables.contains(p) && fs::symlink_metadata(p).is_ok() && !still_ours(p, &app_dir);
+        let replaced = r.executables.contains(p) && fs::symlink_metadata(p).is_ok() && !still_ours(r, p, &app_dir);
         paths.is_managed(p) && !replaced
     })
 }
@@ -315,7 +320,10 @@ pub(super) fn place(
         } else {
             paths.bin.join(file_name)
         };
-        if owned(&link) && fs::symlink_metadata(&link).is_ok() && !still_ours(&link, &target) {
+        if fs::symlink_metadata(&link).is_ok()
+            && owned(&link)
+            && old.as_ref().is_some_and(|o| !still_ours(o, &link, &target))
+        {
             bail!(
                 "{} was changed after Rustyard installed it, so Rustyard will not overwrite it. Move it away and try again.",
                 link.display()
@@ -335,6 +343,10 @@ pub(super) fn place(
     fs::create_dir_all(&paths.bin)?;
     for (exe, link) in &links {
         expose(&target.join(exe), link)?;
+        if !fs::symlink_metadata(link)?.file_type().is_symlink() {
+            let name = link.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            r.copies.insert(name, net::sha256_file(link)?);
+        }
     }
 
     r.files = vec![target.clone()];

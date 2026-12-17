@@ -89,7 +89,7 @@ enum Dialog {
         mode: NameMode,
         blocked: Option<String>,
     },
-    Uninstall(Receipt),
+    Uninstall(Box<Receipt>),
 }
 
 /// Where an update of Rustyard itself stands.

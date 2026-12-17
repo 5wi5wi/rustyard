@@ -167,6 +167,7 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
             launch: None,
             gui: false,
             replaces: Vec::new(),
+            copies: Default::default(),
         };
         let r = place(&app, &host, &paths, &content, &[ex(&name, true)], r)?;
         receipts::save(&paths, &r)?;
@@ -176,6 +177,12 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     let r = install("two").unwrap();
     let link = paths.bin.join(&name);
     assert_eq!(fs::read_to_string(&link).unwrap(), "two");
+
+    // An app that updates itself replaces its own file, where it was started.
+    let own = paths.apps.join(app.id()).join(&name);
+    fs::remove_file(&own).unwrap();
+    fs::write(&own, "updated itself").unwrap();
+    install("two").unwrap();
 
     // The user puts their own program there.
     fs::remove_file(&link).unwrap();
@@ -243,6 +250,7 @@ fn updates_compare_versions() {
         launch: None,
         gui: false,
         replaces: vec![],
+        copies: Default::default(),
     };
     assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
     let current = Receipt {

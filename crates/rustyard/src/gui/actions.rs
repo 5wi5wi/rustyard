@@ -384,7 +384,7 @@ impl Rustyard {
             }
             Message::AskUninstall(id) => {
                 if let Some(r) = self.receipt(&id).cloned() {
-                    self.dialog = Some(Dialog::Uninstall(r));
+                    self.dialog = Some(Dialog::Uninstall(Box::new(r)));
                 }
             }
             Message::Uninstalled(id, res) => {

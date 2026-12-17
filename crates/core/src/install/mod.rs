@@ -142,6 +142,7 @@ pub fn execute(
         gui: app.manifest.gui,
         // Updating keeps the names the app has taken over.
         replaces: receipts::load(paths, &plan.id).map(|r| r.replaces).unwrap_or_default(),
+        copies: Default::default(),
     };
 
     let receipt = match &plan.action {
