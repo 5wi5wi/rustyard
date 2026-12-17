@@ -985,3 +985,9 @@ name = "Taiga"
 os = ["windows"]
 commands = ["taiga"]
 apps = ["Taiga"]
+
+[[incumbent]]
+id = "twinkle-tray"
+name = "Twinkle Tray"
+os = ["windows"]
+apps = ["Twinkle Tray"]

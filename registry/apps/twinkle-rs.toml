@@ -1,0 +1,11 @@
+name = "twinkle-rs"
+repository = "https://github.com/SalihEfeTosunBayraktar/twinkle-rs"
+alternatives_to = [{ name = "twinkle-tray", relation = "partial", notes = "Tray brightness and per-monitor DDC/CI contrast control for laptop panels and external monitors, with time-of-day schedules; Windows 10 and 11 only. It has fewer options than Twinkle Tray (no configurable global hotkeys), its interface is in English and Turkish only, and the download is an unsigned portable .exe." }]
+category = "system"
+icon = "https://raw.githubusercontent.com/SalihEfeTosunBayraktar/twinkle-rs/HEAD/assets/logo.png"
+gui = true
+
+[install.windows]
+type = "binary"
+asset_pattern = "twinkle-rs.exe"
+arches = ["x86_64"]
