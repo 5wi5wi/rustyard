@@ -5,6 +5,7 @@ use rustyard_core::config::Config;
 use rustyard_core::install::{self, Host, Progress};
 use rustyard_core::manifest::Relation;
 use rustyard_core::paths::Paths;
+use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
 use rustyard_core::{Result, bail, oxidize, pathenv, replace, search, self_update, version};
@@ -128,22 +129,38 @@ impl Ctx {
     }
 
     fn app(&self, name: &str) -> Result<&registry::App> {
-        if let Some(a) = self.index.app(name) {
-            return Ok(a);
-        }
-        let norm = registry::normalize(name);
-        if let Some(a) =
-            self.index.apps.iter().find(|a| {
-                registry::normalize(&a.manifest.name) == norm || a.manifest.binaries.iter().any(|b| b == name)
-            })
-        {
-            return Ok(a);
-        }
-        match search::search(&self.index, name, Some(self.host.platform.os)).first() {
-            Some(h) => bail!("no application called `{name}`. Did you mean `{}`?", h.app.id()),
-            None => bail!("no application called `{name}`"),
-        }
+        resolve(&self.index, name, self.host.platform.os)
     }
+
+    /// The id an installed app's receipt is stored under. Accepts the same
+    /// names as `install` (display name, binary), and falls back to the name
+    /// as typed for apps no longer in the registry.
+    fn installed_id(&self, name: &str) -> String {
+        installed_id(&self.index, name, self.host.platform.os)
+    }
+}
+
+/// Find an application by id, display name or binary name.
+fn resolve<'a>(index: &'a Index, name: &str, os: Os) -> Result<&'a registry::App> {
+    if let Some(a) = index.app(name) {
+        return Ok(a);
+    }
+    let norm = registry::normalize(name);
+    if let Some(a) = index
+        .apps
+        .iter()
+        .find(|a| registry::normalize(&a.manifest.name) == norm || a.manifest.binaries.iter().any(|b| b == name))
+    {
+        return Ok(a);
+    }
+    match search::search(index, name, Some(os)).first() {
+        Some(h) => bail!("no application called `{name}`. Did you mean `{}`?", h.app.id()),
+        None => bail!("no application called `{name}`"),
+    }
+}
+
+fn installed_id(index: &Index, name: &str, os: Os) -> String {
+    resolve(index, name, os).map_or_else(|_| name.to_string(), |a| a.id().to_string())
 }
 
 fn confirm(question: &str, yes: bool) -> bool {
@@ -385,8 +402,7 @@ pub fn run(cmd: Command) -> Result<()> {
             }
         }
         Command::Restore { app } => {
-            let id = ctx.app(&app).map(|a| a.id().to_string()).unwrap_or(app);
-            println!("{}", replace::restore(&ctx.paths, &id)?);
+            println!("{}", replace::restore(&ctx.paths, &ctx.installed_id(&app))?);
         }
         Command::AutoUpdate { app: None, .. } => {
             if ctx.config.auto_update.is_empty() {
@@ -493,7 +509,7 @@ pub fn run(cmd: Command) -> Result<()> {
             }
         }
         Command::Uninstall { app, yes } => {
-            let id = ctx.index.app(&app).map(|a| a.id().to_string()).unwrap_or(app);
+            let id = ctx.installed_id(&app);
             let Some(r) = receipts::load(&ctx.paths, &id) else {
                 bail!("`{id}` was not installed by Rustyard, so Rustyard will not remove it.");
             };
@@ -577,5 +593,24 @@ fn truncate(s: &str, n: usize) -> String {
         let mut t: String = s.chars().take(n - 1).collect();
         t.push('…');
         t
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustyard_core::registry::BUNDLED;
+
+    #[test]
+    fn installed_id_accepts_what_install_accepts() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        // `rustyard install rg` installs ripgrep, so `uninstall rg` must find it.
+        assert_eq!(installed_id(&index, "rg", Os::Linux), "ripgrep");
+        assert_eq!(installed_id(&index, "ripgrep", Os::Linux), "ripgrep");
+        // Apps that left the registry keep the name as typed.
+        assert_eq!(
+            installed_id(&index, "gone-from-registry", Os::Linux),
+            "gone-from-registry"
+        );
     }
 }
