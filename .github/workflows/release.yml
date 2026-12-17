@@ -46,6 +46,13 @@ jobs:
       - name: Linux GUI build dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
+      # Keeps the compiled dependencies between releases; Rustyard's own crates
+      # are always rebuilt. One cache per target, since both Macs share a runner
+      # type. Only releases from main save it (a hand-pushed tag only reads it).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.targets }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build and package
         shell: bash
         run: |
