@@ -830,3 +830,9 @@ apps = ["Google Chrome", "Chromium"]
 id = "flutter"
 name = "Flutter"
 commands = ["flutter"]
+
+[[incumbent]]
+id = "taskbar"
+name = "Built-in taskbar"
+aliases = ["system taskbar"]
+os = ["windows"]
