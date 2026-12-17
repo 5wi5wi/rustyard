@@ -918,3 +918,9 @@ name = "Pingnoo"
 aliases = ["pingnoo"]
 commands = ["pingnoo"]
 apps = ["Pingnoo"]
+
+[[incumbent]]
+id = "smartgit"
+name = "SmartGit"
+commands = ["smartgit"]
+apps = ["SmartGit"]
