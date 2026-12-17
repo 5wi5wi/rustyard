@@ -825,3 +825,24 @@ name = "Chrome"
 aliases = ["Google Chrome", "Chromium", "Firefox", "Microsoft Edge", "Safari", "Brave", "web browser", "browser"]
 commands = ["google-chrome", "chromium"]
 apps = ["Google Chrome", "Chromium"]
+
+[[incumbent]]
+id = "microsoft-store"
+name = "Microsoft Store"
+aliases = ["Windows Store", "msstore"]
+apps = ["Microsoft Store"]
+os = ["windows"]
+
+[[incumbent]]
+id = "unigetui"
+name = "UniGetUI"
+aliases = ["WingetUI"]
+apps = ["UniGetUI", "WingetUI"]
+os = ["windows"]
+
+[[incumbent]]
+id = "winget"
+name = "winget"
+aliases = ["Windows Package Manager", "WinGet CLI"]
+commands = ["winget"]
+os = ["windows"]
