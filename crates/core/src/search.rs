@@ -84,6 +84,9 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         if w == "unofficial" && app.unofficial().is_some() {
                             score += 150;
                         }
+                        if (w == "partial" || w == "partly") && app.partial_rust() {
+                            score += 150;
+                        }
                         if desc.split(|c: char| !c.is_alphanumeric()).any(|d| normalize(d) == *w) {
                             score += 100;
                         }
@@ -102,6 +105,7 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
     hits.sort_by(|a, b| {
         b.score
             .cmp(&a.score)
+            .then(a.app.partial_rust().cmp(&b.app.partial_rust()))
             .then(b.app.meta.stars.cmp(&a.app.meta.stars))
             .then(a.app.manifest.name.cmp(&b.app.manifest.name))
     });
@@ -154,6 +158,24 @@ mod tests {
         index.apps[0].meta.unofficial = Some("Instagram".into());
         let hits: Vec<&str> = search(&index, "unofficial", None).iter().map(|h| h.app.id()).collect();
         assert_eq!(hits, [id.as_str()]);
+    }
+
+    #[test]
+    fn partial_rust_is_findable_and_ranks_after_the_rest() {
+        let mut index = index();
+        assert!(search(&index, "partly", None).is_empty());
+        // The most starred app, which leads an equal-scored list.
+        let first = search(&index, "", None)[0].app.id().to_string();
+        index
+            .apps
+            .iter_mut()
+            .find(|a| a.id() == first)
+            .unwrap()
+            .meta
+            .partial_rust = true;
+        let hits: Vec<&str> = search(&index, "partial", None).iter().map(|h| h.app.id()).collect();
+        assert_eq!(hits, [first.as_str()]);
+        assert_eq!(search(&index, "", None).last().unwrap().app.id(), first);
     }
 
     #[test]

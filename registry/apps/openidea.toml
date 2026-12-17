@@ -1,0 +1,5 @@
+name = "OpenIDEA"
+repository = "https://github.com/l0ng-ai/openidea"
+alternatives_to = [{ name = "intellij-idea", relation = "partial", notes = "Brings IntelliJ IDEA's keymap, tool windows and Search Everywhere to a native app for 60+ languages. Does not run JetBrains plugins." }]
+category = "development"
+gui = true

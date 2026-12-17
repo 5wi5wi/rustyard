@@ -23,15 +23,12 @@ use rustyard_core::assets::{self, Filter, Resolution};
 use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
-use rustyard_core::registry::{App, Incumbent, Index, Meta, SCHEMA, normalize};
+use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHEMA, normalize};
 use rustyard_core::{github, net, self_update, version};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
-
-/// Rust must be the repository's largest language and at least this share.
-const MIN_RUST_PERCENT: u8 = 30;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -172,15 +169,9 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
     }
 
     let langs = github::languages(owner, repo).map_err(at)?;
-    let total: u64 = langs.values().sum();
-    let rust = langs.get("Rust").copied().unwrap_or(0);
-    let largest = langs.iter().max_by_key(|(_, b)| **b).map(|(l, _)| l.as_str());
-    let rust_percent = (rust * 100).checked_div(total).unwrap_or(0) as u8;
-    if largest != Some("Rust") || rust_percent < MIN_RUST_PERCENT {
-        return Err(format!(
-            "{}: not mainly Rust (Rust is {rust_percent}% of the code; largest language {largest:?})",
-            m.id
-        ));
+    let (rust_percent, share) = registry::rust_share(&langs).map_err(|e| format!("{}: {e}", m.id))?;
+    if share == RustShare::Partial {
+        report.push("partly Rust: Rust is the second largest language, so Oxidize will not suggest it".into());
     }
 
     let crate_name = match m.packages.get("cargo") {
@@ -306,6 +297,7 @@ fn enrich(m: Manifest) -> Result<(App, Vec<String>), String> {
                     .then(|| format!("https://avatars.githubusercontent.com/u/{}?s=128&v=4", info.owner.id))
             }),
             unofficial: m.unofficial.clone(),
+            partial_rust: share == RustShare::Partial,
         },
         manifest: m,
     };

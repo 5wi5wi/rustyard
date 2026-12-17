@@ -85,6 +85,9 @@ impl Rustyard {
         if app.unofficial().is_some() {
             title = title.push(badge("Unofficial", Tone::Warn));
         }
+        if app.partial_rust() {
+            title = title.push(badge("Partly Rust", Tone::Neutral));
+        }
         if self.receipt(app.id()).is_some() {
             title = title.push(badge("Installed", Tone::Patina));
         }
@@ -256,7 +259,12 @@ impl Rustyard {
         let mut r = row![].spacing(12);
         for id in FEATURED {
             let Some(inc) = self.index.incumbent(id) else { continue };
-            let Some((app, rel, _)) = self.index.alternatives_for(inc).into_iter().next() else {
+            let Some((app, rel, _)) = self
+                .index
+                .alternatives_for(inc)
+                .into_iter()
+                .find(|(a, ..)| !a.partial_rust())
+            else {
                 continue;
             };
             let card = column![
@@ -456,6 +464,9 @@ impl Rustyard {
         if app.unofficial().is_some() {
             kind_row = kind_row.push(badge("Unofficial", Tone::Warn));
         }
+        if app.partial_rust() {
+            kind_row = kind_row.push(badge("Partly Rust", Tone::Neutral));
+        }
         let mut about = column![
             text(app.manifest.name.clone()).size(28).font(style::BOLD),
             kind_row,
@@ -465,6 +476,9 @@ impl Rustyard {
         .width(FILL);
         if let Some(note) = app.unofficial_note() {
             about = about.push(badge(note, Tone::Warn));
+        }
+        if let Some(note) = app.partial_rust_note() {
+            about = about.push(faint(note).size(12));
         }
         let header = row![self.tile(app.id(), &app.manifest.name, 72.0), about,]
             .spacing(18)

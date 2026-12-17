@@ -10,6 +10,7 @@ use crate::paths::Paths;
 use crate::platform::Os;
 use crate::{Error, Result, bail, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
@@ -66,6 +67,57 @@ pub struct Meta {
     /// ignore unknown fields in `meta`, still accept the index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unofficial: Option<String>,
+    /// Rust is the repository's second largest language, not its largest.
+    /// Such apps are listed and labelled, but Oxidize never suggests them
+    /// as replacements. Derived from GitHub, never set in a manifest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial_rust: bool,
+}
+
+/// Rust must make up at least this share of a repository's code.
+pub const MIN_RUST_PERCENT: u8 = 30;
+
+/// How much of a repository is Rust, judged from GitHub's bytes per language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RustShare {
+    /// Rust is the largest language.
+    Main,
+    /// Rust is the second largest language: listed as "Partly Rust".
+    Partial,
+}
+
+/// Rust's share of the code in percent and whether it qualifies: Rust must
+/// be at least [`MIN_RUST_PERCENT`] and the largest or second largest
+/// language. Otherwise the reason it does not.
+pub fn rust_share(languages: &BTreeMap<String, u64>) -> std::result::Result<(u8, RustShare), String> {
+    let total: u64 = languages.values().sum();
+    let rust = languages.get("Rust").copied().unwrap_or(0);
+    let percent = (rust * 100).checked_div(total).unwrap_or(0) as u8;
+    let mut larger: Vec<(&str, u64)> = languages
+        .iter()
+        .filter(|(_, b)| **b > rust)
+        .map(|(l, b)| (l.as_str(), *b))
+        .collect();
+    larger.sort_by_key(|a| std::cmp::Reverse(a.1));
+    let share = match larger.len() {
+        _ if rust == 0 => None,
+        0 => Some(RustShare::Main),
+        1 => Some(RustShare::Partial),
+        _ => None,
+    };
+    match share {
+        Some(s) if percent >= MIN_RUST_PERCENT => Ok((percent, s)),
+        _ => Err(format!(
+            "not mainly Rust (Rust is {percent}% of the code; it must be at least {MIN_RUST_PERCENT}% and the largest or second largest language{})",
+            match larger.as_slice() {
+                [] => String::new(),
+                l => format!(
+                    "; larger: {}",
+                    l.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
+                ),
+            }
+        )),
+    }
 }
 
 /// Well-known existing software that Rust applications can replace.
@@ -104,6 +156,19 @@ impl App {
     pub fn unofficial_note(&self) -> Option<String> {
         self.unofficial()
             .map(|s| format!("Unofficial {s} client: not made or approved by {s}."))
+    }
+    /// Rust is only its second largest language. See [`Meta::partial_rust`].
+    pub fn partial_rust(&self) -> bool {
+        self.meta.partial_rust
+    }
+    /// One sentence for people deciding whether to install it.
+    pub fn partial_rust_note(&self) -> Option<String> {
+        self.partial_rust().then(|| {
+            format!(
+                "Partly written in Rust: Rust is {}% of the code, and another language makes up more.",
+                self.meta.rust_percent
+            )
+        })
     }
 }
 
@@ -172,7 +237,8 @@ impl Index {
         self.incumbent(alt).map(|i| i.name.as_str()).unwrap_or(alt)
     }
 
-    /// Rust applications that replace the given incumbent.
+    /// Rust applications that replace the given incumbent. Apps that are
+    /// only partly Rust come after the rest.
     pub fn alternatives_for(&self, inc: &Incumbent) -> Vec<(&App, Relation, Option<&str>)> {
         let mut out: Vec<_> = self
             .apps
@@ -185,7 +251,11 @@ impl Index {
                     .map(|alt| (app, alt.relation(), alt.notes()))
             })
             .collect();
-        out.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.meta.stars.cmp(&a.0.meta.stars)));
+        out.sort_by(|a, b| {
+            (a.0.partial_rust().cmp(&b.0.partial_rust()))
+                .then(a.1.cmp(&b.1))
+                .then(b.0.meta.stars.cmp(&a.0.meta.stars))
+        });
         out
     }
 }
@@ -280,6 +350,62 @@ mod tests {
         assert!(value["apps"][0]["manifest"].get("unofficial").is_none());
         assert_eq!(value["apps"][0]["meta"]["unofficial"], "Instagram");
         assert_eq!(parsed.apps[1].unofficial(), None);
+    }
+
+    #[test]
+    fn rust_must_be_largest_or_second_largest() {
+        let langs = |l: &[(&str, u64)]| l.iter().map(|(n, b)| (n.to_string(), *b)).collect();
+        assert_eq!(
+            rust_share(&langs(&[("Rust", 90), ("C", 10)])),
+            Ok((90, RustShare::Main))
+        );
+        // OpenIDEA on 17 December 2026: TypeScript 45.7 MB, Rust 35.8 MB.
+        let openidea = langs(&[("TypeScript", 45_686_542), ("Rust", 35_759_825), ("CSS", 1_294_385)]);
+        assert_eq!(rust_share(&openidea), Ok((43, RustShare::Partial)));
+        let third = rust_share(&langs(&[("Go", 40), ("TypeScript", 31), ("Rust", 30)])).unwrap_err();
+        assert!(third.contains("larger: Go, TypeScript"), "{third}");
+        assert!(rust_share(&langs(&[("TypeScript", 75), ("Rust", 25)])).is_err());
+        assert!(
+            rust_share(&langs(&[
+                ("Rust", 20),
+                ("C", 10),
+                ("Go", 10),
+                ("Zig", 10),
+                ("Lua", 10),
+                ("Nix", 10)
+            ]))
+            .is_err()
+        );
+        assert!(rust_share(&langs(&[("C", 10)])).is_err());
+        assert!(rust_share(&BTreeMap::new()).is_err());
+    }
+
+    #[test]
+    fn partial_rust_comes_last_and_is_left_out_of_old_indexes() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let grep = index.incumbent("grep").unwrap().clone();
+        let first = index.alternatives_for(&grep)[0].0.id().to_string();
+        index
+            .apps
+            .iter_mut()
+            .find(|a| a.id() == first)
+            .unwrap()
+            .meta
+            .partial_rust = true;
+        let after = index.alternatives_for(&grep);
+        assert_eq!(after.last().unwrap().0.id(), first);
+        let json = serde_json::to_value(&index).unwrap();
+        let apps = json["apps"].as_array().unwrap();
+        assert_eq!(
+            apps.iter().filter(|a| a["meta"].get("partial_rust").is_some()).count(),
+            1
+        );
+        let app = index.app(&first).unwrap();
+        assert!(
+            app.partial_rust_note()
+                .unwrap()
+                .contains(&format!("{}%", app.meta.rust_percent))
+        );
     }
 
     #[test]

@@ -196,7 +196,26 @@ impl Rustyard {
                 .spacing(10)
                 .align_y(Alignment::Center),
             );
-            col = col.push(container(rows).padding(6).width(FILL).style(style::card));
+            if !f.alternatives.is_empty() {
+                col = col.push(container(rows).padding(6).width(FILL).style(style::card));
+            }
+            // Partly Rust alternatives are named, so people know they exist,
+            // but cannot be picked as replacements.
+            let partial: Vec<&App> = f.partial.iter().filter_map(|id| self.index.app(id)).collect();
+            if !partial.is_empty() {
+                let mut also = row![faint("Also partly written in Rust:").size(12)]
+                    .spacing(4)
+                    .align_y(Alignment::Center);
+                for app in partial {
+                    also = also.push(
+                        button(text(app.manifest.name.clone()).size(12))
+                            .padding([2, 6])
+                            .style(style::quiet)
+                            .on_press(Message::Open(app.id().to_string())),
+                    );
+                }
+                col = col.push(container(also.wrap()).padding([0, 12]));
+            }
         }
         // Room under the last card for the floating bar.
         col.push(Space::new().height(72)).into()

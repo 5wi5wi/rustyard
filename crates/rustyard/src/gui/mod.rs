@@ -110,6 +110,8 @@ struct Found {
     path: String,
     commands: Vec<String>,
     alternatives: Vec<(String, Relation, Option<String>)>,
+    /// Alternatives only partly written in Rust: named, never suggested.
+    partial: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

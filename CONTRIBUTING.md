@@ -29,7 +29,7 @@ Everything else (description, license, stars, latest release, assets, checksums,
 CI rejects a manifest when:
 
 - it has unknown fields (there is deliberately no way to run scripts or commands);
-- the repository does not exist, or Rust is not its largest language and at least 30% of its code;
+- the repository does not exist, or Rust is less than 30% of its code, or Rust is not its largest or second largest language (see "Partly Rust" below);
 - another manifest already lists the same repository or a name that differs only in case and punctuation;
 - release-asset matching is ambiguous on any platform;
 - no platform has any installation method.
@@ -48,6 +48,10 @@ alternatives_to = [
 Do not claim an application is better because it is written in Rust. Notes should help someone decide, including when they should keep what they have.
 
 An unofficial client of someone else's service (one that uses its API or web endpoints without its approval) must set `unofficial` to the service's name. Rustyard, the CLI and rustyard.store then label it "Unofficial", say it is not made or approved by that service, and find it under a search for "unofficial". Say in its notes what users risk, such as an account being restricted.
+
+### Partly Rust
+
+When Rust is the repository's second largest language, not its largest, the application is listed as "Partly Rust". This is read from GitHub's language numbers when the registry is built; a manifest cannot set it. Rustyard, the CLI and rustyard.store label it, and its page says how much of the code is Rust. Oxidize does not suggest it as a replacement: it only names it under "Also partly written in Rust", so people know it exists. On rustyard.store it is listed in its own section on the alternatives pages, and a search for "partial" or "partly" finds it.
 
 Libraries and frameworks are listed with `kind = "library"` or `kind = "framework"`. They appear in search but are never installed.
 

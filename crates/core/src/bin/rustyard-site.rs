@@ -218,7 +218,12 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
     } else {
         "an"
     };
-    let _ = write!(what, "{article} {open}{kind} written in Rust");
+    let written = if app.partial_rust() {
+        "partly written in Rust"
+    } else {
+        "written in Rust"
+    };
+    let _ = write!(what, "{article} {open}{kind} {written}");
     if m.kind == Kind::Application && !systems.is_empty() {
         let _ = write!(what, " for {}", listed(&systems));
     }
@@ -300,9 +305,14 @@ fn llms(index: &Index) -> String {
         } else {
             format!(" Replaces {}.", listed(&old))
         };
+        let part = if app.partial_rust() {
+            " Partly written in Rust."
+        } else {
+            ""
+        };
         let _ = writeln!(
             out,
-            "- [{}]({SITE}/apps/{}/): {}{old}",
+            "- [{}]({SITE}/apps/{}/): {}{old}{part}",
             app.manifest.name,
             app.id(),
             plain(app.description())
@@ -403,6 +413,16 @@ fn card(index: &Index, app: &App) -> String {
     if app.unofficial().is_some() {
         words.insert("unofficial".into());
     }
+    if app.partial_rust() {
+        words.extend(["partial".into(), "partly".into()]);
+    }
+    let mut flag = String::new();
+    if app.unofficial().is_some() {
+        flag.push_str(r#" <span class="flag">Unofficial</span>"#);
+    }
+    if app.partial_rust() {
+        flag.push_str(r#" <span class="flag part">Partly Rust</span>"#);
+    }
     let join = |s: BTreeSet<String>| s.into_iter().collect::<Vec<_>>().join(" ");
     format!(
         r#"<a class="card" href="/apps/{id}/" data-names="{names}" data-old="{olds}" data-category="{category}">{tile}<span class="what">{old}<strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
@@ -418,11 +438,6 @@ fn card(index: &Index, app: &App) -> String {
             format!("<s>{}</s>", esc(&old.join(", ")))
         },
         name = esc(&app.manifest.name),
-        flag = if app.unofficial().is_some() {
-            r#" <span class="flag">Unofficial</span>"#
-        } else {
-            ""
-        },
         about = esc(app.description()),
         stars = stars(app.meta.stars),
     )
@@ -627,6 +642,9 @@ fn app_page(index: &Index, app: &App) -> String {
     if let Some(note) = app.unofficial_note() {
         let _ = writeln!(body, "<p class=\"warn\">{}</p>", esc(&note));
     }
+    if let Some(note) = app.partial_rust_note() {
+        let _ = writeln!(body, "<p class=\"hint\">{}</p>", esc(&note));
+    }
     if app.meta.archived {
         body.push_str("<p class=\"warn\">This project is archived: its makers no longer work on it.</p>\n");
     }
@@ -712,9 +730,14 @@ fn app_page(index: &Index, app: &App) -> String {
         .find(|a| a.relation() == Relation::Direct)
         .or(m.alternatives_to.first())
         .map(|a| index.incumbent_name(a.name()));
+    let written = if app.partial_rust() {
+        "partly written in Rust"
+    } else {
+        "written in Rust"
+    };
     let title = match best {
-        Some(old) => format!("{}: {old} alternative written in Rust", m.name),
-        None => format!("{}: written in Rust · Rustyard", m.name),
+        Some(old) => format!("{}: {old} alternative {written}", m.name),
+        None => format!("{}: {written} · Rustyard", m.name),
     };
     let on = systems(app);
     let mut about = plain(app.description());
@@ -724,10 +747,18 @@ fn app_page(index: &Index, app: &App) -> String {
     layout(&title, &about, &path, &body)
 }
 
-fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, Option<&str>)]) -> String {
+/// `found` are written mainly in Rust; `partial` only partly, and are
+/// listed apart, after them.
+fn alternatives_page(
+    index: &Index,
+    inc: &Incumbent,
+    found: &[(&App, Relation, Option<&str>)],
+    partial: &[(&App, Relation, Option<&str>)],
+) -> String {
     let old = &inc.name;
     let name = esc(old);
     let names: Vec<&str> = found.iter().map(|(a, ..)| a.manifest.name.as_str()).collect();
+    let partial_names: Vec<&str> = partial.iter().map(|(a, ..)| a.manifest.name.as_str()).collect();
     let direct: Vec<&str> = found
         .iter()
         .filter(|(_, r, _)| *r == Relation::Direct)
@@ -735,6 +766,11 @@ fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, O
         .collect();
     // Answer first: people and search engines read the top.
     let mut intro = match direct.as_slice() {
+        [] if names.is_empty() => format!(
+            "No alternative to {old} written mainly in Rust is listed yet. {} {} partly written in Rust.",
+            listed(&partial_names),
+            if partial_names.len() == 1 { "is" } else { "are" }
+        ),
         [] if names.len() == 1 => format!(
             "{} is an alternative to {old} written in Rust, but it does not do everything {old} does.",
             names[0]
@@ -770,28 +806,47 @@ fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, O
             stars(top.meta.stars)
         );
     }
+    let heading = if found.is_empty() {
+        format!("{old} alternatives partly written in Rust")
+    } else {
+        format!("{old} alternatives written in Rust")
+    };
     let mut body = format!(
-        "<p class=\"back\"><a href=\"/alternatives/\">All programs you can replace</a></p>\n<h1>{name} alternatives written in Rust</h1>\n<p class=\"intro\">{}</p>\n<div class=\"list\">\n",
+        "<p class=\"back\"><a href=\"/alternatives/\">All programs you can replace</a></p>\n<h1>{}</h1>\n<p class=\"intro\">{}</p>\n",
+        esc(&heading),
         esc(&intro)
     );
-    for (app, relation, note) in found {
-        body.push_str(&card(index, app));
-        let on = systems(app);
-        let mut line = note.map(|n| format!(" {}", plain(n))).unwrap_or_default();
-        if app.manifest.kind == Kind::Application && !on.is_empty() {
-            let _ = write!(line, " For {}.", listed(&on));
+    let list = |body: &mut String, apps: &[(&App, Relation, Option<&str>)]| {
+        body.push_str("<div class=\"list\">\n");
+        for (app, relation, note) in apps {
+            body.push_str(&card(index, app));
+            let on = systems(app);
+            let mut line = note.map(|n| format!(" {}", plain(n))).unwrap_or_default();
+            if app.manifest.kind == Kind::Application && !on.is_empty() {
+                let _ = write!(line, " For {}.", listed(&on));
+            }
+            if app.manifest.kind == Kind::Application && !app.manifest.gui {
+                line.push_str(" Used in a terminal.");
+            }
+            let _ = writeln!(
+                body,
+                "<p class=\"note\">{}{}</p>",
+                relation_badge(*relation),
+                esc(&line)
+            );
         }
-        if app.manifest.kind == Kind::Application && !app.manifest.gui {
-            line.push_str(" Used in a terminal.");
-        }
+        body.push_str("</div>\n");
+    };
+    if !found.is_empty() {
+        list(&mut body, found);
+    }
+    if !partial.is_empty() {
         let _ = writeln!(
             body,
-            "<p class=\"note\">{}{}</p>",
-            relation_badge(*relation),
-            esc(&line)
+            "<h2>Partly written in Rust</h2>\n<p class=\"hint\">Rust is the second largest language in these. Rustyard lists them so you know they exist, but does not suggest them in place of {name}.</p>"
         );
+        list(&mut body, partial);
     }
-    body.push_str("</div>\n");
     body.push_str(GET);
     if !inc.aliases.is_empty() {
         let _ = writeln!(
@@ -803,19 +858,21 @@ fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, O
     let path = format!("alternatives/{}/", inc.id);
     let items: Vec<Value> = found
         .iter()
+        .chain(partial)
         .enumerate()
         .map(|(i, (a, ..))| {
             json!({ "@type": "ListItem", "position": i + 1, "name": a.manifest.name, "url": format!("{SITE}/apps/{}/", a.id()) })
         })
         .collect();
     body.push_str(&json_ld(vec![
-        json!({ "@type": "ItemList", "name": format!("{old} alternatives written in Rust"), "itemListElement": items }),
+        json!({ "@type": "ItemList", "name": heading, "itemListElement": items }),
         breadcrumbs(&[("Rustyard", ""), ("Alternatives", "alternatives/"), (old, &path)]),
     ]));
-    let title = if found.len() == 1 {
-        format!("{old} alternative written in Rust: {}", names[0])
-    } else {
-        format!("{} {old} alternatives written in Rust", found.len())
+    let title = match (found, partial_names.as_slice()) {
+        ([], [one]) => format!("{old} alternative partly written in Rust: {one}"),
+        ([], many) => format!("{} {old} alternatives partly written in Rust", many.len()),
+        ([_], _) => format!("{old} alternative written in Rust: {}", names[0]),
+        _ => format!("{} {old} alternatives written in Rust", found.len()),
     };
     layout(&title, &intro, &path, &body)
 }
@@ -823,14 +880,24 @@ fn alternatives_page(index: &Index, inc: &Incumbent, found: &[(&App, Relation, O
 /// Every program with a Rust alternative, so each of those pages is one
 /// click from anywhere.
 fn alternatives_index(index: &Index) -> String {
-    let mut rows: Vec<(&Incumbent, Vec<&str>)> = index
+    let mut rows: Vec<(&Incumbent, Vec<String>)> = index
         .incumbents
         .iter()
         .map(|i| {
             let found = index.alternatives_for(i);
-            (i, found.iter().map(|(a, ..)| a.manifest.name.as_str()).collect())
+            let names = found
+                .iter()
+                .map(|(a, ..)| {
+                    if a.partial_rust() {
+                        format!("{} (partly Rust)", a.manifest.name)
+                    } else {
+                        a.manifest.name.clone()
+                    }
+                })
+                .collect();
+            (i, names)
         })
-        .filter(|(_, names): &(_, Vec<&str>)| !names.is_empty())
+        .filter(|(_, names): &(_, Vec<String>)| !names.is_empty())
         .collect();
     rows.sort_by_key(|(i, _)| i.name.to_lowercase());
     let mut body = format!(
@@ -916,11 +983,14 @@ fn pages(index: &Index) -> Vec<(String, String)> {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
     }
     for inc in &index.incumbents {
-        let found = index.alternatives_for(inc);
-        if !found.is_empty() {
+        let (partial, found): (Vec<_>, Vec<_>) = index
+            .alternatives_for(inc)
+            .into_iter()
+            .partition(|(a, ..)| a.partial_rust());
+        if !found.is_empty() || !partial.is_empty() {
             out.push((
                 format!("alternatives/{}/", inc.id),
-                alternatives_page(index, inc, &found),
+                alternatives_page(index, inc, &found, &partial),
             ));
         }
     }
@@ -987,6 +1057,27 @@ mod tests {
                 serde_json::from_str::<Value>(data).unwrap_or_else(|e| panic!("{path}: {e}"));
             }
         }
+    }
+
+    #[test]
+    fn partial_rust_is_labelled_and_listed_apart() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
+        app.meta.partial_rust = true;
+        app.meta.rust_percent = 44;
+        let pages = pages(&index);
+        let page = |p: &str| &pages.iter().find(|(path, _)| path == p).unwrap().1;
+        let rustdesk = page("apps/rustdesk/");
+        assert!(
+            rustdesk.contains("alternative partly written in Rust</title>"),
+            "{rustdesk}"
+        );
+        assert!(rustdesk.contains("Partly written in Rust: Rust is 44% of the code"));
+        let teamviewer = page("alternatives/teamviewer/");
+        let (main, apart) = teamviewer.split_once("<h2>Partly written in Rust</h2>").unwrap();
+        assert!(!main.contains("href=\"/apps/rustdesk/\""));
+        assert!(apart.contains("href=\"/apps/rustdesk/\"") && apart.contains("Partly Rust</span>"));
+        assert!(page("alternatives/").contains("RustDesk (partly Rust)"));
     }
 
     #[test]

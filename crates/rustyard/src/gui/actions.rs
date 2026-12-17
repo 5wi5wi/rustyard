@@ -492,6 +492,7 @@ impl Rustyard {
                                     .iter()
                                     .map(|(a, rel, n)| (a.id().to_string(), *rel, n.map(str::to_string)))
                                     .collect(),
+                                partial: f.partial_rust.iter().map(|a| a.id().to_string()).collect(),
                             })
                             .collect()
                     },

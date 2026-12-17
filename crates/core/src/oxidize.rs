@@ -16,7 +16,11 @@ pub struct Finding<'a> {
     /// The commands it was found under, such as `pip` and `pip3`. Empty for
     /// an application that was only found in the app menu.
     pub commands: Vec<String>,
+    /// Alternatives to suggest: apps written mainly in Rust.
     pub alternatives: Vec<(&'a App, Relation, Option<&'a str>)>,
+    /// Alternatives only partly written in Rust. Named so people know they
+    /// exist, but never suggested or picked as replacements.
+    pub partial_rust: Vec<&'a App>,
 }
 
 pub fn scan(index: &Index) -> Vec<Finding<'_>> {
@@ -122,12 +126,16 @@ pub fn scan_with(
                 }
             }
             let found_at = found_at.or_else(|| inc.apps.iter().find_map(|a| menu(a)))?;
-            let alternatives = index.alternatives_for(inc);
-            (!alternatives.is_empty()).then_some(Finding {
+            let (partial, alternatives): (Vec<_>, Vec<_>) = index
+                .alternatives_for(inc)
+                .into_iter()
+                .partition(|(a, ..)| a.partial_rust());
+            (!alternatives.is_empty() || !partial.is_empty()).then(|| Finding {
                 incumbent: inc,
                 found_at,
                 commands,
                 alternatives,
+                partial_rust: partial.into_iter().map(|(a, ..)| a).collect(),
             })
         })
         .collect()
@@ -165,6 +173,27 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert!(found[0].commands.is_empty());
         assert_eq!(found[0].alternatives[0].0.id(), "rustdesk");
+    }
+
+    #[test]
+    fn partial_rust_is_named_but_not_suggested() {
+        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        index.incumbents.iter_mut().find(|i| i.id == "teamviewer").unwrap().apps = vec!["TeamViewer".into()];
+        for a in index.apps.iter_mut() {
+            a.meta.partial_rust = a.id() == "rustdesk";
+        }
+        let found = scan_with(
+            &index,
+            |_| None,
+            |a| (a == "TeamViewer").then(|| PathBuf::from("/Applications/TeamViewer.app")),
+        );
+        // Listed even when nothing else is left to suggest.
+        assert_eq!(found.len(), 1);
+        assert!(found[0].alternatives.iter().all(|(a, ..)| a.id() != "rustdesk"));
+        assert_eq!(
+            found[0].partial_rust.iter().map(|a| a.id()).collect::<Vec<_>>(),
+            ["rustdesk"]
+        );
     }
 
     #[test]
