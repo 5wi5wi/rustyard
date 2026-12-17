@@ -28,6 +28,9 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # GitHub sometimes finds no Apple silicon runner and cancels the job after
+    # 15 minutes. That does not fail the run; Intel covers macOS either way.
+    continue-on-error: ${{ matrix.os == 'macos-15' }}
     strategy:
       fail-fast: false
       # Pull requests test macOS on Intel: Apple silicon runners often wait

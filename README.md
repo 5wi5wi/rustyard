@@ -203,7 +203,7 @@ Targets. CI checks the binary size and times CLI `search` on Linux (x86-64 and A
 - **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
 - **Setup programs finish outside Rustyard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.
 - **Rustyard itself is not signed** with a Windows certificate or notarized by Apple, so the system may warn you the first time you open a downloaded copy.
-- **Not tested automatically:** the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Macs (Intel on pull requests, Intel and Apple silicon on `main`) and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](scripts/e2e.sh); `replace` in PowerShell has its own test.
+- **Not tested automatically:** the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs (and Apple silicon on `main`, when GitHub has a runner free) and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](scripts/e2e.sh); `replace` in PowerShell has its own test.
 - **Oxidize can miss programs**, such as Microsoft Store apps and ones its [list](registry/incumbents.toml) does not name.
 - **Some logos are missing.** Logos come from GitHub, and an app owned by a personal account shows a letter until its manifest names an `icon`.
 

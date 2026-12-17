@@ -30,10 +30,11 @@ jobs:
         include:
           - { os: windows-latest,   targets: x86_64-pc-windows-msvc,   archive: zip }
           - { os: windows-11-arm,   targets: aarch64-pc-windows-msvc,  archive: zip }
-          # Both Macs build at the same time on Apple silicon; the Intel one is
-          # cross-compiled. The macos-app job joins them into one universal app.
-          - { os: macos-15,         targets: aarch64-apple-darwin,     archive: tar.gz }
-          - { os: macos-15,         targets: x86_64-apple-darwin,      archive: tar.gz }
+          # Both Macs build at the same time on Intel runners; the Apple silicon
+          # one is cross-compiled. Apple silicon runners waited 5-15 minutes in
+          # GitHub's queue. The macos-app job joins them into one universal app.
+          - { os: macos-15-intel,   targets: aarch64-apple-darwin,     archive: tar.gz }
+          - { os: macos-15-intel,   targets: x86_64-apple-darwin,      archive: tar.gz }
           - { os: ubuntu-22.04,     targets: x86_64-unknown-linux-gnu, archive: tar.gz }
           - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu, archive: tar.gz }
     steps:
@@ -87,7 +88,7 @@ jobs:
   macos-app:
     name: macOS app (universal)
     needs: build
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
