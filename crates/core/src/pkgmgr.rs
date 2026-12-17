@@ -224,6 +224,102 @@ impl Manager {
     }
 }
 
+impl Manager {
+    /// The version of `pkg` this manager has installed, as the project
+    /// numbers it. `None` when it cannot tell.
+    pub fn installed_version(self, pkg: &str) -> Option<String> {
+        if !crate::manifest::is_valid_package(pkg) {
+            return None;
+        }
+        let (program, args): (&str, &[&str]) = match self {
+            Manager::Homebrew => ("brew", &["list", "--versions"]),
+            Manager::HomebrewCask => ("brew", &["list", "--cask", "--versions"]),
+            Manager::Winget => (
+                "winget",
+                &[
+                    "list",
+                    "--accept-source-agreements",
+                    "--disable-interactivity",
+                    "--exact",
+                    "--id",
+                ],
+            ),
+            Manager::Scoop => ("scoop", &["list"]),
+            Manager::Flatpak => ("flatpak", &["info"]),
+            Manager::Apt => ("dpkg-query", &["-W", "-f=${Version}"]),
+            Manager::Dnf => ("rpm", &["-q", "--qf", "%{VERSION}"]),
+            Manager::Pacman => ("pacman", &["-Q"]),
+            // Lists every crate it installed, so no package argument.
+            Manager::Cargo | Manager::CargoBinstall => ("cargo", &["install", "--list"]),
+        };
+        let mut cmd = Command::new(which(program)?);
+        cmd.args(args);
+        if !matches!(self, Manager::Cargo | Manager::CargoBinstall) {
+            cmd.arg(pkg);
+        }
+        cmd.env("LC_ALL", "C").stdin(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let out = cmd.output().ok().filter(|o| o.status.success())?;
+        self.parse_installed(pkg, &String::from_utf8_lossy(&out.stdout))
+    }
+
+    /// Read the version out of what [`Manager::installed_version`] runs.
+    fn parse_installed(self, pkg: &str, out: &str) -> Option<String> {
+        // `tap/name` and `bucket/name` are listed by the name alone.
+        let name = pkg.rsplit('/').next().unwrap_or(pkg);
+        // The words after the name, on the line that starts with it.
+        fn after<'a>(line: &'a str, name: &str) -> Option<std::str::SplitWhitespace<'a>> {
+            let mut words = line.split_whitespace();
+            words
+                .next()
+                .is_some_and(|w| w.eq_ignore_ascii_case(name))
+                .then_some(words)
+        }
+        let row = |line| after(line, name);
+        let raw = match self {
+            // Several kegs can be installed; the last is the newest.
+            Manager::Homebrew | Manager::HomebrewCask => out.lines().find_map(row)?.last()?,
+            Manager::Scoop | Manager::Pacman => out.lines().find_map(row)?.next()?,
+            // A table: Name, Id, Version, ... The name can have spaces; the
+            // id cannot, and the version follows it.
+            Manager::Winget => out.lines().find_map(|l| {
+                let mut words = l.split_whitespace().skip_while(|w| !w.eq_ignore_ascii_case(pkg));
+                words.next().and(words.next())
+            })?,
+            Manager::Flatpak => out.lines().find_map(|l| l.trim().strip_prefix("Version:"))?,
+            Manager::Apt | Manager::Dnf => out,
+            // `ripgrep v14.1.1:` or `tool v1.0.0 (https://…):`
+            Manager::Cargo | Manager::CargoBinstall => out.lines().find_map(|l| row(l)?.next())?.trim_end_matches(':'),
+        };
+        let v = upstream(self, raw.trim());
+        (!v.is_empty() && v.contains(|c: char| c.is_ascii_digit())).then(|| v.to_string())
+    }
+}
+
+/// A packaged version without what the packaging adds: an epoch (`1:`), a
+/// Debian or Arch revision (`-1ubuntu2`), a Homebrew revision (`_1`) or a
+/// cask's build after the comma. Left on, these read as pre-releases.
+fn upstream(manager: Manager, v: &str) -> &str {
+    let v = match v.split_once(':') {
+        Some((epoch, rest)) if !epoch.is_empty() && epoch.bytes().all(|b| b.is_ascii_digit()) => rest,
+        _ => v,
+    };
+    match manager {
+        Manager::Apt | Manager::Pacman => v.rsplit_once('-').map_or(v, |(up, _)| up),
+        Manager::Homebrew => match v.rsplit_once('_') {
+            Some((up, rev)) if !rev.is_empty() && rev.bytes().all(|b| b.is_ascii_digit()) => up,
+            _ => v,
+        },
+        Manager::HomebrewCask => v.split(',').next().unwrap_or(v),
+        _ => v,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Op {
     Install,
@@ -331,6 +427,42 @@ mod tests {
         assert!(Manager::Homebrew.command(true, "x; rm -rf /").is_err());
         assert!(Manager::Homebrew.command(true, "--force").is_err());
         assert!(Manager::Homebrew.upgrade("x; rm -rf /").is_err());
+    }
+
+    #[test]
+    fn reads_installed_versions() {
+        use Manager::*;
+        let read = |m: Manager, pkg: &str, out: &str| m.parse_installed(pkg, out);
+        assert_eq!(
+            read(Homebrew, "ripgrep", "ripgrep 14.1.0 14.1.1_1\n").as_deref(),
+            Some("14.1.1")
+        );
+        assert_eq!(read(Homebrew, "someone/tap/tool", "tool 2.0\n").as_deref(), Some("2.0"));
+        assert_eq!(
+            read(HomebrewCask, "zed", "zed 0.170.4,abc123\n").as_deref(),
+            Some("0.170.4")
+        );
+        assert_eq!(read(Apt, "fish", "1:3.7.1-1ubuntu2").as_deref(), Some("3.7.1"));
+        assert_eq!(read(Dnf, "fish", "3.7.1").as_deref(), Some("3.7.1"));
+        assert_eq!(read(Pacman, "helix", "helix 25.01.1-2\n").as_deref(), Some("25.01.1"));
+        assert_eq!(
+            read(
+                Flatpak,
+                "org.x.Y",
+                "\nY - thing\n\n          ID: org.x.Y\n     Version: 1.4.0\n"
+            )
+            .as_deref(),
+            Some("1.4.0")
+        );
+        let winget = "Name          Id          Version Source\n----------------------------------\nZed Editor    Zed.Zed     0.170.4 winget\n";
+        assert_eq!(read(Winget, "Zed.Zed", winget).as_deref(), Some("0.170.4"));
+        let scoop = "Installed apps matching 'bat':\n\nName Version Source Updated\n---- ------- ------ -------\nbat  0.24.0  main   2026-01-01\n";
+        assert_eq!(read(Scoop, "main/bat", scoop).as_deref(), Some("0.24.0"));
+        let cargo =
+            "bat v0.24.0:\n    bat\nrustyard v0.5.0 (https://github.com/rustyardorg/rustyard#abc):\n    rustyard\n";
+        assert_eq!(read(Cargo, "rustyard", cargo).as_deref(), Some("v0.5.0"));
+        assert_eq!(read(Cargo, "ripgrep", cargo), None);
+        assert_eq!(read(Homebrew, "ripgrep", "Error: No such keg"), None);
     }
 
     #[test]

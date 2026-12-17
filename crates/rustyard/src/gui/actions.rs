@@ -388,6 +388,10 @@ impl Rustyard {
                                 if let (false, Some(cmd)) = (r.gui, cmd) {
                                     line.push_str(&format!(" Open a new terminal and run `{cmd}`."));
                                 }
+                                let latest = self.index.app(&r.id).and_then(|a| a.meta.latest_version.as_deref());
+                                if let Some(behind) = latest.and_then(|l| install::behind(&r, l)) {
+                                    line = behind;
+                                }
                                 line
                             }
                         }),

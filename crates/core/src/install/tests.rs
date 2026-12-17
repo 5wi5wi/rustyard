@@ -330,6 +330,25 @@ fn package_installs_update_through_their_manager() {
     );
     assert!(!unattended(&p), "a package manager never runs unasked");
 
+    // The manager installed an older version than the release.
+    let old = Receipt {
+        version: "1.5.0".into(),
+        ..r.clone()
+    };
+    let said = behind(&old, "v2.0.0").unwrap();
+    assert!(said.starts_with("Homebrew does not have 2.0.0 yet"), "{said}");
+    assert!(
+        behind(
+            &Receipt {
+                version: "2.0.0".into(),
+                ..r.clone()
+            },
+            "v2.0.0"
+        )
+        .is_none()
+    );
+    assert!(updates(&index, std::slice::from_ref(&old)).len() == 1, "still offered");
+
     // Without the manager it does not fall back to a second copy.
     let gone = Host {
         managers: vec![],

@@ -150,7 +150,11 @@ pub fn execute(
             let cmd = plan.action.package_command().expect("a package action")?;
             progress(Progress::Run(cmd.display()));
             cmd.run(interactive)?;
+            // What the manager installed, which can be older than the
+            // release the plan named.
+            let version = manager.installed_version(package).unwrap_or(base.version.clone());
             Receipt {
+                version,
                 method: Method::Package {
                     manager: *manager,
                     package: package.clone(),
@@ -353,6 +357,23 @@ pub fn unattended(plan: &Plan) -> bool {
                 ..
             }
         )
+}
+
+/// When a package manager installed an older version than `latest`: says so,
+/// for the message after installing.
+pub fn behind(r: &Receipt, latest: &str) -> Option<String> {
+    let Method::Package { manager, .. } = &r.method else {
+        return None;
+    };
+    version::is_newer(latest, &r.version).then(|| {
+        format!(
+            "{} does not have {} yet, so {} {} is installed. Update again later.",
+            manager.label(),
+            version::display(latest),
+            r.name,
+            version::display(&r.version)
+        )
+    })
 }
 
 /// Updates known from the (synced) index; costs no network requests.

@@ -256,6 +256,9 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
         version::display(&r.version),
         if verb == "Update" { "updated" } else { "installed" }
     );
+    if let Some(behind) = install::behind(&r, &plan.version) {
+        println!("  {behind}");
+    }
     println!("  {}", r.verification.label());
     if !r.verification.is_verified() {
         println!("  {}", r.verification.explain());
