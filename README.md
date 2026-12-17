@@ -1,10 +1,11 @@
 <p align="center">
-  <img src="docs/assets/logo.png" width="140" height="140" alt="The Rustyard gear and container">
+  <a href="https://rustyard.store"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/hero.png">
+    <img src="docs/assets/hero.gif" width="800" alt="Containers labelled VS Code, grep and TeamViewer flip to Zed, ripgrep and RustDesk, then come together as the Rustyard logo. There's a Rust alternative for that.">
+  </picture></a>
 </p>
 
 <h1 align="center">Rustyard</h1>
-
-<p align="center"><b>There's a Rust alternative for that.</b></p>
 
 <p align="center"><a href="https://rustyard.store"><b>rustyard.store</b></a>: browse the apps and download</p>
 
