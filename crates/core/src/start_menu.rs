@@ -54,7 +54,26 @@ fn same_file(a: &Path, b: &Path) -> bool {
 
 /// Make Rustyard's entry open the running copy.
 pub fn add_own(paths: &Paths) -> Result<()> {
-    create(&own_entry(paths), &std::env::current_exe()?, "The Rust app store")
+    let exe = lasting_target(&std::env::current_exe()?);
+    create(&own_entry(paths), &exe, "The Rust app store")
+}
+
+/// What a shortcut to `exe` should open. WinGet keeps a portable program in
+/// a folder named after its version, `WinGet\Packages\<id>\rustyard-v1.2.3-…`,
+/// which the next `winget upgrade` replaces, and links it from
+/// `WinGet\Links`, which stays. Without that link (WinGet could not make
+/// one), the program itself.
+fn lasting_target(exe: &Path) -> PathBuf {
+    let parts: Vec<_> = exe.components().collect();
+    let is = |i: usize, name: &str| parts[i].as_os_str().eq_ignore_ascii_case(name);
+    let packages = (1..parts.len()).find(|&i| is(i - 1, "winget") && is(i, "packages"));
+    if let (Some(i), Some(name)) = (packages, exe.file_name()) {
+        let link: PathBuf = parts[..i].iter().collect::<PathBuf>().join("Links").join(name);
+        if link.exists() {
+            return link;
+        }
+    }
+    exe.to_path_buf()
 }
 
 pub fn remove_own(paths: &Paths) -> Result<()> {
@@ -165,6 +184,30 @@ mod tests {
             assert_eq!(e, paths.desktop_entries.join(file));
             assert!(paths.is_managed(&e));
         }
+    }
+
+    #[test]
+    fn winget_copies_open_through_the_link() {
+        let dir = crate::archive::tests::temp_dir("start menu winget");
+        let winget = dir.join("Microsoft").join("WinGet");
+        let exe = winget
+            .join("Packages")
+            .join("Rustyard.Rustyard_Microsoft.Winget.Source_8wekyb3d8bbwe")
+            .join("rustyard-v1.0.0-x86_64-pc-windows-msvc")
+            .join("rustyard.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "x").unwrap();
+        // No link: WinGet put the folder on PATH instead.
+        assert_eq!(lasting_target(&exe), exe);
+
+        let link = winget.join("Links").join("rustyard.exe");
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::fs::write(&link, "x").unwrap();
+        assert_eq!(lasting_target(&exe), link);
+
+        let elsewhere = dir.join("Downloads").join("rustyard.exe");
+        assert_eq!(lasting_target(&elsewhere), elsewhere);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(windows)]

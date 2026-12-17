@@ -1,0 +1,110 @@
+# The .deb and .rpm packages, made from the release binary with nFPM
+# (https://nfpm.goreleaser.com). Run packaging/linux/packages.sh rather than
+# nfpm itself: it puts the program and a changelog in target/nfpm and sets
+# RUSTYARD_VERSION and RUSTYARD_ARCH (amd64 or arm64).
+name: rustyard
+arch: ${RUSTYARD_ARCH}
+platform: linux
+version: ${RUSTYARD_VERSION}
+version_schema: semver
+release: 1
+changelog: target/nfpm/changelog.yml
+section: utils
+priority: optional
+maintainer: Mikkel Skretteberg <mikkel@mskre.no>
+vendor: Rustyard
+homepage: https://rustyard.store
+license: MIT
+description: |-
+  App store for applications written in Rust
+  Rustyard finds Rust alternatives to the programs you use, and installs,
+  updates and removes them. One native program with a window and a command
+  line. Installed this way, Rustyard leaves updating itself to the package
+  manager.
+
+contents:
+  - src: target/nfpm/rustyard
+    dst: /usr/bin/rustyard
+    file_info:
+      mode: 0755
+  - src: packaging/linux/io.github.rustyardorg.rustyard.desktop
+    dst: /usr/share/applications/io.github.rustyardorg.rustyard.desktop
+    file_info:
+      mode: 0644
+  - src: crates/rustyard/assets/logo-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.rustyardorg.rustyard.png
+    file_info:
+      mode: 0644
+  - src: crates/rustyard/assets/logo-64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.rustyardorg.rustyard.png
+    file_info:
+      mode: 0644
+  - src: README.md
+    dst: /usr/share/doc/rustyard/README.md
+    file_info:
+      mode: 0644
+    packager: deb
+  - src: README.md
+    dst: /usr/share/doc/rustyard/README.md
+    type: doc
+    file_info:
+      mode: 0644
+    packager: rpm
+  - src: packaging/linux/copyright
+    dst: /usr/share/doc/rustyard/copyright
+    file_info:
+      mode: 0644
+    packager: deb
+  - src: LICENSE
+    dst: /usr/share/licenses/rustyard/LICENSE
+    type: license
+    file_info:
+      mode: 0644
+    packager: rpm
+
+# The program links only the C library. The window libraries are loaded at
+# runtime, so they are listed by hand: the command line needs none of them,
+# and the window falls back to software drawing without Vulkan or EGL.
+overrides:
+  deb:
+    depends:
+      - libc6 (>= 2.35)
+      - libgcc-s1
+    recommends:
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libwayland-egl1
+      - libx11-6
+      - libx11-xcb1
+      - libxcb1
+      - libxcursor1
+      - libxi6
+      - libegl1
+      - libvulkan1
+  # Library names rather than package names: Fedora and openSUSE package
+  # the same libraries under different names. rpmbuild writes these too.
+  rpm:
+    depends:
+      - libc.so.6(GLIBC_2.35)(64bit)
+      - libgcc_s.so.1()(64bit)
+    recommends:
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libxcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libEGL.so.1()(64bit)
+      - libvulkan.so.1()(64bit)
+
+rpm:
+  summary: App store for applications written in Rust
+  group: Applications/System
+  compression: zstd
+
+deb:
+  compression: xz

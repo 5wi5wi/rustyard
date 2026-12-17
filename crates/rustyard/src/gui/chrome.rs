@@ -48,8 +48,19 @@ pub fn settings() -> window::Settings {
         s.platform_specific.titlebar_transparent = true;
         s.platform_specific.fullsize_content_view = true;
     }
+    // Wayland's app id and X11's WM_CLASS. Desktops match the window to the
+    // launcher the Linux packages install, packaging/linux/<APP_ID>.desktop,
+    // by this name; without it the dock shows a generic icon.
+    #[cfg(target_os = "linux")]
+    {
+        s.platform_specific.application_id = APP_ID.to_string();
+    }
     s
 }
+
+/// Same as the macOS bundle id and the Linux launcher's file name.
+#[cfg(target_os = "linux")]
+const APP_ID: &str = "io.github.rustyardorg.rustyard";
 
 /// The Rustyard mark as window and taskbar icon.
 fn icon() -> Option<window::Icon> {

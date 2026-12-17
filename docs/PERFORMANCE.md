@@ -4,7 +4,7 @@ Rustyard should feel instantaneous and cost nothing while idle. These are the ta
 
 | Metric | Target | How it is measured |
 |---|---|---|
-| Release binary size | < 30 MiB | CI `Benchmark` step fails above the budget (all platforms) |
+| Release binary size | < 30 MiB | CI `Benchmark` step fails above the budget (Linux x86-64 and ARM) |
 | CLI cold start (`rustyard search grep`) | < 150 ms | CI `Benchmark` step: mean of 20 runs |
 | GUI first frame | < 500 ms | Manual: time from launch to window content |
 | GUI scrolling | Smooth at the display's refresh rate | Manual: scroll the full Discover list |

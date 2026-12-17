@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Rustyard
+GenericName=App Store
+Comment=Find, install and update applications written in Rust
+Exec=rustyard
+Icon=io.github.rustyardorg.rustyard
+Terminal=false
+Categories=System;PackageManager;
+Keywords=rust;store;install;update;alternative;
+StartupNotify=true
+StartupWMClass=io.github.rustyardorg.rustyard

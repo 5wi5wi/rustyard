@@ -61,7 +61,16 @@ pub fn managed_elsewhere(exe: &Path) -> Option<&'static str> {
         Some("Update it with `brew upgrade --cask rustyard`, or download the new Rustyard.app.")
     } else if has(".cargo") {
         Some("It was installed with Cargo. Run the same `cargo install` command again to update it.")
-    } else if has("cellar") || has("scoop") || has("winget") || exe.starts_with("/nix") || exe.starts_with("/usr/bin") {
+    } else if has("winget") {
+        Some("It was installed with WinGet. Update it with `winget upgrade Rustyard.Rustyard`.")
+    } else if exe.starts_with("/nix") {
+        Some("It was installed with Nix. Update it with Nix.")
+    } else if exe.starts_with("/usr/bin") {
+        // The .deb and .rpm from the release page, the AUR, or a distribution.
+        Some(
+            "It was installed as a system package. Update it with your package manager, or install the new .deb or .rpm from the release page.",
+        )
+    } else if has("cellar") || has("scoop") {
         Some("It was installed with a package manager. Update it there.")
     } else {
         None
@@ -259,10 +268,19 @@ mod tests {
             "aarch64-unknown-linux-gnu.tar.gz",
             "x86_64-unknown-linux-gnu.tar.gz",
         ];
+        // The Linux packages sit in the same release. They belong to the
+        // system package manager and must never be taken as the update.
+        let packages = [
+            "rustyard_1.0.0-1_amd64.deb",
+            "rustyard_1.0.0-1_arm64.deb",
+            "rustyard-1.0.0-1.x86_64.rpm",
+            "rustyard-1.0.0-1.aarch64.rpm",
+        ];
         r.assets = targets
             .iter()
             .map(|t| format!("rustyard-v1.0.0-{t}"))
             .chain(["Rustyard-v1.0.0-macos-universal.zip".to_string()])
+            .chain(packages.iter().map(|p| p.to_string()))
             .flat_map(|n| [n.clone(), format!("{n}.sha256")])
             .map(|name| Asset {
                 url: format!("{DOWNLOADS}v1.0.0/{name}"),
@@ -291,7 +309,22 @@ mod tests {
         assert!(managed_elsewhere(Path::new("/home/a/.cargo/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/opt/homebrew/Cellar/rustyard/1/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/Applications/Rustyard.app/Contents/MacOS/rustyard")).is_some());
+        // Nix, and the .deb, .rpm and AUR packages.
+        assert!(managed_elsewhere(Path::new("/nix/store/abc-rustyard-1.0.0/bin/rustyard")).is_some());
+        assert!(managed_elsewhere(Path::new("/usr/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/home/a/Downloads/rustyard")).is_none());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn leaves_winget_copies_alone() {
+        let local = r"C:\Users\a\AppData\Local\Microsoft\WinGet";
+        let packages =
+            format!(r"{local}\Packages\Rustyard.Rustyard_Microsoft.Winget.Source_8wekyb3d8bbwe\rustyard.exe");
+        assert!(managed_elsewhere(Path::new(&packages)).is_some());
+        assert!(managed_elsewhere(Path::new(&format!(r"{local}\Links\rustyard.exe"))).is_some());
+        assert!(managed_elsewhere(Path::new(r"C:\Program Files\WinGet\Links\rustyard.exe")).is_some());
+        assert!(managed_elsewhere(Path::new(r"C:\Users\a\Downloads\rustyard\rustyard.exe")).is_none());
     }
 
     #[test]

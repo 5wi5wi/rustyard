@@ -77,6 +77,19 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/*.${{ matrix.archive }}
+      # .deb and .rpm of the program just built, for Debian, Ubuntu, Fedora
+      # and openSUSE.
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          target=${{ matrix.targets }}
+          packaging/linux/packages.sh "$TAG" "$target" "target/$target/release/rustyard" dist
+      - uses: actions/attest-build-provenance@v2
+        if: runner.os == 'Linux'
+        with:
+          subject-path: |
+            dist/*.deb
+            dist/*.rpm
       - name: Upload
         shell: bash
         env:
@@ -176,3 +189,72 @@ jobs:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         if: env.GH_TOKEN != ''
         run: gh workflow run update-cask.yml -R rustyardorg/homebrew-tap
+
+  # rustyard-bin on the AUR, from packaging/aur/PKGBUILD. Runs once the
+  # AUR_SSH_PRIVATE_KEY, AUR_USERNAME and AUR_EMAIL secrets are set; the
+  # first push creates the package. The action checks that the package
+  # builds before it pushes.
+  aur:
+    name: Update the AUR package
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - name: Set the version
+        id: pkgbuild
+        env:
+          AUR_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+        if: env.AUR_KEY != ''
+        run: |
+          version=${TAG#v}
+          mkdir aur
+          sed "s/^pkgver=.*/pkgver=$version/" packaging/aur/PKGBUILD > aur/PKGBUILD
+          grep -qx "pkgver=$version" aur/PKGBUILD
+          echo "path=aur/PKGBUILD" >> "$GITHUB_OUTPUT"
+      - uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050 # v4.2.0
+        if: steps.pkgbuild.outputs.path != ''
+        with:
+          pkgname: rustyard-bin
+          pkgbuild: ${{ steps.pkgbuild.outputs.path }}
+          updpkgsums: true
+          test: true
+          commit_username: ${{ secrets.AUR_USERNAME }}
+          commit_email: ${{ secrets.AUR_EMAIL }}
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: rustyard-bin ${{ env.TAG }}
+
+  # Rustyard.Rustyard on WinGet. Komac updates a package that is already in
+  # microsoft/winget-pkgs, so set WINGET_TOKEN only after the first version
+  # was accepted there: a classic token with public_repo, from the account
+  # that owns a fork of microsoft/winget-pkgs. Komac is pinned by version
+  # and checksum.
+  winget:
+    name: Update WinGet
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Submit the new version to winget-pkgs
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          KOMAC_VERSION: 2.17.2
+          KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+        if: env.GITHUB_TOKEN != ''
+        run: |
+          tarball=komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz
+          curl -fsSLo "$RUNNER_TEMP/$tarball" "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/$tarball"
+          echo "$KOMAC_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" komac
+          komac=$RUNNER_TEMP/komac
+          release=https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG
+          "$komac" sync-fork
+          "$komac" update Rustyard.Rustyard --version "${TAG#v}" \
+            --urls "$release/rustyard-$TAG-x86_64-pc-windows-msvc.zip" \
+                   "$release/rustyard-$TAG-aarch64-pc-windows-msvc.zip" \
+            --release-notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --submit

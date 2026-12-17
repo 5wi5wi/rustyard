@@ -90,3 +90,14 @@ jobs:
         env:
           RUSTYARD_HOME: ${{ runner.temp }}\rustyard
         run: bash scripts/e2e.sh "$PWD/target/debug/rustyard.exe"
+      - name: Linux packages install and run
+        if: runner.os == 'Linux'
+        run: |
+          target=$(rustc -vV | sed -n 's/^host: //p')
+          version=$(target/release/rustyard --version | cut -d' ' -f2)
+          packaging/linux/packages.sh "v$version" "$target" target/release/rustyard "$RUNNER_TEMP/packages"
+          sudo apt-get install -y "$RUNNER_TEMP"/packages/rustyard_*.deb
+          test "$(/usr/bin/rustyard --version)" = "rustyard $version"
+          desktop-file-validate /usr/share/applications/io.github.rustyardorg.rustyard.desktop
+          sudo apt-get remove -y rustyard
+          test ! -e /usr/bin/rustyard

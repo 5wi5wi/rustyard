@@ -1,0 +1,125 @@
+# How Rustyard works
+
+What happens between searching for an application and running it, and what Rustyard checks on the way. To install Rustyard itself, see the [README](../README.md#install).
+
+- [From the registry to your computer](#from-the-registry-to-your-computer)
+- [Installation methods](#installation-methods)
+- [Security](#security)
+- [Replace, or install a copy](#replace-or-install-a-copy)
+- [Oxidize](#oxidize)
+- [Updates](#updates)
+- [Command line](#command-line)
+- [Where files go](#where-files-go)
+- [Known limitations](#known-limitations)
+
+## From the registry to your computer
+
+```
+registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(one conditional GET)──▶ Rustyard
+   community manifests        resolve repos,           compact,            search, install,
+   (declarative data)         releases, assets         attested            update, uninstall
+```
+
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and is mainly Rust, fetches its metadata and latest release, checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json` with a build-provenance attestation. Clients download only that file, with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API per application.
+2. **Resolution.** For your OS and CPU, Rustyard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
+3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file Rustyard created. Uninstall removes those files, and only if they are inside Rustyard's own directories.
+
+## Installation methods
+
+| Source | What Rustyard does | Update | Uninstall |
+|---|---|---|---|
+| ZIP, tar.gz, tar.xz, standalone executable | Installs to your user account, puts programs on PATH | Automatic | Automatic |
+| AppImage (Linux) | Same, plus a desktop launcher for windowed apps | Automatic | Automatic |
+| DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
+| MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which Rustyard opens on Windows |
+| WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | By that package manager | Automatic |
+| cargo-binstall, Cargo | Last resort when no prebuilt download fits; Cargo compiles from source | By re-install | Automatic |
+
+Rustyard never installs a package manager, and never asks you to.
+
+On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and programs that need the files next to them (like Helix) get a small `.cmd` launcher on PATH instead of a copy.
+
+## Security
+
+**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the reviewed registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them.
+
+- Downloads only over HTTPS from the sources in the reviewed registry; redirects to plain HTTP are refused.
+- Every download is checked, strongest evidence first, and the result is shown before and after installing:
+  - **Publisher checksum**: matched a checksum file the project published with the release.
+  - **Registry checksum**: matched a SHA-256 pinned in the manifest (for fixed-URL downloads).
+  - **GitHub upload digest**: matched the SHA-256 GitHub recorded at upload. This proves the file was not changed in transit; it does not prove who built it.
+  - **Unverified**: no checksum exists. You are told so before you approve.
+  
+  A mismatch deletes the download and installs nothing. Signature files (`.sig`, `.minisig`, `.asc`) are reported but not verified yet.
+- Archives: entries with `..`, absolute paths or drive prefixes are rejected; symlinks are created only on Unix, only relative, only pointing inside the archive, and nothing is written through them; setuid/setgid bits are stripped; size and entry count are capped.
+- Manifests are data. Unknown fields are rejected. There is no field for scripts or commands. Package names go to fixed command templates as one argument, without a shell, and must match a strict character set.
+- Nothing is installed without your explicit confirmation (a dialog in the app, a prompt or `--yes` in the CLI). Rustyard never removes or changes a program it did not install, and never overwrites a file it did not create.
+- **Replace** changes what an old *name* opens, and only when you choose it. It writes one marked line to your shell profile, which loads a file Rustyard generates. If PowerShell's execution policy blocks profiles, Rustyard says so and leaves the policy alone.
+- Elevation only happens where the platform requires it (system installers, `pkexec` for system package managers), through the operating system's own prompt.
+- The registry index is validated on download (schema, every manifest, HTTPS URLs), and an index older than the one in use is refused (rollback protection). CI attaches a GitHub build-provenance attestation to every published index; verify it with `gh attestation verify index.json --repo <registry repo>`.
+
+Rustyard checks where software comes from, not what it does. Being open source, or written in Rust, does not make software safe.
+
+## Replace, or install a copy
+
+When the old program is on your computer, you choose how the Rust app arrives:
+
+- **Replace** installs it and changes the old name in terminals you type in. Either the old name opens the new app (the default: `ls` opens eza), or the old name is retired and tells you what to use instead.
+- **Install copy** installs it next to the old program and changes nothing else.
+
+```
+rustyard replace eza            # `ls` opens eza
+rustyard replace eza --retire   # `ls` stops working and points to eza
+rustyard restore eza            # undo; eza stays installed
+rustyard install eza            # just a copy
+```
+
+The old program is never removed, and programs that use it keep getting it. Uninstalling the new app also gives the name back. "Replace all" skips partial alternatives and those with a caveat.
+
+It works in PowerShell, Bash, Zsh and Fish, in newly opened terminals, but not in Command Prompt. A PowerShell script you run from an open window shares that window's names. The new app may take different options than the old one.
+
+## Oxidize
+
+Finds programs you already have that a Rust application can replace. It looks for commands on PATH and for names in the Start menu, `/Applications` or the Linux app menu. The scan runs on your computer and sends nothing.
+
+## Updates
+
+Auto-update is per application and off unless you turn it on (the Installed page has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and syncs, or when a scheduler you set up runs `rustyard update --auto`.
+
+Rustyard tells you when a new version is out, and **Update** replaces a downloaded copy with the one from [Releases](https://github.com/rustyardorg/rustyard/releases) after checking its checksum and that it starts. To have that happen without asking, turn on "Update Rustyard automatically" in Settings (off by default). Versions before 0.3.2 cannot do this, so download 0.3.2 or later yourself. Copies installed with WinGet, Homebrew, the AUR, a `.deb` or `.rpm`, Nix or Cargo are updated there instead, and Rustyard says how.
+
+## Command line
+
+```
+rustyard                  # open the app
+rustyard search vscode
+rustyard install zed
+rustyard update --all
+rustyard auto-update ripgrep     # off by default; --off to undo
+rustyard update rustyard         # update Rustyard itself
+rustyard update --auto          # for a scheduled task
+rustyard uninstall zed
+rustyard list
+rustyard oxidize
+rustyard replace eza
+```
+
+## Where files go
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Programs on PATH | `%LOCALAPPDATA%\rustyard\bin` | `~/.local/bin` | `~/.local/bin` |
+| Application files | `%LOCALAPPDATA%\rustyard\apps` | `~/Library/Application Support/rustyard/apps` | `~/.local/share/rustyard/apps` |
+| App bundles | – | `~/Applications` | – |
+| Receipts | `…\rustyard\receipts` | `…/rustyard/receipts` | `…/rustyard/receipts` |
+
+Set `RUSTYARD_HOME` to keep everything in one directory (portable mode). `rustyard path --add`, or **Add to PATH** in Settings, adds the bin directory to your PATH when it is not there yet; Rustyard never edits PATH without being asked.
+
+## Known limitations
+
+- **Signatures are not verified**, only checksums. Few projects in the registry publish signatures, and those use several different systems.
+- **Setup programs finish outside Rustyard.** For MSI, setup `.exe`, PKG, DEB and RPM you complete the installation, and later the removal, in the system's own windows.
+- **Rustyard itself is not signed** with a Windows certificate or notarized by Apple, so the system may warn you the first time you open a downloaded copy.
+- **Not tested automatically:** the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs (and Apple silicon on `main`, when GitHub has a runner free) and Linux (x86-64 and ARM) with [`scripts/e2e.sh`](../scripts/e2e.sh); `replace` in PowerShell has its own test.
+- **Oxidize can miss programs**, such as Microsoft Store apps and ones its [list](../registry/incumbents.toml) does not name.
+- **Some logos are missing.** Logos come from GitHub, and an app owned by a personal account shows a letter until its manifest names an `icon`.

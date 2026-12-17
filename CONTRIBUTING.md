@@ -109,6 +109,31 @@ package = "gitui"
 - Prefer teaching the asset matcher a general naming convention (with a test in `crates/core/src/assets.rs`) over per-application code. Adding an application should never need a change to Rust code.
 - Report outcomes honestly in the UI: if Rustyard cannot verify, automate or undo something, it says so.
 
+### Build
+
+```
+cargo build --release                               # GUI + CLI
+cargo build --release -p rustyard --no-default-features   # CLI only
+cargo test --workspace
+```
+
+Linux needs `libxkbcommon-dev` and `libwayland-dev` to build the GUI.
+
+To build the macOS app bundle (universal, zipped):
+
+```
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo build --release -p rustyard --target aarch64-apple-darwin
+cargo build --release -p rustyard --target x86_64-apple-darwin
+scripts/macos-app.sh v0.3.1 target/aarch64-apple-darwin/release/rustyard target/x86_64-apple-darwin/release/rustyard dist
+```
+
+The bundle is ad-hoc signed unless `MACOS_SIGN_IDENTITY` names a Developer ID Application identity in your keychain. With it, the script also notarizes and staples the app when it has credentials: `NOTARY_PROFILE` (saved with `xcrun notarytool store-credentials`), or an App Store Connect API key in `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. The Release workflow takes these from the `MACOS_CERTIFICATE_P12` (base64), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` secrets, and ad-hoc signs when they are missing.
+
+The workspace has two crates: `rustyard-core` (registry, search, asset resolution, installation engine, and the `rustyard-registry` CI tool) and `rustyard` (CLI and iced GUI). The GUI draws with the GPU (wgpu) so scrolling stays smooth, and falls back to iced's software renderer (tiny-skia) where no GPU is available. The GPU path costs about 200 MB of mostly driver memory; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HTTPS), `serde`/`serde_json`/`toml` (index, manifests, receipts), `clap` (CLI), `sha2` (checksums), `zip`, `tar`, `flate2`, `lzma-rust2` (archives, pure Rust), `dirs` (platform directories), `image` (logos, PNG and JPEG only), `windows` (Start menu shortcuts, Windows only). Tokio is not a direct dependency; background work in the GUI runs on short-lived threads.
+
 ## Releases
 
 Releases are automatic. Every merge to `main` runs semantic-release, which reads the commit messages since the last tag. Pull requests are squash-merged, so write the pull request title as a [Conventional Commit](https://www.conventionalcommits.org):
@@ -121,3 +146,5 @@ Releases are automatic. Every merge to `main` runs semantic-release, which reads
 | `docs`, `ci`, `chore`, `refactor`, `test`, anything with the `site` scope, or a title that is not a Conventional Commit | none |
 
 The release commits the new version to `Cargo.toml` and `Cargo.lock`, tags it, and builds, signs and publishes the binaries. Do not change the version by hand.
+
+Each release also attaches the `.deb` and `.rpm` packages, updates the Homebrew cask, publishes `rustyard-bin` to the AUR and submits the new version to WinGet. [`packaging/README.md`](packaging/README.md) lists every channel and what each needs.

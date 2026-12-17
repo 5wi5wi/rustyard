@@ -1,0 +1,48 @@
+# Maintainer: Mikkel Skretteberg <mikkel at mskre dot no>
+#
+# The Release workflow publishes this file to the AUR as rustyard-bin: it
+# sets pkgver to the release and fills in the checksums with updpkgsums.
+# Change it at https://github.com/rustyardorg/rustyard/tree/main/packaging/aur
+
+pkgname=rustyard-bin
+_pkgname=rustyard
+_appid=io.github.rustyardorg.rustyard
+pkgver=0.0.0
+pkgrel=1
+pkgdesc='App store for applications written in Rust'
+arch=('x86_64' 'aarch64')
+url='https://rustyard.store'
+license=('MIT')
+# The window libraries are loaded at runtime, so namcap reports them as
+# possibly unneeded; the window does not open without them.
+depends=('glibc' 'libgcc' 'hicolor-icon-theme'
+         'libxkbcommon' 'libxkbcommon-x11' 'wayland'
+         'libx11' 'libxcb' 'libxcursor' 'libxi')
+optdepends=('vulkan-icd-loader: draw the window with the GPU through Vulkan'
+            'libglvnd: draw the window with the GPU through EGL')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+# The release build is already stripped.
+options=('!debug' '!strip')
+_raw="https://raw.githubusercontent.com/rustyardorg/rustyard/v$pkgver"
+_release="https://github.com/rustyardorg/rustyard/releases/download/v$pkgver"
+source=("$_appid-$pkgver.desktop::$_raw/packaging/linux/$_appid.desktop"
+        "$_appid-$pkgver-256.png::$_raw/crates/rustyard/assets/logo-256.png"
+        "$_appid-$pkgver-64.png::$_raw/crates/rustyard/assets/logo-64.png")
+source_x86_64=("$_release/$_pkgname-v$pkgver-x86_64-unknown-linux-gnu.tar.gz")
+source_aarch64=("$_release/$_pkgname-v$pkgver-aarch64-unknown-linux-gnu.tar.gz")
+sha256sums=('SKIP'
+            'SKIP'
+            'SKIP')
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  cd "$_pkgname-v$pkgver-$CARCH-unknown-linux-gnu"
+  install -Dm755 rustyard -t "$pkgdir/usr/bin/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  install -Dm644 "$srcdir/$_appid-$pkgver.desktop" "$pkgdir/usr/share/applications/$_appid.desktop"
+  install -Dm644 "$srcdir/$_appid-$pkgver-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/$_appid.png"
+  install -Dm644 "$srcdir/$_appid-$pkgver-64.png" "$pkgdir/usr/share/icons/hicolor/64x64/apps/$_appid.png"
+}

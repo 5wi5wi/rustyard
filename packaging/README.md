@@ -1,0 +1,58 @@
+# Packaging
+
+Where Rustyard is published, how each channel gets a new version, and what a maintainer sets up once. The Release workflow (`.github/workflows/release.yml`) builds and publishes every release.
+
+| Channel | Files | How a release gets there | One-time setup |
+|---|---|---|---|
+| GitHub Releases: zip, tar.gz, macOS app | `scripts/macos-app.sh` | `build` job; `macos-app` joins, signs and uploads the universal app | none |
+| `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `packaging/linux/packages.sh` | none |
+| Homebrew cask | [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
+| AUR `rustyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
+| WinGet `Rustyard.Rustyard` | none in this repo; the manifests live in microsoft/winget-pkgs | `winget` job | see [WinGet](#winget) |
+| Nix flake | `flake.nix`, `flake.lock`, `nix/package.nix` | nothing: users build from the repo | none |
+
+The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
+
+Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages) and tells the user how to update instead. A new channel that installs somewhere else needs a line there.
+
+## Linux packages
+
+`packages.sh <tag> <target> <program> <out dir>` stages the program and a changelog in `target/nfpm/` and runs nFPM for both formats. It uses `nfpm` from PATH, or downloads the pinned version and checks its SHA-256. To change nFPM's version, change `NFPM_VERSION` and both checksums together.
+
+The program links only glibc 2.35+ and libgcc. The window libraries (xkbcommon, Wayland, X11, Vulkan, EGL) are loaded at runtime, so `nfpm.yaml` lists them by hand: the command line runs without them, so they are recommendations. The rpm names libraries (`libX11.so.6()(64bit)`), not packages, so one file works on Fedora and openSUSE.
+
+CI builds the `.deb` on every pull request, installs it and checks that it runs.
+
+The desktop entry, `linux/io.github.rustyardorg.rustyard.desktop`, is named after the window's application id (`APP_ID` in `crates/rustyard/src/gui/chrome.rs`), which is how desktops match the window to its icon. Change both together. The `.deb`, `.rpm`, AUR and Nix packages all install it.
+
+## AUR
+
+1. Create an account at [aur.archlinux.org](https://aur.archlinux.org/register) and add an SSH public key to it. Use a key made for this only: `ssh-keygen -t ed25519 -f aur -C rustyard-aur`.
+2. Add three secrets to this repository: `AUR_SSH_PRIVATE_KEY` (the private key), `AUR_USERNAME` and `AUR_EMAIL` (name and email for the AUR commits).
+
+The next release creates `rustyard-bin` with its first push. The job sets `pkgver`, fills in the checksums with `updpkgsums`, builds the package to check it, and pushes `PKGBUILD` and `.SRCINFO`. To publish a fix without a new release (a new `pkgrel`), run the same steps by hand from an Arch machine.
+
+## WinGet
+
+WinGet takes a package once a moderator approves it, so the first version goes in by hand. After that, Komac in the `winget` job opens a pull request at microsoft/winget-pkgs for every release.
+
+1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the account that will submit. Keep the name `winget-pkgs`.
+2. Open the first pull request, for the newest release: `manifests/r/Rustyard/Rustyard/<version>/` with the version, installer and `en-US` locale manifests (schema 1.28.0). [Komac](https://github.com/russellbanks/Komac)'s `komac new Rustyard.Rustyard` writes them; check them with `winget validate` and `winget install --manifest` on Windows. Sign the Microsoft CLA when the bot asks. New packages wait weeks for review.
+3. Once Rustyard.Rustyard is listed, add a classic personal access token from the fork's account, with the `public_repo` scope, as the `WINGET_TOKEN` secret. Fine-grained tokens do not work.
+
+What the manifests say about the program:
+
+- `InstallerType: zip`, `NestedInstallerType: portable`, `RelativeFilePath: rustyard-<tag>-<target>\rustyard.exe`, `PortableCommandAlias: rustyard`, one installer each for x64 and arm64. Komac finds the new path in each release's zip, as long as the zip holds one `.exe`.
+- No dependencies: `.cargo/config.toml` links the C runtime into `rustyard.exe`, so it needs no Visual C++ Redistributable.
+
+## Nix
+
+`nix/package.nix` builds the `rustyard` package with `rustPlatform.buildRustPackage` from `Cargo.lock`, so a dependency update needs no hash. On Linux it adds the window libraries to the program's runpath, because nothing links them. `nix flake update` moves `flake.lock` to a newer nixpkgs; the Nix workflow builds the flake on Linux and macOS when the flake, `Cargo.lock` or `packaging/linux` change.
+
+Not in nixpkgs yet. nixpkgs asks that a package be used by others first; when Rustyard is, submit `pkgs/by-name/ru/rustyard/package.nix` with `fetchFromGitHub` and `cargoHash` in place of the local source and `cargoLock`.
+
+## Not published, and why
+
+- Flathub and Snap: their sandboxes stop Rustyard from installing to your home folder and running other package managers, which is what it does.
+- An APT and DNF repository, so `apt upgrade` and `dnf upgrade` update Rustyard: needs a package signing key and a place to host it.
+- cargo-binstall: the crates.io name `rustyard` belongs to another project.
