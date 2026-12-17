@@ -18,17 +18,15 @@ permissions:
 concurrency:
   group: site
 
+# Build and deploy are separate jobs. In one job, deploy-pages sometimes looked
+# for the artifact a fraction of a second after the upload and found none
+# (actions/deploy-pages#451), and a re-run then failed on two artifacts. The
+# gap between jobs gives GitHub time to list it, and a failed deploy can be
+# re-run on its own.
 jobs:
-  deploy:
+  build:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -50,5 +48,16 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
