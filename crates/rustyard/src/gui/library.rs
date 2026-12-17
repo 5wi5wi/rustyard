@@ -85,7 +85,7 @@ impl Rustyard {
                 )
                 .into();
         }
-        let mut list = column![].spacing(8);
+        let mut list = Vec::new();
         for r in &self.receipts {
             let busy = self.busy.get(&r.id);
             let mut actions = row![].spacing(8).align_y(Alignment::Center);
@@ -110,7 +110,7 @@ impl Rustyard {
                         )
                         .push(
                             button(text("Uninstall").size(13))
-                                .padding([6, 14])
+                                .padding([6, 10])
                                 .style(style::danger)
                                 .on_press(Message::AskUninstall(r.id.clone())),
                         );
@@ -144,14 +144,9 @@ impl Rustyard {
             )
             .interaction(mouse::Interaction::Pointer)
             .on_press(Message::Open(r.id.clone()));
-            list = list.push(
-                container(row![info, actions].spacing(12).align_y(Alignment::Center))
-                    .padding([12, 16])
-                    .width(FILL)
-                    .style(style::card),
-            );
+            list.push(row![info, actions].spacing(12).align_y(Alignment::Center).into());
         }
-        col = col.push(list);
+        col = col.push(group(list));
         if !pathenv::bin_on_path(&self.paths) && self.receipts.iter().any(|r| !r.executables.is_empty()) {
             col = col.push(
                 row![
@@ -205,38 +200,38 @@ impl Rustyard {
                     .on_press(Message::Install(ids, Intent::Update)),
             );
         }
-        let mut col = column![top, faint(format!("Registry {}.", self.sync_status)).size(12)].spacing(12);
+        let mut col = column![top, faint(format!("Registry {}.", self.sync_status)).size(12)].spacing(16);
         let own = self.own_update_row();
         if updates.is_empty() && own.is_none() {
-            col = col.push(muted("Everything is up to date.").size(14));
+            col = col.push(panel(muted("Everything is up to date.").size(14)));
         }
-        col = col.push(own.map(|r| container(r).padding([12, 16]).width(FILL).style(style::card)));
+        col = col.push(own.map(panel));
+        let mut rows = Vec::new();
         for u in updates {
             let Some(app) = self.index.app(&u.id) else { continue };
-            col = col.push(
-                container(
-                    row![
-                        self.tile(&u.id, &u.name, 40.0),
-                        column![
-                            text(u.name.clone()).size(15).font(style::BOLD),
-                            muted(format!(
-                                "{} → {}",
-                                version::display(&u.installed),
-                                version::display(&u.latest)
-                            ))
-                            .size(13)
-                        ]
-                        .spacing(3)
-                        .width(FILL),
-                        self.action(app),
+            rows.push(
+                row![
+                    self.tile(&u.id, &u.name, 40.0),
+                    column![
+                        text(u.name.clone()).size(15).font(style::BOLD),
+                        muted(format!(
+                            "{} → {}",
+                            version::display(&u.installed),
+                            version::display(&u.latest)
+                        ))
+                        .size(13)
                     ]
-                    .spacing(14)
-                    .align_y(Alignment::Center),
-                )
-                .padding([12, 16])
-                .width(FILL)
-                .style(style::card),
+                    .spacing(3)
+                    .width(FILL),
+                    self.action(app),
+                ]
+                .spacing(14)
+                .align_y(Alignment::Center)
+                .into(),
             );
+        }
+        if !rows.is_empty() {
+            col = col.push(group(rows));
         }
         col.push(
             faint("Applications installed through a package manager are updated by that package manager.").size(12),
