@@ -30,8 +30,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # Pull requests test macOS on Intel: Apple silicon runners often wait
+      # 5-10 minutes in GitHub's queue. main tests both Macs, which also keeps
+      # the Intel build cache (saved only from main) warm for pull requests.
       matrix:
-        os: [ubuntu-latest, macos-15, windows-latest, ubuntu-24.04-arm]
+        os: ${{ fromJSON(github.event_name == 'pull_request'
+          && '["ubuntu-latest", "macos-15-intel", "windows-latest", "ubuntu-24.04-arm"]'
+          || '["ubuntu-latest", "macos-15-intel", "macos-15", "windows-latest", "ubuntu-24.04-arm"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
