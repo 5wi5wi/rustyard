@@ -930,3 +930,23 @@ id = "taskbar"
 name = "Built-in taskbar"
 aliases = ["system taskbar"]
 os = ["windows"]
+
+[[incumbent]]
+id = "apple-music"
+name = "Apple Music"
+aliases = ["iTunes", "Apple Music app"]
+apps = ["Music", "Apple Music", "iTunes"]
+
+[[incumbent]]
+id = "cider"
+name = "Cider"
+aliases = ["Cider Apple Music"]
+commands = ["cider"]
+apps = ["Cider"]
+
+[[incumbent]]
+id = "taiga"
+name = "Taiga"
+os = ["windows"]
+commands = ["taiga"]
+apps = ["Taiga"]
