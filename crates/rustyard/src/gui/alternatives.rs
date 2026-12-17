@@ -144,7 +144,7 @@ impl Rustyard {
                     row![
                         text(app.manifest.name.clone()).size(14).font(style::BOLD),
                         relation_tag(*rel),
-                        faint(format!("★ {}", short_number(app.meta.stars))).size(12),
+                        self.stars(app.meta.stars),
                     ]
                     .spacing(10)
                     .align_y(Alignment::Center),

@@ -111,8 +111,15 @@ impl Rustyard {
         .into()
     }
 
+    /// GitHub stars: an orange star, the count in muted ink.
     pub(super) fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
-        faint(format!("★ {}", short_number(n))).size(12).into()
+        let theme = self.theme();
+        rich_text![
+            span::<(), _>("★ ").color(style::accent(&theme)),
+            span(short_number(n)).color(style::muted(&theme))
+        ]
+        .size(12)
+        .into()
     }
 
     pub(super) fn local_swaps(&self) -> Option<Element<'_, Message>> {
