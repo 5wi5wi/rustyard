@@ -396,12 +396,18 @@ pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     }
 }
 
-pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
-    if cfg!(windows)
-        && let Some(stem) = link.file_stem()
-    {
-        // Ten digits: the time, as written below. Shorter could be the user's.
+/// Copies of a program in the bin directory that `expose` had to move aside
+/// while it was running. Ten digits: the time, as written there. Shorter
+/// could be the user's.
+pub(super) fn clear_link_left_behind(link: &Path) {
+    if let Some(stem) = link.file_stem() {
         clear_left_behind(link.parent(), &format!("{}.old-", stem.to_string_lossy()), 10);
+    }
+}
+
+pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
+    if cfg!(windows) {
+        clear_link_left_behind(link);
     }
     if fs::symlink_metadata(link).is_ok() && remove_path(link).is_err() {
         // A running .exe cannot be deleted on Windows, but can be renamed.

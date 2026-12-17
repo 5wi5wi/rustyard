@@ -200,8 +200,14 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     let mine = paths.apps.join(format!(".{}.old-mine", app.id()));
     fs::create_dir_all(&left).unwrap();
     fs::create_dir_all(&mine).unwrap();
+    // A program that was running during an update was moved aside in bin.
+    let running = paths.bin.join("tool.old-1797530285");
+    let own_old = paths.bin.join("tool.old-1");
+    fs::write(&running, "two").unwrap();
+    fs::write(&own_old, "own").unwrap();
     assert!(uninstall(&r, &paths, false).unwrap().kept.is_empty());
     assert!(!link.exists() && !left.exists() && mine.exists());
+    assert!(!running.exists() && own_old.exists());
     fs::remove_dir_all(dir).ok();
 }
 

@@ -311,6 +311,9 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
     out.kept = kept;
     for p in &own {
         clear_left_behind(p.parent(), &aside_prefix(p), 1);
+        if r.executables.contains(p) {
+            clear_link_left_behind(p);
+        }
         if fs::symlink_metadata(p).is_ok() {
             remove_path(p)
                 .map_err(|e| Error::new(format!("could not remove {} (is it running?): {e}", p.display())))?;
