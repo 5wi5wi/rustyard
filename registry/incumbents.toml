@@ -374,6 +374,13 @@ commands = ["mtr"]
 apps = ["WinMTR"]
 
 [[incumbent]]
+id = "pingnoo"
+name = "Pingnoo"
+aliases = ["pingnoo"]
+commands = ["pingnoo"]
+apps = ["Pingnoo"]
+
+[[incumbent]]
 id = "ping"
 name = "ping"
 commands = ["ping"]
