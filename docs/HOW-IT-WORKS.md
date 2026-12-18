@@ -66,6 +66,16 @@ On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and prog
 
 Rustyard checks where software comes from, not what it does. Being open source, or written in Rust, does not make software safe.
 
+## Compatibility tests
+
+Rustyard checks that what it offers installs and starts. The [Compat workflow](../.github/workflows/compat.yml) runs on a machine of each of the six platforms (Windows, macOS and Linux, each on x86-64 and ARM64). On each one it installs every application due a test the way `rustyard install` would, into a folder of its own, from the same file and with the same checks, and starts each program it placed once with `--version` (then `--help`). A program counts as started unless the operating system could not load it (a missing library, the wrong CPU, a glibc too old), it crashed, or the shell found nothing to run. Any exit code counts, so a windowed app that says "no display" on a machine without a screen has started. This is a test that it starts, not that it works.
+
+An application is due a test on a platform when no test describes the release offered there now: each new release, or a file replaced under the same version, is tested again. Applications installed through a package manager or a system installer (MSI, setup `.exe`, PKG, DEB, RPM) are not tested. The Linux machines run Ubuntu 24.04 with the libraries a desktop has (GTK, WebKitGTK, Wayland, FUSE for AppImages).
+
+The results are published as `compat.json` on the `registry` release, and the Registry workflow puts those that describe the offered release in the index. The app shows "Tested on" or "Failed our test on" your platform, `rustyard info` and the website list the platforms, `apps/<id>.json` and the MCP servers carry each result under `tested`, and installing an application that failed on your platform says so before you approve it. A failed test is a label and nothing more: the application stays installable, and updates it gets automatically still happen.
+
+The machines that run the tests have no token, no secrets and no cache. They hand their results to a separate job, which keeps only reports for its own platform about applications that were due there.
+
 ## Replace, or install a copy
 
 When the old program is on your computer, you choose how the Rust app arrives:

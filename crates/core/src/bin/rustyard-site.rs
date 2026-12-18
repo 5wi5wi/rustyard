@@ -2216,6 +2216,9 @@ fn app_page(index: &Index, app: &App) -> String {
             .map(|o| o.label())
             .collect();
         fact("Works on", systems.join(", "));
+        if let Some(tested) = app.tested_summary() {
+            fact("Tested by Rustyard", esc(&tested));
+        }
         let managers: Vec<&str> = m.managers().iter().map(|m| m.label()).collect();
         if !managers.is_empty() {
             fact("Package managers", managers.join(", "));

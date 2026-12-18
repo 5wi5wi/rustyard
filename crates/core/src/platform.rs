@@ -67,6 +67,15 @@ impl Arch {
         }
     }
 
+    pub fn key(self) -> &'static str {
+        match self {
+            Arch::X86_64 => "x86_64",
+            Arch::Aarch64 => "aarch64",
+            Arch::X86 => "x86",
+            Arch::Arm => "arm",
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Arch::X86_64 => "x86-64",
@@ -127,6 +136,16 @@ impl Platform {
             (_, Arch::X86) => &[Arch::X86],
             (_, Arch::Arm) => &[Arch::Arm],
         }
+    }
+
+    /// `linux-x86_64`: names the platform in files and CI job names.
+    pub fn key(self) -> String {
+        format!("{}-{}", self.os.key(), self.arch.key())
+    }
+
+    /// One of [`Platform::TARGETS`] by its [`key`](Platform::key).
+    pub fn from_key(key: &str) -> Option<Platform> {
+        Platform::TARGETS.into_iter().find(|p| p.key() == key)
     }
 
     pub fn exe_suffix(self) -> &'static str {

@@ -1,6 +1,7 @@
 use super::*;
 use iced::widget::column;
 use pixels::Ink;
+use rustyard_core::compat::Outcome;
 
 /// A button of an app's page, as wide as its label.
 fn wide<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::widget::Button<'a, Message> {
@@ -855,6 +856,16 @@ impl Rustyard {
         if app.new_project() {
             chips = chips.push(pill("New project", Tone::Warn));
         }
+        let test_here = app.tested_on(self.host.platform);
+        match test_here.map(|r| r.outcome) {
+            Some(Outcome::Starts) => {
+                chips = chips.push(pill(format!("Tested on {}", self.host.platform), Tone::Patina))
+            }
+            Some(Outcome::Fails) => {
+                chips = chips.push(pill(format!("Failed our test on {}", self.host.platform), Tone::Warn))
+            }
+            None => {}
+        }
         let mut about = column![
             text(app.manifest.name.clone())
                 .size(40)
@@ -881,6 +892,13 @@ impl Rustyard {
         if let Some(note) = app.new_project_note() {
             about = about.push(
                 container(text(note).size(13))
+                    .padding([6, 10])
+                    .style(style::tint(Tone::Warn)),
+            );
+        }
+        if let Some(r) = test_here.filter(|r| r.outcome == Outcome::Fails) {
+            about = about.push(
+                container(text(r.note()).size(13))
                     .padding([6, 10])
                     .style(style::tint(Tone::Warn)),
             );

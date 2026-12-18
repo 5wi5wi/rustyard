@@ -372,7 +372,12 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
             b.reason
         );
     }
-    let p = plan_with(app, host, config, &|m, pkg| m.offers(pkg))?;
+    let mut p = plan_with(app, host, config, &|m, pkg| m.offers(pkg))?;
+    if let (Action::Download { .. }, Some(test)) = (&p.action, app.tested_on(host.platform))
+        && test.outcome == crate::compat::Outcome::Fails
+    {
+        p.notes.push(test.note());
+    }
     refuse_pulled(app, p, blocked)
 }
 

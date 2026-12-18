@@ -500,6 +500,9 @@ pub fn run(cmd: Command) -> Result<()> {
             );
             let p: Vec<_> = a.meta.platforms.iter().map(|o| o.label()).collect();
             println!("  Platforms:  {}", if p.is_empty() { "–".into() } else { p.join(", ") });
+            if let Some(tested) = a.tested_summary() {
+                println!("  Tested:     {tested}");
+            }
             for alt in &a.manifest.alternatives_to {
                 println!(
                     "  Replaces:   {} ({}){}",

@@ -4,9 +4,10 @@
 //! index ([`SCHEMA`]), so the index can change without breaking callers.
 //! Fields are only added within a schema version, never renamed or removed.
 
+use crate::compat::Outcome;
 use crate::install::{self, Plan};
 use crate::manifest::{Kind, Relation};
-use crate::platform::Os;
+use crate::platform::{Arch, Os};
 use crate::receipts::{Receipt, Verification};
 use crate::registry::{App, Incumbent, Index};
 use crate::search::Hit;
@@ -69,6 +70,23 @@ pub struct AppDetail {
     pub binaries: Vec<String>,
     /// Files of the release Rustyard offers, with GitHub's SHA-256 when known.
     pub files: Vec<File>,
+    /// Rustyard's compatibility tests of that release, one per platform
+    /// tested. A platform missing here was not tested.
+    pub tested: Vec<Tested>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Tested {
+    /// `linux-x86_64`, `macos-aarch64`, `windows-x86_64` and so on.
+    pub platform: String,
+    pub os: Os,
+    pub arch: Arch,
+    pub version: String,
+    /// `starts`: it installed and every program it placed started.
+    /// `fails`: it did not install, or a program did not start.
+    pub outcome: Outcome,
+    pub tested_at: String,
+    pub detail: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -219,6 +237,21 @@ pub fn detail(index: &Index, app: &App) -> AppDetail {
                     .as_deref()
                     .and_then(|d| d.strip_prefix("sha256:"))
                     .map(str::to_string),
+            })
+            .collect(),
+        tested: app
+            .meta
+            .tested
+            .iter()
+            .filter(|r| r.describes(app))
+            .map(|r| Tested {
+                platform: r.platform.key(),
+                os: r.platform.os,
+                arch: r.platform.arch,
+                version: r.version.clone(),
+                outcome: r.outcome,
+                tested_at: r.tested_at.clone(),
+                detail: r.detail.clone(),
             })
             .collect(),
     }

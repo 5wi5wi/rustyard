@@ -4,6 +4,7 @@
 pub mod api;
 pub mod archive;
 pub mod assets;
+pub mod compat;
 pub mod config;
 pub mod console;
 pub mod credits;

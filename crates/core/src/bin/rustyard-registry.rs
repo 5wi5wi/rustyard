@@ -4,7 +4,7 @@
 //!       Offline checks: every manifest parses and validates, ids match file
 //!       names, no duplicate applications, incumbents are well-formed.
 //!
-//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full]
+//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--compat compat.json]
 //!       Everything `validate` does, plus for each application: confirm the
 //!       repository exists and is mainly Rust, fetch its metadata and newest
 //!       release that is not blocked, check that
@@ -21,6 +21,11 @@
 //!       checked for a GitHub build attestation; files seen before keep the
 //!       answer they had.
 //!
+//!       With `--compat compat.json`, the compatibility tests there that
+//!       describe each offered release go into the index (see `compat`);
+//!       without it, tests already in the index are kept while they still
+//!       describe the offered release.
+//!
 //!   rustyard-registry check <registry-dir> [<id>...]
 //!       Everything `validate` does, plus the online checks of `build` for the
 //!       named applications only. Writes nothing. Pull requests use it so a
@@ -35,7 +40,7 @@ use rustyard_core::platform::{Os, Platform};
 use rustyard_core::policy::{Policy, established, now_secs, rfc3339};
 use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHEMA, normalize};
 use rustyard_core::virustotal;
-use rustyard_core::{github, net, self_update, version};
+use rustyard_core::{compat, github, net, self_update, version};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -55,18 +60,16 @@ fn main() -> ExitCode {
                 policy.block.len()
             );
         }),
-        ["build", dir, out, rest @ ..] => {
-            let full = rest.contains(&"--full");
-            match rest.iter().filter(|a| **a != "--full").collect::<Vec<_>>().as_slice() {
-                [] => build(Path::new(dir), Path::new(out), None, full),
-                [previous] => build(Path::new(dir), Path::new(out), Some(Path::new(previous)), full),
-                _ => Err(vec!["usage: build <dir> <out.json> [previous.json] [--full]".into()]),
-            }
-        }
+        ["build", dir, out, rest @ ..] => match build_options(rest) {
+            Some(o) => build(Path::new(dir), Path::new(out), o.previous, o.full, o.compat),
+            None => Err(vec![
+                "usage: build <dir> <out.json> [previous.json] [--full] [--compat compat.json]".into(),
+            ]),
+        },
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
         ["review", dir, out, files @ ..] => review_files(Path::new(dir), Path::new(out), files),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>..."
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>..."
                 .into(),
         ]),
     };
@@ -79,6 +82,31 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+struct BuildOptions<'a> {
+    previous: Option<&'a Path>,
+    full: bool,
+    compat: Option<&'a Path>,
+}
+
+fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
+    let mut o = BuildOptions {
+        previous: None,
+        full: false,
+        compat: None,
+    };
+    let mut args = args.iter().copied();
+    while let Some(arg) = args.next() {
+        match arg {
+            "--full" => o.full = true,
+            "--compat" => o.compat = Some(Path::new(args.next()?)),
+            flag if flag.starts_with("--") => return None,
+            previous if o.previous.is_none() => o.previous = Some(Path::new(previous)),
+            _ => return None,
+        }
+    }
+    Some(o)
 }
 
 #[derive(Deserialize)]
@@ -270,6 +298,7 @@ fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
             latest_version: release.as_ref().map(|r| r.tag_name.clone()),
             released_at: release.and_then(|r| r.published_at),
             assets: assets_kept,
+            tested: Vec::new(),
             platforms,
             icon: m.icon.clone().or_else(|| {
                 (info.owner.kind == "Organization")
@@ -764,8 +793,22 @@ fn reconcile(
     apps
 }
 
-fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<(), Vec<String>> {
+fn build(
+    dir: &Path,
+    out: &Path,
+    previous: Option<&Path>,
+    full: bool,
+    compat: Option<&Path>,
+) -> Result<(), Vec<String>> {
     let (manifests, incumbents, policy) = validate(dir)?;
+    let compat = match compat {
+        Some(p) => {
+            let at = |e: String| vec![format!("{}: {e}", p.display())];
+            let bytes = std::fs::read(p).map_err(|e| at(e.to_string()))?;
+            Some(compat::Results::parse(&bytes).map_err(|e| at(e.to_string()))?)
+        }
+        None => None,
+    };
     let previous = match previous {
         Some(p) => {
             let at = |e: String| vec![format!("{}: {e}", p.display())];
@@ -800,6 +843,7 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<
     // After `reconcile`, so changes are compared with every file of the fresh release.
     for a in &mut apps {
         assets::prune(&a.manifest, &mut a.meta.assets);
+        a.meta.tested = tests_of(a, compat.as_ref());
     }
     apps.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
     let index = Index {
@@ -826,6 +870,15 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<
         );
     }
     Ok(())
+}
+
+/// The compatibility tests that describe what `app` offers: from `compat`
+/// when the build has the results file, else those it already carries.
+fn tests_of(app: &App, compat: Option<&compat::Results>) -> Vec<compat::Report> {
+    match compat {
+        Some(results) => results.current(app),
+        None => app.meta.tested.iter().filter(|r| r.describes(app)).cloned().collect(),
+    }
 }
 
 /// The filter `files` and clients use for `os`; `None` when the platform
@@ -1550,5 +1603,45 @@ mod tests {
             "Owner",
             "Tool"
         ));
+    }
+
+    #[test]
+    fn build_takes_previous_full_and_compat_in_any_order() {
+        let o = build_options(&["prev.json", "--compat", "compat.json", "--full"]).unwrap();
+        assert_eq!(o.previous, Some(Path::new("prev.json")));
+        assert_eq!(o.compat, Some(Path::new("compat.json")));
+        assert!(o.full);
+        assert!(build_options(&["--compat"]).is_none());
+        assert!(build_options(&["a.json", "b.json"]).is_none());
+        assert!(build_options(&["--fast"]).is_none());
+    }
+
+    #[test]
+    fn the_index_carries_only_tests_of_the_offered_release() {
+        use rustyard_core::platform::Arch;
+        let linux = Platform {
+            os: Os::Linux,
+            arch: Arch::X86_64,
+        };
+        let test = |version: &str| compat::Report {
+            platform: linux,
+            version: version.into(),
+            sha256: Some(SHA.into()),
+            outcome: compat::Outcome::Starts,
+            tested_at: "2026-12-18T10:00:00Z".into(),
+            detail: None,
+        };
+        let digest = format!("sha256:{SHA}");
+        let mut a = app("v2", None, None, &[(TAR, &digest)]);
+        let mut results = compat::Results::new();
+        results.record("tool", test("v1"));
+        assert!(tests_of(&a, Some(&results)).is_empty());
+        results.record("tool", test("v2"));
+        assert_eq!(tests_of(&a, Some(&results)), vec![test("v2")]);
+
+        a.meta.tested = vec![test("v2")];
+        assert_eq!(tests_of(&a, None), vec![test("v2")], "kept without a results file");
+        a.meta.latest_version = Some("v3".into());
+        assert!(tests_of(&a, None).is_empty(), "dropped once a newer release is offered");
     }
 }

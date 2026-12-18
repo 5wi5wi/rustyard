@@ -16,7 +16,8 @@ on:
   schedule:
     - cron: "17 4 * * *"
   # release.yml starts this after publishing: the index is what tells installed
-  # copies about a new Rustyard.
+  # copies about a new Rustyard. compat.yml starts it after publishing new
+  # compatibility tests.
   workflow_dispatch:
     inputs:
       full:
@@ -74,8 +75,11 @@ jobs:
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
           gh release download registry -p index.json -O previous.json || rm -f previous.json
+          # The Compat workflow's results; they go into the index.
+          gh release download registry -p compat.json -O compat.json || rm -f compat.json
           cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
-            $(ls previous.json 2>/dev/null) $([ "$FULL" = true ] && echo --full)
+            $(ls previous.json 2>/dev/null) $([ "$FULL" = true ] && echo --full) \
+            $([ -f compat.json ] && echo --compat compat.json)
           if [ -f alerts.md ]; then
             { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
           fi

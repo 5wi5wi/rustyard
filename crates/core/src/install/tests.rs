@@ -879,3 +879,33 @@ fn an_install_error_names_the_path() {
         err.0
     );
 }
+
+#[test]
+fn a_failed_test_here_is_a_note_and_nothing_more() {
+    use crate::compat::{Outcome, Report};
+    let mut a = packaged(&[]);
+    let h = host(Os::Linux, &[]);
+    let test = |platform, outcome| Report {
+        platform,
+        version: "v2.0.0".into(),
+        sha256: Some("c".repeat(64)),
+        outcome,
+        tested_at: "2026-12-18T10:00:00Z".into(),
+        detail: Some("tool did not start: exit code 127".into()),
+    };
+    a.meta.tested = vec![test(h.platform, Outcome::Starts)];
+    assert!(plan(&a, &h, &Config::default(), &[]).unwrap().notes.is_empty());
+
+    let elsewhere = Platform {
+        os: Os::Linux,
+        arch: Arch::Aarch64,
+    };
+    a.meta.tested = vec![test(elsewhere, Outcome::Fails)];
+    assert!(plan(&a, &h, &Config::default(), &[]).unwrap().notes.is_empty());
+
+    a.meta.tested = vec![test(h.platform, Outcome::Fails)];
+    let p = plan(&a, &h, &Config::default(), &[]).unwrap();
+    assert_eq!(p.notes.len(), 1);
+    assert!(p.notes[0].starts_with("Did not install or start in Rustyard's test on Linux x86-64"));
+    assert!(unattended(&p), "auto-update still applies");
+}

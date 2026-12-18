@@ -129,6 +129,10 @@ pub struct Meta {
     /// Looked up for new projects only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attested: Vec<String>,
+    /// Compatibility tests of the offered release, one per platform tested
+    /// (`compat`). A failed test is a label only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tested: Vec<crate::compat::Report>,
 }
 
 pub const MIN_RUST_PERCENT: u8 = 30;
@@ -270,6 +274,46 @@ impl App {
             });
         }
         lines
+    }
+    /// The compatibility test of the offered release on `platform`.
+    pub fn tested_on(&self, platform: crate::platform::Platform) -> Option<&crate::compat::Report> {
+        self.meta
+            .tested
+            .iter()
+            .find(|r| r.platform == platform && r.describes(self))
+    }
+    /// "Starts on Linux x86-64 and macOS ARM64; failed on Windows ARM64", from
+    /// the tests of the offered release. None when it was not tested.
+    pub fn tested_summary(&self) -> Option<String> {
+        use crate::compat::Outcome;
+        let on = |outcome: Outcome| -> Vec<String> {
+            let mut list: Vec<_> = self
+                .meta
+                .tested
+                .iter()
+                .filter(|r| r.outcome == outcome && r.describes(self))
+                .map(|r| r.platform)
+                .collect();
+            list.sort_by_key(|p| (p.os, p.arch));
+            list.iter().map(ToString::to_string).collect()
+        };
+        let and = |l: Vec<String>| match l.split_last() {
+            Some((last, [])) => last.clone(),
+            Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+            None => String::new(),
+        };
+        let parts: Vec<String> = [(on(Outcome::Starts), "Starts on"), (on(Outcome::Fails), "Failed on")]
+            .into_iter()
+            .filter(|(l, _)| !l.is_empty())
+            .map(|(l, what)| format!("{what} {}", and(l)))
+            .collect();
+        (!parts.is_empty()).then(|| {
+            let mut s = parts.join("; ");
+            if parts.len() == 2 {
+                s = s.replacen("; Failed", "; failed", 1);
+            }
+            s
+        })
     }
     pub fn partial_rust_note(&self) -> Option<String> {
         self.partial_rust().then(|| {
@@ -536,6 +580,36 @@ mod tests {
         app.meta.stars = 1;
         app.meta.created_at = Some("2026-02-11T08:00:00Z".into());
         app
+    }
+
+    #[test]
+    fn the_test_summary_lists_platforms_by_outcome() {
+        use crate::compat::{Outcome, Report};
+        use crate::platform::{Arch, Platform};
+        let mut app = new_project();
+        assert_eq!(app.tested_summary(), None);
+        let version = app.meta.latest_version.clone().unwrap_or_default();
+        app.meta.latest_version = Some(version.clone());
+        let test = |os, arch, outcome| Report {
+            platform: Platform { os, arch },
+            version: version.clone(),
+            sha256: None,
+            outcome,
+            tested_at: "2026-12-18T10:00:00Z".into(),
+            detail: None,
+        };
+        app.meta.tested = vec![
+            test(Os::Windows, Arch::Aarch64, Outcome::Fails),
+            test(Os::Linux, Arch::X86_64, Outcome::Starts),
+            test(Os::Macos, Arch::Aarch64, Outcome::Starts),
+            test(Os::Linux, Arch::Aarch64, Outcome::Starts),
+        ];
+        assert_eq!(
+            app.tested_summary().unwrap(),
+            "Starts on macOS ARM64, Linux x86-64 and Linux ARM64; failed on Windows ARM64"
+        );
+        app.meta.tested.truncate(1);
+        assert_eq!(app.tested_summary().unwrap(), "Failed on Windows ARM64");
     }
 
     #[test]

@@ -155,7 +155,7 @@
           { "$ref": "#/components/schemas/App" },
           {
             "type": "object",
-            "required": ["binaries", "files"],
+            "required": ["binaries", "files", "tested"],
             "properties": {
               "binaries": { "type": "array", "items": { "type": "string" }, "description": "Programs it puts on PATH." },
               "files": {
@@ -168,6 +168,23 @@
                     "url": { "type": "string", "format": "uri" },
                     "size": { "type": "integer" },
                     "sha256": { "type": ["string", "null"], "description": "SHA-256 GitHub recorded at upload, lowercase hex." }
+                  }
+                }
+              },
+              "tested": {
+                "type": "array",
+                "description": "Rustyard's compatibility tests of the offered release, one per platform tested: it installs the file Rustyard would install there and starts each program once. A platform missing here was not tested. A failed test is a label; the application can still be installed.",
+                "items": {
+                  "type": "object",
+                  "required": ["platform", "os", "arch", "version", "outcome", "tested_at"],
+                  "properties": {
+                    "platform": { "type": "string", "enum": ["windows-x86_64", "windows-aarch64", "macos-x86_64", "macos-aarch64", "linux-x86_64", "linux-aarch64"] },
+                    "os": { "$ref": "#/components/schemas/Os" },
+                    "arch": { "type": "string", "enum": ["x86_64", "aarch64"] },
+                    "version": { "type": "string" },
+                    "outcome": { "type": "string", "enum": ["starts", "fails"], "description": "starts: it installed and every program it placed started. fails: it did not install, or a program did not start." },
+                    "tested_at": { "type": "string", "format": "date-time" },
+                    "detail": { "type": ["string", "null"], "description": "Why it failed, as the installer or the program said it." }
                   }
                 }
               }

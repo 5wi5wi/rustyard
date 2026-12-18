@@ -1,0 +1,188 @@
+name: Compat
+
+# Installs every application on a machine of each platform Rustyard supports
+# and starts its programs once (crates/core/src/compat.rs), then publishes the
+# results as compat.json on the `registry` release and has the Registry
+# workflow put them in the index. A failed test only labels an application.
+#
+# The test jobs run other people's programs. They get no token, no secrets,
+# no checkout and no cache, and hand their results over as an artifact; the
+# publish job keeps only reports it expected from that platform. Each test
+# job stops starting new applications after 45 minutes, so the first runs
+# take a few days to get through the registry; each run that publishes
+# results starts the Registry workflow, which starts this one again.
+on:
+  workflow_run:
+    workflows: [Registry]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Test only these application ids (comma-separated) that are due a test
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: compat
+  cancel-in-progress: false
+
+jobs:
+  due:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      platforms: ${{ steps.due.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: compat
+      - name: Fetch the index and earlier results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir inputs
+          gh release download registry -p index.json -D inputs
+          gh release download registry -p compat.json -D inputs || echo "No results yet."
+      - name: Find the platforms with applications due a test
+        id: due
+        run: |
+          cargo build -q --release -p rustyard-core --bin rustyard-compat
+          platforms=$(target/release/rustyard-compat due inputs/index.json inputs/compat.json)
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inputs
+          path: inputs
+
+  build:
+    needs: due
+    if: needs.due.outputs.platforms != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.due.outputs.platforms) }}
+    runs-on: ${{ fromJSON('{"linux-x86_64":"ubuntu-24.04","linux-aarch64":"ubuntu-24.04-arm","macos-x86_64":"macos-15-intel","macos-aarch64":"macos-15","windows-x86_64":"windows-latest","windows-aarch64":"windows-11-arm"}')[matrix.platform] }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: compat
+      - run: cargo build --release -p rustyard-core --bin rustyard-compat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tester-${{ matrix.platform }}
+          path: target/release/rustyard-compat${{ startsWith(matrix.platform, 'windows') && '.exe' || '' }}
+
+  test:
+    needs: [due, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(needs.due.outputs.platforms) }}
+    runs-on: ${{ fromJSON('{"linux-x86_64":"ubuntu-24.04","linux-aarch64":"ubuntu-24.04-arm","macos-x86_64":"macos-15-intel","macos-aarch64":"macos-15","windows-x86_64":"windows-latest","windows-aarch64":"windows-11-arm"}')[matrix.platform] }}
+    permissions: {}
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # What a Linux desktop has and a CI machine lacks: AppImage needs FUSE 2,
+      # and windowed apps link GTK, WebKitGTK (Tauri), Wayland, X11 and audio.
+      - name: Install desktop libraries
+        if: startsWith(matrix.platform, 'linux')
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libfuse2t64 libgtk-3-0t64 \
+            libwebkit2gtk-4.1-0 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
+            libwayland-egl1 libvulkan1 libgl1 libegl1 libasound2t64 libxcursor1 libxi6 libxrandr2
+      - uses: actions/download-artifact@v4
+        with:
+          name: tester-${{ matrix.platform }}
+          path: tester
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs
+          path: inputs
+      - name: Test the applications due a test
+        timeout-minutes: 55
+        continue-on-error: true
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          tester=tester/rustyard-compat
+          [ -f "$tester.exe" ] && tester=$tester.exe
+          chmod +x "$tester"
+          only=()
+          [ -n "$ONLY" ] && only=(--only "$ONLY")
+          "$tester" test inputs/index.json inputs/compat.json results.json --minutes 45 "${only[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.platform }}
+          path: results.json
+          if-no-files-found: ignore
+
+  publish:
+    needs: [due, test]
+    if: always() && needs.due.result == 'success' && needs.due.outputs.platforms != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: compat
+          save-if: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: results
+      - name: Keep the reports each platform was due
+        id: merge
+        run: |
+          cargo build -q --release -p rustyard-core --bin rustyard-compat
+          args=()
+          for f in results/results-*/results.json; do
+            [ -f "$f" ] || continue
+            platform=$(basename "$(dirname "$f")"); platform=${platform#results-}
+            args+=("$platform=$f")
+          done
+          if [ ${#args[@]} -eq 0 ]; then echo "taken=0" >> "$GITHUB_OUTPUT"; exit; fi
+          taken=$(target/release/rustyard-compat merge inputs/index.json inputs/compat.json compat.json "${args[@]}")
+          echo "taken=$taken" >> "$GITHUB_OUTPUT"
+          echo "Kept $taken new reports." >> "$GITHUB_STEP_SUMMARY"
+          if [ -s failures.md ]; then
+            { echo; echo "## Offered releases that failed a test"; echo; cat failures.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publish the results and rebuild the index
+        if: steps.merge.outputs.taken != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload registry compat.json --clobber
+          gh workflow run registry.yml --ref main
