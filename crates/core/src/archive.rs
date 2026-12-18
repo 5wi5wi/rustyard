@@ -265,9 +265,15 @@ pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
+    /// A new, empty directory for one test. The counter keeps names apart:
+    /// tests run in parallel, and macOS reads the clock in whole microseconds,
+    /// so two tests that start together could otherwise get the same directory
+    /// and remove each other's files.
     pub fn temp_dir(tag: &str) -> PathBuf {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let d = std::env::temp_dir().join(format!(
-            "rustyard-test-{tag}-{}-{:?}",
+            "rustyard-test-{tag}-{}-{n}-{:?}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -276,6 +282,30 @@ pub(crate) mod tests {
         ));
         fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn temp_dirs_made_at_the_same_moment_differ() {
+        // Threads that start together, as parallel tests do.
+        let threads = 16;
+        let start = std::sync::Arc::new(std::sync::Barrier::new(threads));
+        let dirs: Vec<PathBuf> = (0..threads)
+            .map(|_| {
+                let start = start.clone();
+                std::thread::spawn(move || {
+                    start.wait();
+                    temp_dir("same-moment")
+                })
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|t| t.join().unwrap())
+            .collect();
+        let unique: std::collections::HashSet<&PathBuf> = dirs.iter().collect();
+        for d in &dirs {
+            fs::remove_dir_all(d).ok();
+        }
+        assert_eq!(unique.len(), dirs.len());
     }
 
     /// Build a tar.gz with raw header paths (the `tar` builder refuses `..`).
