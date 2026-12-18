@@ -14,7 +14,7 @@ on:
       - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/site-search/**"
-      - "scripts/site-search.sh"
+      - "crates/xtask/src/site_search.rs"
       - "registry/index.json"
       - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
@@ -25,7 +25,7 @@ on:
       - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/site-search/**"
-      - "scripts/site-search.sh"
+      - "crates/xtask/src/site_search.rs"
       - "registry/index.json"
       - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
@@ -54,7 +54,7 @@ jobs:
       - name: Build the CLI, the search and the pages
         run: |
           cargo build -q -p rustyard --no-default-features
-          scripts/site-search.sh
+          cargo xtask site-search
           cargo run -q -p rustyard-core --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-search
       - name: Website search ranks like rustyard search
         run: node scripts/site-parity.mjs target/debug/rustyard "$RUNNER_TEMP/site"
