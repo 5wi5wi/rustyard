@@ -1,0 +1,9 @@
+name = "Yaak"
+repository = "https://github.com/mountain-loop/yaak"
+category = "development"
+gui = true
+alternatives_to = [{ name = "postman", relation = "partial", notes = "A desktop API client for REST, GraphQL, gRPC, WebSockets and SSE that keeps data local. Postman has more team-cloud features, monitors and integrations." }]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "yaak_*.AppImage"

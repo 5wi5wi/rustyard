@@ -1,0 +1,11 @@
+name = "Sonic"
+repository = "https://github.com/valeriansaliou/sonic"
+category = "server"
+alternatives_to = [
+  { name = "elasticsearch", relation = "partial", notes = "Returns matching object ids for text search and suggestions; it stores no documents and has no aggregations or query DSL." },
+]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "*-x86_64-gnu.tar.gz"
+arches = ["x86_64"]

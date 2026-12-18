@@ -1,0 +1,4 @@
+name = "fclones"
+repository = "https://github.com/pkolaczk/fclones"
+category = "terminal"
+alternatives_to = [{ name = "fdupes", relation = "partial", notes = "Finds duplicate files much faster on large trees, and can link, move or remove them in a separate step; the options differ from fdupes'. No macOS build is published." }]

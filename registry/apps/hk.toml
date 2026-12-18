@@ -1,0 +1,4 @@
+name = "hk"
+repository = "https://github.com/jdx/hk"
+alternatives_to = [{ name = "pre-commit", relation = "partial", notes = "Runs git hooks and project lints from a config file; the plugin ecosystem and hook repositories of pre-commit are different." }]
+category = "development"

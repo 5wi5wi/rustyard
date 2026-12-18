@@ -1,0 +1,8 @@
+name = "RisingWave"
+repository = "https://github.com/risingwavelabs/risingwave"
+category = "server"
+alternatives_to = [{ name = "Apache Flink", relation = "partial", notes = "Stream processing through PostgreSQL-compatible SQL; Flink has a broader programming API." }]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "risingwave-v*-unknown-linux.tar.gz"

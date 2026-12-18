@@ -1,0 +1,7 @@
+name = "Turborepo"
+repository = "https://github.com/vercel/turborepo"
+alternatives_to = [
+  { name = "Nx", relation = "partial", notes = "Task running and caching for JavaScript/TypeScript monorepos; Nx has more code generators and plugins." },
+]
+category = "development"
+binaries = ["turbo"]

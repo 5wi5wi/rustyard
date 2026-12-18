@@ -1,0 +1,4 @@
+name = "pkgx"
+repository = "https://github.com/pkgxdev/pkgx"
+category = "development"
+alternatives_to = [{ name = "homebrew", relation = "partial", notes = "Runs packages on demand without installing them system-wide; it is not a full package manager." }]

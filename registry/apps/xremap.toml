@@ -1,0 +1,8 @@
+name = "xremap"
+repository = "https://github.com/xremap/xremap"
+category = "system"
+alternatives_to = [{ name = "Karabiner-Elements", relation = "partial", notes = "Key remapping for Linux on X11 and Wayland, configured in YAML; Karabiner-Elements does the same job on macOS only and has a settings UI." }]
+
+[install.linux]
+type = "zip"
+asset_pattern = "xremap-linux-*-full.zip"

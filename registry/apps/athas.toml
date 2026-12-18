@@ -1,0 +1,7 @@
+name = "Athas"
+repository = "https://github.com/athasdev/athas"
+category = "development"
+gui = true
+alternatives_to = [
+  { name = "vscode", relation = "partial", notes = "A lighter editor with Git support; it does not run VS Code extensions." },
+]

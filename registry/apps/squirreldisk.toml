@@ -1,0 +1,18 @@
+name = "SquirrelDisk"
+repository = "https://github.com/adileo/squirreldisk"
+category = "system"
+alternatives_to = [
+  { name = "WinDirStat", relation = "partial", notes = "Scans a drive and shows what takes space as an interactive sunburst chart, on Windows, macOS and Linux. WinDirStat's treemap, file-type list and cleanup actions work differently." },
+  { name = "DaisyDisk", relation = "partial", notes = "A free, open-source disk usage chart that also runs on Windows and Linux; DaisyDisk is a paid macOS app with more polish." },
+  { name = "ncdu", relation = "partial", notes = "The same job in a window instead of a terminal; keep ncdu for servers and SSH sessions." },
+]
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "SquirrelDisk-macOS.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "SquirrelDisk-x86_64.AppImage"
+arches = ["x86_64"]

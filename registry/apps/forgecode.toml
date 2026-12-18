@@ -1,0 +1,8 @@
+name = "ForgeCode"
+repository = "https://github.com/tailcallhq/forgecode"
+alternatives_to = [
+  { name = "claude-code", relation = "partial", notes = "An AI coding agent in the terminal that works with many model providers. Claude Code's own integrations and model tuning are not part of it." },
+  { name = "codex-cli", relation = "partial", notes = "An AI coding agent in the terminal that works with many model providers, not only OpenAI's." },
+]
+category = "development"
+binaries = ["forge"]

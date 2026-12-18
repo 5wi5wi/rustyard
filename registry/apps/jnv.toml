@@ -1,0 +1,6 @@
+name = "jnv"
+repository = "https://github.com/ynqa/jnv"
+alternatives_to = [
+  { name = "jq", relation = "partial", notes = "An interactive viewer for writing jq filters with live preview; for scripts and pipelines, keep jq." },
+]
+category = "data"

@@ -1,0 +1,6 @@
+name = "Foundry"
+repository = "https://github.com/foundry-rs/foundry"
+category = "development"
+alternatives_to = [
+  { name = "Hardhat", relation = "partial", notes = "Tests are written in Solidity rather than JavaScript; Hardhat's JavaScript plugin ecosystem does not carry over." },
+]

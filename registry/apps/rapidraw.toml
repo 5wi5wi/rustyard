@@ -1,0 +1,11 @@
+name = "RapidRAW"
+repository = "https://github.com/CyberTimon/RapidRAW"
+category = "productivity"
+gui = true
+alternatives_to = [
+  { name = "Adobe Lightroom", relation = "partial", notes = "Non-destructive RAW editing with masks; no cloud sync, catalog sharing or mobile apps." },
+]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "0?_RapidRAW_*_ubuntu-24.04*.AppImage"

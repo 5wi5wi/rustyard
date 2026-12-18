@@ -1,0 +1,4 @@
+name = "mold"
+repository = "https://github.com/rui314/mold"
+category = "development"
+alternatives_to = [{ name = "GNU ld", relation = "partial", notes = "A drop-in linker for ELF targets that links large programs faster; it does not replace the rest of binutils." }]

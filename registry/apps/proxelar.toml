@@ -1,0 +1,4 @@
+name = "Proxelar"
+repository = "https://github.com/emanuele-em/proxelar"
+alternatives_to = [{ name = "mitmproxy", relation = "partial", notes = "Inspects, intercepts, replays and rewrites HTTP/HTTPS and WebSocket traffic; scripting model and add-on ecosystem differ." }]
+category = "development"

@@ -1,0 +1,4 @@
+name = "feroxbuster"
+repository = "https://github.com/epi052/feroxbuster"
+category = "terminal"
+alternatives_to = [{ name = "gobuster", relation = "partial", notes = "Recursive web content discovery; gobuster also does DNS, vhost and S3 bucket enumeration." }]

@@ -1,0 +1,4 @@
+name = "Markdown Oxide"
+repository = "https://github.com/Feel-ix-343/markdown-oxide"
+category = "productivity"
+alternatives_to = [{ name = "obsidian", relation = "partial", notes = "A language server that brings Obsidian-style links, backlinks and daily notes into your own editor; there is no app of its own." }]

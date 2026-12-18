@@ -1,0 +1,7 @@
+name = "OpenDeck"
+repository = "https://github.com/nekename/OpenDeck"
+category = "productivity"
+alternatives_to = [
+  { name = "Stream Deck", relation = "partial", notes = "Runs Elgato Stream Deck hardware and many original plugins; some plugins built only for Elgato's own app may not work." },
+]
+gui = true

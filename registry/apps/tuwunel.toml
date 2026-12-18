@@ -1,0 +1,11 @@
+name = "tuwunel"
+repository = "https://github.com/matrix-construct/tuwunel"
+category = "server"
+alternatives_to = [
+  { name = "Synapse", relation = "partial", notes = "A Matrix homeserver in one binary with RocksDB; some Synapse admin APIs and modules are not available." },
+]
+
+[install.linux]
+type = "deb"
+asset_pattern = "*-release-default-x86_64-v1-linux-gnu-tuwunel.deb"
+arches = ["x86_64"]

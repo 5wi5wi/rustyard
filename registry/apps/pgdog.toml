@@ -1,0 +1,4 @@
+name = "PgDog"
+repository = "https://github.com/pgdogdev/pgdog"
+category = "server"
+alternatives_to = [{ name = "PgBouncer", relation = "partial", notes = "A PostgreSQL connection pooler that also load-balances and shards; PgBouncer is pooling only and longer proven in production." }]

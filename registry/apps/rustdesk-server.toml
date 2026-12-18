@@ -1,0 +1,6 @@
+name = "RustDesk Server"
+repository = "https://github.com/rustdesk/rustdesk-server"
+alternatives_to = [
+  { name = "teamviewer", relation = "partial", notes = "The self-hosted ID and relay server for RustDesk clients; it is not a remote desktop client by itself." },
+]
+category = "server"

@@ -1,0 +1,6 @@
+name = "cargo-make"
+repository = "https://github.com/sagiegurari/cargo-make"
+alternatives_to = [
+  { name = "make", relation = "partial", notes = "A task runner configured in TOML, aimed at Rust projects; make remains the standard for C/C++ builds." },
+]
+category = "development"

@@ -1,0 +1,4 @@
+name = "OxiCloud"
+repository = "https://github.com/AtalayaLabs/OxiCloud"
+category = "server"
+alternatives_to = [{ name = "Nextcloud", relation = "partial", notes = "Files, photos, calendars and contacts over WebDAV/CalDAV/CardDAV; no Nextcloud app ecosystem." }]

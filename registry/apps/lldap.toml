@@ -1,0 +1,8 @@
+name = "lldap"
+repository = "https://github.com/lldap/lldap"
+category = "server"
+alternatives_to = [{ name = "OpenLDAP", relation = "partial", notes = "A small LDAP server for user and group management with a web UI; it implements a subset of LDAP and does not replace a full directory server." }]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "*-lldap.tar.gz"

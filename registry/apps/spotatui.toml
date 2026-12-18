@@ -1,0 +1,7 @@
+name = "spotatui"
+repository = "https://github.com/LargeModGames/spotatui"
+alternatives_to = [
+  { name = "spotify", relation = "partial", notes = "A terminal and desktop music player that plays Spotify and also YouTube, local files, Subsonic/Navidrome, radio and Qobuz in one queue. It is not the official client; keep Spotify if you need its full library, podcasts, social features or Connect devices." },
+]
+category = "productivity"
+binaries = ["spotatui"]

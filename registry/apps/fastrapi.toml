@@ -1,0 +1,5 @@
+name = "FastrAPI"
+repository = "https://github.com/ppmpreetham/fastrapi"
+alternatives_to = [{ name = "fastapi", relation = "partial", notes = "Keeps FastAPI's decorators and Pydantic validation in Python, served by a Rust core on Axum and Tokio. Imports change to `from fastrapi import FastrAPI`, and not every FastAPI feature is there yet (see PARITY.md in the repository), so stay on FastAPI if your app relies on one of the gaps." }]
+category = "development"
+kind = "framework"

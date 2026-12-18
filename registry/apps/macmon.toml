@@ -1,0 +1,6 @@
+name = "macmon"
+repository = "https://github.com/vladkens/macmon"
+alternatives_to = [
+  { name = "top", relation = "partial", notes = "Shows Apple Silicon CPU, GPU, power and temperature without sudo. Apple Silicon Macs only; it does not list processes." },
+]
+category = "system"

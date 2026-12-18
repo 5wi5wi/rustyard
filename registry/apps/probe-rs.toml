@@ -1,0 +1,16 @@
+name = "probe-rs"
+repository = "https://github.com/probe-rs/probe-rs"
+category = "development"
+alternatives_to = [{ name = "OpenOCD", relation = "partial", notes = "Flashing and debugging of ARM and RISC-V targets; OpenOCD supports more probes and chips." }]
+
+[install.windows]
+type = "zip"
+asset_pattern = "probe-rs-tools-*.zip"
+
+[install.macos]
+type = "tar.xz"
+asset_pattern = "probe-rs-tools-*.tar.xz"
+
+[install.linux]
+type = "tar.xz"
+asset_pattern = "probe-rs-tools-*.tar.xz"

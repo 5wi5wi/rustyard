@@ -1,0 +1,6 @@
+name = "TrailBase"
+repository = "https://github.com/trailbaseio/trailbase"
+category = "server"
+alternatives_to = [
+  { name = "Firebase", relation = "partial", notes = "A self-hosted single-binary backend on SQLite with auth, APIs and an admin UI; Firebase is a managed cloud service with many more products." },
+]

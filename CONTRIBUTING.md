@@ -35,6 +35,8 @@ Everything else (description, license, stars, latest release, assets, checksums,
 
 ### Acceptance rules
 
+Rustyard lists open-source applications only. An app whose source is not public cannot be listed, however it is built: Rustyard checks the Rust from the repository's own code.
+
 CI rejects a manifest when:
 
 - it has unknown fields (there is deliberately no way to run scripts or commands);

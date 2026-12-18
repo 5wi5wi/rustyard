@@ -1,0 +1,6 @@
+name = "kanata"
+repository = "https://github.com/jtroo/kanata"
+alternatives_to = [
+  { name = "Karabiner-Elements", relation = "partial", notes = "Keyboard remapping with layers, tap-hold and macros on Windows, macOS and Linux, configured in a text file. No GUI; on macOS it needs the Karabiner virtual keyboard driver." },
+]
+category = "system"

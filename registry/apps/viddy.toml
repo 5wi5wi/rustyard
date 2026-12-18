@@ -1,0 +1,4 @@
+name = "viddy"
+repository = "https://github.com/sachaos/viddy"
+category = "terminal"
+alternatives_to = ["watch"]

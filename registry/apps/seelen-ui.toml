@@ -1,0 +1,7 @@
+name = "Seelen UI"
+repository = "https://github.com/eythaann/Seelen-UI"
+category = "system"
+alternatives_to = [
+  { name = "taskbar", relation = "partial", notes = "Replaces the Windows taskbar and adds a tiling window manager, launcher and widgets; Windows 10/11 only." },
+]
+gui = true

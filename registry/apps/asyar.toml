@@ -1,0 +1,5 @@
+name = "Asyar"
+repository = "https://github.com/Xoshbin/asyar"
+category = "productivity"
+alternatives_to = [{ name = "Raycast", relation = "partial", notes = "Launcher with extensions; early (0.x) release with a smaller extension ecosystem." }, { name = "Alfred", relation = "partial", notes = "Launcher with extensions; early (0.x) release." }]
+gui = true

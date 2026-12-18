@@ -1,0 +1,7 @@
+name = "RobustMQ"
+repository = "https://github.com/robustmq/robustmq"
+alternatives_to = [
+  { name = "RabbitMQ", relation = "partial", notes = "A single-binary message broker with MQTT and other protocols. It is a young project with a smaller ecosystem and fewer client libraries and operational tools; keep RabbitMQ for proven production workloads." },
+  { name = "Apache Kafka", relation = "partial", notes = "Aims at streaming and queue use cases in one binary, but is much younger and has fewer integrations than Kafka's connector ecosystem." },
+]
+category = "server"

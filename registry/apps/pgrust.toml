@@ -1,0 +1,11 @@
+name = "pgrust"
+repository = "https://github.com/malisper/pgrust"
+category = "server"
+alternatives_to = [{ name = "postgresql", relation = "partial", notes = "PostgreSQL rewritten in Rust, with parts of the C code kept. It is a beta (0.4): test it on a copy of your data and keep PostgreSQL for production. Rustyard installs the macOS build only; Linux builds are on pgrust.com, and there is no Windows build." }]
+
+# The GitHub releases have no files; the builds are on pgrust.com. A fixed URL
+# does not follow new releases, so this needs updating with each one.
+[install.macos]
+type = "tar.gz"
+url = "https://pgrust.com/downloads/v0.4-beta/pgrust-0.4-beta-macos-universal.tar.gz"
+sha256 = "4ba4cbedc7fccb94825a853de63cf5e41f95734080e5b9f4c0e9783e411574ca"

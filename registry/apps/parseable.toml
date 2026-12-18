@@ -1,0 +1,6 @@
+name = "Parseable"
+repository = "https://github.com/parseablehq/parseable"
+alternatives_to = [
+  { name = "elasticsearch", relation = "partial", notes = "Stores and queries logs, metrics and traces on object storage; it is an observability platform, not a general search engine." },
+]
+category = "server"

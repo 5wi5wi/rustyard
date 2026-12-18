@@ -1,0 +1,14 @@
+name = "Voxtype"
+repository = "https://github.com/peteonrails/voxtype"
+alternatives_to = [{ name = "wispr-flow", relation = "partial", notes = "Push-to-talk dictation that types the transcript into the focused window, with local speech models. It targets Linux Wayland compositors and macOS, has no Windows build, and lacks Wispr Flow's cloud rewriting." }]
+category = "productivity"
+binaries = ["voxtype"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "voxtype-*-linux-x86_64-avx2"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "voxtype-*-macos-universal.dmg"

@@ -1,0 +1,11 @@
+name = "mirrord"
+repository = "https://github.com/metalbear-co/mirrord"
+alternatives_to = [
+  { name = "Telepresence", relation = "partial", notes = "Runs a local process with a Kubernetes pod's network, files and environment, without installing anything in the cluster permanently. Telepresence's intercept model and team features differ." },
+]
+category = "development"
+
+[install.windows]
+type = "msi"
+asset_pattern = "mirrord.msi"
+arches = ["x86_64"]

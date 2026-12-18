@@ -1,0 +1,4 @@
+name = "zenith"
+repository = "https://github.com/bvaisvil/zenith"
+category = "system"
+alternatives_to = ["top"]

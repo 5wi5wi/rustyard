@@ -1,0 +1,6 @@
+name = "ATAC"
+repository = "https://github.com/Julien-cpsn/ATAC"
+category = "development"
+alternatives_to = [
+  { name = "postman", relation = "partial", notes = "An API client in the terminal, with collections and environments stored as files; no cloud sync, team workspaces or GUI." },
+]

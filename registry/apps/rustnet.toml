@@ -1,0 +1,8 @@
+name = "RustNet"
+repository = "https://github.com/domcyrus/rustnet"
+category = "system"
+alternatives_to = [{ name = "nethogs", relation = "partial", notes = "Per-process connection view in a TUI, with packet capture; needs capture privileges." }, { name = "iftop", relation = "partial", notes = "Shows connections and processes rather than bandwidth graphs per host pair." }]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "rustnet-v*-unknown-linux-musl.tar.gz"

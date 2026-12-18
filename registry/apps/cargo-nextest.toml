@@ -1,0 +1,6 @@
+name = "cargo-nextest"
+repository = "https://github.com/nextest-rs/nextest"
+alternatives_to = [
+  { name = "cargo test", relation = "partial", notes = "Runs Rust tests faster in separate processes, with retries and better output. Doctests still need cargo test." },
+]
+category = "development"

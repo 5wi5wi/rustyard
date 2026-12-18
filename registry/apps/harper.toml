@@ -1,0 +1,4 @@
+name = "Harper"
+repository = "https://github.com/Automattic/harper"
+category = "development"
+alternatives_to = [{ name = "Grammarly", relation = "partial", notes = "English only, rule-based and offline. This installs harper-ls, the language server your editor talks to; Grammarly also checks tone and works in any app." }, { name = "LanguageTool", relation = "partial", notes = "English only; LanguageTool covers many more languages." }]

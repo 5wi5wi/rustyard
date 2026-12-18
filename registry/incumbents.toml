@@ -1201,3 +1201,73 @@ name = "Start11"
 aliases = ["Stardock Start11"]
 apps = ["Start11"]
 os = ["windows"]
+
+[[incumbent]]
+id = "fastapi"
+name = "FastAPI"
+commands = ["fastapi"]
+
+[[incumbent]]
+id = "postgresql"
+name = "PostgreSQL"
+aliases = ["Postgres"]
+commands = ["postgres", "psql"]
+
+[[incumbent]]
+id = "gobuster"
+name = "Gobuster"
+commands = ["gobuster"]
+
+[[incumbent]]
+id = "pgbouncer"
+name = "PgBouncer"
+commands = ["pgbouncer"]
+
+[[incumbent]]
+id = "openocd"
+name = "OpenOCD"
+commands = ["openocd"]
+
+[[incumbent]]
+id = "mitmproxy"
+name = "mitmproxy"
+commands = ["mitmproxy", "mitmweb", "mitmdump"]
+
+[[incumbent]]
+id = "yabai"
+name = "yabai"
+commands = ["yabai"]
+os = ["macos"]
+
+[[incumbent]]
+id = "thefuck"
+name = "thefuck"
+commands = ["thefuck"]
+
+[[incumbent]]
+id = "shadowsocks-libev"
+name = "shadowsocks-libev"
+commands = ["ss-local", "ss-server"]
+
+[[incumbent]]
+id = "karabiner-elements"
+name = "Karabiner-Elements"
+apps = ["Karabiner-Elements"]
+os = ["macos"]
+
+[[incumbent]]
+id = "synergy"
+name = "Synergy"
+apps = ["Synergy"]
+
+[[incumbent]]
+id = "windirstat"
+name = "WinDirStat"
+apps = ["WinDirStat"]
+os = ["windows"]
+
+[[incumbent]]
+id = "daisydisk"
+name = "DaisyDisk"
+apps = ["DaisyDisk"]
+os = ["macos"]

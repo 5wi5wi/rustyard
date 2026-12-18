@@ -1,0 +1,4 @@
+name = "shadowsocks-rust"
+repository = "https://github.com/shadowsocks/shadowsocks-rust"
+category = "server"
+alternatives_to = [{ name = "shadowsocks-libev", relation = "direct", notes = "The same protocol and the same sslocal/ssserver roles; the commands are named sslocal and ssserver instead of ss-local and ss-server." }]

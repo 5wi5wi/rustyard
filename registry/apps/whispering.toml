@@ -1,0 +1,8 @@
+name = "Whispering"
+repository = "https://github.com/EpicenterHQ/epicenter"
+description = "Press a shortcut, speak, and the transcribed text is pasted; local or bring-your-own-key transcription."
+alternatives_to = [
+  { name = "wispr-flow", relation = "partial", notes = "Push-to-talk dictation with local Whisper or your own API key. Wispr Flow's cloud editing features are not part of it." },
+]
+category = "productivity"
+gui = true

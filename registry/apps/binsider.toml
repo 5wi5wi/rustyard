@@ -1,0 +1,6 @@
+name = "binsider"
+repository = "https://github.com/orhun/binsider"
+alternatives_to = [
+  { name = "readelf", relation = "partial", notes = "An interactive TUI for ELF binaries (sections, symbols, strings, hexdump, strace); readelf and objdump cover more formats and scripting." },
+]
+category = "development"

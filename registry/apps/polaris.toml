@@ -1,0 +1,12 @@
+name = "Polaris"
+repository = "https://github.com/agersant/polaris"
+alternatives_to = [
+  { name = "plex", relation = "partial", notes = "Streams your own music collection to a browser or app. Music only; no video." },
+  { name = "jellyfin", relation = "partial", notes = "Music only; no video, TV or photos." },
+]
+category = "server"
+
+[install.windows]
+type = "msi"
+asset_pattern = "Polaris_*.msi"
+arches = ["x86_64"]

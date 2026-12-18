@@ -1,0 +1,12 @@
+name = "broot"
+repository = "https://github.com/Canop/broot"
+category = "terminal"
+alternatives_to = [
+  { name = "tree", relation = "partial", notes = "Shows a directory tree that fits the screen and can be fuzzy-searched; tree prints the full tree for scripts and pipes." },
+  { name = "ranger", relation = "partial", notes = "Navigates and acts on files from a tree view; ranger's column view and previews work differently." },
+]
+
+[packages]
+homebrew = "broot"
+scoop = "broot"
+cargo = "broot"

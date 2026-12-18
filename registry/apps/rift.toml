@@ -1,0 +1,7 @@
+name = "Rift"
+repository = "https://github.com/acsandmann/rift"
+category = "system"
+alternatives_to = [
+  { name = "yabai", relation = "partial", notes = "Both are tiling window managers for macOS; compare their layouts and configuration before switching, as yabai has a longer track record and more community scripts." },
+  { name = "i3", relation = "partial", notes = "i3-style tiling on macOS; i3 itself runs only on Linux and BSD." },
+]

@@ -1,0 +1,7 @@
+name = "Lan Mouse"
+repository = "https://github.com/feschber/lan-mouse"
+category = "system"
+alternatives_to = [
+  { name = "Synergy", relation = "partial", notes = "Shares one mouse and keyboard between computers on a LAN; Synergy is a commercial product with paid support and more features." },
+]
+gui = true

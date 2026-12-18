@@ -1,0 +1,7 @@
+name = "Meetily"
+repository = "https://github.com/Zackriya-Solutions/meetily"
+alternatives_to = [
+  { name = "Otter.ai", relation = "partial", notes = "Records and transcribes meetings on your device and summarises them with a local or chosen model. No hosted meeting bot or team workspace." },
+]
+category = "productivity"
+gui = true

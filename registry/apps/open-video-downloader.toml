@@ -1,0 +1,5 @@
+name = "Open Video Downloader"
+repository = "https://github.com/jely2002/youtube-dl-gui"
+category = "productivity"
+gui = true
+alternatives_to = [{ name = "4K Video Downloader", relation = "partial", notes = "A free, open-source desktop GUI around yt-dlp for downloading videos, playlists and audio; 4K Video Downloader is a commercial app with its own feature set." }]

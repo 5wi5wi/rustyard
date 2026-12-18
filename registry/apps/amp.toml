@@ -1,0 +1,4 @@
+name = "Amp"
+repository = "https://github.com/jmacdonald/amp"
+category = "terminal"
+alternatives_to = [{ name = "vim", relation = "partial", notes = "Vim-inspired modal editing with a smaller feature set and no plugin ecosystem." }]

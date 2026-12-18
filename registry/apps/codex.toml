@@ -1,0 +1,17 @@
+name = "Codex"
+repository = "https://github.com/openai/codex"
+category = "development"
+alternatives_to = [{ name = "claude-code", relation = "partial", notes = "Terminal coding agent from OpenAI; works with OpenAI models and needs an OpenAI account or API key." }]
+binaries = ["codex"]
+
+[install.windows]
+type = "binary"
+asset_pattern = "codex-*-pc-windows-msvc.exe"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "codex-*-unknown-linux-musl.tar.gz"
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "codex-*-apple-darwin.tar.gz"

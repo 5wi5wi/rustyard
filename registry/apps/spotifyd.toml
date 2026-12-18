@@ -1,0 +1,14 @@
+name = "spotifyd"
+repository = "https://github.com/Spotifyd/spotifyd"
+category = "productivity"
+alternatives_to = [
+  { name = "spotify", relation = "partial", notes = "A headless Spotify Connect daemon with no user interface; you control it from another Spotify client, and it needs a Premium account." },
+]
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "spotifyd-macos-*-default.tar.gz"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "spotifyd-linux-*-default.tar.gz"

@@ -1,0 +1,6 @@
+name = "dekit"
+repository = "https://github.com/pvolok/dekit"
+alternatives_to = [
+  { name = "pm2", relation = "partial", notes = "Runs and watches several processes from one config with a TUI; it is not tied to Node.js." },
+]
+category = "system"

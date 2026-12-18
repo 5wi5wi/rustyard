@@ -1,0 +1,4 @@
+name = "xan"
+repository = "https://github.com/medialab/xan"
+category = "data"
+alternatives_to = [{ name = "csvkit", relation = "partial", notes = "Different command names and expression language; also draws plots in the terminal." }]

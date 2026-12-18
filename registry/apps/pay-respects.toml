@@ -1,0 +1,7 @@
+name = "pay-respects"
+repository = "https://github.com/iffse/pay-respects"
+alternatives_to = [{ name = "thefuck", relation = "partial", notes = "Suggests a fix for the command that just failed, like thefuck, and also runs as a command-not-found handler. It is set up with its own shell init line, and its rule files differ from thefuck's Python rules." }]
+category = "terminal"
+
+[packages]
+cargo = "pay-respects"
