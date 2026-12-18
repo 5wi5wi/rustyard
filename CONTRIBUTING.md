@@ -94,14 +94,25 @@ List a package only after finding it in that manager's own source (winget-pkgs, 
 
 `alternatives_to` names programs from [`registry/incumbents.toml`](registry/incumbents.toml). Add a program there if it is missing, with the command names (and for windowed programs the app menu names) that show it is installed. Give it a `maker` when the company's name isn't part of the program's (`maker = "JetBrains"` for IntelliJ IDEA), so searching for the company finds what replaces it.
 
-A plain name means a full replacement. When it replaces only part of a program, say what differs:
+A plain name means a full replacement. When it replaces only part of a program, mark it `partial` and fill in the same three things every time, so "partial" means the same on every app:
 
 ```toml
 alternatives_to = [
   "httpie",
-  { name = "curl", relation = "partial", notes = "Covers HTTP requests; curl supports many more protocols." },
+  { name = "curl", relation = "partial",
+    notes = "Covers HTTP requests. Missing: FTP, SMTP and the other protocols curl speaks. Keep curl if you script those.",
+    compared_on = "linux",
+    checked = "2026-12-18" },
 ]
 ```
+
+| Field | What to write |
+| --- | --- |
+| `notes` | What is missing compared with the program it replaces, and when people should keep that program. |
+| `compared_on` | The system you compared them on: `windows`, `macos` or `linux`. |
+| `checked` | The day you last checked the comparison, as `YYYY-MM-DD`. Update it when you check again. |
+
+CI requires all three on every partial alternative a pull request adds or changes. Older entries without them are left as they are until someone edits them. Rustyard shows "Compared on Linux, checked 2026-12-18." after the notes.
 
 Be honest. Don't claim an app is better because it is written in Rust, and say when people should keep what they have.
 

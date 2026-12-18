@@ -102,7 +102,11 @@ impl Relation {
     }
 }
 
-/// `"grep"` or `{ name = "git", relation = "partial", notes = "..." }`.
+/// `"grep"` or `{ name = "git", relation = "partial", notes = "...",
+/// compared_on = "linux", checked = "2026-12-18" }`.
+///
+/// `compared_on` and `checked` are written into the index: Rustyard 0.4
+/// ignores fields it does not know inside an alternative.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Alternative {
@@ -113,6 +117,12 @@ pub enum Alternative {
         relation: Relation,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         notes: Option<String>,
+        /// The system the comparison was made on.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compared_on: Option<Os>,
+        /// When the comparison was last checked (`YYYY-MM-DD`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        checked: Option<String>,
     },
 }
 
@@ -133,6 +143,55 @@ impl Alternative {
             Alternative::Name(_) => None,
             Alternative::Detailed { notes, .. } => notes.as_deref(),
         }
+    }
+    pub fn compared_on(&self) -> Option<Os> {
+        match self {
+            Alternative::Name(_) => None,
+            Alternative::Detailed { compared_on, .. } => *compared_on,
+        }
+    }
+    pub fn checked(&self) -> Option<&str> {
+        match self {
+            Alternative::Name(_) => None,
+            Alternative::Detailed { checked, .. } => checked.as_deref(),
+        }
+    }
+    /// "Compared on Linux, checked 2026-12-18.", from what the manifest says.
+    pub fn checked_note(&self) -> Option<String> {
+        match (self.compared_on(), self.checked()) {
+            (Some(os), Some(date)) => Some(format!("Compared on {}, checked {date}.", os.label())),
+            (Some(os), None) => Some(format!("Compared on {}.", os.label())),
+            (None, Some(date)) => Some(format!("Checked {date}.")),
+            (None, None) => None,
+        }
+    }
+    /// The notes followed by [`checked_note`](Self::checked_note).
+    pub fn notes_with_check(&self) -> Option<String> {
+        let parts: Vec<String> = self
+            .notes()
+            .map(str::to_string)
+            .into_iter()
+            .chain(self.checked_note())
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+    /// What a partial alternative added or changed in a pull request still
+    /// needs: what differs, the system it was compared on, and when.
+    pub fn missing_partial_fields(&self) -> Vec<&'static str> {
+        if self.relation() != Relation::Partial {
+            return Vec::new();
+        }
+        let mut missing = Vec::new();
+        if self.notes().is_none_or(|n| n.trim().is_empty()) {
+            missing.push("notes");
+        }
+        if self.compared_on().is_none() {
+            missing.push("compared_on");
+        }
+        if self.checked().is_none() {
+            missing.push("checked");
+        }
+        missing
     }
 }
 
@@ -353,6 +412,14 @@ impl Manifest {
             if a.name().trim().is_empty() {
                 p.push("empty entry in `alternatives_to`".into());
             }
+            if let Some(d) = a.checked()
+                && !crate::policy::is_date(d)
+            {
+                p.push(format!(
+                    "`checked` for `{}` must be a date like 2026-12-18: `{d}`",
+                    a.name()
+                ));
+            }
         }
         for (os, o) in &self.install {
             let at = format!("[install.{}]", os.key());
@@ -442,6 +509,77 @@ category = "terminal"
         // manifests with fields it does not know.
         let json = serde_json::to_value(&m).unwrap();
         assert!(json.get("unofficial").is_none(), "{json}");
+    }
+
+    fn with_alternative(alt: &str) -> Result<Manifest, String> {
+        let text = format!("name = \"x\"\nrepository = \"https://github.com/a/x\"\nalternatives_to = [{alt}]\n");
+        Manifest::parse(&text, "x").map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn a_partial_says_where_and_when_it_was_compared() {
+        let m = with_alternative(
+            r#"{ name = "aria2", relation = "partial", notes = "HTTP only.", compared_on = "linux", checked = "2026-12-18" }"#,
+        )
+        .unwrap();
+        let alt = &m.alternatives_to[0];
+        assert_eq!(alt.compared_on(), Some(Os::Linux));
+        assert_eq!(alt.checked(), Some("2026-12-18"));
+        assert_eq!(
+            alt.notes_with_check().as_deref(),
+            Some("HTTP only. Compared on Linux, checked 2026-12-18.")
+        );
+        assert!(alt.missing_partial_fields().is_empty());
+    }
+
+    #[test]
+    fn a_partial_without_the_template_lists_what_it_lacks() {
+        let m = with_alternative(r#"{ name = "aria2", relation = "partial", notes = " " }"#).unwrap();
+        assert_eq!(
+            m.alternatives_to[0].missing_partial_fields(),
+            ["notes", "compared_on", "checked"]
+        );
+        let direct = with_alternative(r#""aria2""#).unwrap();
+        assert!(direct.alternatives_to[0].missing_partial_fields().is_empty());
+        assert_eq!(direct.alternatives_to[0].notes_with_check(), None);
+    }
+
+    #[test]
+    fn checked_must_be_a_date_and_compared_on_a_system() {
+        assert!(with_alternative(r#"{ name = "a", relation = "partial", checked = "last week" }"#).is_err());
+        assert!(with_alternative(r#"{ name = "a", relation = "partial", checked = "2026-13-01" }"#).is_err());
+        assert!(with_alternative(r#"{ name = "a", relation = "partial", compared_on = "beos" }"#).is_err());
+    }
+
+    #[test]
+    fn rustyard_0_4_reads_an_alternative_with_the_new_fields() {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        #[allow(dead_code)]
+        enum Before {
+            Name(String),
+            Detailed {
+                name: String,
+                #[serde(default)]
+                relation: Relation,
+                #[serde(default)]
+                notes: Option<String>,
+            },
+        }
+        let m = with_alternative(
+            r#"{ name = "aria2", relation = "partial", notes = "HTTP only.", compared_on = "linux", checked = "2026-12-18" }"#,
+        )
+        .unwrap();
+        let json = serde_json::to_string(&m.alternatives_to).unwrap();
+        assert!(json.contains(r#""compared_on":"linux""#), "{json}");
+        let old: Vec<Before> = serde_json::from_str(&json).unwrap();
+        assert!(matches!(
+            &old[0],
+            Before::Detailed {
+                relation: Relation::Partial,
+                ..
+            }
+        ));
     }
 
     #[test]

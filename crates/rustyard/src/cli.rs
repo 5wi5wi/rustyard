@@ -521,7 +521,7 @@ pub fn run(cmd: Command) -> Result<()> {
                     "  Replaces:   {} ({}){}",
                     ctx.index.incumbent_name(alt.name()),
                     alt.relation().label().to_lowercase(),
-                    alt.notes().map(|n| format!(" – {n}")).unwrap_or_default()
+                    alt.notes_with_check().map(|n| format!(" – {n}")).unwrap_or_default()
                 );
             }
             let managers: Vec<String> = a

@@ -794,8 +794,8 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
             Relation::Direct => format!("Yes. {name} does the same job as {old} and works in a similar way."),
             Relation::Partial => format!("Partly. {name} covers some of what {old} does, but not everything."),
         };
-        if let Some(n) = alt.notes() {
-            let _ = write!(answer, " {}", plain(n));
+        if let Some(n) = alt.notes_with_check() {
+            let _ = write!(answer, " {}", plain(&n));
         }
         qa.push((format!("Can {name} replace {old}?"), answer));
     }
@@ -2557,7 +2557,10 @@ fn app_page(index: &Index, app: &App) -> String {
                 Some(i) => format!(r#"<a href="/alternatives/{}/">{shown}</a>"#, esc(&i.id)),
                 None => shown,
             };
-            let note = alt.notes().map(|n| format!("<p>{}</p>", esc(n))).unwrap_or_default();
+            let note = alt
+                .notes_with_check()
+                .map(|n| format!("<p>{}</p>", esc(&n)))
+                .unwrap_or_default();
             let _ = writeln!(
                 body,
                 "<li><strong>{shown}</strong> {}{note}</li>",
@@ -2743,6 +2746,9 @@ fn alternatives_page(
             ));
             let on = systems(app);
             let mut line = note.map(|n| format!(" {}", plain(n))).unwrap_or_default();
+            if let Some(check) = app.alternative_to(inc).and_then(|a| a.checked_note()) {
+                let _ = write!(line, " {check}");
+            }
             if app.manifest.kind == Kind::Application && !on.is_empty() {
                 let _ = write!(line, " For {}.", listed(&on));
             }

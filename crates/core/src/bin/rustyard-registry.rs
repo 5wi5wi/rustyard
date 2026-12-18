@@ -31,6 +31,11 @@
 //!       named applications only. Writes nothing. Pull requests use it so a
 //!       new manifest costs a few API requests instead of a full rebuild.
 //!
+//!   rustyard-registry partials <base-dir> <registry-dir> [<id>...]
+//!       For the named applications, every partial alternative that differs
+//!       from `<base-dir>` must have `notes`, `compared_on` and `checked`.
+//!       Pull requests run it with the base branch's registry. Offline.
+//!
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use rustyard_core::assets::{self, Filter, Resolution};
@@ -68,8 +73,9 @@ fn main() -> ExitCode {
         },
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
         ["review", dir, out, files @ ..] => review_files(Path::new(dir), Path::new(out), files),
+        ["partials", base, dir, ids @ ..] => partials(Path::new(base), Path::new(dir), ids, &rfc3339(now_secs())[..10]),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>..."
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>... | partials <base-dir> <dir> [<id>...]"
                 .into(),
         ]),
     };
@@ -582,6 +588,46 @@ fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     }
     println!("{} of {total} applications resolve.", resolved.len());
     Ok(())
+}
+
+/// Partial alternatives that the named manifests in `dir` add or change
+/// compared with `base` must say what differs, the system they were compared
+/// on and when (`today` or earlier). The ones already there are left alone.
+fn partials(base: &Path, dir: &Path, ids: &[&str], today: &str) -> Result<(), Vec<String>> {
+    let read = |root: &Path, id: &str| -> Option<Manifest> {
+        let text = std::fs::read_to_string(root.join("apps").join(format!("{id}.toml"))).ok()?;
+        Manifest::parse(&text, id).ok()
+    };
+    let mut errors = Vec::new();
+    for id in ids {
+        let Some(m) = read(dir, id) else {
+            errors.push(format!("apps/{id}.toml: missing or invalid"));
+            continue;
+        };
+        let before = read(base, id).map(|b| b.alternatives_to).unwrap_or_default();
+        for alt in m.alternatives_to.iter().filter(|a| !before.contains(a)) {
+            let missing = alt.missing_partial_fields();
+            if !missing.is_empty() {
+                errors.push(format!(
+                    "apps/{id}.toml: the partial alternative `{}` needs {}",
+                    alt.name(),
+                    missing.iter().map(|f| format!("`{f}`")).collect::<Vec<_>>().join(", ")
+                ));
+            }
+            if let Some(d) = alt.checked().filter(|d| *d > today) {
+                errors.push(format!(
+                    "apps/{id}.toml: `{}` is checked on {d}, after today",
+                    alt.name()
+                ));
+            }
+        }
+    }
+    if errors.is_empty() {
+        println!("Partial alternatives in {} manifests follow the template.", ids.len());
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 /// Review manifests submitted in a pull request (see `review`), writing the
@@ -1120,6 +1166,56 @@ mod tests {
         let errors = check(&dir, &[]).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(errors, ["`two` and `one` list the same repository"]);
+    }
+
+    fn write_app(dir: &Path, id: &str, alternatives: &str) {
+        std::fs::write(
+            dir.join("apps").join(format!("{id}.toml")),
+            format!(
+                "name = \"{id}\"\nrepository = \"https://github.com/a/{id}\"\nalternatives_to = [{alternatives}]\n"
+            ),
+        )
+        .unwrap();
+    }
+
+    const UNTEMPLATED: &str = r#"{ name = "grep", relation = "partial", notes = "Older note." }"#;
+    const DONE: &str =
+        r#"{ name = "ag", relation = "partial", notes = "No PCRE.", compared_on = "linux", checked = "2026-12-18" }"#;
+
+    #[test]
+    fn partials_checks_only_what_a_change_adds() {
+        let base = registry("partials-base", &[]);
+        let head = registry("partials-head", &[]);
+        write_app(&base, "kept", UNTEMPLATED);
+        write_app(&head, "kept", UNTEMPLATED);
+        write_app(&head, "added", &format!("{UNTEMPLATED}, {DONE}"));
+        write_app(&base, "edited", UNTEMPLATED);
+        write_app(&head, "edited", &UNTEMPLATED.replace("Older", "Newer"));
+        let errors = partials(&base, &head, &["kept", "added", "edited"], "2026-12-19").unwrap_err();
+        for d in [base, head] {
+            std::fs::remove_dir_all(d).unwrap();
+        }
+        assert_eq!(
+            errors,
+            [
+                "apps/added.toml: the partial alternative `grep` needs `compared_on`, `checked`",
+                "apps/edited.toml: the partial alternative `grep` needs `compared_on`, `checked`",
+            ]
+        );
+    }
+
+    #[test]
+    fn partials_rejects_a_check_in_the_future() {
+        let base = registry("partials-future-base", &[]);
+        let head = registry("partials-future-head", &[]);
+        write_app(&head, "new", DONE);
+        let errors = partials(&base, &head, &["new"], "2026-12-17").unwrap_err();
+        let ok = partials(&base, &head, &["new"], "2026-12-18");
+        for d in [base, head] {
+            std::fs::remove_dir_all(d).unwrap();
+        }
+        assert_eq!(errors, ["apps/new.toml: `ag` is checked on 2026-12-18, after today"]);
+        assert_eq!(ok, Ok(()));
     }
 
     #[test]

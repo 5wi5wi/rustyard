@@ -50,6 +50,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Validate manifests (offline)
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
+      - name: Check partial alternatives against the template
+        if: github.event_name == 'pull_request'
+        run: |
+          mapfile -t ids < <(git diff --name-only --diff-filter=AMR HEAD^1 HEAD | sed -n 's#^registry/apps/\([^/]*\)\.toml$#\1#p')
+          base="$RUNNER_TEMP/base"
+          mkdir -p "$base"
+          git archive HEAD^1 registry | tar -x -C "$base"
+          cargo run -q -p rustyard-core --bin rustyard-registry -- partials "$base/registry" registry "${ids[@]}"
       - name: Resolve changed manifests
         if: github.event_name == 'pull_request'
         env:

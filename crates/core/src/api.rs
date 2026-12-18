@@ -61,6 +61,10 @@ pub struct Replaces {
     pub relation: Relation,
     /// What it does not do yet, or how it differs.
     pub notes: Option<String>,
+    /// The system the comparison in `notes` was made on.
+    pub compared_on: Option<Os>,
+    /// When that comparison was last checked (`YYYY-MM-DD`).
+    pub checked: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -129,6 +133,8 @@ pub struct Alternative {
     pub name: String,
     pub relation: Relation,
     pub notes: Option<String>,
+    pub compared_on: Option<Os>,
+    pub checked: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -197,6 +203,8 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
                 id: index.incumbent(alt.name()).map(|i| i.id.clone()),
                 relation: alt.relation(),
                 notes: alt.notes().map(|n| clean(n, DESCRIPTION_MAX)),
+                compared_on: alt.compared_on(),
+                checked: alt.checked().map(str::to_string),
             })
             .collect(),
         platforms: Os::ALL.iter().copied().filter(|o| app.supports(*o)).collect(),
@@ -271,11 +279,16 @@ pub fn incumbent(index: &Index, inc: &Incumbent) -> IncumbentRecord {
     let alternatives: Vec<Alternative> = index
         .alternatives_for(inc)
         .into_iter()
-        .map(|(app, relation, notes)| Alternative {
-            id: app.id().to_string(),
-            name: app.manifest.name.clone(),
-            relation,
-            notes: notes.map(|n| clean(n, DESCRIPTION_MAX)),
+        .map(|(app, relation, notes)| {
+            let alt = app.alternative_to(inc);
+            Alternative {
+                id: app.id().to_string(),
+                name: app.manifest.name.clone(),
+                relation,
+                notes: notes.map(|n| clean(n, DESCRIPTION_MAX)),
+                compared_on: alt.and_then(|a| a.compared_on()),
+                checked: alt.and_then(|a| a.checked()).map(str::to_string),
+            }
         })
         .collect();
     IncumbentRecord {

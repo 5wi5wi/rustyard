@@ -147,7 +147,9 @@
           "name": { "type": "string" },
           "id": { "type": ["string", "null"], "description": "Id in incumbents.json." },
           "relation": { "$ref": "#/components/schemas/Relation" },
-          "notes": { "type": ["string", "null"], "description": "What it does not do yet, or how it differs." }
+          "notes": { "type": ["string", "null"], "description": "What it does not do yet, or how it differs." },
+          "compared_on": { "oneOf": [{ "$ref": "#/components/schemas/Os" }, { "type": "null" }], "description": "The system the comparison in notes was made on." },
+          "checked": { "type": ["string", "null"], "format": "date", "description": "When that comparison was last checked." }
         }
       },
       "AppDetail": {
@@ -224,7 +226,9 @@
                 "id": { "type": "string" },
                 "name": { "type": "string" },
                 "relation": { "$ref": "#/components/schemas/Relation" },
-                "notes": { "type": ["string", "null"] }
+                "notes": { "type": ["string", "null"] },
+                "compared_on": { "oneOf": [{ "$ref": "#/components/schemas/Os" }, { "type": "null" }] },
+                "checked": { "type": ["string", "null"], "format": "date" }
               }
             }
           },

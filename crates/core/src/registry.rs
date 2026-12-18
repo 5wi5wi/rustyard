@@ -5,7 +5,7 @@
 //! the binary, so Rustyard is browsable on first start without a network.
 
 use crate::assets::Asset;
-use crate::manifest::{Manifest, Relation};
+use crate::manifest::{Alternative, Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
 use crate::policy::Block;
@@ -203,6 +203,11 @@ pub struct Incumbent {
 }
 
 impl App {
+    /// How this app's manifest relates it to `inc`, when it names it.
+    pub fn alternative_to(&self, inc: &Incumbent) -> Option<&Alternative> {
+        self.manifest.alternatives_to.iter().find(|alt| inc.matches(alt.name()))
+    }
+
     pub fn id(&self) -> &str {
         &self.manifest.id
     }
@@ -465,13 +470,7 @@ impl Index {
         let mut out: Vec<_> = self
             .apps
             .iter()
-            .filter_map(|app| {
-                app.manifest
-                    .alternatives_to
-                    .iter()
-                    .find(|alt| inc.matches(alt.name()))
-                    .map(|alt| (app, alt.relation(), alt.notes()))
-            })
+            .filter_map(|app| app.alternative_to(inc).map(|alt| (app, alt.relation(), alt.notes())))
             .collect();
         out.sort_by(|a, b| {
             (a.0.partial_rust().cmp(&b.0.partial_rust()))
