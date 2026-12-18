@@ -1,0 +1,118 @@
+name: Worker
+
+# The search API and remote MCP server on api.rustyard.store (worker/).
+# Its search is a TypeScript port of crates/core/src/search.rs, so changes to
+# either side, or to the index both read, run the parity check against
+# `rustyard search --json`. Deploys happen on main when worker/ changed and the
+# CLOUDFLARE_API_TOKEN secret is set.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - "crates/core/src/search.rs"
+      - "crates/core/src/registry.rs"
+      - "crates/core/src/api.rs"
+      - "crates/core/src/bin/rustyard-site.rs"
+      - "registry/index.json"
+      - ".github/workflows/worker.yml"
+  pull_request:
+    paths:
+      - "worker/**"
+      - "crates/core/src/search.rs"
+      - "crates/core/src/registry.rs"
+      - "crates/core/src/api.rs"
+      - "crates/core/src/bin/rustyard-site.rs"
+      - "registry/index.json"
+      - ".github/workflows/worker.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: npm ci
+      - run: npm run typecheck
+      # pretest builds the fixtures from registry/index.json with rustyard-site.
+      - run: npm test
+      - name: Build the CLI
+        working-directory: .
+        run: cargo build -q -p rustyard --no-default-features
+      - name: Search parity with rustyard search
+        run: npm run parity -- ../target/debug/rustyard
+      - name: Check the deploy bundle
+        run: npx wrangler deploy --dry-run
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: worker-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Changes to search.rs or the index alone need no deploy: the Worker
+      # reads the index from rustyard.store at run time. The token stays in
+      # this step and the deploy step, never in the environment of npm.
+      - name: Should it deploy?
+        id: go
+        env:
+          BEFORE: ${{ github.event.before }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" != true ]; then
+            echo "CLOUDFLARE_API_TOKEN is not set: not deploying."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- worker/; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v5
+        if: steps.go.outputs.deploy == 'true'
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      # No install scripts: wrangler deploy needs none, and they would run
+      # third-party code just before the token is used.
+      - name: Install
+        if: steps.go.outputs.deploy == 'true'
+        working-directory: worker
+        run: npm ci --ignore-scripts
+      # Runs once the CLOUDFLARE_API_TOKEN secret (Workers scripts and routes
+      # on the rustyard.store zone) and CLOUDFLARE_ACCOUNT_ID are set.
+      - name: Deploy
+        if: steps.go.outputs.deploy == 'true'
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy

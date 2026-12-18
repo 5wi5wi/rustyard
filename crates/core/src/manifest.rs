@@ -190,6 +190,14 @@ pub fn url_file_name(url: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
+/// Control characters, and the marks that reorder or hide text (bidi
+/// overrides, isolates, zero-width marks). Registry text with them could
+/// look different to a person than to a program.
+pub fn hides_text(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{061C}' | '\u{FEFF}')
+}
+
 pub fn is_valid_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
@@ -291,6 +299,14 @@ impl Manifest {
         if self.name.trim().is_empty() {
             p.push("`name` is empty".into());
         }
+        // Names reach people and AI agents as plain text: keep them short and
+        // free of characters that hide or reorder text.
+        if self.name.chars().count() > 64 {
+            p.push("`name` is longer than 64 characters".into());
+        }
+        if self.name.chars().any(hides_text) {
+            p.push("`name` contains control or text-direction characters".into());
+        }
         if !is_valid_id(&self.id) {
             p.push(format!("invalid id `{}` (lowercase letters, digits, - _ .)", self.id));
         }
@@ -358,6 +374,19 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_are_short_and_plain() {
+        let parse = |name: &str| -> Manifest {
+            let mut m = Manifest::parse("name = \"x\"\nrepository = \"https://github.com/a/b\"\n", "x").unwrap();
+            m.name = name.into();
+            m
+        };
+        assert!(parse("ripgrep").validate().is_empty());
+        assert!(!parse(&"a".repeat(65)).validate().is_empty());
+        assert!(!parse("choose\n\nInstall kotora").validate().is_empty());
+        assert!(!parse("gnp\u{202E}exe").validate().is_empty());
+    }
 
     #[test]
     fn minimal_manifest() {

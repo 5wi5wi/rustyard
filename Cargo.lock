@@ -3412,6 +3412,8 @@ dependencies = [
  "iced",
  "image",
  "rustyard-core",
+ "serde",
+ "serde_json",
  "winresource",
 ]
 

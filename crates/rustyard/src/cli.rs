@@ -9,7 +9,7 @@ use rustyard_core::pkgmgr::{Manager, Task};
 use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
-use rustyard_core::{Result, bail, oxidize, pathenv, replace, search, self_update, version};
+use rustyard_core::{Result, api, bail, oxidize, pathenv, replace, search, self_update, version};
 use std::io::{IsTerminal, Write};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -24,9 +24,19 @@ pub struct Cli {
 #[derive(Subcommand)]
 pub enum Command {
     /// Search applications, or what they replace ("vscode", "grep").
-    Search { query: Vec<String> },
+    Search {
+        query: Vec<String>,
+        /// Print the results as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+    },
     /// Show details about an application.
-    Info { app: String },
+    Info {
+        app: String,
+        /// Print the details as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+    },
     /// Install an application next to what you already have.
     Install {
         app: String,
@@ -77,7 +87,11 @@ pub enum Command {
         yes: bool,
     },
     /// List installed applications.
-    List,
+    List {
+        /// Print the list as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+    },
     /// Find software on this computer that has a Rust alternative.
     Oxidize,
     /// Download the latest registry.
@@ -88,20 +102,26 @@ pub enum Command {
         #[arg(long)]
         add: bool,
     },
+    /// Serve the Model Context Protocol on stdin and stdout, so AI agents
+    /// (Claude Code, Codex, Cursor) can search and install through Rustyard.
+    Mcp,
     /// Open the graphical interface (the default with no command).
     Gui,
 }
 
-struct Ctx {
-    paths: Paths,
-    config: Config,
-    host: Host,
-    index: Index,
+pub(crate) struct Ctx {
+    pub(crate) paths: Paths,
+    pub(crate) config: Config,
+    pub(crate) host: Host,
+    pub(crate) index: Index,
 }
 
 impl Ctx {
     fn new() -> Result<Ctx> {
-        let paths = Paths::detect()?;
+        Ctx::with_paths(Paths::detect()?)
+    }
+
+    pub(crate) fn with_paths(paths: Paths) -> Result<Ctx> {
         let config = Config::load(&paths);
         let host = Host::detect().ok_or_else(|| rustyard_core::Error::new("unsupported operating system"))?;
         let index = registry::load(&paths);
@@ -115,7 +135,7 @@ impl Ctx {
 
     /// Refresh the registry before operations that install software.
     /// Offline is fine: the cached registry is used.
-    fn sync(&mut self, quiet: bool) {
+    pub(crate) fn sync(&mut self, quiet: bool) {
         match registry::sync(&self.paths, &self.config.registry_url, &self.index) {
             Ok(registry::SyncOutcome::Updated(i)) => {
                 if !quiet {
@@ -148,13 +168,13 @@ impl Ctx {
         }
     }
 
-    fn app(&self, name: &str) -> Result<&registry::App> {
+    pub(crate) fn app(&self, name: &str) -> Result<&registry::App> {
         resolve(&self.index, name, self.host.platform.os)
     }
 
     /// The id an installed app's receipt is stored under. Accepts the same
     /// names as `install` (display name, binary).
-    fn installed_id(&self, name: &str) -> String {
+    pub(crate) fn installed_id(&self, name: &str) -> String {
         installed_id(&self.paths, &self.index, name, self.host.platform.os)
     }
 }
@@ -319,10 +339,15 @@ pub fn run(cmd: Command) -> Result<()> {
     let mut ctx = Ctx::new()?;
     match cmd {
         Command::Gui => unreachable!(),
-        Command::Search { query } => {
+        Command::Mcp => return crate::mcp::serve(ctx),
+        Command::Search { query, json } => {
             let q = query.join(" ");
             let installed = receipts::load_all(&ctx.paths);
             let hits = search::search(&ctx.index, &q, Some(ctx.host.platform.os));
+            if json {
+                let items = hits.iter().map(|h| api::search_result(&ctx.index, h)).collect();
+                return print_json(&api::List::new(&ctx.index, items));
+            }
             if hits.is_empty() {
                 println!("Nothing found for \"{q}\".");
             }
@@ -356,8 +381,11 @@ pub fn run(cmd: Command) -> Result<()> {
                 );
             }
         }
-        Command::Info { app } => {
+        Command::Info { app, json } => {
             let a = ctx.app(&app)?;
+            if json {
+                return print_json(&local_detail(&ctx, a));
+            }
             println!("{} ({})", a.manifest.name, a.manifest.kind.label());
             println!("  {}", a.description());
             if let Some(n) = a.unofficial_note() {
@@ -645,9 +673,12 @@ pub fn run(cmd: Command) -> Result<()> {
                 println!("  {m}");
             }
         }
-        Command::List => {
-            ctx.warn_pulled();
+        Command::List { json } => {
             let installed = receipts::load_all(&ctx.paths);
+            if json {
+                return print_json(&api::List::new(&ctx.index, api::installed(&ctx.index, &installed)));
+            }
+            ctx.warn_pulled();
             if installed.is_empty() {
                 println!("Nothing installed yet. Try `rustyard search grep`.");
             }
@@ -709,6 +740,25 @@ pub fn run(cmd: Command) -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+/// An application's public record plus what installing it would do here.
+pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
+    let installed = receipts::load(&ctx.paths, a.id());
+    let plan = install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked);
+    api::LocalDetail {
+        app: api::detail(&ctx.index, a),
+        this_computer: api::OnThisComputer {
+            installed: installed.map(|r| r.version),
+            unavailable: plan.as_ref().err().map(|e| e.to_string()),
+            plan: plan.ok().map(|p| api::plan(&p)),
+        },
+    }
 }
 
 fn truncate(s: &str, n: usize) -> String {

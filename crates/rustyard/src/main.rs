@@ -1,6 +1,7 @@
 mod cli;
 #[cfg(feature = "gui")]
 mod gui;
+mod mcp;
 
 use clap::Parser;
 use std::process::ExitCode;

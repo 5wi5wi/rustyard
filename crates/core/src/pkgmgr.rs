@@ -392,13 +392,18 @@ impl CommandLine {
     /// Run to completion. `interactive`: share the terminal (CLI). Otherwise
     /// (GUI) Windows gets its own console window, so tools that ask
     /// questions, like WinGet's agreement prompt, can still be answered.
+    /// `rustyard mcp` never runs WinGet or Scoop: on Windows the child would
+    /// still inherit its stdin and stdout.
     pub fn run(&self, interactive: bool) -> Result<()> {
         let mut cmd = Command::new(&self.program);
         cmd.args(&self.args);
         if !interactive {
             // The new console is also where its input and output go.
+            // Elsewhere its output goes to stderr: `rustyard mcp` speaks
+            // to the agent on stdout, and a manager's progress there would
+            // break the messages.
             #[cfg(not(windows))]
-            cmd.stdin(std::process::Stdio::null());
+            cmd.stdin(std::process::Stdio::null()).stdout(std::io::stderr());
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;

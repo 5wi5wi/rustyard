@@ -1,6 +1,7 @@
 //! Rustyard core: registry, search, release-asset resolution and the
 //! installation engine. The GUI and CLI are thin layers over this crate.
 
+pub mod api;
 pub mod archive;
 pub mod assets;
 pub mod config;

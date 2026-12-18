@@ -6,6 +6,7 @@
 //!
 //!   rustyard-site <index.json> <out-dir>
 
+use rustyard_core::api;
 use rustyard_core::assets::{self, Filter, Format, Resolution};
 use rustyard_core::manifest::{Kind, Relation, Source};
 use rustyard_core::platform::{Arch, Os, Platform};
@@ -18,6 +19,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 const SITE: &str = "https://rustyard.store";
+/// The Cloudflare Worker with the search API and the remote MCP server (`worker/`).
+const API: &str = "https://api.rustyard.store";
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
 const GET: &str = "<p class=\"hint\">Rustyard installs these apps for you and keeps them up to date. <a href=\"/get/\">Get Rustyard</a>, it’s free.</p>\n";
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
@@ -41,7 +44,13 @@ fn main() -> ExitCode {
 }
 
 fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
-    let index = Index::parse(&std::fs::read(index)?)?;
+    let raw = std::fs::read(index)?;
+    let index = Index::parse(&raw)?;
+    for (path, bytes) in api_files(&index, &raw)? {
+        let file = out.join(path);
+        std::fs::create_dir_all(file.parent().expect("API files are in a folder"))?;
+        std::fs::write(file, bytes)?;
+    }
     let pages = pages(&index);
     for (path, html) in &pages {
         let dir = out.join(path);
@@ -283,7 +292,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
         index.apps.len()
     );
     for app in &index.apps {
@@ -319,6 +328,94 @@ fn llms(index: &Index) -> String {
         );
     }
     out
+}
+
+/// The public data under /api/v1/, for agents and other programs. The
+/// records are `rustyard_core::api`'s; `index.json` is the registry index
+/// byte for byte, so `gh attestation verify` still works on it.
+fn api_files(index: &Index, raw: &[u8]) -> rustyard_core::Result<Vec<(String, Vec<u8>)>> {
+    let mut out = vec![
+        ("api/v1/index.json".to_string(), raw.to_vec()),
+        (
+            "api/v1/apps.json".into(),
+            json(&api::List::new(
+                index,
+                index.apps.iter().map(|a| api::record(index, a)).collect(),
+            ))?,
+        ),
+        (
+            "api/v1/incumbents.json".into(),
+            json(&api::List::new(
+                index,
+                index.incumbents.iter().map(|i| api::incumbent(index, i)).collect(),
+            ))?,
+        ),
+        (
+            "api/v1/categories.json".into(),
+            json(&api::List::new(index, api::categories(index)))?,
+        ),
+        (
+            "api/v1/openapi.json".into(),
+            include_bytes!("../../../../site/openapi.json").to_vec(),
+        ),
+    ];
+    for app in &index.apps {
+        out.push((
+            format!("api/v1/apps/{}.json", app.id()),
+            json(&api::detail(index, app))?,
+        ));
+    }
+    Ok(out)
+}
+
+fn json<T: serde::Serialize>(value: &T) -> rustyard_core::Result<Vec<u8>> {
+    let mut v = serde_json::to_vec(value)?;
+    v.push(b'\n');
+    Ok(v)
+}
+
+/// How AI agents and other programs can use Rustyard.
+fn agents_page(index: &Index) -> String {
+    let body = format!(
+        r#"<h1>Use Rustyard from AI agents</h1>
+<p>Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, and install apps on your computer through Rustyard.</p>
+<h2>On your computer: <code>rustyard mcp</code></h2>
+<p>An MCP server that comes with Rustyard. Agents can search, read details, list what Rustyard installed, scan for programs with a Rust alternative, and install, update or uninstall apps. Each change needs your approval. It refuses downloads it cannot verify, installers that need administrator rights and package managers other than Homebrew, and tells you the command to run yourself instead.</p>
+<pre><code>claude mcp add rustyard -- rustyard mcp</code></pre>
+<p>Codex, in <code>~/.codex/config.toml</code>:</p>
+<pre><code>[mcp_servers.rustyard]
+command = "rustyard"
+args = ["mcp"]</code></pre>
+<p>Other agents: run the command <code>rustyard mcp</code> as a stdio MCP server. <a href="/get/">Get Rustyard</a> first.</p>
+<h2>On the web: {api}/mcp</h2>
+<p>A read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. It searches the registry and returns details and alternatives. It installs nothing.</p>
+<pre><code>claude mcp add --transport http rustyard-web {api}/mcp</code></pre>
+<h2>Search API</h2>
+<pre><code>GET {api}/v1/search?q=postman
+GET {api}/v1/alternatives/vscode
+GET {api}/v1/apps/ripgrep</code></pre>
+<p>Search ranks results the way Rustyard does: searching for a program you use finds what replaces it. <code>os</code> (<code>windows</code>, <code>macos</code>, <code>linux</code>), <code>category</code> and <code>limit</code> narrow the results. Queries are not logged.</p>
+<h2>Data files</h2>
+<p>The whole registry as JSON, rebuilt after every change. No key, no limit, any origin.</p>
+<ul>
+<li><a href="{SITE}/api/v1/apps.json">/api/v1/apps.json</a>: every application</li>
+<li><code>/api/v1/apps/&lt;id&gt;.json</code>: one application with its release files and SHA-256 digests</li>
+<li><a href="{SITE}/api/v1/incumbents.json">/api/v1/incumbents.json</a>: programs Rustyard knows a replacement for</li>
+<li><a href="{SITE}/api/v1/categories.json">/api/v1/categories.json</a></li>
+<li><a href="{SITE}/api/v1/index.json">/api/v1/index.json</a>: the registry index Rustyard itself reads</li>
+<li><a href="{SITE}/api/v1/openapi.json">/api/v1/openapi.json</a>: OpenAPI description of all of the above</li>
+</ul>
+<p>Records carry <code>"schema": 1</code>. Within a schema version fields are only added, never renamed or removed. In a terminal, <code>rustyard search</code>, <code>info</code> and <code>list</code> print the same records with <code>--json</code>.</p>
+"#,
+        n = index.apps.len(),
+        api = API,
+    );
+    layout(
+        "Use Rustyard from AI agents: MCP server and API",
+        "Let Claude, Codex and other AI agents search Rust applications and install them through Rustyard, with an MCP server and a public JSON API.",
+        "agents/",
+        &body,
+    )
 }
 
 /// Rustyard's own stars, counted by the Site workflow when it builds the pages.
@@ -360,7 +457,7 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <footer>
 <p>{SAFETY}</p>
 <p>Rustyard is free and open source. <a href="{REPO}">★ Star it on GitHub{count}</a></p>
-<p>No accounts, cookies or tracking. <a href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a></p>
+<p>No accounts, cookies or tracking. <a href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a> · <a href="/agents/">For AI agents</a></p>
 <p class="credit">Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 </footer>
 </body>
@@ -982,6 +1079,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
         (String::new(), home(index)),
         ("get/".into(), get_page(index)),
         ("alternatives/".into(), alternatives_index(index)),
+        ("agents/".into(), agents_page(index)),
     ];
     for app in &index.apps {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
@@ -1005,6 +1103,25 @@ fn pages(index: &Index) -> Vec<(String, String)> {
 mod tests {
     use super::*;
     use rustyard_core::registry::BUNDLED;
+
+    #[test]
+    fn api_files_cover_every_app_and_keep_the_index_intact() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let files: std::collections::BTreeMap<String, Vec<u8>> =
+            api_files(&index, BUNDLED.as_bytes()).unwrap().into_iter().collect();
+        assert_eq!(files["api/v1/index.json"], BUNDLED.as_bytes());
+        for app in &index.apps {
+            let id = app.id();
+            assert!(id.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && !id.starts_with('.'));
+            let v: Value = serde_json::from_slice(&files[&format!("api/v1/apps/{id}.json")]).unwrap();
+            assert_eq!(v["id"], id);
+        }
+        let apps: Value = serde_json::from_slice(&files["api/v1/apps.json"]).unwrap();
+        assert_eq!(apps["schema"], 1);
+        assert_eq!(apps["items"].as_array().unwrap().len(), index.apps.len());
+        let spec: Value = serde_json::from_slice(&files["api/v1/openapi.json"]).unwrap();
+        assert_eq!(spec["openapi"], "3.1.0");
+    }
 
     #[test]
     fn every_internal_link_has_a_page() {

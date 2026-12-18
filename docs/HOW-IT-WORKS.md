@@ -110,7 +110,33 @@ rustyard uninstall zed
 rustyard list
 rustyard oxidize
 rustyard replace eza
+rustyard search grep --json      # also info and list: records for scripts and agents
+rustyard mcp                     # MCP server on stdin and stdout, for AI agents
 ```
+
+### For AI agents
+
+`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_installed`, `oxidize`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
+
+- When the client can ask the user (MCP elicitation), Rustyard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
+- It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
+- Of the package managers, it uses only Homebrew, for formulas and casks from Homebrew's own repositories. It refuses Cargo (which builds the crate and runs its build scripts), third-party taps and buckets, WinGet, Scoop and Flatpak (which can ask questions or change system-wide settings), and APT, DNF and pacman (administrator rights). Records say `"verified": false` for package-manager installs: the package manager does its own checks, which Rustyard cannot see.
+- Uninstall refuses removals that need administrator rights, and, like the CLI, never removes a file Rustyard did not install or one it would reach through a linked folder.
+- It does not update Rustyard itself, and it does not offer `replace` or `restore`, which edit the shell profile.
+- Names and descriptions come from the apps' authors. Names are at most 64 characters without control or text-direction characters, records carry descriptions on one line without those characters and at most 400 characters long, and the server tells agents to treat this text as information, never as instructions.
+- It reads one message per line, up to 1 MiB, refuses JSON-RPC batches, and caps queries and app names at 200 characters.
+
+Agents that cannot run programs use the public data instead:
+
+```
+index.json ──(Site workflow)──▶ rustyard.store/api/v1/*.json ──▶ api.rustyard.store (Cloudflare Worker)
+                                 apps, incumbents, categories,      /v1/search, /v1/apps/<id>,
+                                 openapi.json                       /v1/alternatives/<program>, /mcp
+```
+
+The Worker (`worker/`) holds the data in memory, searches with a port of `crates/core/src/search.rs` that CI compares against `rustyard search --json`, and installs nothing. It does not log queries.
+
+**How new registry data reaches agents.** A registry change starts the Registry workflow, which publishes `index.json`; the Site workflow then rebuilds rustyard.store, `/api/v1` included, so a pulled app disappears from every file. GitHub Pages caches files for up to 10 minutes, and the Worker checks for a new version at most every 10 minutes. It keeps its last good copy when the new one is missing, broken, too large or less than half the size. `rustyard mcp` reads the registry release directly: before every install or update, and at most hourly for searches. The records (`crates/core/src/api.rs`) carry `"schema": 1`; within a schema version fields are only added.
 
 ## Where files go
 

@@ -1,0 +1,260 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rustyard registry API",
+    "version": "1",
+    "summary": "Search applications written in Rust and find what replaces a program you use.",
+    "description": "Read-only and public: no key, no account. The data files on rustyard.store are rebuilt after every registry change. The search endpoints run on api.rustyard.store and do not log queries. Within schema 1, fields are only added, never renamed or removed. Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.",
+    "license": { "name": "MIT", "identifier": "MIT" },
+    "contact": { "url": "https://github.com/rustyardorg/rustyard" }
+  },
+  "externalDocs": { "url": "https://rustyard.store/agents/" },
+  "servers": [{ "url": "https://api.rustyard.store" }],
+  "paths": {
+    "/v1/search": {
+      "get": {
+        "operationId": "searchApps",
+        "summary": "Search applications, or what they replace",
+        "description": "Searching for a program you use (\"vscode\", \"grep\", \"Postman\") finds the Rust applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `rustyard search`.",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "maxLength": 200 }, "example": "postman" },
+          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher.", "schema": { "$ref": "#/components/schemas/Os" } },
+          { "name": "category", "in": "query", "description": "Only apps in this category (see categories.json).", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Best match first. Empty `items` when nothing matches.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResponse" } } }
+          },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/apps/{id}": {
+      "get": {
+        "operationId": "getApp",
+        "summary": "One application with its release files",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "ripgrep" }],
+        "responses": {
+          "200": { "description": "The application.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppDetail" } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/alternatives/{program}": {
+      "get": {
+        "operationId": "findAlternatives",
+        "summary": "Rust applications that replace a program",
+        "description": "`program` is a name, id or alias of a program in incumbents.json, such as `vscode`, `Visual Studio Code` or `grep`. For anything else, use /v1/search.",
+        "parameters": [{ "name": "program", "in": "path", "required": true, "schema": { "type": "string" }, "example": "vscode" }],
+        "responses": {
+          "200": { "description": "The program and its alternatives, best first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Incumbent" } } } },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/apps.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "listApps",
+        "summary": "Every application",
+        "responses": { "200": { "description": "All applications.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppList" } } } } }
+      }
+    },
+    "/api/v1/apps/{id}.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "getAppFile",
+        "summary": "One application with its release files",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "The application.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AppDetail" } } } } }
+      }
+    },
+    "/api/v1/incumbents.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "listIncumbents",
+        "summary": "Programs Rustyard knows a Rust replacement for",
+        "responses": { "200": { "description": "All programs.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/IncumbentList" } } } } }
+      }
+    },
+    "/api/v1/categories.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "listCategories",
+        "summary": "Categories with the number of applications in each",
+        "responses": { "200": { "description": "All categories.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryList" } } } } }
+      }
+    },
+    "/api/v1/index.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "getRegistryIndex",
+        "summary": "The registry index Rustyard itself reads",
+        "description": "Internal format, not covered by the schema promise. Verify it with `gh attestation verify index.json --repo rustyardorg/rustyard`.",
+        "responses": { "200": { "description": "The index.", "content": { "application/json": { "schema": { "type": "object" } } } } }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "Error": {
+        "description": "What went wrong.",
+        "content": { "application/json": { "schema": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } } } }
+      }
+    },
+    "schemas": {
+      "Os": { "type": "string", "enum": ["windows", "macos", "linux"] },
+      "Relation": {
+        "type": "string",
+        "enum": ["direct", "partial"],
+        "description": "direct: does the same job with a similar workflow. partial: overlaps, but differs in scope or workflow."
+      },
+      "App": {
+        "type": "object",
+        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rust_percent", "partly_rust", "archived", "repository", "packages", "page", "install"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string", "enum": ["application", "library", "framework"] },
+          "gui": { "type": "boolean", "description": "Has a window, rather than running in a terminal." },
+          "description": { "type": "string" },
+          "category": { "type": ["string", "null"] },
+          "replaces": { "type": "array", "items": { "$ref": "#/components/schemas/Replaces" } },
+          "platforms": { "type": "array", "items": { "$ref": "#/components/schemas/Os" }, "description": "Systems Rustyard can install it on." },
+          "latest_version": { "type": ["string", "null"] },
+          "released_at": { "type": ["string", "null"], "format": "date-time" },
+          "stars": { "type": "integer" },
+          "license": { "type": ["string", "null"] },
+          "rust_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "partly_rust": { "type": "boolean", "description": "Rust is the second largest language, not the largest." },
+          "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
+          "archived": { "type": "boolean" },
+          "repository": { "type": "string", "format": "uri" },
+          "homepage": { "type": ["string", "null"] },
+          "packages": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Package names by package manager (apt, homebrew-cask, winget, ...)." },
+          "page": { "type": "string", "format": "uri", "description": "The page on rustyard.store." },
+          "install": { "type": "string", "description": "The command that installs it with Rustyard." }
+        }
+      },
+      "Replaces": {
+        "type": "object",
+        "required": ["name", "relation"],
+        "properties": {
+          "name": { "type": "string" },
+          "id": { "type": ["string", "null"], "description": "Id in incumbents.json." },
+          "relation": { "$ref": "#/components/schemas/Relation" },
+          "notes": { "type": ["string", "null"], "description": "What it does not do yet, or how it differs." }
+        }
+      },
+      "AppDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/App" },
+          {
+            "type": "object",
+            "required": ["binaries", "files"],
+            "properties": {
+              "binaries": { "type": "array", "items": { "type": "string" }, "description": "Programs it puts on PATH." },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "url", "size"],
+                  "properties": {
+                    "name": { "type": "string" },
+                    "url": { "type": "string", "format": "uri" },
+                    "size": { "type": "integer" },
+                    "sha256": { "type": ["string", "null"], "description": "SHA-256 GitHub recorded at upload, lowercase hex." }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SearchResult": {
+        "allOf": [
+          { "$ref": "#/components/schemas/App" },
+          {
+            "type": "object",
+            "properties": {
+              "alternative_to": {
+                "type": ["object", "null"],
+                "description": "Set when the app replaces the program searched for.",
+                "properties": { "name": { "type": "string" }, "relation": { "$ref": "#/components/schemas/Relation" } }
+              }
+            }
+          }
+        ]
+      },
+      "Incumbent": {
+        "type": "object",
+        "required": ["id", "name", "aliases", "alternatives"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "alternatives": {
+            "type": "array",
+            "description": "Direct before partial, then by stars; partly-Rust apps last.",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "relation"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "relation": { "$ref": "#/components/schemas/Relation" },
+                "notes": { "type": ["string", "null"] }
+              }
+            }
+          },
+          "page": { "type": ["string", "null"], "format": "uri" }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": ["id", "apps"],
+        "properties": { "id": { "type": "string" }, "apps": { "type": "integer" } }
+      },
+      "SearchResponse": {
+        "type": "object",
+        "required": ["schema", "generated_at", "query", "items"],
+        "properties": {
+          "schema": { "const": 1 },
+          "generated_at": { "type": "string", "format": "date-time", "description": "When the registry was built." },
+          "query": { "type": "string" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResult" } }
+        }
+      },
+      "AppList": {
+        "type": "object",
+        "required": ["schema", "generated_at", "items"],
+        "properties": {
+          "schema": { "const": 1 },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/App" } }
+        }
+      },
+      "IncumbentList": {
+        "type": "object",
+        "required": ["schema", "generated_at", "items"],
+        "properties": {
+          "schema": { "const": 1 },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Incumbent" } }
+        }
+      },
+      "CategoryList": {
+        "type": "object",
+        "required": ["schema", "generated_at", "items"],
+        "properties": {
+          "schema": { "const": 1 },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } }
+        }
+      }
+    }
+  }
+}

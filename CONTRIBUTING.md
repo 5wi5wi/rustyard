@@ -163,6 +163,10 @@ The workspace has two crates: `rustyard-core` (registry, search, asset resolutio
 
 Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HTTPS), `serde`/`serde_json`/`toml` (index, manifests, receipts), `clap` (CLI), `sha2` (checksums), `zip`, `tar`, `flate2`, `lzma-rust2` (archives, pure Rust), `dirs` (platform directories), `image` (logos, PNG and JPEG only), `windows` (Start menu shortcuts, Windows only). Tokio is not a direct dependency; background work in the GUI runs on short-lived threads.
 
+### Public records
+
+`crates/core/src/api.rs` defines the JSON that `--json`, `rustyard mcp`, rustyard.store/api/v1 and the Worker return. Other people's programs read it. Within `api::SCHEMA` you may add fields, never rename or remove one; update `site/openapi.json` in the same change. A change to `crates/core/src/search.rs` needs the same change in `worker/src/search.ts`: the Worker workflow fails until the two rank alike.
+
 ## Releases
 
 Releases are automatic. Every merge to `main` runs semantic-release, which reads the commit messages since the last tag. Pull requests are squash-merged, so write the pull request title as a [Conventional Commit](https://www.conventionalcommits.org):

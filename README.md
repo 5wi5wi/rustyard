@@ -117,7 +117,27 @@ rustyard replace eza       # `ls` opens eza; `rustyard restore eza` undoes it
 rustyard uninstall zed
 ```
 
-`rustyard --help` lists the rest.
+`rustyard --help` lists the rest. Add `--json` to `search`, `info` or `list` for output that scripts and agents can read.
+
+## Use with AI agents
+
+Claude Code, Codex, Cursor and other agents can search Rustyard and install apps through it.
+
+**On your computer.** Rustyard has an MCP server built in. It can search, show details, list what Rustyard installed, scan for programs with a Rust alternative, and install, update or uninstall apps. Each change needs your approval. It refuses downloads without a checksum, system installers, anything that needs administrator rights and package managers other than Homebrew, and gives the command to run yourself instead.
+
+```bash
+claude mcp add rustyard -- rustyard mcp
+```
+
+For Codex, add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.rustyard]
+command = "rustyard"
+args = ["mcp"]
+```
+
+**On the web.** `https://api.rustyard.store/mcp` is a read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. The same host has a search API (`/v1/search?q=postman`), and [rustyard.store/api/v1](https://rustyard.store/agents/) has the whole registry as JSON. No key, and queries are not logged. See [rustyard.store/agents](https://rustyard.store/agents/).
 
 ## Learn more
 

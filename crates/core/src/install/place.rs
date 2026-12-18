@@ -109,7 +109,7 @@ pub(super) fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBu
     let app_dir = paths.apps.join(&r.id);
     r.executables.iter().chain(&r.files).cloned().partition(|p| {
         let replaced = r.executables.contains(p) && fs::symlink_metadata(p).is_ok() && !still_ours(r, p, &app_dir);
-        paths.is_managed(p) && !replaced
+        paths.is_managed(p) && !paths.reached_through_link(p) && !replaced
     })
 }
 
@@ -459,7 +459,14 @@ pub(super) fn copy_app_from_dmg(dmg: &Path, mount: &Path, content: &Path) -> Res
         fs::create_dir_all(content)?;
         let dest = content.join(bundle.file_name().unwrap_or_default());
         // `ditto` preserves bundle symlinks, extended attributes and code signatures.
-        let ok = Command::new("ditto").arg(&bundle).arg(&dest).status()?.success();
+        // Its output goes to stderr: `rustyard mcp` uses stdout for messages.
+        let ok = Command::new("ditto")
+            .arg(&bundle)
+            .arg(&dest)
+            .stdin(Stdio::null())
+            .stdout(std::io::stderr())
+            .status()?
+            .success();
         if !ok {
             bail!("could not copy the application from the disk image");
         }
@@ -468,6 +475,7 @@ pub(super) fn copy_app_from_dmg(dmg: &Path, mount: &Path, content: &Path) -> Res
     let _ = Command::new("hdiutil")
         .args(["detach", "-force"])
         .arg(mount)
+        .stdin(Stdio::null())
         .stdout(Stdio::null())
         .status();
     result
