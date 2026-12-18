@@ -28,7 +28,6 @@ const REPO: &str = "https://github.com/rustyardorg/rustyard";
 /// Every page sends no referrer. Links to Rustyard's repository send the
 /// origin alone, never the page, so GitHub's traffic page can count the site.
 const TO_REPO: &str = r#"referrerpolicy="origin""#;
-const GET: &str = "<p class=\"hint\">Rustyard installs these apps for you and keeps them up to date. <a href=\"/get/\">Get Rustyard</a>, it’s free.</p>\n";
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
 
 fn main() -> ExitCode {
@@ -152,10 +151,12 @@ fn with_search(home: &str, glue: &[u8], wasm: &[u8]) -> String {
 const SEARCH_DATA: &str = r#"<script type="application/json" id="search-data">"#;
 
 fn not_found() -> String {
-    format!(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Not found · Rustyard</title>\
-<link rel=\"stylesheet\" href=\"{}\"><main><h1>Nothing here.</h1><p><a href=\"/\">Search all applications</a></p></main></html>\n",
-        asset("style.css")
+    layout(
+        "Not found · Rustyard",
+        "There is no page at this address on rustyard.store.",
+        "404.html",
+        "<section class=\"missing\"><h1>Nothing here.</h1>\n<p class=\"lede\">There is no page at this address. The app may have been renamed or removed from the registry.</p>\n\
+<p class=\"links\"><a class=\"button\" href=\"/\">Search all applications</a> <a class=\"button quiet\" href=\"/alternatives/\">Find by the program you use</a></p></section>\n",
     )
 }
 
@@ -266,6 +267,128 @@ fn stars(n: u64) -> String {
     } else {
         n.to_string()
     }
+}
+
+/// A line icon from the site's own set, drawn on a 24-unit grid in the text
+/// colour. Decorative: what it stands for is always in the text beside it.
+fn icon(name: &str) -> String {
+    let paths = match name {
+        "search" => r#"<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>"#,
+        "star" => {
+            r#"<path class="fill" d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>"#
+        }
+        "arrow" => r#"<path d="M5 12h14M13 6l6 6-6 6"/>"#,
+        "clock" => r#"<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>"#,
+        "all" => {
+            r#"<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>"#
+        }
+        "terminal" => r#"<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 10 3 2.5L7 15M12.5 15H17"/>"#,
+        "development" => r#"<path d="m15.5 7 5 5-5 5M8.5 7l-5 5 5 5"/>"#,
+        "productivity" => r#"<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>"#,
+        "server" => {
+            r#"<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>"#
+        }
+        "system" => {
+            r#"<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/><path d="M10 3v3.5M14 3v3.5M10 17.5V21M14 17.5V21M3 10h3.5M3 14h3.5M17.5 10H21M17.5 14H21"/>"#
+        }
+        "data" => {
+            r#"<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>"#
+        }
+        "social" => r#"<path d="M20 15.5a2 2 0 0 1-2 2H8.5L4 21V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>"#,
+        _ => r#"<circle cx="12" cy="12" r="3"/>"#,
+    };
+    format!(r#"<svg class="i" viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>"#)
+}
+
+/// A star count with its icon, read out as "97.2k GitHub stars".
+fn star_count(n: u64) -> String {
+    format!(
+        r#"<span class="count" title="GitHub stars">{}{}<span class="sr"> GitHub stars</span></span>"#,
+        icon("star"),
+        stars(n)
+    )
+}
+
+/// `2026-04-06T19:24:18Z` as "Apr 6, 2026".
+fn short_date(date: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let year: u32 = date.get(..4)?.parse().ok()?;
+    let month: usize = date.get(5..7)?.parse().ok()?;
+    let day: u32 = date.get(8..10)?.parse().ok()?;
+    Some(format!("{} {day}, {year}", MONTHS.get(month.checked_sub(1)?)?))
+}
+
+/// When the app last changed: its latest release, else the last push.
+fn updated_at(app: &App) -> Option<&str> {
+    app.meta
+        .released_at
+        .as_deref()
+        .or(app.meta.pushed_at.as_deref())
+        .filter(|d| short_date(d).is_some())
+}
+
+/// A date site.js rewrites as "3 days ago"; the plain date without it.
+fn time(date: &str) -> String {
+    format!(
+        r#"<time datetime="{}" data-rel>{}</time>"#,
+        esc(date),
+        short_date(date).unwrap_or_default()
+    )
+}
+
+/// "terminal" as "Terminal".
+fn category_name(c: &str) -> String {
+    let mut chars = c.chars();
+    chars
+        .next()
+        .map(|f| f.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+/// Categories by how many apps they hold, most first.
+fn categories(index: &Index) -> Vec<(&str, usize)> {
+    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    for app in &index.apps {
+        if let Some(c) = app.manifest.category.as_deref() {
+            *counts.entry(c).or_default() += 1;
+        }
+    }
+    let mut out: Vec<(&str, usize)> = counts.into_iter().collect();
+    out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    out
+}
+
+/// Programs with at least one listed alternative.
+fn replaced_programs(index: &Index) -> usize {
+    index
+        .incumbents
+        .iter()
+        .filter(|i| !index.alternatives_for(i).is_empty())
+        .count()
+}
+
+/// The closing panel: Rustyard installs and updates all of this.
+fn get_panel() -> &'static str {
+    "<aside class=\"cta\"><img src=\"/favicon.png\" width=\"44\" height=\"44\" alt=\"\"><div><h2>Install and update them all from one place</h2>\
+<p>Rustyard finds these apps, installs them checked against their published checksums, and tells you when there is a new version. Free and open source.</p></div>\
+<a class=\"button\" href=\"/get/\">Get Rustyard</a></aside>\n"
+}
+
+/// "Apps / Terminal / Zed", the last one the current page.
+fn trail(steps: &[(&str, Option<&str>)]) -> String {
+    let parts: Vec<String> = steps
+        .iter()
+        .map(|(name, href)| match href {
+            Some(h) => format!(r#"<a href="{}">{}</a>"#, esc(h), esc(name)),
+            None => format!(r#"<span aria-current="page">{}</span>"#, esc(name)),
+        })
+        .collect();
+    format!(
+        "<nav class=\"trail\" aria-label=\"Breadcrumb\">{}</nav>\n",
+        parts.join("<span class=\"sep\" aria-hidden=\"true\">/</span>")
+    )
 }
 
 /// Facts for search engines (schema.org). `<` is escaped so that no text can
@@ -527,8 +650,9 @@ fn json<T: serde::Serialize>(value: &T) -> rustyard_core::Result<Vec<u8>> {
 
 fn agents_page(index: &Index) -> String {
     let body = format!(
-        r#"<h1>Use Rustyard from AI agents</h1>
-<p>Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, and install apps on your computer through Rustyard.</p>
+        r#"<header class="page-head"><h1>Use Rustyard from AI agents</h1>
+<p class="intro">Claude, Codex, Cursor and other agents can search the {n} applications here, find what replaces a program, and install apps on your computer through Rustyard.</p></header>
+<div class="doc">
 <h2>On your computer: <code>rustyard mcp</code></h2>
 <p>An MCP server that comes with Rustyard. Agents can search, read details, list what Rustyard installed, scan for programs with a Rust alternative, and install, update or uninstall apps. Each change needs your approval. It refuses downloads it cannot verify, installers that need administrator rights and package managers other than Homebrew, and tells you the command to run yourself instead.</p>
 <pre><code>claude mcp add rustyard -- rustyard mcp</code></pre>
@@ -556,6 +680,7 @@ GET {api}/v1/apps/ripgrep</code></pre>
 <li><a href="{SITE}/api/v1/openapi.json">/api/v1/openapi.json</a>: OpenAPI description of all of the above</li>
 </ul>
 <p>Records carry <code>"schema": 1</code>. Within a schema version fields are only added, never renamed or removed. In a terminal, <code>rustyard search</code>, <code>info</code> and <code>list</code> print the same records with <code>--json</code>.</p>
+</div>
 "#,
         n = index.apps.len(),
         api = API,
@@ -623,8 +748,8 @@ fn about_page() -> String {
         &format!(r#"<a href="{}">{}</a>"#, credits::EMPLOYER.1, credits::EMPLOYER.0),
     );
     let mut body = format!(
-        r#"<h1>Who makes Rustyard</h1>
-<p class="intro">{summary} It is free and open source under the MIT license, and <a {TO_REPO} href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
+        r#"<header class="page-head"><h1>Who makes Rustyard</h1>
+<p class="intro">{summary} It is free and open source under the MIT license, and <a {TO_REPO} href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p></header>
 <ul class="people">
 "#
     );
@@ -674,10 +799,22 @@ fn own_stars() -> Option<u64> {
 
 fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
-    let count = own_stars().map(|n| format!(" ({})", stars(n))).unwrap_or_default();
-    let nav_count = own_stars().map(|n| format!(" {}", stars(n))).unwrap_or_default();
+    let count = own_stars().map(|n| format!(", {} stars", stars(n))).unwrap_or_default();
+    let nav_count = own_stars()
+        .map(|n| format!(r#"<span class="n">{}</span>"#, stars(n)))
+        .unwrap_or_default();
     let authors = credits::names();
     let (style, script) = (asset("style.css"), asset("site.js"));
+    let section = path.split('/').next().unwrap_or_default();
+    let here = |s: &str| match (s == section, path == format!("{s}/")) {
+        (true, true) => r#" aria-current="page""#,
+        (true, false) => r#" aria-current="true""#,
+        _ => "",
+    };
+    let (nav_apps, nav_alt, nav_agents, nav_about) =
+        (here("apps"), here("alternatives"), here("agents"), here("about"));
+    let home_class = if path.is_empty() { r#" class="home""# } else { "" };
+    let (search_icon, star_icon) = (icon("search"), icon("star"));
     format!(
         r##"<!doctype html>
 <html lang="en">
@@ -699,17 +836,29 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <link rel="stylesheet" href="{style}">
 <script src="{script}" defer></script>
 </head>
-<body>
-<header>
-<a class="brand" href="/"><img src="/favicon.png" width="34" height="34" alt=""><span>rustyard</span></a>
-<nav><a href="/#apps">Apps</a><a href="/alternatives/">Replace</a><a href="/about/">About</a><a {TO_REPO} href="{REPO}" aria-label="Star Rustyard on GitHub">★ Star{nav_count}</a><a class="button" href="/get/">Get Rustyard</a></nav>
+<body{home_class}>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+<div class="top-in">
+<a class="brand" href="/"><img src="/favicon.png" width="30" height="30" alt=""><span>rustyard</span></a>
+<nav aria-label="Main"><a href="/#apps"{nav_apps}>Apps</a><a href="/alternatives/"{nav_alt}>Alternatives</a><a href="/agents/"{nav_agents}>For agents</a><a href="/about/"{nav_about}>About</a></nav>
+<form class="find" role="search" action="/" method="get"><label class="sr" for="find">Search apps</label>{search_icon}<input id="find" name="q" type="search" placeholder="Search apps" autocomplete="off"></form>
+<div class="actions"><a class="ghost" {TO_REPO} href="{REPO}" aria-label="Star Rustyard on GitHub{count}">{star_icon}<span>Star</span>{nav_count}</a><a class="button" href="/get/">Get Rustyard</a></div>
+</div>
 </header>
-<main>
+<main id="main">
 {body}</main>
-<footer>
-<p>{SAFETY}</p>
-<p>Rustyard is free and open source, made by <a href="/about/">{authors}</a>. <a {TO_REPO} href="{REPO}">★ Star it on GitHub{count}</a></p>
-<p>No accounts, cookies or tracking. <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a> · <a href="/agents/">For AI agents</a></p>
+<footer class="bottom">
+<div class="bottom-in">
+<div class="about-site">
+<a class="brand" href="/"><img src="/favicon.png" width="26" height="26" alt=""><span>rustyard</span></a>
+<p>The free, open-source app store for software written in Rust. {SAFETY}</p>
+<p>Rustyard is free and open source, made by <a href="/about/">{authors}</a>.</p>
+</div>
+<div><h2>Browse</h2><ul><li><a href="/#apps">All apps</a></li><li><a href="/alternatives/">Alternatives</a></li><li><a href="/get/">Get Rustyard</a></li></ul></div>
+<div><h2>Project</h2><ul><li><a {TO_REPO} href="{REPO}">Source on GitHub</a></li><li><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a></li><li><a href="/agents/">MCP and API</a></li><li><a href="/about/">Who makes it</a></li></ul></div>
+<div><h2>Privacy</h2><p>No accounts, cookies or tracking. Search runs in your browser and nothing you type leaves it.</p></div>
+</div>
 <p class="credit">Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 </footer>
 </body>
@@ -771,19 +920,74 @@ fn flags(app: &App) -> String {
     flag
 }
 
+/// The systems an app runs on, as Rustyard's keys: "windows macos linux".
+fn os_keys(app: &App) -> String {
+    Os::ALL
+        .iter()
+        .filter(|o| app.supports(**o))
+        .map(|o| o.key())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn card(index: &Index, app: &App) -> String {
-    let old = replaces(index, app);
+    let all_direct = app
+        .manifest
+        .alternatives_to
+        .iter()
+        .all(|a| a.relation() == Relation::Direct);
+    card_replacing(app, &replaces(index, app), all_direct)
+}
+
+/// A card that names `old` as what the app replaces: struck out when it
+/// replaces them fully, "Alternative to" when only in part.
+fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
     let flag = flags(app);
+    let struck = if direct { "<s>" } else { r#"<s class="partial">"# };
+    let category = app
+        .manifest
+        .category
+        .as_deref()
+        .map(|c| format!(r#"<span class="cat">{}</span>"#, esc(&category_name(c))))
+        .unwrap_or_default();
+    let updated = updated_at(app);
+    let when = updated
+        .map(|d| format!(r#"<span class="when">{}Updated {}</span>"#, icon("clock"), time(d)))
+        .unwrap_or_default();
     // site.js swaps the struck names for the one a search matched.
     format!(
-        r#"<a class="card" href="/apps/{id}/" data-id="{id}">{tile}<span class="what"><s>{old}</s><strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
+        r#"<a class="card" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{category}</span><span class="what">{struck}{old}</s><strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="meta">{stars}{when}</span></a>
 "#,
         id = esc(app.id()),
+        n = app.meta.stars,
+        updated = esc(updated.unwrap_or_default()),
+        sort = esc(&app.manifest.name.to_lowercase()),
+        os = os_keys(app),
+        cat = esc(app.manifest.category.as_deref().unwrap_or_default()),
         tile = tile(app),
         old = esc(&old.join(", ")),
         name = esc(&app.manifest.name),
         about = esc(app.description()),
-        stars = stars(app.meta.stars),
+        stars = star_count(app.meta.stars),
+    )
+}
+
+/// A small card for the shelves: logo, name, version and when.
+fn mini(app: &App) -> String {
+    let version = app
+        .meta
+        .latest_version
+        .as_deref()
+        .map(|v| format!(r#"<span class="ver">{}</span>"#, esc(version::display(v))))
+        .unwrap_or_default();
+    let when = updated_at(app).map(time).unwrap_or_default();
+    format!(
+        r#"<a class="mini" href="/apps/{}/">{}<span><strong>{}{}</strong><span class="sub">{version}{when}</span></span></a>
+"#,
+        esc(app.id()),
+        tile(app),
+        esc(&app.manifest.name),
+        flags(app),
     )
 }
 
@@ -848,17 +1052,77 @@ fn swaps(index: &Index) -> String {
         };
         let _ = writeln!(
             out,
-            r#"<a class="swap" href="/apps/{}/"><s>{}</s><strong>{}</strong>{}</a>"#,
+            r#"<a class="swap" href="/apps/{}/">{}{}</s><strong>{}</strong><span class="swap-foot">{}{}</span><span class="swap-logo">{}</span></a>"#,
             esc(app.id()),
+            if rel == Relation::Direct {
+                "<s>"
+            } else {
+                r#"<s class="partial">"#
+            },
             esc(&inc.name),
             esc(&app.manifest.name),
-            relation_tag(rel)
+            relation_tag(rel),
+            star_count(app.meta.stars),
+            tile(app)
         );
     }
     if out.is_empty() {
         return out;
     }
-    format!("<section id=\"swaps\">\n<h2>Popular swaps</h2>\n<div class=\"swaps\">\n{out}</div>\n</section>\n")
+    format!(
+        "<section id=\"swaps\" class=\"shelf\">\n{}<div class=\"swaps\">\n{out}</div>\n</section>\n",
+        shelf_head(
+            "Popular swaps",
+            "The programs people replace most, and the Rust app that does the job.",
+            Some(("All alternatives", "/alternatives/"))
+        )
+    )
+}
+
+/// A section's heading, one line on what it holds, and a link to all of it.
+fn shelf_head(title: &str, about: &str, more: Option<(&str, &str)>) -> String {
+    let more = more
+        .map(|(label, href)| {
+            format!(
+                r#"<a class="more" href="{}">{}{}</a>"#,
+                esc(href),
+                esc(label),
+                icon("arrow")
+            )
+        })
+        .unwrap_or_default();
+    format!(
+        "<div class=\"shelf-head\"><div><h2>{}</h2><p>{}</p></div>{more}</div>\n",
+        esc(title),
+        esc(about)
+    )
+}
+
+/// The apps with the newest releases, all of them written in Rust.
+fn recent(index: &Index) -> String {
+    let mut apps: Vec<&App> = index
+        .apps
+        .iter()
+        .filter(|a| !a.partial_rust() && a.meta.released_at.is_some() && a.manifest.kind == Kind::Application)
+        .collect();
+    apps.sort_by(|a, b| {
+        b.meta
+            .released_at
+            .cmp(&a.meta.released_at)
+            .then(b.meta.stars.cmp(&a.meta.stars))
+    });
+    if apps.is_empty() {
+        return String::new();
+    }
+    let mut out = format!(
+        "<section id=\"recent\" class=\"shelf\">\n{}<div class=\"minis\">\n",
+        shelf_head("New releases", "Apps that shipped a new version most recently.", None)
+    );
+    for app in apps.into_iter().take(8) {
+        out.push_str(&mini(app));
+    }
+    out.push_str("</div>\n</section>\n");
+    out
 }
 
 fn home(index: &Index) -> String {
@@ -870,38 +1134,83 @@ fn home(index: &Index) -> String {
             .then(b.meta.stars.cmp(&a.meta.stars))
             .then(a.manifest.name.cmp(&b.manifest.name))
     });
-    let categories: BTreeSet<&str> = apps.iter().filter_map(|a| a.manifest.category.as_deref()).collect();
-    let mut body = format!(
-        r#"<section class="hero">
-<h1>There’s a <span class="rust"><span class="r" aria-hidden="true"></span><span class="sr">R</span>ust</span> alternative for that.</h1>
-<form role="search" action="/" method="get">
-<label for="q">What do you want to replace?</label>
-<input id="q" name="q" type="search" placeholder="VS Code, grep, tmux, Elasticsearch…" autocomplete="off" autofocus>
-</form>
-</section>
-{swaps}<section id="apps">
-<div class="bar"><h2 id="count" aria-live="polite">{n} applications</h2><div class="chips"><button type="button" data-category="" aria-pressed="true">All</button>"#,
-        swaps = swaps(index),
-        n = apps.len()
-    );
-    for c in categories {
-        let _ = write!(
-            body,
-            r#"<button type="button" data-category="{0}" aria-pressed="false">{0}</button>"#,
-            esc(c)
+    let cats = categories(index);
+    let mut panel = String::new();
+    for (c, n) in &cats {
+        let _ = writeln!(
+            panel,
+            r#"<li><a href="/?category={0}#apps" data-category="{0}">{1}<span class="name">{2}</span><span class="n">{n}</span></a></li>"#,
+            esc(c),
+            icon(c),
+            esc(&category_name(c))
         );
     }
-    body.push_str("</div></div>\n<div class=\"grid\" id=\"grid\">\n");
+    let mut body = format!(
+        r#"<section class="hero">
+<div class="pitch">
+<h1>There’s a <span class="rust"><span class="r" aria-hidden="true"></span><span class="sr">R</span>ust</span> alternative for that.</h1>
+<p class="lede">The free, open-source app store for software written in Rust. Search for a program you use and see what replaces it, how closely, and on which systems.</p>
+<form role="search" action="/" method="get" class="search">
+<label class="sr" for="q">What do you want to replace?</label>
+{search}<input id="q" name="q" type="search" placeholder="What do you want to replace? VS Code, grep, tmux…" autocomplete="off" autofocus>
+</form>
+<ul class="stats"><li><strong>{n}</strong> apps</li><li><strong>{programs}</strong> programs with a Rust alternative</li><li>Windows, Mac and Linux</li></ul>
+</div>
+<nav class="cats" aria-labelledby="cats-title">
+<h2 id="cats-title">Browse by category</h2>
+<ul>
+{panel}</ul>
+<a class="more" href="/alternatives/">Find by the program you use{arrow}</a>
+</nav>
+</section>
+{swaps}{recent}<section id="apps" class="catalog">
+<aside class="filters" aria-label="Filters">
+<h2 class="label">Category</h2>
+<div class="chips" role="group" aria-label="Category"><button type="button" data-category="" aria-pressed="true">{all}<span class="name">All apps</span><span class="n">{n}</span></button>"#,
+        search = icon("search"),
+        n = apps.len(),
+        programs = replaced_programs(index),
+        arrow = icon("arrow"),
+        swaps = swaps(index),
+        recent = recent(index),
+        all = icon("all"),
+    );
+    for (c, n) in &cats {
+        let _ = write!(
+            body,
+            r#"<button type="button" data-category="{0}" aria-pressed="false">{1}<span class="name">{2}</span><span class="n">{n}</span></button>"#,
+            esc(c),
+            icon(c),
+            esc(&category_name(c))
+        );
+    }
+    body.push_str(
+        r#"</div>
+<h2 class="label">Works on</h2>
+<div class="chips os" role="group" aria-label="Works on"><button type="button" data-os="" aria-pressed="true">Any system</button><button type="button" data-os="windows" aria-pressed="false">Windows</button><button type="button" data-os="macos" aria-pressed="false">Mac</button><button type="button" data-os="linux" aria-pressed="false">Linux</button></div>
+</aside>
+<div class="results">
+<div class="bar"><h2 id="count" aria-live="polite">"#,
+    );
+    let _ = write!(
+        body,
+        r#"{} applications</h2><label class="sort">Sort <select id="sort"><option value="">Best match</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label></div>
+<div class="grid" id="grid">
+"#,
+        apps.len()
+    );
     for a in apps {
         body.push_str(&card(index, a));
     }
     let _ = write!(
         body,
         r#"</div>
-<p id="none" hidden>Nothing found. Try what the software does, like “search” or “terminal”, or <a {TO_REPO} href="{REPO}/issues/new">suggest an application</a>.</p>
+<div id="none" class="empty" hidden><h3>Nothing found</h3><p>Try what the software does, like “search” or “terminal”, or <a {TO_REPO} href="{REPO}/issues/new">suggest an application</a>.</p></div>
+</div>
 </section>
-{SEARCH_DATA}{}</script>
+{}{SEARCH_DATA}{}</script>
 "#,
+        get_panel(),
         search_data(index)
     );
     // Who makes Rustyard, so search engines connect the names to it.
@@ -1052,8 +1361,9 @@ fn star(app: &App) -> String {
         n => format!(" · {}", stars(n)),
     };
     format!(
-        "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">★ Star on GitHub{count}</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
-        esc(&app.manifest.repository)
+        "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">{}Star on GitHub{count}</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
+        esc(&app.manifest.repository),
+        icon("star")
     )
 }
 
@@ -1063,21 +1373,46 @@ fn star_rustyard(app: &App) -> String {
     }
     let count = own_stars().map(|n| format!(" · {}", stars(n))).unwrap_or_default();
     format!(
-        "<p class=\"star\"><a class=\"button quiet\" {TO_REPO} href=\"{REPO}\">★ Star Rustyard{count}</a> <span>Found {} here? A star helps more people find Rustyard.</span></p>\n",
-        esc(&app.manifest.name)
+        "<section class=\"panel star-us\"><h2>Found {} here?</h2><p>A star on GitHub helps more people find Rustyard.</p><p class=\"star\"><a class=\"button quiet\" {TO_REPO} href=\"{REPO}\">{}Star Rustyard{count}</a></p></section>\n",
+        esc(&app.manifest.name),
+        icon("star")
     )
 }
 
 fn app_page(index: &Index, app: &App) -> String {
     let m = &app.manifest;
     let name = esc(&m.name);
+    let category = m.category.as_deref().map(category_name);
+    let mut steps: Vec<(&str, Option<&str>)> = vec![("Apps", Some("/#apps"))];
+    let category_href = m.category.as_deref().map(|c| format!("/?category={c}#apps"));
+    if let (Some(c), Some(h)) = (category.as_deref(), category_href.as_deref()) {
+        steps.push((c, Some(h)));
+    }
+    steps.push((&m.name, None));
+    let mut chips = Vec::new();
+    if let Some(c) = &category {
+        chips.push(format!(r#"<span class="chip">{}</span>"#, esc(c)));
+    }
+    if m.kind == Kind::Application {
+        let on = systems(app);
+        if !on.is_empty() {
+            chips.push(format!(r#"<span class="chip">{}</span>"#, esc(&on.join(" · "))));
+        }
+    }
+    chips.push(format!(r#"<span class="chip">{}</span>"#, star_count(app.meta.stars)));
+    if let Some(d) = updated_at(app) {
+        chips.push(format!(r#"<span class="chip">Updated {}</span>"#, time(d)));
+    }
     let mut body = format!(
-        r#"<p class="back"><a href="/">All applications</a></p>
-<div class="title">{}<div><h1>{name}{}</h1><p>{}</p></div></div>
+        r#"{}<div class="detail">
+<div class="main">
+<div class="title">{}<div><h1>{name}{}</h1><p>{}</p><div class="chips-row">{}</div></div></div>
 "#,
+        trail(&steps),
         tile(app),
         flags(app),
-        esc(app.description())
+        esc(app.description()),
+        chips.join("")
     );
     // Said before the download buttons, so it is read before installing.
     if let Some(note) = app.partial_rust_note() {
@@ -1091,12 +1426,13 @@ fn app_page(index: &Index, app: &App) -> String {
             esc(&note)
         );
     }
+    body.push_str("<div class=\"get-app\">\n");
     body.push_str(&buttons(app));
     body.push_str(&star(app));
-    body.push_str(&star_rustyard(app));
-    body.push_str("<dl>");
+    body.push_str("</div>\n");
+    let mut aside = String::from("<aside class=\"side\">\n<section class=\"panel\"><h2>App details</h2><dl>");
     let mut fact = |k: &str, v: String| {
-        let _ = write!(body, "<div><dt>{k}</dt><dd>{v}</dd></div>");
+        let _ = write!(aside, "<div><dt>{k}</dt><dd>{v}</dd></div>");
     };
     let link = |u: &str| {
         format!(
@@ -1117,8 +1453,14 @@ fn app_page(index: &Index, app: &App) -> String {
     }
     fact("GitHub stars", stars(app.meta.stars));
     fact("Rust", format!("{}% of the code", app.meta.rust_percent));
+    if let Some(d) = app.meta.released_at.as_deref().and_then(short_date) {
+        fact("Released", d);
+    }
     if let Some(d) = app.meta.pushed_at.as_deref() {
-        fact("Last activity", esc(d.get(..10).unwrap_or(d)));
+        fact(
+            "Last activity",
+            short_date(d).unwrap_or_else(|| esc(d.get(..10).unwrap_or(d))),
+        );
     }
     if m.kind == Kind::Application {
         let systems: Vec<&str> = Os::ALL
@@ -1132,15 +1474,17 @@ fn app_page(index: &Index, app: &App) -> String {
             fact("Package managers", managers.join(", "));
         }
     }
-    body.push_str("</dl>\n");
+    aside.push_str("</dl></section>\n");
+    aside.push_str(&star_rustyard(app));
+    aside.push_str("</aside>\n");
     if let Some(note) = app.unofficial_note() {
-        let _ = writeln!(body, "<p class=\"warn\">{}</p>", esc(&note));
+        let _ = writeln!(body, "<p class=\"callout warn\">{}</p>", esc(&note));
     }
     if app.meta.archived {
-        body.push_str("<p class=\"warn\">This project is archived: its makers no longer work on it.</p>\n");
+        body.push_str("<p class=\"callout warn\">This project is archived: its makers no longer work on it.</p>\n");
     }
     if !m.alternatives_to.is_empty() {
-        body.push_str("<h2>Replaces</h2>\n<ul class=\"replaces\">\n");
+        body.push_str("<section class=\"block\"><h2>Replaces</h2>\n<ul class=\"replaces\">\n");
         for alt in &m.alternatives_to {
             let shown = esc(index.incumbent_name(alt.name()));
             let shown = match index.incumbent(alt.name()) {
@@ -1154,14 +1498,16 @@ fn app_page(index: &Index, app: &App) -> String {
                 relation_badge(alt.relation())
             );
         }
-        body.push_str("</ul>\n");
+        body.push_str("</ul></section>\n");
     }
     let qa = questions(index, app);
-    body.push_str("<section class=\"qa\">\n");
+    body.push_str("<section class=\"block qa\">\n");
     for (q, a) in &qa {
         let _ = writeln!(body, "<h2>{}</h2>\n<p>{}</p>", esc(q), esc(a));
     }
-    body.push_str("</section>\n");
+    body.push_str("</section>\n</div>\n");
+    body.push_str(&aside);
+    body.push_str("</div>\n");
 
     // Other answers to the same need, so nobody ends up on a dead end.
     let mut seen = BTreeSet::from([app.id()]);
@@ -1176,11 +1522,19 @@ fn app_page(index: &Index, app: &App) -> String {
             }
         }
     }
-    if m.kind == Kind::Application {
-        body.push_str(GET);
-    }
     if !similar.is_empty() {
-        let _ = write!(body, "<h2>Similar apps</h2>\n<div class=\"list\">\n{similar}</div>\n");
+        let _ = write!(
+            body,
+            "<section class=\"shelf\">\n{}<div class=\"grid\">\n{similar}</div>\n</section>\n",
+            shelf_head(
+                "Similar apps",
+                &format!("Other apps that replace what {} replaces.", m.name),
+                None
+            )
+        );
+    }
+    if m.kind == Kind::Application {
+        body.push_str(get_panel());
     }
 
     let path = format!("apps/{}/", app.id());
@@ -1241,7 +1595,6 @@ fn app_page(index: &Index, app: &App) -> String {
 /// `found` are written mainly in Rust; `partial` only partly, and are
 /// listed apart, after them.
 fn alternatives_page(
-    index: &Index,
     inc: &Incumbent,
     found: &[(&App, Relation, Option<&str>)],
     partial: &[(&App, Relation, Option<&str>)],
@@ -1303,14 +1656,20 @@ fn alternatives_page(
         format!("{old} alternatives written in Rust")
     };
     let mut body = format!(
-        "<p class=\"back\"><a href=\"/alternatives/\">All programs you can replace</a></p>\n<h1>{}</h1>\n<p class=\"intro\">{}</p>\n",
+        "{}<header class=\"page-head\"><h1>{}</h1>\n<p class=\"intro\">{}</p></header>\n",
+        trail(&[("Alternatives", Some("/alternatives/")), (old, None)]),
         esc(&heading),
         esc(&intro)
     );
     let list = |body: &mut String, apps: &[(&App, Relation, Option<&str>)]| {
-        body.push_str("<div class=\"list\">\n");
+        body.push_str("<div class=\"alts\">\n");
         for (app, relation, note) in apps {
-            body.push_str(&card(index, app));
+            body.push_str("<div class=\"alt\">");
+            body.push_str(&card_replacing(
+                app,
+                std::slice::from_ref(old),
+                *relation == Relation::Direct,
+            ));
             let on = systems(app);
             let mut line = note.map(|n| format!(" {}", plain(n))).unwrap_or_default();
             if app.manifest.kind == Kind::Application && !on.is_empty() {
@@ -1321,7 +1680,7 @@ fn alternatives_page(
             }
             let _ = writeln!(
                 body,
-                "<p class=\"note\">{}{}</p>",
+                "<p class=\"note\">{}{}</p></div>",
                 relation_badge(*relation),
                 esc(&line)
             );
@@ -1338,14 +1697,14 @@ fn alternatives_page(
         );
         list(&mut body, partial);
     }
-    body.push_str(GET);
     if !inc.aliases.is_empty() {
         let _ = writeln!(
             body,
-            "<p class=\"hint\">Also worth a look if you searched for: {}.</p>",
+            "<p class=\"hint aka\">Also worth a look if you searched for: {}.</p>",
             esc(&inc.aliases.join(", "))
         );
     }
+    body.push_str(get_panel());
     let path = format!("alternatives/{}/", inc.id);
     let items: Vec<Value> = found
         .iter()
@@ -1391,20 +1750,58 @@ fn alternatives_index(index: &Index) -> String {
         .filter(|(_, names): &(_, Vec<String>)| !names.is_empty())
         .collect();
     rows.sort_by_key(|(i, _)| i.name.to_lowercase());
+    let letter = |name: &str| -> char {
+        name.chars()
+            .next()
+            .filter(|c| c.is_ascii_alphabetic())
+            .map_or('#', |c| c.to_ascii_uppercase())
+    };
+    let letters: Vec<char> = rows
+        .iter()
+        .map(|(i, _)| letter(&i.name))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let jump: Vec<String> = letters
+        .iter()
+        .map(|l| {
+            format!(
+                r##"<a href="#letter-{}">{l}</a>"##,
+                if *l == '#' { "0".into() } else { l.to_string() }
+            )
+        })
+        .collect();
     let mut body = format!(
-        "<p class=\"back\"><a href=\"/\">All applications</a></p>\n<h1>Programs with a Rust alternative</h1>\n<p class=\"intro\">Find the program you use today. We list alternatives written in Rust for {} of them.</p>\n<ul class=\"replaces\">\n",
-        rows.len()
+        "{}<header class=\"page-head\"><h1>Programs with a Rust alternative</h1>\n<p class=\"intro\">Find the program you use today. We list alternatives written in Rust for {} of them.</p></header>\n<nav class=\"jump\" aria-label=\"Jump to letter\">{}</nav>\n",
+        trail(&[("Apps", Some("/#apps")), ("Alternatives", None)]),
+        rows.len(),
+        jump.join("")
     );
+    let mut current = None;
     for (inc, names) in &rows {
+        let l = letter(&inc.name);
+        if current != Some(l) {
+            if current.is_some() {
+                body.push_str("</ul></section>\n");
+            }
+            let id = if l == '#' { "0".to_string() } else { l.to_string() };
+            let _ = writeln!(
+                body,
+                "<section class=\"letter\" id=\"letter-{id}\"><h2>{l}</h2><ul class=\"programs\">"
+            );
+            current = Some(l);
+        }
         let _ = writeln!(
             body,
-            "<li><a href=\"/alternatives/{}/\">{}</a>: {}</li>",
+            "<li><a href=\"/alternatives/{}/\"><strong>{}</strong><span>{}</span></a></li>",
             esc(&inc.id),
             esc(&inc.name),
             esc(&names.join(", "))
         );
     }
-    body.push_str("</ul>\n");
+    if current.is_some() {
+        body.push_str("</ul></section>\n");
+    }
     layout(
         "Programs with an alternative written in Rust",
         "A list of well-known programs and the alternatives to them written in Rust, for Windows, Mac and Linux.",
@@ -1436,18 +1833,21 @@ fn get_page(index: &Index) -> String {
         })
         .collect();
     let body = format!(
-        r#"<h1>Get Rustyard</h1>
-<p>Finds, installs and updates all of these apps for you. Free.</p>
-{}<ul class="steps">
+        r#"<section class="get-hero">
+<img src="/logo.png" width="96" height="96" alt="">
+<h1>Get Rustyard</h1>
+<p class="lede">Finds, installs and updates every app on this site for you. Free and open source, for Windows, Mac and Linux.</p>
+{}</section>
+<ol class="steps">
 <li data-os="windows"><strong>Windows:</strong> open the downloaded file, then open <b>rustyard</b> inside it. If Windows warns you, that is because we haven’t paid for a certificate yet.</li>
 <li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
 <li data-os="linux"><strong>Linux:</strong> unpack the downloaded file and open <b>rustyard</b> inside it.</li>
-</ul>
+</ol>
 <div id="thanks" class="thanks" hidden>
 <p><strong>Your download has started.</strong> Follow the step above to open it.</p>
-<p>Like the idea? If you have a GitHub account, <a {TO_REPO} href="{REPO}">★ give Rustyard a star</a>.{}</p>
+<p>Like the idea? If you have a GitHub account, <a {TO_REPO} href="{REPO}">give Rustyard a star</a>.{}</p>
 </div>
-<p class="hint"><a {TO_REPO} href="{}">All files and checksums</a></p>
+<p class="hint center"><a {TO_REPO} href="{}">All files and checksums</a></p>
 "#,
         download_buttons(&found),
         own_stars()
@@ -1483,7 +1883,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
         if !found.is_empty() || !partial.is_empty() {
             out.push((
                 format!("alternatives/{}/", inc.id),
-                alternatives_page(index, inc, &found, &partial),
+                alternatives_page(inc, &found, &partial),
             ));
         }
     }
@@ -1647,8 +2047,8 @@ mod tests {
                 app.id()
             );
         }
-        assert!(html.contains(r#"<section id="swaps">"#));
-        assert!(html.contains(r#"href="/apps/zed/"><s>VS Code</s><strong>Zed</strong>"#));
+        assert!(html.contains(r#"<section id="swaps" class="shelf">"#));
+        assert!(html.contains(r#"href="/apps/zed/"><s class="partial">VS Code</s><strong>Zed</strong>"#));
     }
 
     #[test]
@@ -1706,7 +2106,7 @@ mod tests {
         }
         let (_, ripgrep) = pages.iter().find(|(p, _)| p == "apps/ripgrep/").unwrap();
         let count = stars(index.app("ripgrep").unwrap().meta.stars);
-        assert!(ripgrep.contains(&format!(">★ Star on GitHub · {count}</a>")));
+        assert!(ripgrep.contains(&format!("</svg>Star on GitHub · {count}</a>")));
     }
 
     #[test]
@@ -1725,8 +2125,9 @@ mod tests {
     fn app_pages_also_ask_for_a_star_for_rustyard() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
         let html = app_page(&index, index.app("ripgrep").unwrap());
-        let ours = format!(r#"<p class="star"><a class="button quiet" {TO_REPO} href="{REPO}">★ Star Rustyard"#);
+        let ours = format!(r#"<p class="star"><a class="button quiet" {TO_REPO} href="{REPO}"><svg"#);
         assert!(html.contains(&ours));
+        assert!(html.contains("</svg>Star Rustyard"));
         assert!(html.contains("Found ripgrep here?"));
     }
 
@@ -1794,7 +2195,7 @@ mod tests {
         let note = rustdesk
             .find("<p class=\"callout new\">New project: 12 stars, on GitHub since November 2026.")
             .unwrap();
-        assert!(note < rustdesk.find("<dl>").unwrap());
+        assert!(note < rustdesk.find("class=\"downloads\"").unwrap());
     }
 
     #[test]
@@ -1819,7 +2220,7 @@ mod tests {
         let note = rustdesk
             .find("<p class=\"callout part\">Partly written in Rust: Rust is 44% of the code")
             .unwrap();
-        assert!(note < rustdesk.find("<dl>").unwrap());
+        assert!(note < rustdesk.find("class=\"downloads\"").unwrap());
         let teamviewer = page("alternatives/teamviewer/");
         let (main, apart) = teamviewer.split_once("<h2>Partly written in Rust</h2>").unwrap();
         assert!(!main.contains("href=\"/apps/rustdesk/\""));

@@ -8,12 +8,14 @@ const system = /Android|iPhone|iPad/.test(ua) ? "" : /Windows/.test(ua) ? "windo
 const input = document.getElementById("q");
 const data = document.getElementById("search-data");
 
-if (input && data?.dataset.glue) {
+const catalog = document.getElementById("grid") ? startCatalog() : null;
+
+if (catalog && input && data?.dataset.glue) {
   // The app's own search (rustyard-core), compiled to WebAssembly.
   import(data.dataset.glue)
     .then(async (glue) => {
       await glue.default({ module_or_path: data.dataset.wasm });
-      startSearch(new glue.Search(data.textContent));
+      catalog.useSearch(new glue.Search(data.textContent));
     })
     .catch((e) => {
       console.error("search did not load:", e);
@@ -23,30 +25,56 @@ if (input && data?.dataset.glue) {
     });
 }
 
-function startSearch(index) {
+// Category, system and sort work from the cards' own data, so they need
+// neither the search nor anything typed.
+function startCatalog() {
   const grid = document.getElementById("grid");
   const count = document.getElementById("count");
   const none = document.getElementById("none");
-  const swaps = document.getElementById("swaps");
-  const chips = [...document.querySelectorAll(".chips button")];
-  const cards = new Map([...grid.children].map((el) => {
+  const shelves = [...document.querySelectorAll(".shelf")];
+  const catChips = [...document.querySelectorAll(".filters [data-category]")];
+  const osChips = [...document.querySelectorAll(".filters [data-os]")];
+  const sort = document.getElementById("sort");
+  const all = [...grid.children];
+  const cards = new Map(all.map((el) => {
     const old = el.querySelector(".what s");
-    return [el.dataset.id, { el, old, names: old.textContent }];
+    return [el.dataset.id, { el, old, names: old.textContent, partial: old.classList.contains("partial") }];
   }));
-  let category = "";
+  const params = new URL(location.href).searchParams;
+  let category = params.get("category") ?? "";
+  let os = "";
+  let index = null;
+
+  const order = {
+    stars: (a, b) => Number(b.dataset.stars) - Number(a.dataset.stars),
+    updated: (a, b) => (b.dataset.updated || "").localeCompare(a.dataset.updated || ""),
+    name: (a, b) => a.dataset.name.localeCompare(b.dataset.name),
+  };
+
+  const press = (chips, key, value) => {
+    for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset[key] === value));
+  };
+
+  // Without the search: the page's own order, and each card as built.
+  const hits = (query) => index
+    ? JSON.parse(index.run(query, system))
+    : all.map((el) => ({ id: el.dataset.id, category: el.dataset.category }));
 
   const show = () => {
-    const query = input.value;
+    const query = input?.value ?? "";
     const shown = [];
-    for (const h of JSON.parse(index.run(query, system))) {
+    for (const h of hits(query)) {
       const card = cards.get(h.id);
       if (!card || (category && h.category !== category)) continue;
+      if (os && !card.el.dataset.os.split(" ").includes(os)) continue;
       // Like the app: name what the search matched, and how closely.
+      const partial = h.replaces ? h.replaces.relation === "partial" : card.partial;
       card.old.textContent = h.replaces ? h.replaces.name : card.names;
-      card.old.classList.toggle("partial", h.replaces?.relation === "partial");
-      card.old.title = h.replaces?.relation === "partial" ? "Partial alternative: overlaps, but works differently." : "";
+      card.old.classList.toggle("partial", partial);
+      card.old.title = partial ? "Partial alternative: overlaps, but works differently." : "";
       shown.push(card.el);
     }
+    if (order[sort?.value]) shown.sort(order[sort.value]);
     grid.replaceChildren(...shown);
     const n = shown.length;
     const typed = query.trim() !== "";
@@ -54,28 +82,76 @@ function startSearch(index) {
       ? `${n === 1 ? "1 result" : `${n} results`} for “${query.trim()}”`
       : n === 1 ? "1 application" : `${n} applications`;
     none.hidden = n > 0;
-    if (swaps) swaps.hidden = typed;
+    for (const s of shelves) s.hidden = typed;
   };
 
-  input.addEventListener("input", () => {
+  const remember = () => {
     const url = new URL(location.href);
-    if (input.value) url.searchParams.set("q", input.value);
-    else url.searchParams.delete("q");
+    for (const [key, value] of [["q", input?.value ?? ""], ["category", category]]) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
     history.replaceState(null, "", url);
+  };
+
+  const pick = (value) => {
+    category = value;
+    press(catChips, "category", category);
+    remember();
+    show();
+  };
+
+  input?.addEventListener("input", () => {
+    remember();
     show();
   });
-  input.form.addEventListener("submit", (e) => e.preventDefault());
-  for (const chip of chips) {
+  input?.form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    document.getElementById("apps").scrollIntoView({ behavior: "smooth" });
+  });
+  for (const chip of catChips) chip.addEventListener("click", () => pick(chip.dataset.category));
+  for (const chip of osChips) {
     chip.addEventListener("click", () => {
-      category = chip.dataset.category;
-      for (const c of chips) c.setAttribute("aria-pressed", String(c === chip));
+      os = chip.dataset.os;
+      press(osChips, "os", os);
       show();
     });
   }
-  // Keep what the visitor typed while the search loaded.
-  input.value ||= new URL(location.href).searchParams.get("q") ?? "";
-  // Also with nothing typed: apps for this system come first, as in the app.
+  sort?.addEventListener("change", show);
+  // The hero's category links filter in place instead of reloading, and
+  // keyboard focus moves along to the filter they set.
+  for (const link of document.querySelectorAll(".cats [data-category]")) {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      pick(link.dataset.category);
+      document.getElementById("apps").scrollIntoView({ behavior: "smooth" });
+      catChips.find((c) => c.dataset.category === category)?.focus({ preventScroll: true });
+    });
+  }
+  if (!catChips.some((c) => c.dataset.category === category)) category = "";
+  press(catChips, "category", category);
   show();
+
+  return {
+    useSearch(search) {
+      index = search;
+      // Keep what the visitor typed while the search loaded.
+      if (input) input.value ||= params.get("q") ?? "";
+      // Also with nothing typed: apps for this system come first, as in the app.
+      show();
+    },
+  };
+}
+
+// "Dec 10, 2026" as "8 days ago", in the visitor's own time.
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+for (const t of document.querySelectorAll("time[data-rel]")) {
+  const days = Math.round((Date.parse(t.dateTime) - Date.now()) / 86_400_000);
+  if (Number.isNaN(days) || days > 0) continue;
+  t.title = t.textContent;
+  t.textContent = days > -30 ? relative.format(days, "day")
+    : days > -365 ? relative.format(Math.round(days / 30.4), "month")
+    : relative.format(Math.round(days / 365), "year");
 }
 
 const showDownloadForThisComputer = async () => {
