@@ -567,7 +567,7 @@ fn about_page() -> String {
     layout(
         "About Rustyard: the team behind the open-source Rust app store",
         &format!(
-            "Rustyard, the free, open-source Rust app store, is a team effort by {}, AI engineers at {}. Einar Holt started the project.",
+            "Rustyard, the free, open-source Rust app store, is a team effort by {}, AI engineers at {}. They started it together.",
             credits::names(),
             credits::EMPLOYER.0
         ),

@@ -11,7 +11,7 @@ pub struct Person {
     pub login: &'static str,
 }
 
-/// In the order credited. Rustyard is a team effort; Einar Holt started it.
+/// In the order credited.
 pub const PEOPLE: [Person; 3] = [
     Person {
         name: "Einar Holt",
@@ -41,7 +41,7 @@ pub const ROLE: &str = "AI engineer";
 /// The credit in one sentence, the same on the website and in the app.
 pub fn summary() -> String {
     format!(
-        "Rustyard is a team effort by {}, AI engineers at {}. Einar Holt started the project in December 2026.",
+        "Rustyard is a team effort by {}, AI engineers at {}. They started the project together in December 2026.",
         names(),
         EMPLOYER.0
     )
@@ -66,10 +66,10 @@ mod tests {
     }
 
     #[test]
-    fn the_credit_says_team_effort_started_by_einar() {
+    fn the_credit_says_the_team_started_it_together() {
         assert_eq!(
             summary(),
-            "Rustyard is a team effort by Einar Holt, Mikkel Skretteberg and Oscar Westbye, AI engineers at Wybe Robotics. Einar Holt started the project in December 2026."
+            "Rustyard is a team effort by Einar Holt, Mikkel Skretteberg and Oscar Westbye, AI engineers at Wybe Robotics. They started the project together in December 2026."
         );
     }
 

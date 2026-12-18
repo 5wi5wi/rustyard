@@ -365,7 +365,7 @@ Add a TOML manifest to `registry/apps` and open a pull request. [CONTRIBUTING.md
 
 ## Team
 
-Rustyard is a team effort by Einar Holt ([LinkedIn](https://www.linkedin.com/in/einarholt), [GitHub](https://github.com/byggmesterPRO)), Mikkel Skretteberg ([LinkedIn](https://www.linkedin.com/in/mikkelskretteberg/), [GitHub](https://github.com/mskre)) and Oscar Westbye ([LinkedIn](https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/), [GitHub](https://github.com/Oscar-west)), AI engineers at [Wybe Robotics](https://wybe.me). Einar Holt started the project in December 2026. [More about us](https://rustyard.store/about/).
+Rustyard is a team effort by Einar Holt ([LinkedIn](https://www.linkedin.com/in/einarholt), [GitHub](https://github.com/byggmesterPRO)), Mikkel Skretteberg ([LinkedIn](https://www.linkedin.com/in/mikkelskretteberg/), [GitHub](https://github.com/mskre)) and Oscar Westbye ([LinkedIn](https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/), [GitHub](https://github.com/Oscar-west)), AI engineers at [Wybe Robotics](https://wybe.me). We started the project together in December 2026. [More about us](https://rustyard.store/about/).
 
 If Rustyard is useful to you, a ⭐ on GitHub helps other people find it.
 
