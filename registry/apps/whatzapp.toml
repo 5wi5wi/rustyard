@@ -1,0 +1,19 @@
+name = "whatzapp"
+repository = "https://github.com/ppmpreetham/whatzapp"
+description = "A native WhatsApp desktop client with a UI built on Blender's interface toolkit, without a web browser inside."
+category = "social"
+alternatives_to = [
+  { name = "whatsapp", relation = "partial", notes = "Links to your phone as a companion device through the reverse-engineered whatsapp-rust library, without a browser engine. It is an unofficial client: using one is against WhatsApp's terms and could get an account restricted or banned. Keep the official app for an account you cannot afford to lose. No macOS build." },
+]
+unofficial = "WhatsApp"
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "whatzapp-*-windows.zip"
+arches = ["x86_64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "whatzapp-*-linux.tar.gz"
+arches = ["x86_64"]

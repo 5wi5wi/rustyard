@@ -1,0 +1,20 @@
+name = "Valor"
+repository = "https://github.com/harsheye/valor"
+description = "A native media player and library: scans your folders, resumes where you left off, and casts to your TV."
+category = "productivity"
+icon = "https://raw.githubusercontent.com/harsheye/valor/HEAD/assets/valor.png"
+alternatives_to = [
+  { name = "vlc", relation = "partial", notes = "Plays what mpv plays, with a library, resume positions and casting to DLNA, Chromecast, Roku and AirPlay. No Linux or Intel Mac build yet, and it is in early development, so expect rough edges. VLC also converts and streams media; keep it if you use those." },
+  { name = "plex", relation = "partial", notes = "A desktop player with its own library and casting from your computer, not a server you reach from other devices or outside your home." },
+]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "Valor-Setup.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Valor.dmg"
+arches = ["aarch64"]

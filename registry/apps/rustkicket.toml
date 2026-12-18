@@ -1,0 +1,13 @@
+name = "RustKicket"
+repository = "https://github.com/nightbluees/RustKicket"
+category = "social"
+alternatives_to = [
+  { name = "kick", relation = "partial", notes = "Watch streams and read chat without an account; signing in, on Kick's own page in a separate window, adds sending messages and your follow list. It is an unofficial client, not made or approved by Kick, so features can break when Kick changes its site. Windows only." },
+]
+unofficial = "Kick"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "RustKicket-*-setup.exe"
+arches = ["x86_64"]
