@@ -262,7 +262,7 @@ apt = "ripgrep"
 cargo = "ripgrep"
 ```
 
-Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists and that Rust is its largest or second-largest language, picks the newest release that is at least three days old, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download. The result is one compact `index.json` with a GitHub build-provenance attestation. [Acceptance rules](CONTRIBUTING.md#acceptance-rules).
+Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists and that Rust is its largest or second-largest language, picks the newest release that is at least three days old, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download, and apps from smaller or younger repositories are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [Acceptance rules](CONTRIBUTING.md#acceptance-rules).
 
 ### Download the registry
 

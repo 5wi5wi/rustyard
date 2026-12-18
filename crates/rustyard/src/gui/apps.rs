@@ -83,8 +83,8 @@ impl Rustyard {
         if app.partial_rust() {
             title = title.push(partly_rust(app));
         }
-        if app.virustotal_checked() {
-            title = title.push(virustotal_checked());
+        if app.new_project() {
+            title = title.push(pill("New project", Tone::Warn));
         }
         if self.receipt(app.id()).is_some() {
             title = title.push(badge("Installed", Tone::Patina));
@@ -516,8 +516,8 @@ impl Rustyard {
         if app.partial_rust() {
             kind_row = kind_row.push(partly_rust(app));
         }
-        if app.virustotal_checked() {
-            kind_row = kind_row.push(virustotal_checked());
+        if app.new_project() {
+            kind_row = kind_row.push(pill("New project", Tone::Warn));
         }
         let mut about = column![
             text(app.manifest.name.clone()).size(28).font(style::BOLD),
@@ -536,22 +536,12 @@ impl Rustyard {
                     .style(style::tint(Tone::Rust)),
             );
         }
-        if let Some(note) = app.virustotal_note() {
-            let mut line = row![text(note).size(13)].spacing(8).align_y(Alignment::Center);
-            for (n, scan) in app.meta.virustotal.iter().enumerate() {
-                let label = if app.meta.virustotal.len() == 1 {
-                    "Report".to_string()
-                } else {
-                    format!("Report {}", n + 1)
-                };
-                line = line.push(
-                    button(text(label).size(13))
-                        .padding(0)
-                        .style(style::link)
-                        .on_press(Message::Url(scan.report_url())),
-                );
-            }
-            about = about.push(container(line.wrap()).padding([6, 10]).style(style::tint(Tone::Patina)));
+        if let Some(note) = app.new_project_note() {
+            about = about.push(
+                container(text(note).size(13))
+                    .padding([6, 10])
+                    .style(style::tint(Tone::Warn)),
+            );
         }
         // Someone who has it is the most likely to star it.
         if receipt.is_some() {

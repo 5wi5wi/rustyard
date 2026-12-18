@@ -48,9 +48,10 @@ CI rejects a manifest when:
 A repository with at least 100 stars that GitHub created at least 6 months ago is established. Enough people use it to notice a bad release, so:
 
 - its new releases are offered as soon as they are published, with no three-day wait (see "Releases");
-- its first submission needs no VirusTotal reports, and the registry does not scan its files.
+- its first submission needs no VirusTotal reports;
+- it is not labelled a new project.
 
-`check` prints `established` for one. Everything below about scans applies to the others.
+`check` prints `established` for one.
 
 ### VirusTotal scan
 
@@ -60,7 +61,11 @@ Rustyard installs in one click, so people do not get the warnings they would see
 
 A submission without the reports is not reviewed until they are added.
 
-After that, the registry checks every release itself. It looks up each installable release file by its SHA-256 on VirusTotal, and uploads the files VirusTotal does not know. When every file has been scanned, Microsoft Defender flags none of them and no more than two other engines do, the application gets a **✓ VirusTotal** label in Rustyard, the CLI's JSON and on rustyard.store, with links to the reports, and a search for "virustotal" or "scanned" finds it. A new release gets the label once its own files pass, usually within its three-day wait. Without the label the release is still offered. If Defender flags a file, the label goes and a maintainer gets a `Registry alert` issue. An application that installs from a fixed `url`, or whose release files have no SHA-256 on GitHub, cannot get the label.
+### New projects
+
+The reports cover the release you submit, not the ones after it, and the registry does not scan later releases. So an application whose repository is not established is labelled **New project** in Rustyard, the CLI's JSON and on rustyard.store. Before it installs one, Rustyard shows its stars, how long it has been on GitHub, who publishes it, whether GitHub has a build attestation for the exact file (it was built by GitHub Actions in your repository), and a link to the file on VirusTotal. The label goes once the repository is established.
+
+To show that your files come from your own CI, attest them in your release workflow with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance).
 
 ### Releases
 

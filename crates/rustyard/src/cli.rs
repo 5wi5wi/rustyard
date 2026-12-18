@@ -284,6 +284,9 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     if let Some(n) = app.partial_rust_note() {
         println!("  {n}");
     }
+    for n in plan.new_project_warning(app) {
+        println!("  {n}");
+    }
     for n in &plan.notes {
         println!("  note: {n}");
     }

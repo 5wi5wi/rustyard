@@ -669,10 +669,10 @@ fn flags(app: &App) -> String {
             app.meta.rust_percent
         );
     }
-    if let Some(note) = app.virustotal_note() {
+    if let Some(note) = app.new_project_note() {
         let _ = write!(
             flag,
-            r#" <span class="flag vt" title="{}">✓ VirusTotal</span>"#,
+            r#" <span class="flag new" title="{}">New project</span>"#,
             esc(&note)
         );
     }
@@ -721,7 +721,7 @@ fn search_data(index: &Index) -> String {
                     "platforms": a.meta.platforms,
                     "unofficial": a.meta.unofficial,
                     "partial_rust": a.meta.partial_rust,
-                    "virustotal_checked": a.meta.virustotal_checked,
+                    "new_project": a.meta.new_project,
                 },
             })
         })
@@ -983,26 +983,12 @@ fn app_page(index: &Index, app: &App) -> String {
     if let Some(note) = app.partial_rust_note() {
         let _ = writeln!(body, "<p class=\"callout part\">{}</p>", esc(&note));
     }
-    if let Some(note) = app.virustotal_note() {
-        let reports: Vec<String> = app
-            .meta
-            .virustotal
-            .iter()
-            .enumerate()
-            .map(|(n, scan)| {
-                let label = if app.meta.virustotal.len() == 1 {
-                    "Report".to_string()
-                } else {
-                    format!("Report {}", n + 1)
-                };
-                format!(r#"<a href="{}" rel="noopener">{label}</a>"#, esc(&scan.report_url()))
-            })
-            .collect();
+    if let Some(note) = app.new_project_note() {
         let _ = writeln!(
             body,
-            "<p class=\"callout vt\">{} {}</p>",
-            esc(&note),
-            reports.join(" · ")
+            "<p class=\"callout new\">{} Rustyard shows what is known about the file before it installs, \
+             with a link to check it on <a href=\"https://www.virustotal.com\" rel=\"noopener\">VirusTotal</a>.</p>",
+            esc(&note)
         );
     }
     body.push_str(&buttons(app));
@@ -1622,25 +1608,19 @@ mod tests {
     }
 
     #[test]
-    fn a_virustotal_checked_app_is_labelled_with_its_report() {
+    fn a_new_project_is_labelled_before_its_downloads() {
         let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
-        app.meta.virustotal_checked = true;
-        app.meta.virustotal = vec![rustyard_core::virustotal::Scan {
-            sha256: "ab".repeat(32),
-            flagged: 0,
-            engines: 60,
-            defender: false,
-        }];
+        app.meta.new_project = true;
+        app.meta.stars = 12;
+        app.meta.created_at = Some("2026-11-02T10:00:00Z".into());
         let pages = pages(&index);
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
-        assert!(rustdesk.contains("<span class=\"flag vt\""), "{rustdesk}");
-        let note = rustdesk.find("<p class=\"callout vt\">Scanned on VirusTotal").unwrap();
+        assert!(rustdesk.contains("<span class=\"flag new\""), "{rustdesk}");
+        let note = rustdesk
+            .find("<p class=\"callout new\">New project: 12 stars, on GitHub since November 2026.")
+            .unwrap();
         assert!(note < rustdesk.find("<dl>").unwrap());
-        assert!(rustdesk.contains(&format!(
-            "href=\"https://www.virustotal.com/gui/file/{}/detection\"",
-            "ab".repeat(32)
-        )));
     }
 
     #[test]

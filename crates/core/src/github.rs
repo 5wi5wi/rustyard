@@ -149,6 +149,19 @@ fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     Ok(Some(serde_json::from_slice(&resp.bytes()?)?))
 }
 
+#[derive(Deserialize)]
+struct Attestations {
+    #[serde(default)]
+    attestations: Vec<serde_json::Value>,
+}
+
+/// GitHub has a build attestation for the file with this SHA-256 (hex) in
+/// the repository: GitHub Actions built it there.
+pub fn attested(owner: &str, name: &str, sha256: &str) -> Result<bool> {
+    let found: Option<Attestations> = api(&format!("/repos/{owner}/{name}/attestations/sha256:{sha256}"))?;
+    Ok(found.is_some_and(|a| !a.attestations.is_empty()))
+}
+
 pub fn repo(owner: &str, name: &str) -> Result<Option<Repo>> {
     api(&format!("/repos/{owner}/{name}"))
 }

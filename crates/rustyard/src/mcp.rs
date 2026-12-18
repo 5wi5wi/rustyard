@@ -394,6 +394,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
         about.extend(plan.command().map(|c| format!("Command: {c}")));
         about.extend(app.unofficial_note());
         about.extend(app.partial_rust_note());
+        about.extend(plan.new_project_warning(app));
         about.extend(plan.notes.iter().cloned());
         let question = format!(
             "{} {}?",

@@ -75,6 +75,35 @@ pub struct Check {
 }
 
 impl Plan {
+    /// SHA-256 (hex) of the file to download, when it is known.
+    pub fn sha256(&self) -> Option<&str> {
+        let Action::Download { check, .. } = &self.action else {
+            return None;
+        };
+        check
+            .digest
+            .as_deref()
+            .and_then(crate::virustotal::sha256_of)
+            .or(check.pinned.as_deref())
+    }
+
+    /// VirusTotal's page for the file to download.
+    pub fn virustotal_url(&self) -> Option<String> {
+        self.sha256().map(crate::virustotal::report_url)
+    }
+
+    /// What to tell someone about to install a new project, as text lines
+    /// ending with the VirusTotal link. Empty for other apps.
+    pub fn new_project_warning(&self, app: &crate::registry::App) -> Vec<String> {
+        let mut lines = app.new_project_warning(self.sha256());
+        if !lines.is_empty()
+            && let Some(url) = self.virustotal_url()
+        {
+            lines.push(format!("Check the file on VirusTotal before installing: {url}"));
+        }
+        lines
+    }
+
     /// One line for confirmation dialogs.
     pub fn summary(&self) -> String {
         match &self.action {

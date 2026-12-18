@@ -118,6 +118,24 @@ impl Rustyard {
                             color: Some(t.palette().warning),
                         }));
                     }
+                    if let Some(app) = self.index.app(&p.id) {
+                        let warning = app.new_project_warning(p.sha256());
+                        if !warning.is_empty() {
+                            let mut w = column![].spacing(4);
+                            for line in warning {
+                                w = w.push(text(line).size(12));
+                            }
+                            if let Some(url) = p.virustotal_url() {
+                                w = w.push(
+                                    button(text("Check this file on VirusTotal").size(12))
+                                        .padding(0)
+                                        .style(style::link)
+                                        .on_press(Message::Url(url)),
+                                );
+                            }
+                            c = c.push(container(w).padding([6, 10]).style(style::tint(Tone::Warn)));
+                        }
+                    }
                     for n in &p.notes {
                         c = c.push(muted(n.clone()).size(12));
                     }

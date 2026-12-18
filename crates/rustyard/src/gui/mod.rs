@@ -379,10 +379,6 @@ fn partly_rust<'a>(app: &App) -> Element<'a, Message> {
     pill(format!("Partly Rust · {}%", app.meta.rust_percent), Tone::Rust)
 }
 
-fn virustotal_checked<'a>() -> Element<'a, Message> {
-    pill("✓ VirusTotal", Tone::Patina)
-}
-
 /// A status word in its colour, without a pill around it.
 fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
     text(label)
