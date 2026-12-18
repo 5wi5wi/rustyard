@@ -1,6 +1,7 @@
 name = "Spotifast"
 repository = "https://github.com/crmne/spotifast"
-alternatives_to = [{ name = "spotify", relation = "direct", notes = "Native Spotify client; needs a Spotify Premium account." }]
+alternatives_to = [{ name = "spotify", relation = "direct", notes = "Native Spotify client; needs a Spotify Premium account. Not made or approved by Spotify, so it can stop working when Spotify changes its service." }]
 category = "productivity"
+unofficial = "Spotify"
 binaries = ["spotifast"]
 gui = true

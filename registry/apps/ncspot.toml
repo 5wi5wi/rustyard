@@ -1,7 +1,8 @@
 name = "ncspot"
 repository = "https://github.com/hrkfdn/ncspot"
 category = "productivity"
-alternatives_to = [{ name = "spotify", relation = "partial", notes = "Terminal client; needs Spotify Premium." }]
+unofficial = "Spotify"
+alternatives_to = [{ name = "spotify", relation = "partial", notes = "Terminal client; needs Spotify Premium. Not made or approved by Spotify, so it can stop working when Spotify changes its service." }]
 
 [packages]
 winget = "hrkfdn.ncspot"
