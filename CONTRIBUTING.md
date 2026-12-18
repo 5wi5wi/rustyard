@@ -42,6 +42,12 @@ CI rejects a manifest when:
 - release-asset matching is ambiguous on any platform;
 - no platform has any installation method.
 
+### Releases
+
+Rustyard offers a new release only once it has been out for three days. Until then it offers your previous stable release, and it looks for that release among your 20 newest releases on GitHub, pre-releases included. If more than 19 pre-releases sit above your latest stable release, Rustyard cannot find the previous one and offers the new release as soon as it is published, with no wait.
+
+So keep your stable releases within your 20 newest. If you publish a nightly on every push, publish it as one rolling pre-release whose files you replace, or delete old nightlies so fewer than 20 sit above your latest stable release. `check` shows which release Rustyard offers: if it prints `no older release qualifies` while you have older stable releases, they are out of reach.
+
 ### Describing alternatives honestly
 
 `alternatives_to` entries refer to ids in [`registry/incumbents.toml`](registry/incumbents.toml) (add an incumbent there if needed, with the executable names, and for windowed programs the app menu names, that reveal it is installed). Plain strings mean a direct replacement. Use the detailed form whenever the replacement is partial, and say what differs:
