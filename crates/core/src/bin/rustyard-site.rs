@@ -901,6 +901,178 @@ fn own_stars() -> Option<u64> {
     std::env::var("RUSTYARD_STARS").ok()?.trim().parse().ok()
 }
 
+/// When each of Rustyard's stars was given, as Unix seconds, oldest first.
+/// The Site workflow saves GitHub's list of them to the file
+/// `RUSTYARD_STAR_TIMES` names, one time a line.
+fn own_star_times() -> Vec<i64> {
+    let Some(path) = std::env::var_os("RUSTYARD_STAR_TIMES") else {
+        return Vec::new();
+    };
+    let mut times: Vec<i64> = std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(unix_time)
+        .collect();
+    times.sort_unstable();
+    times
+}
+
+/// GitHub's "2026-12-17T12:03:04Z" as Unix seconds.
+fn unix_time(s: &str) -> Option<i64> {
+    let (date, clock) = s.trim().strip_suffix('Z')?.split_once('T')?;
+    let mut d = date.split('-').map(str::parse::<i64>);
+    let (year, month, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);
+    let mut c = clock.split(':').map(str::parse::<i64>);
+    let (h, m, s) = (c.next()?.ok()?, c.next()?.ok()?, c.next()?.ok()?);
+    Some(days_from_civil(year, month, day) * 86_400 + h * 3600 + m * 60 + s)
+}
+
+/// Days since 1970-01-01, by Howard Hinnant's `days_from_civil`.
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let yoe = year - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
+/// The inverse of [`days_from_civil`]: year, month (1 to 12) and day.
+fn civil_from_days(days: i64) -> (i64, usize, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month as usize, day)
+}
+
+/// A moment in UTC as "Dec 17", with the hour when the chart spans days and
+/// the year when it spans most of one.
+fn moment(t: i64, span: i64) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let (year, month, day) = civil_from_days(t.div_euclid(86_400));
+    let date = format!("{} {day}", MONTHS[month - 1]);
+    match span {
+        s if s < 4 * 86_400 => format!("{date}, {:02}:00", t.rem_euclid(86_400) / 3600),
+        s if s > 300 * 86_400 => format!("{date}, {year}"),
+        _ => date,
+    }
+}
+
+/// The smallest of 1, 2 or 5 times a power of ten that is at least `n`.
+fn round_step(n: usize) -> usize {
+    let mut magnitude = 1;
+    loop {
+        for f in [1, 2, 5] {
+            if f * magnitude >= n {
+                return f * magnitude;
+            }
+        }
+        magnitude *= 10;
+    }
+}
+
+/// How Rustyard's stars added up from the first one to `now`, as a line
+/// chart. Each column names its count on hover. Empty without star times.
+fn star_chart(times: &[i64], now: i64) -> String {
+    const SAMPLES: usize = 48;
+    const LEFT: f64 = 44.0;
+    const RIGHT: f64 = 624.0;
+    const BOTTOM: f64 = 188.0;
+    const TOP: f64 = 18.0;
+    let Some(&first) = times.first() else {
+        return String::new();
+    };
+    let total = times.len();
+    let span = (now - first).max(3600);
+    let step = round_step(total.div_ceil(4));
+    let ceiling = (step * 4) as f64;
+    let x = |i: usize| LEFT + (RIGHT - LEFT) * i as f64 / SAMPLES as f64;
+    let y = |n: usize| BOTTOM - (BOTTOM - TOP) * n as f64 / ceiling;
+    let samples: Vec<(i64, usize)> = (0..=SAMPLES)
+        .map(|i| {
+            let t = first + span * i as i64 / SAMPLES as i64;
+            (t, times.partition_point(|&s| s <= t))
+        })
+        .collect();
+    let line: Vec<String> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, n))| format!("{:.1} {:.1}", x(i), y(n)))
+        .collect();
+    let line = format!("M{}", line.join(" L"));
+    let mut svg = format!(
+        r#"<svg viewBox="0 0 640 222" role="img" aria-label="GitHub stars for Rustyard: {total} by {}, counted from the first star on {} (UTC)">"#,
+        moment(now, span),
+        moment(first, span)
+    );
+    for k in 0..=4 {
+        let gy = y(step * k);
+        let _ = write!(
+            svg,
+            r#"<line class="sh-grid" x1="{LEFT}" x2="{RIGHT}" y1="{gy:.1}" y2="{gy:.1}"/><text class="sh-axis" x="36" y="{:.1}" text-anchor="end">{}</text>"#,
+            gy + 4.0,
+            stars((step * k) as u64)
+        );
+    }
+    for (i, anchor) in [(0, "start"), (SAMPLES / 2, "middle"), (SAMPLES, "end")] {
+        let _ = write!(
+            svg,
+            r#"<text class="sh-axis" x="{:.1}" y="212" text-anchor="{anchor}">{}</text>"#,
+            x(i),
+            moment(samples[i].0, span)
+        );
+    }
+    let _ = write!(
+        svg,
+        r#"<path class="sh-area" d="{line} L{RIGHT} {BOTTOM} L{LEFT} {BOTTOM} Z"/><path class="sh-line" d="{line}"/><circle class="sh-end" cx="{RIGHT}" cy="{:.1}" r="4"/><text class="sh-total" x="{:.1}" y="{:.1}" text-anchor="end">{total}</text>"#,
+        y(total),
+        RIGHT - 8.0,
+        y(total) - 8.0
+    );
+    let width = (RIGHT - LEFT) / SAMPLES as f64;
+    for (i, &(t, n)) in samples.iter().enumerate() {
+        let _ = write!(
+            svg,
+            r#"<rect class="sh-hit" x="{:.1}" y="{TOP}" width="{width:.1}" height="{}"><title>{n} stars by {} UTC</title></rect>"#,
+            x(i) - width / 2.0,
+            BOTTOM - TOP,
+            moment(t, span)
+        );
+    }
+    svg.push_str("</svg>");
+    svg
+}
+
+/// The closing pitch to star the project, with how its stars added up.
+/// Empty when the build has no star times.
+fn star_history() -> String {
+    let times = own_star_times();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let chart = star_chart(&times, now);
+    if chart.is_empty() {
+        return String::new();
+    }
+    let count = own_stars().unwrap_or(times.len() as u64);
+    let since = moment(times[0], 400 * 86_400);
+    format!(
+        r#"<section class="stars-history" aria-labelledby="stars-title">
+<div><h2 id="stars-title">Free, open source, built in the open</h2><p>Desktop app, CLI, MCP server and public API, all MIT licensed. If Rustyard found you something good, a star helps the next person find it.</p><a class="button" {TO_REPO} href="{REPO}">{star}Star on GitHub<span class="n">{n}</span></a></div>
+<figure><figcaption><strong>Star history</strong><span>{n} stars since {since}</span></figcaption>{chart}</figure>
+</section>
+"#,
+        star = icon("star"),
+        n = stars(count),
+    )
+}
+
 fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
     let count = own_stars().map(|n| format!(", {} stars", stars(n))).unwrap_or_default();
@@ -1313,8 +1485,9 @@ fn home(index: &Index) -> String {
 <div id="none" class="empty" hidden><h3>Nothing found</h3><p>Try what the software does, like “search” or “terminal”, or <a {TO_REPO} href="{REPO}/issues/new">suggest an application</a>.</p></div>
 </div>
 </section>
-{}{SEARCH_DATA}{}</script>
+{}{}{SEARCH_DATA}{}</script>
 "#,
+        star_history(),
         get_panel(),
         search_data(index)
     );
@@ -2393,5 +2566,29 @@ mod tests {
         assert_eq!(app["softwareVersion"], "1.2.3");
         assert_eq!(app["downloadUrl"], format!("{SITE}/get/"));
         assert!(app["description"].as_str().unwrap().contains(REPLACES));
+    }
+
+    #[test]
+    fn github_times_round_trip_through_days() {
+        assert_eq!(unix_time("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(unix_time("2026-12-17T09:30:05Z"), Some(1_797_499_805));
+        assert_eq!(
+            unix_time("2024-02-29T12:00:00Z").map(|t| civil_from_days(t / 86_400)),
+            Some((2024, 2, 29))
+        );
+        assert_eq!(unix_time("not a time"), None);
+    }
+
+    #[test]
+    fn star_chart_counts_up_to_the_last_star() {
+        assert_eq!(star_chart(&[], 0), "");
+        let first = unix_time("2026-12-17T09:00:00Z").unwrap();
+        let times: Vec<i64> = (0..329).map(|i| first + i * 300).collect();
+        let svg = star_chart(&times, first + 30 * 3600);
+        assert!(svg.contains(">329</text>"));
+        assert!(svg.contains("Dec 17, 09:00"));
+        assert!(svg.contains("<title>329 stars by Dec 18, 15:00 UTC</title>"));
+        assert_eq!(round_step(83), 100);
+        assert_eq!(round_step(3), 5);
     }
 }

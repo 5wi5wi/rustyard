@@ -8,6 +8,8 @@ on:
   push:
     branches: [main]
     paths: ["site/**", "crates/core/src/bin/rustyard-site.rs", "crates/site-search/**", "crates/xtask/src/site_search.rs", "Cargo.lock", ".github/workflows/site.yml"]
+  schedule:
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -45,7 +47,10 @@ jobs:
             sleep 10
           done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
-          export RUSTYARD_STARS
+          gh api --paginate -H "Accept: application/vnd.github.star+json" \
+            "repos/$GITHUB_REPOSITORY/stargazers?per_page=100" --jq '.[].starred_at' > stars.txt || : > stars.txt
+          RUSTYARD_STAR_TIMES=$PWD/stars.txt
+          export RUSTYARD_STARS RUSTYARD_STAR_TIMES
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- index.json _site target/site-search
       - uses: actions/upload-pages-artifact@v3
         with:
