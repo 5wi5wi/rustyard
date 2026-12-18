@@ -103,6 +103,9 @@ pub struct Meta {
     /// ignore unknown fields in `meta`, still accept the index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unofficial: Option<String>,
+    /// The manifest's `keywords`, here for the same reason as `unofficial`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub keywords: Vec<String>,
     /// GitHub's ids for the repository and its owner. They survive renames;
     /// the registry builder holds an application whose ids change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,6 +192,10 @@ pub struct Incumbent {
     /// Limit detection to these systems (a `find.exe` on Windows is not GNU find).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub os: Vec<Os>,
+    /// The company behind it when its name does not say (`"JetBrains"` for
+    /// IntelliJ IDEA), so searching for the company finds what replaces it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maker: Option<String>,
 }
 
 impl App {
@@ -200,6 +207,13 @@ impl App {
     }
     pub fn supports(&self, os: Os) -> bool {
         self.meta.platforms.contains(&os)
+    }
+    pub fn keywords(&self) -> &[String] {
+        if self.meta.keywords.is_empty() {
+            &self.manifest.keywords
+        } else {
+            &self.meta.keywords
+        }
     }
     pub fn unofficial(&self) -> Option<&str> {
         self.meta.unofficial.as_deref().or(self.manifest.unofficial.as_deref())

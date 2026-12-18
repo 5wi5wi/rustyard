@@ -11,6 +11,8 @@ use crate::platform::{Arch, Os};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+const MAX_KEYWORDS: usize = 12;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -45,6 +47,11 @@ pub struct Manifest {
     /// is never written into the index's copy of the manifest.
     #[serde(default, skip_serializing)]
     pub unofficial: Option<String>,
+    /// Words people search for that are not in the name or description
+    /// (`"slides"`, `"pptx"`). Like `unofficial`, clients read them from
+    /// [`Meta::keywords`](crate::registry::Meta::keywords).
+    #[serde(default, skip_serializing)]
+    pub keywords: Vec<String>,
     /// Package names in package managers, by manager key (`cargo`, `homebrew`, ...).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub packages: BTreeMap<String, String>,
@@ -332,6 +339,16 @@ impl Manifest {
         {
             p.push("`unofficial` must name the service in at most 64 characters".into());
         }
+        if self.keywords.len() > MAX_KEYWORDS {
+            p.push(format!("at most {MAX_KEYWORDS} `keywords`"));
+        }
+        for k in &self.keywords {
+            if !(2..=32).contains(&k.chars().count()) || k.chars().any(char::is_control) || k.trim() != k {
+                p.push(format!(
+                    "keyword `{k}` must be 2 to 32 characters, with no spaces around it"
+                ));
+            }
+        }
         for a in &self.alternatives_to {
             if a.name().trim().is_empty() {
                 p.push("empty entry in `alternatives_to`".into());
@@ -398,6 +415,20 @@ category = "terminal"
         assert_eq!(m.github(), Some(("BurntSushi", "ripgrep")));
         assert_eq!(m.alternatives_to.len(), 3);
         assert_eq!(m.alternatives_to[0].relation(), Relation::Direct);
+    }
+
+    #[test]
+    fn keywords_are_short_words_kept_out_of_the_index_copy() {
+        let text = |k: &str| format!("name = \"x\"\nrepository = \"https://github.com/a/x\"\nkeywords = [{k}]\n");
+        let m = Manifest::parse(&text(r#""slides", "pptx""#), "x").unwrap();
+        assert_eq!(m.keywords, ["slides", "pptx"]);
+        assert!(Manifest::parse(&text(r#""a""#), "x").is_err());
+        assert!(Manifest::parse(&text(r#"" slides""#), "x").is_err());
+        assert!(Manifest::parse(&text(&format!("\"{}\"", "a".repeat(33))), "x").is_err());
+        let thirteen = (0..13).map(|i| format!("\"word{i}\"")).collect::<Vec<_>>().join(", ");
+        assert!(Manifest::parse(&text(&thirteen), "x").is_err());
+        let json = serde_json::to_value(&m).unwrap();
+        assert!(json.get("keywords").is_none(), "{json}");
     }
 
     #[test]

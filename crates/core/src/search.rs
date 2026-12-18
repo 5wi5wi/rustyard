@@ -37,9 +37,20 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                     let prefix = q.len() >= 3
                         && (normalize(alt.name()).starts_with(&q)
                             || inc.is_some_and(|i| normalize(&i.name).starts_with(&q)));
-                    if exact || prefix {
-                        let s =
-                            if exact { 1000 } else { 600 } + if alt.relation() == Relation::Direct { 50 } else { 0 };
+                    let maker = inc.and_then(|i| i.maker.as_deref()).map(normalize).unwrap_or_default();
+                    let base = if exact {
+                        1000
+                    } else if !maker.is_empty() && maker == q {
+                        750
+                    } else if prefix {
+                        600
+                    } else if q.len() >= 3 && !maker.is_empty() && maker.starts_with(&q) {
+                        550
+                    } else {
+                        0
+                    };
+                    if base > 0 {
+                        let s = base + if alt.relation() == Relation::Direct { 50 } else { 0 };
                         if s > score {
                             score = s;
                             replaces = Some((index.incumbent_name(alt.name()).to_string(), alt.relation()));
@@ -62,6 +73,25 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                     score = name_score;
                     replaces = None;
                 }
+                let keyword_score = app
+                    .keywords()
+                    .iter()
+                    .map(|k| normalize(k))
+                    .map(|k| {
+                        if k == q {
+                            650
+                        } else if q.len() >= 3 && k.starts_with(&q) {
+                            450
+                        } else {
+                            0
+                        }
+                    })
+                    .max()
+                    .unwrap_or(0);
+                if keyword_score > score {
+                    score = keyword_score;
+                    replaces = None;
+                }
                 if score == 0 && words.len() > 1 {
                     // "replace grep", "alternative to vscode"
                     for alt in &app.manifest.alternatives_to {
@@ -80,7 +110,11 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                     let desc = app.description().to_lowercase();
                     let desc: HashSet<String> = desc.split(|c: char| !c.is_alphanumeric()).map(normalize).collect();
                     let cat = app.manifest.category.as_deref().map(normalize).unwrap_or_default();
+                    let keywords: HashSet<String> = app.keywords().iter().map(|k| normalize(k)).collect();
                     for w in &words {
+                        if keywords.contains(w) {
+                            score += 100;
+                        }
                         if &cat == w {
                             score += 150;
                         }
@@ -151,6 +185,39 @@ mod tests {
             es.contains(&"meilisearch".to_string()) && es.contains(&"quickwit".to_string()),
             "{es:?}"
         );
+    }
+
+    #[test]
+    fn finds_apps_by_keyword() {
+        let mut index = index();
+        assert!(search(&index, "teleprompter", None).is_empty());
+        let id = index.apps[0].id().to_string();
+        index.apps[0].meta.keywords = vec!["slides".into(), "teleprompter".into()];
+        let top = |q: &str| search(&index, q, None).first().map(|h| h.app.id().to_string());
+        assert_eq!(top("teleprompter").as_deref(), Some(id.as_str()));
+        assert_eq!(top("telepr").as_deref(), Some(id.as_str()));
+        let hits = search(&index, "teleprompter maker", None);
+        assert!(hits.iter().any(|h| h.app.id() == id && h.replaces.is_none()));
+    }
+
+    #[test]
+    fn finds_what_replaces_a_companys_software() {
+        let mut index = index();
+        assert!(search(&index, "jetbrains", None).is_empty());
+        let intellij = index.incumbents.iter_mut().find(|i| i.id == "intellij-idea").unwrap();
+        intellij.maker = Some("JetBrains".into());
+        let hits = search(&index, "JetBrains", None);
+        assert!(!hits.is_empty());
+        for h in &hits {
+            assert_eq!(
+                h.replaces.as_ref().unwrap().0,
+                "IntelliJ IDEA Ultimate",
+                "{}",
+                h.app.id()
+            );
+        }
+        assert_eq!(search(&index, "jet", None)[0].app.id(), hits[0].app.id());
+        assert!(search(&index, "je", None).iter().all(|h| h.replaces.is_none()));
     }
 
     #[test]

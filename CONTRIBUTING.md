@@ -74,6 +74,8 @@ binaries = ["rg"]            # programs to put on PATH (detected when left out)
 gui = true                   # a windowed app
 kind = "application"         # or "library" / "framework": searchable, never installed
 unofficial = "Instagram"     # an unofficial client of this service
+keywords = ["slides", "pptx"]  # up to 12 words people search for that the name
+                             # and description don't contain
 
 [packages]                   # package names, for people who use a package manager
 homebrew = "ripgrep"
@@ -92,7 +94,7 @@ List a package only after finding it in that manager's own source (winget-pkgs, 
 
 ### Alternatives
 
-`alternatives_to` names programs from [`registry/incumbents.toml`](registry/incumbents.toml). Add a program there if it is missing, with the command names (and for windowed programs the app menu names) that show it is installed.
+`alternatives_to` names programs from [`registry/incumbents.toml`](registry/incumbents.toml). Add a program there if it is missing, with the command names (and for windowed programs the app menu names) that show it is installed. Give it a `maker` when the company's name isn't part of the program's (`maker = "JetBrains"` for IntelliJ IDEA), so searching for the company finds what replaces it.
 
 A plain name means a full replacement. When it replaces only part of a program, say what differs:
 

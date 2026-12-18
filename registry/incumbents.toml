@@ -6,6 +6,7 @@
 [[incumbent]]
 id = "vscode"
 name = "VS Code"
+maker = "Microsoft"
 aliases = ["Visual Studio Code", "code"]
 commands = ["code"]
 apps = ["Visual Studio Code"]
@@ -127,6 +128,7 @@ commands = ["zsh"]
 [[incumbent]]
 id = "powershell"
 name = "PowerShell"
+maker = "Microsoft"
 aliases = ["pwsh"]
 commands = ["pwsh"]
 
@@ -215,6 +217,7 @@ commands = ["node"]
 [[incumbent]]
 id = "elasticsearch"
 name = "Elasticsearch"
+maker = "Elastic"
 aliases = ["elastic", "opensearch", "algolia"]
 commands = ["elasticsearch"]
 
@@ -465,6 +468,7 @@ commands = ["nano"]
 [[incumbent]]
 id = "onenote"
 name = "OneNote"
+maker = "Microsoft"
 aliases = ["Microsoft OneNote"]
 commands = ["onenote"]
 apps = ["OneNote", "Microsoft OneNote"]
@@ -509,6 +513,7 @@ os = ["linux"]
 [[incumbent]]
 id = "logstash"
 name = "Logstash"
+maker = "Elastic"
 commands = ["logstash"]
 
 [[incumbent]]
@@ -647,6 +652,7 @@ commands = ["i3"]
 [[incumbent]]
 id = "fancyzones"
 name = "FancyZones"
+maker = "Microsoft"
 aliases = ["PowerToys"]
 apps = ["PowerToys", "PowerToys (Preview)"]
 
@@ -755,66 +761,77 @@ apps = ["LinkChecker"]
 [[incumbent]]
 id = "powerpoint"
 name = "PowerPoint"
+maker = "Microsoft"
 aliases = ["Keynote"]
 apps = ["PowerPoint", "Microsoft PowerPoint", "Keynote"]
 
 [[incumbent]]
 id = "photoshop"
 name = "Adobe Photoshop"
+maker = "Adobe"
 aliases = ["Photoshop"]
 apps = ["Adobe Photoshop", "Adobe Photoshop 2024", "Adobe Photoshop 2025", "Adobe Photoshop 2026", "Adobe Photoshop 2027"]
 
 [[incumbent]]
 id = "illustrator"
 name = "Adobe Illustrator"
+maker = "Adobe"
 aliases = ["Illustrator"]
 apps = ["Adobe Illustrator", "Adobe Illustrator 2024", "Adobe Illustrator 2025", "Adobe Illustrator 2026", "Adobe Illustrator 2027"]
 
 [[incumbent]]
 id = "indesign"
 name = "Adobe InDesign"
+maker = "Adobe"
 aliases = ["InDesign"]
 apps = ["Adobe InDesign", "Adobe InDesign 2024", "Adobe InDesign 2025", "Adobe InDesign 2026", "Adobe InDesign 2027"]
 
 [[incumbent]]
 id = "premiere-pro"
 name = "Adobe Premiere Pro"
+maker = "Adobe"
 aliases = ["Premiere Pro", "Premiere"]
 apps = ["Adobe Premiere Pro", "Adobe Premiere Pro 2024", "Adobe Premiere Pro 2025", "Adobe Premiere Pro 2026", "Adobe Premiere Pro 2027"]
 
 [[incumbent]]
 id = "after-effects"
 name = "Adobe After Effects"
+maker = "Adobe"
 aliases = ["After Effects"]
 apps = ["Adobe After Effects", "Adobe After Effects 2024", "Adobe After Effects 2025", "Adobe After Effects 2026", "Adobe After Effects 2027"]
 
 [[incumbent]]
 id = "adobe-animate"
 name = "Adobe Animate"
+maker = "Adobe"
 aliases = ["Animate", "Flash Professional"]
 apps = ["Adobe Animate", "Adobe Animate 2024", "Adobe Animate 2025", "Adobe Animate 2026", "Adobe Animate 2027"]
 
 [[incumbent]]
 id = "lightroom"
 name = "Adobe Lightroom"
+maker = "Adobe"
 aliases = ["Lightroom", "Lightroom Classic"]
 apps = ["Adobe Lightroom", "Adobe Lightroom Classic"]
 
 [[incumbent]]
 id = "acrobat"
 name = "Adobe Acrobat"
+maker = "Adobe"
 aliases = ["Acrobat", "Acrobat Reader", "Adobe Reader"]
 apps = ["Adobe Acrobat", "Adobe Acrobat DC", "Adobe Acrobat Reader", "Adobe Acrobat Reader DC"]
 
 [[incumbent]]
 id = "substance-designer"
 name = "Adobe Substance 3D Designer"
+maker = "Adobe"
 aliases = ["Substance Designer"]
 apps = ["Adobe Substance 3D Designer"]
 
 [[incumbent]]
 id = "substance-painter"
 name = "Adobe Substance 3D Painter"
+maker = "Adobe"
 aliases = ["Substance Painter"]
 apps = ["Adobe Substance 3D Painter"]
 
@@ -826,23 +843,27 @@ apps = ["Figma"]
 [[incumbent]]
 id = "capcut"
 name = "CapCut"
+maker = "ByteDance"
 apps = ["CapCut"]
 
 [[incumbent]]
 id = "microsoft-word"
 name = "Microsoft Word"
+maker = "Microsoft"
 aliases = ["Word", "Pages"]
 apps = ["Microsoft Word", "Word"]
 
 [[incumbent]]
 id = "excel"
 name = "Microsoft Excel"
+maker = "Microsoft"
 aliases = ["Excel", "Numbers"]
 apps = ["Microsoft Excel", "Excel"]
 
 [[incumbent]]
 id = "autocad"
 name = "AutoCAD"
+maker = "Autodesk"
 aliases = ["AutoCAD LT", "DWG"]
 apps = ["AutoCAD", "AutoCAD 2024", "AutoCAD 2025", "AutoCAD 2026", "AutoCAD 2027", "AutoCAD LT 2025", "AutoCAD LT 2026", "AutoCAD LT 2027"]
 
@@ -869,17 +890,20 @@ name = "Magit"
 [[incumbent]]
 id = "quick-share"
 name = "Quick Share"
+maker = "Google"
 aliases = ["Nearby Share"]
 apps = ["Quick Share", "Quick Share from Google"]
 
 [[incumbent]]
 id = "warp-stabilizer"
 name = "Warp Stabilizer"
+maker = "Adobe"
 aliases = ["ReelSteady"]
 
 [[incumbent]]
 id = "flash-player"
 name = "Adobe Flash Player"
+maker = "Adobe"
 aliases = ["Flash"]
 
 [[incumbent]]
@@ -930,6 +954,7 @@ name = "systemctl"
 [[incumbent]]
 id = "task-manager"
 name = "Windows Task Manager"
+maker = "Microsoft"
 aliases = ["task manager", "taskmgr", "windows task manager"]
 commands = ["taskmgr"]
 os = ["windows"]
@@ -944,6 +969,7 @@ os = ["macos", "linux"]
 [[incumbent]]
 id = "chrome"
 name = "Chrome"
+maker = "Google"
 aliases = ["Google Chrome", "Chromium", "Firefox", "Microsoft Edge", "Safari", "Brave", "web browser", "browser"]
 commands = ["google-chrome", "chromium"]
 apps = ["Google Chrome", "Chromium"]
@@ -951,11 +977,13 @@ apps = ["Google Chrome", "Chromium"]
 [[incumbent]]
 id = "flutter"
 name = "Flutter"
+maker = "Google"
 commands = ["flutter"]
 
 [[incumbent]]
 id = "microsoft-store"
 name = "Microsoft Store"
+maker = "Microsoft"
 aliases = ["Windows Store", "msstore"]
 apps = ["Microsoft Store"]
 os = ["windows"]
@@ -970,6 +998,7 @@ os = ["windows"]
 [[incumbent]]
 id = "winget"
 name = "winget"
+maker = "Microsoft"
 aliases = ["Windows Package Manager", "WinGet CLI"]
 commands = ["winget"]
 os = ["windows"]
@@ -983,12 +1012,14 @@ commands = ["pm2"]
 [[incumbent]]
 id = "claude-code"
 name = "Claude Code"
+maker = "Anthropic"
 aliases = ["claude", "Anthropic Claude Code", "AI coding agent", "coding agent"]
 commands = ["claude"]
 
 [[incumbent]]
 id = "codex-cli"
 name = "Codex CLI"
+maker = "OpenAI"
 aliases = ["codex", "OpenAI Codex", "OpenAI Codex CLI"]
 commands = ["codex"]
 
@@ -1005,6 +1036,7 @@ apps = ["Wispr Flow"]
 [[incumbent]]
 id = "intellij-idea"
 name = "IntelliJ IDEA Ultimate"
+maker = "JetBrains"
 aliases = ["IntelliJ IDEA", "IntelliJ IDEA with Ultimate"]
 apps = ["IntelliJ IDEA", "IntelliJ IDEA Ultimate"]
 
@@ -1050,6 +1082,7 @@ apps = ["SmartGit"]
 [[incumbent]]
 id = "taskbar"
 name = "Built-in taskbar"
+maker = "Microsoft"
 aliases = ["system taskbar"]
 os = ["windows"]
 
@@ -1074,23 +1107,27 @@ os = ["linux"]
 [[incumbent]]
 id = "skydive"
 name = "OpenAI Skydive"
+maker = "OpenAI"
 aliases = ["Skydive", "computer use agent"]
 
 [[incumbent]]
 id = "file-explorer"
 name = "File Explorer"
+maker = "Microsoft"
 aliases = ["Windows Explorer", "explorer.exe"]
 os = ["windows"]
 
 [[incumbent]]
 id = "finder"
 name = "Finder"
+maker = "Apple"
 aliases = ["macOS Finder"]
 os = ["macos"]
 
 [[incumbent]]
 id = "apple-music"
 name = "Apple Music"
+maker = "Apple"
 aliases = ["iTunes", "Apple Music app"]
 apps = ["Music", "Apple Music", "iTunes"]
 
@@ -1124,6 +1161,7 @@ apps = ["Internet Download Manager"]
 [[incumbent]]
 id = "instagram"
 name = "Instagram"
+maker = "Meta"
 aliases = ["instagram.com"]
 apps = ["Instagram"]
 
@@ -1136,6 +1174,7 @@ apps = ["Docker Desktop", "Docker"]
 [[incumbent]]
 id = "youtube-music"
 name = "YouTube Music"
+maker = "Google"
 aliases = ["YT Music", "YTM"]
 apps = ["YouTube Music"]
 
@@ -1147,6 +1186,7 @@ apps = ["Discord"]
 [[incumbent]]
 id = "whatsapp"
 name = "WhatsApp"
+maker = "Meta"
 aliases = ["WhatsApp Web", "WhatsApp Desktop"]
 apps = ["WhatsApp"]
 
@@ -1165,6 +1205,7 @@ apps = ["TablePlus"]
 [[incumbent]]
 id = "datagrip"
 name = "DataGrip"
+maker = "JetBrains"
 commands = ["datagrip"]
 apps = ["DataGrip"]
 

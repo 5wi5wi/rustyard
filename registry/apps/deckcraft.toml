@@ -1,5 +1,6 @@
 name = "DeckCraft"
 repository = "https://github.com/storytold/deckcraft"
+keywords = ["slides", "slideshow", "pptx", "keynote"]
 category = "productivity"
 description = "A presentation app that opens and saves .pptx."
 icon = "https://raw.githubusercontent.com/storytold/deckcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png"

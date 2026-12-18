@@ -1016,6 +1016,7 @@ fn search_data(index: &Index) -> String {
                     "stars": a.meta.stars,
                     "platforms": a.meta.platforms,
                     "unofficial": a.meta.unofficial,
+                    "keywords": a.meta.keywords,
                     "partial_rust": a.meta.partial_rust,
                     "new_project": a.meta.new_project,
                 },
@@ -1025,7 +1026,7 @@ fn search_data(index: &Index) -> String {
     let incumbents: Vec<Value> = index
         .incumbents
         .iter()
-        .map(|i| json!({ "id": i.id, "name": i.name, "aliases": i.aliases }))
+        .map(|i| json!({ "id": i.id, "name": i.name, "aliases": i.aliases, "maker": i.maker }))
         .collect();
     json!({
         "schema": index.schema,
