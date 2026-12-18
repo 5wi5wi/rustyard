@@ -89,7 +89,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           target=${{ matrix.targets }}
-          packaging/linux/packages.sh "$TAG" "$target" "target/$target/release/rustyard" dist
+          cargo xtask packages "$TAG" "$target" "target/$target/release/rustyard" dist
       - uses: actions/attest-build-provenance@v2
         if: runner.os == 'Linux'
         with:
@@ -112,6 +112,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
       - uses: actions/download-artifact@v4
         with:
           pattern: macos-*
@@ -162,7 +163,7 @@ jobs:
       - name: macOS app bundle (universal)
         run: |
           chmod +x bin/*/rustyard
-          scripts/macos-app.sh "$TAG" \
+          cargo xtask macos-app "$TAG" \
             bin/macos-aarch64-apple-darwin/rustyard \
             bin/macos-x86_64-apple-darwin/rustyard \
             dist

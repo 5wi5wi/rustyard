@@ -2,6 +2,8 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::programs::{find_in_path, is_executable};
+
 type Result<T = ()> = std::result::Result<T, String>;
 
 const OS: &str = if cfg!(target_os = "macos") {
@@ -315,23 +317,6 @@ fn touch(path: &Path) -> Result {
         .open(path)
         .map(drop)
         .map_err(|e| format!("{}: {e}", path.display()))
-}
-
-fn find_in_path(program: &str) -> Option<PathBuf> {
-    std::env::split_paths(&std::env::var_os("PATH")?)
-        .map(|dir| dir.join(program))
-        .find(|candidate| is_executable(candidate))
-}
-
-#[cfg(unix)]
-fn is_executable(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    path.metadata().is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
-}
-
-#[cfg(not(unix))]
-fn is_executable(path: &Path) -> bool {
-    path.exists()
 }
 
 #[cfg(test)]

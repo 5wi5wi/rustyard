@@ -1,4 +1,4 @@
-# Run packaging/linux/packages.sh rather than nfpm itself: it puts the
+# Run `cargo xtask packages` rather than nfpm itself: it puts the
 # program and a changelog in target/nfpm and sets RUSTYARD_VERSION and
 # RUSTYARD_ARCH (amd64 or arm64).
 name: rustyard

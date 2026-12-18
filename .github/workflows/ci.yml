@@ -88,7 +88,7 @@ jobs:
         run: |
           target=$(rustc -vV | sed -n 's/^host: //p')
           version=$(target/release/rustyard --version | cut -d' ' -f2)
-          packaging/linux/packages.sh "v$version" "$target" target/release/rustyard "$RUNNER_TEMP/packages"
+          cargo xtask packages "v$version" "$target" target/release/rustyard "$RUNNER_TEMP/packages"
           sudo apt-get install -y "$RUNNER_TEMP"/packages/rustyard_*.deb
           test "$(/usr/bin/rustyard --version)" = "rustyard $version"
           desktop-file-validate /usr/share/applications/io.github.rustyardorg.rustyard.desktop

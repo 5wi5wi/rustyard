@@ -4,8 +4,8 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 
 | Channel | Files | How a release gets there | One-time setup |
 |---|---|---|---|
-| GitHub Releases: zip, tar.gz, macOS app | `scripts/macos-app.sh` | `build` job; `macos-app` joins, signs and uploads the universal app | none |
-| `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `packaging/linux/packages.sh` | none |
+| GitHub Releases: zip, tar.gz, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app | none |
+| `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `cargo xtask packages` | none |
 | Homebrew cask | [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
 | AUR `rustyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
 | WinGet `Rustyard.Rustyard` | none in this repo; the manifests live in microsoft/winget-pkgs | `winget` job | see [WinGet](#winget) |
@@ -17,7 +17,7 @@ Every installed copy finds out about a new version from the registry index. A co
 
 ## Linux packages
 
-`packages.sh <tag> <target> <program> <out dir>` stages the program and a changelog in `target/nfpm/` and runs nFPM for both formats. It uses `nfpm` from PATH, or downloads the pinned version and checks its SHA-256. To change nFPM's version, change `NFPM_VERSION` and both checksums together.
+`cargo xtask packages <tag> <target> <program> <out dir>` ([`crates/xtask/src/packages.rs`](../crates/xtask/src/packages.rs)) stages the program and a changelog in `target/nfpm/` and runs nFPM for both formats. It uses `nfpm` from PATH, or downloads the pinned version and checks its SHA-256. On a system other than Linux, install nFPM first. To change nFPM's version, change `NFPM_VERSION` and both checksums together.
 
 The program links only glibc 2.35+ and libgcc. The window libraries (xkbcommon, Wayland, X11, Vulkan, EGL) are loaded at runtime, so `nfpm.yaml` lists them by hand: the command line runs without them, so they are recommendations. The rpm names libraries (`libX11.so.6()(64bit)`), not packages, so one file works on Fedora and openSUSE.
 
