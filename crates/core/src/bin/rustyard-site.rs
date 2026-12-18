@@ -565,9 +565,9 @@ fn about_page() -> String {
     graph.push(breadcrumbs(&[("Rustyard", ""), ("About", "about/")]));
     body.push_str(&json_ld(graph));
     layout(
-        &format!("About Rustyard: made by {}", credits::names()),
+        "About Rustyard: the team behind the open-source Rust app store",
         &format!(
-            "Rustyard, the free app store for apps written in Rust, is a team effort by {}, AI engineers at {}. Einar Holt started the project.",
+            "Rustyard, the free, open-source Rust app store, is a team effort by {}, AI engineers at {}. Einar Holt started the project.",
             credits::names(),
             credits::EMPLOYER.0
         ),
