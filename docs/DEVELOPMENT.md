@@ -67,4 +67,4 @@ The Release workflow takes these from the `MACOS_CERTIFICATE_P12` (base64), `MAC
 
 ## Releases
 
-Every merge to `main` runs semantic-release on the squash-merged pull request titles ([CONTRIBUTING.md](../CONTRIBUTING.md#pull-request-titles)). It commits the new version to `Cargo.toml` and `Cargo.lock`, tags it, builds, signs and publishes the binaries, attaches the `.deb` and `.rpm`, updates the Homebrew cask, publishes `rustyard-bin` to the AUR and submits the version to WinGet.
+Every merge to `main` runs semantic-release on the squash-merged pull request titles ([CONTRIBUTING.md](../CONTRIBUTING.md#pull-request-titles)). It commits the new version to `Cargo.toml`, `Cargo.lock` and `server.json`, tags it, builds, signs and publishes the binaries, attaches the `.deb` and `.rpm`, updates the Homebrew cask, publishes `rustyard-bin` to the AUR, submits the version to WinGet and publishes `server.json` to the official MCP Registry.

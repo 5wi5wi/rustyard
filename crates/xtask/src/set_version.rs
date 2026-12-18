@@ -5,10 +5,8 @@ pub fn run(root: &Path, version: &str) -> Result<(), String> {
     if !is_version(version) {
         return Err(format!("not a version: {version}"));
     }
-    let manifest = root.join("Cargo.toml");
-    let text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-    let updated = with_workspace_version(&text, version)?;
-    std::fs::write(&manifest, updated).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    rewrite(&root.join("Cargo.toml"), |text| with_workspace_version(text, version))?;
+    rewrite(&root.join("server.json"), |text| with_server_version(text, version))?;
 
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let status = Command::new(cargo)
@@ -20,6 +18,33 @@ pub fn run(root: &Path, version: &str) -> Result<(), String> {
         return Err(format!("cargo update --workspace failed: {status}"));
     }
     Ok(())
+}
+
+fn rewrite(path: &Path, change: impl FnOnce(&str) -> Result<String, String>) -> Result<(), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let updated = change(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    std::fs::write(path, updated).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn with_server_version(server: &str, version: &str) -> Result<String, String> {
+    let mut replaced = false;
+    let mut out = String::with_capacity(server.len());
+    for line in server.split_inclusive('\n') {
+        let value = line
+            .strip_prefix("  \"version\": \"")
+            .and_then(|rest| rest.split_once('"'));
+        if !replaced && let Some((_, after)) = value {
+            out.push_str(&format!("  \"version\": \"{version}\"{after}"));
+            replaced = true;
+        } else {
+            out.push_str(line);
+        }
+    }
+    if replaced {
+        Ok(out)
+    } else {
+        Err("no top-level `\"version\": \"...\"` line".into())
+    }
 }
 
 fn is_version(version: &str) -> bool {
@@ -111,6 +136,18 @@ mod tests {
         let updated =
             with_workspace_version("[workspace.package]\nversion = \"1.0.0\" # set by CI\n", "2.0.0").unwrap();
         assert_eq!(updated, "[workspace.package]\nversion = \"2.0.0\" # set by CI\n");
+    }
+
+    #[test]
+    fn sets_only_the_top_level_server_version() {
+        let server = "{\n  \"name\": \"x\",\n  \"version\": \"0.15.0\",\n  \"packages\": [\n    {\n      \"version\": \"0.15.0\"\n    }\n  ]\n}\n";
+        let updated = with_server_version(server, "0.24.0").unwrap();
+        assert_eq!(updated, server.replacen("0.15.0", "0.24.0", 1));
+    }
+
+    #[test]
+    fn fails_without_a_server_version() {
+        assert!(with_server_version("{\n  \"name\": \"x\"\n}\n", "1.0.0").is_err());
     }
 
     #[test]
