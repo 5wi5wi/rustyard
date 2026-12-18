@@ -1050,3 +1050,21 @@ id = "whatsapp"
 name = "WhatsApp"
 aliases = ["WhatsApp Web", "WhatsApp Desktop"]
 apps = ["WhatsApp"]
+
+[[incumbent]]
+id = "dbeaver"
+name = "DBeaver"
+aliases = ["DBeaver Community", "database client"]
+commands = ["dbeaver"]
+apps = ["DBeaver", "DBeaverEE"]
+
+[[incumbent]]
+id = "tableplus"
+name = "TablePlus"
+apps = ["TablePlus"]
+
+[[incumbent]]
+id = "datagrip"
+name = "DataGrip"
+commands = ["datagrip"]
+apps = ["DataGrip"]
