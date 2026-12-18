@@ -1,0 +1,23 @@
+name = "Bodhi AI"
+repository = "https://github.com/bigduu/Bodhi-AI"
+description = "Desktop AI agent for project folders. Review file changes and command approvals in chat. Downloads Bamboo and Lotus Next on first launch and uses a model you configure."
+category = "productivity"
+gui = true
+alternatives_to = [
+  { name = "claude-code", relation = "partial", notes = "Works with project files and runs commands through a desktop chat. It uses your configured provider and does not run Claude Code CLI scripts. Rustyard checks only the installer. On first launch, Bodhi downloads components from the Bamboo and Lotus Next releases. Rustyard does not check those downloads." },
+]
+
+[install.macos]
+# Defender flagged the 2026.12.11 DMG. An empty pattern prevents auto-detection
+# until a cleared or signed macOS build has been reviewed.
+type = "dmg"
+asset_pattern = ""
+
+[install.windows]
+type = "exe"
+asset_pattern = "Bodhi.AI_*_x64-setup.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Bodhi.AI_*.AppImage"
