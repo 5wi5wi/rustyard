@@ -1068,3 +1068,16 @@ id = "datagrip"
 name = "DataGrip"
 commands = ["datagrip"]
 apps = ["DataGrip"]
+
+[[incumbent]]
+id = "stremio"
+name = "Stremio"
+commands = ["stremio"]
+apps = ["Stremio"]
+
+[[incumbent]]
+id = "kodi"
+name = "Kodi"
+aliases = ["XBMC"]
+commands = ["kodi"]
+apps = ["Kodi"]

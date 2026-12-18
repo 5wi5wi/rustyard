@@ -1,0 +1,19 @@
+name = "SENZO"
+repository = "https://github.com/Sensei002/senzo"
+category = "productivity"
+alternatives_to = [
+  { name = "stremio", relation = "partial", notes = "Uses the same Stremio add-ons for catalogs and streams, and adds a local folder library, downloads and mpv playback with HDR and upscaling options. There is no account or cloud sync: your library, watch progress and add-ons stay on each device, so you set them up again on every computer or phone. It is a one-person project, not made by the Stremio team, and the Mac version is not notarized, so macOS blocks it the first time until you allow it." },
+  { name = "kodi", relation = "partial", notes = "Scans local folders for movies and episodes and plays them with mpv. Kodi's own add-ons do not work in it (it uses Stremio-style add-ons instead), and it is built for films and series, not music or live TV. Keep Kodi for a TV-and-remote setup or a large skinned library." },
+]
+icon = "https://raw.githubusercontent.com/Sensei002/senzo/HEAD/app/ui/assets/images/app_icon.png"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "SENZO-Setup-v*-x64.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "deb"
+asset_pattern = "senzo_*_amd64.deb"
+arches = ["x86_64"]
