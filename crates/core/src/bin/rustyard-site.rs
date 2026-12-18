@@ -25,6 +25,9 @@ const SITE: &str = "https://rustyard.store";
 /// The Cloudflare Worker with the search API and the remote MCP server (`worker/`).
 const API: &str = "https://api.rustyard.store";
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
+/// Every page sends no referrer. Links to Rustyard's repository send the
+/// origin alone, never the page, so GitHub's traffic page can count the site.
+const TO_REPO: &str = r#"referrerpolicy="origin""#;
 const GET: &str = "<p class=\"hint\">Rustyard installs these apps for you and keeps them up to date. <a href=\"/get/\">Get Rustyard</a>, it’s free.</p>\n";
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
 
@@ -621,7 +624,7 @@ fn about_page() -> String {
     );
     let mut body = format!(
         r#"<h1>Who makes Rustyard</h1>
-<p class="intro">{summary} It is free and open source under the MIT license, and <a href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
+<p class="intro">{summary} It is free and open source under the MIT license, and <a {TO_REPO} href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
 <ul class="people">
 "#
     );
@@ -699,14 +702,14 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <body>
 <header>
 <a class="brand" href="/"><img src="/favicon.png" width="34" height="34" alt=""><span>rustyard</span></a>
-<nav><a href="/#apps">Apps</a><a href="/alternatives/">Replace</a><a href="/about/">About</a><a href="{REPO}" aria-label="Star Rustyard on GitHub">★ Star{nav_count}</a><a class="button" href="/get/">Get Rustyard</a></nav>
+<nav><a href="/#apps">Apps</a><a href="/alternatives/">Replace</a><a href="/about/">About</a><a {TO_REPO} href="{REPO}" aria-label="Star Rustyard on GitHub">★ Star{nav_count}</a><a class="button" href="/get/">Get Rustyard</a></nav>
 </header>
 <main>
 {body}</main>
 <footer>
 <p>{SAFETY}</p>
-<p>Rustyard is free and open source, made by <a href="/about/">{authors}</a>. <a href="{REPO}">★ Star it on GitHub{count}</a></p>
-<p>No accounts, cookies or tracking. <a href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a> · <a href="/agents/">For AI agents</a></p>
+<p>Rustyard is free and open source, made by <a href="/about/">{authors}</a>. <a {TO_REPO} href="{REPO}">★ Star it on GitHub{count}</a></p>
+<p>No accounts, cookies or tracking. <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a> · <a href="/agents/">For AI agents</a></p>
 <p class="credit">Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 </footer>
 </body>
@@ -895,7 +898,7 @@ fn home(index: &Index) -> String {
     let _ = write!(
         body,
         r#"</div>
-<p id="none" hidden>Nothing found. Try what the software does, like “search” or “terminal”, or <a href="{REPO}/issues/new">suggest an application</a>.</p>
+<p id="none" hidden>Nothing found. Try what the software does, like “search” or “terminal”, or <a {TO_REPO} href="{REPO}/issues/new">suggest an application</a>.</p>
 </section>
 {SEARCH_DATA}{}</script>
 "#,
@@ -1054,6 +1057,17 @@ fn star(app: &App) -> String {
     )
 }
 
+fn star_rustyard(app: &App) -> String {
+    if app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
+        return String::new();
+    }
+    let count = own_stars().map(|n| format!(" · {}", stars(n))).unwrap_or_default();
+    format!(
+        "<p class=\"star\"><a class=\"button quiet\" {TO_REPO} href=\"{REPO}\">★ Star Rustyard{count}</a> <span>Found {} here? A star helps more people find Rustyard.</span></p>\n",
+        esc(&app.manifest.name)
+    )
+}
+
 fn app_page(index: &Index, app: &App) -> String {
     let m = &app.manifest;
     let name = esc(&m.name);
@@ -1079,6 +1093,7 @@ fn app_page(index: &Index, app: &App) -> String {
     }
     body.push_str(&buttons(app));
     body.push_str(&star(app));
+    body.push_str(&star_rustyard(app));
     body.push_str("<dl>");
     let mut fact = |k: &str, v: String| {
         let _ = write!(body, "<div><dt>{k}</dt><dd>{v}</dd></div>");
@@ -1430,9 +1445,9 @@ fn get_page(index: &Index) -> String {
 </ul>
 <div id="thanks" class="thanks" hidden>
 <p><strong>Your download has started.</strong> Follow the step above to open it.</p>
-<p>Like the idea? If you have a GitHub account, <a href="{REPO}">★ give Rustyard a star</a>.{}</p>
+<p>Like the idea? If you have a GitHub account, <a {TO_REPO} href="{REPO}">★ give Rustyard a star</a>.{}</p>
 </div>
-<p class="hint"><a href="{}">All files and checksums</a></p>
+<p class="hint"><a {TO_REPO} href="{}">All files and checksums</a></p>
 "#,
         download_buttons(&found),
         own_stars()
@@ -1703,6 +1718,31 @@ mod tests {
             for p in Platform::TARGETS {
                 assert_eq!(download(&pruned, p), download(app, p), "{} on {p}", app.id());
             }
+        }
+    }
+
+    #[test]
+    fn app_pages_also_ask_for_a_star_for_rustyard() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let html = app_page(&index, index.app("ripgrep").unwrap());
+        let ours = format!(r#"<p class="star"><a class="button quiet" {TO_REPO} href="{REPO}">★ Star Rustyard"#);
+        assert!(html.contains(&ours));
+        assert!(html.contains("Found ripgrep here?"));
+    }
+
+    #[test]
+    fn links_to_the_repository_tell_github_only_the_site() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        for (path, html) in pages(&index) {
+            assert!(
+                html.contains(r#"<meta name="referrer" content="no-referrer">"#),
+                "{path}"
+            );
+            let files = html.matches(&format!(r#"href="{REPO}/releases/download/"#)).count();
+            let links = html.matches(&format!(r#"href="{REPO}"#)).count() - files;
+            let told = html.matches(&format!(r#"{TO_REPO} href="{REPO}"#)).count();
+            assert!(links > 0, "{path}");
+            assert_eq!(links, told, "{path}");
         }
     }
 

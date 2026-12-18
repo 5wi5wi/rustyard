@@ -11,6 +11,7 @@ use rustyard_core::{Result, api, bail, oxidize, pathenv, replace, search, self_u
 use std::io::{IsTerminal, Write};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const REPO: &str = "https://github.com/rustyardorg/rustyard";
 
 #[derive(Parser)]
 #[command(name = "rustyard", version, about = "There's a Rust alternative for that.")]
@@ -297,8 +298,12 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
         return Ok(false);
     }
     let r = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
+    let first = installed.is_none() && !matches!(r.method, Method::Assisted { .. });
     if let Method::Package { manager, .. } = &r.method {
         println!("{} is installed and up to date in {}.", r.name, manager.label());
+        if first {
+            ask_for_a_star(ctx);
+        }
         return Ok(true);
     }
     println!(
@@ -331,7 +336,24 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     if let Method::Assisted { .. } = r.method {
         println!("  Finish the installation in the installer window that opened.");
     }
+    if first {
+        ask_for_a_star(ctx);
+    }
     Ok(true)
+}
+
+fn ask_for_a_star(ctx: &Ctx) {
+    if !std::io::stdout().is_terminal() {
+        return;
+    }
+    let mut config = Config::load(&ctx.paths);
+    if config.star_asked {
+        return;
+    }
+    config.star_asked = true;
+    if config.save(&ctx.paths).is_ok() {
+        println!("\nIf Rustyard saved you time, a star on GitHub helps more people find it: {REPO}");
+    }
 }
 
 pub fn run(cmd: Command) -> Result<()> {

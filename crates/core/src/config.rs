@@ -36,6 +36,9 @@ pub struct Config {
     pub auto_update: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub start_menu_answered: bool,
+    /// Asked once, after the first app Rustyard installs, to star Rustyard.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub star_asked: bool,
 }
 
 /// A manager this version does not know means a direct download, not that the
@@ -64,6 +67,7 @@ impl Default for Config {
             install_with: None,
             auto_update: BTreeSet::new(),
             start_menu_answered: false,
+            star_asked: false,
         }
     }
 }
