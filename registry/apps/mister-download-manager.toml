@@ -1,0 +1,11 @@
+name = "Mister Download Manager"
+repository = "https://github.com/anefzaoui/misterdownloadmanager"
+icon = "https://raw.githubusercontent.com/anefzaoui/misterdownloadmanager/main/docs/images/logo.png"
+category = "productivity"
+alternatives_to = ["idm"]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "MisterDownloadManager-*-setup.exe"
+arches = ["x86_64"]
