@@ -420,7 +420,7 @@ impl CommandLine {
 }
 
 /// `winget upgrade` reports "no newer version" as a failure (0x8A15002B).
-fn nothing_newer(args: &[String], code: Option<i32>) -> bool {
+pub(crate) fn nothing_newer(args: &[String], code: Option<i32>) -> bool {
     args.first().is_some_and(|a| a == "upgrade") && code == Some(0x8A15_002B_u32 as i32)
 }
 

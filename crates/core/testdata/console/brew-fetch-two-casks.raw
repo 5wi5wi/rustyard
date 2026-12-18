@@ -1,0 +1,10 @@
+Fetching: visual-studio-code, firefox
+[34m==>[0m [1mFetching visual-studio-code from homebrew/cask[0m
+[34m==>[0m [1mFetching firefox from homebrew/cask[0m
+[?25l[?7s[?7l[?2026h[34m⠋[0m Cask visual-studio-code (1.151.0)[K
+[34m⠋[0m Cask firefox (162.0.1)[K[1F[?2026l[?2026h[34m⠋[0m Cask visual-studio-code (1.151.0)[K[34m⠲[0m Cask visual-studio-code (1.151.0) ####            Downloading  99.9MB/356.4MB[K
+[34m⠲[0m Cask firefox (162.0.1)            ##########      Downloading 109.8MB/168.8MB[K[1F[?2026l[?2026h[34m⠲[0m Cask visual-studio-code (1.151.0) ####            Downloading 100.2MB/356.4MB[K
+[34m⠲[0m Cask firefox (162.0.1)            ##########      Downloading 110.1MB/168.8MB[K[1F[?2026l[?2026h[34m⠓[0m Cask visual-studio-code (1.151.0) ######          Downloading 137.8MB/356.4MB[K
+[34m⠓[0m Cask firefox (162.0.1)                            Verifying   168.8MB/168.8MB[K[1F[?2026l[?2026h[32m✔︎[0m Cask firefox (162.0.1)                            Verified    168.8MB/168.8MB[K
+[K[34m⠓[0m Cask visual-studio-code (1.151.0) ######          Downloading 137.9MB/356.4MB[K[0G[?2026l[?2026h[34m⠋[0m Cask visual-studio-code (1.151.0) ######          Downloading 137.9MB/356.4MB[K[0G[?2026l[?2026h[34m⠞[0m Cask visual-studio-code (1.151.0) ############### Downloading 356.3MB/356.4MB[K[0G[?2026l[?2026h[34m⠞[0m Cask visual-studio-code (1.151.0)                 Verifying   356.4MB/356.4MB[K[0G[?2026l[?2026h[34m⠖[0m Cask visual-studio-code (1.151.0)                 Verifying   356.4MB/356.4MB[K[0G[?2026l[?2026h[34m⠖[0m Cask visual-studio-code (1.151.0)                 Verifying   356.4MB/356.4MB[K[0G[?2026l[?2026h[32m✔︎[0m Cask visual-studio-code (1.151.0)                 Verified    356.4MB/356.4MB[K
+[K[?2026l[?2026l[?7h[?7r[?25h

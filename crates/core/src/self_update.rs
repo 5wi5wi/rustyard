@@ -11,7 +11,7 @@ use crate::paths::Paths;
 use crate::pkgmgr::{self, Manager, Task};
 use crate::platform::Platform;
 use crate::registry::Index;
-use crate::{Error, Result, archive, bail, net, receipts, version};
+use crate::{Error, Result, archive, bail, console, net, receipts, version};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -64,6 +64,9 @@ pub struct Managed {
     pub package: Option<(Manager, &'static str)>,
     /// The command that updates it, for the user to run in a terminal.
     pub command: Option<String>,
+    /// Updating it needs an administrator password: Homebrew cannot replace
+    /// an app this user may not change without `sudo`.
+    pub admin: bool,
 }
 
 impl Managed {
@@ -72,6 +75,7 @@ impl Managed {
             advice,
             package: None,
             command: None,
+            admin: false,
         }
     }
 
@@ -108,6 +112,33 @@ fn homebrew_cask() -> bool {
         .is_some_and(|dir| dir.is_dir())
 }
 
+/// Whether this user may not replace the app bundle `exe` is in. Homebrew
+/// then moves it with `sudo`, which asks for an administrator password.
+fn locked(exe: &Path) -> bool {
+    let Some(bundle) = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")) else {
+        return false;
+    };
+    [Some(bundle), bundle.parent()]
+        .into_iter()
+        .flatten()
+        .any(|p| !writable(p))
+}
+
+#[cfg(unix)]
+fn writable(p: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) else {
+        return false;
+    };
+    // SAFETY: a valid, NUL-terminated path.
+    unsafe { libc::access(c.as_ptr(), libc::W_OK) == 0 }
+}
+
+#[cfg(not(unix))]
+fn writable(_: &Path) -> bool {
+    true
+}
+
 /// What to do instead, when something else put this copy here and would lose
 /// track of it.
 pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
@@ -121,7 +152,10 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
         if homebrew_cask() {
             // The full name: Homebrew loads a tap's cask by its short name only
             // once the user trusts the tap.
-            Managed::through("Homebrew installed this copy.", Manager::HomebrewCask, CASK)
+            Managed {
+                admin: locked(exe),
+                ..Managed::through("Homebrew installed this copy.", Manager::HomebrewCask, CASK)
+            }
         } else {
             Managed::says("Download the new Rustyard.app and put it in place of this one.")
         }
@@ -158,12 +192,19 @@ fn update_through(
     package: &str,
     release: &Release,
     exe: &Path,
+    paths: &Paths,
     interactive: bool,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<()> {
     let cmd = manager.command(Task::Update, package)?;
     progress(Progress::Run(cmd.display()));
-    cmd.run(interactive)?;
+    if interactive {
+        cmd.run(true)?;
+    } else {
+        // Without a terminal, `sudo` asks in a dialog.
+        let askpass = console::askpass(&paths.cache)?;
+        cmd.run_watched(askpass.as_deref(), &mut |out| progress(Progress::Output(out)))?;
+    }
     if running_version(exe).is_none_or(|v| v != version::display(&release.version)) {
         bail!(
             "{} does not have Rustyard {} yet. Try again later.",
@@ -272,7 +313,8 @@ fn programs(release: &Release) -> Vec<Asset> {
 /// Download `release`, check it and put it where `exe` is, or have the
 /// package manager that put it there update it. The running program carries
 /// on as the old version until it is started again. `interactive`: a package
-/// manager shares the terminal.
+/// manager shares the terminal; otherwise what it prints comes as
+/// [`Progress::Output`].
 pub fn update(
     release: &Release,
     platform: Platform,
@@ -285,7 +327,7 @@ pub fn update(
         Some(Managed {
             package: Some((manager, package)),
             ..
-        }) => return update_through(manager, package, release, exe, interactive, progress),
+        }) => return update_through(manager, package, release, exe, paths, interactive, progress),
         Some(m) => bail!("{}", m.sentence()),
         None => {}
     }
@@ -434,6 +476,20 @@ mod tests {
         assert!(managed_elsewhere(Path::new("/nix/store/abc-rustyard-1.0.0/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/usr/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/home/a/Downloads/rustyard")).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn knows_when_replacing_the_app_needs_a_password() {
+        let dir = temp_dir("self-locked");
+        let exe = dir.join("Rustyard.app/Contents/MacOS/rustyard");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        assert!(!locked(&exe));
+        // Not a bundle: nothing for Homebrew to move.
+        assert!(!locked(Path::new("/usr/bin/rustyard")));
+        // `/` itself is not writable for a user, as `/Applications` can be.
+        assert!(locked(Path::new("/Rustyard.app/Contents/MacOS/rustyard")) || writable(Path::new("/")));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

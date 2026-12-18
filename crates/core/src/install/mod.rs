@@ -49,11 +49,16 @@ use std::process::{Command, Stdio};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Progress {
-    Download { done: u64, total: u64 },
+    Download {
+        done: u64,
+        total: u64,
+    },
     Verify,
     Extract,
     Install,
     Run(String),
+    /// What the command started by `Run` has printed so far.
+    Output(crate::console::Output),
 }
 
 /// Removes the staging directory however `execute` ends.

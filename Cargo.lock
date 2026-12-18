@@ -3362,6 +3362,7 @@ version = "0.9.1"
 dependencies = [
  "dirs",
  "flate2",
+ "libc",
  "lzma-rust2",
  "reqwest",
  "serde",

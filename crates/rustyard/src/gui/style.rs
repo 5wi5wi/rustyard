@@ -483,6 +483,30 @@ pub fn bar(theme: &Theme) -> container::Style {
     }
 }
 
+/// The groove a progress bar fills.
+pub fn track(theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(forge(theme).raised.into()),
+        border: Border {
+            radius: 3.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    }
+}
+
+/// What fills a progress bar.
+pub fn meter(theme: &Theme) -> container::Style {
+    container::Style {
+        background: Some(theme.palette().primary.into()),
+        border: Border {
+            radius: 3.0.into(),
+            ..Border::default()
+        },
+        ..container::Style::default()
+    }
+}
+
 /// The track of a segmented control.
 pub fn segments(theme: &Theme) -> container::Style {
     container::Style {

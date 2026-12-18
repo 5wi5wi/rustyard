@@ -8,6 +8,7 @@ mod chrome;
 mod dialog;
 mod icons;
 mod library;
+mod own;
 mod settings;
 mod sidebar;
 mod smooth;
@@ -166,7 +167,11 @@ enum Message {
     /// “Not now” to the offer on Discover.
     SkipStartMenu,
     UpdateSelf,
+    /// What the update of Rustyard is doing; `None` as time passes.
+    OwnProgress(Option<install::Progress>),
     SelfUpdated(Result<(), String>),
+    /// Open or close the whole log of that update.
+    ToggleOwnLog,
     Restart,
     StartMenuDone(Result<Own, String>),
     AddPath,
@@ -210,6 +215,8 @@ struct Rustyard {
     /// Rustyard's own Start menu entry; `None` where there is no Start menu.
     start_menu: Option<Own>,
     own_update: OwnUpdate,
+    /// The latest update of Rustyard by itself, while it runs and after.
+    own_run: Option<own::OwnRun>,
     /// This program's file, for updating and restarting it.
     exe: Option<PathBuf>,
     /// What updates this copy when something else put it here. Looked up
@@ -243,6 +250,43 @@ fn work<T: Send + 'static>(
     });
     Task::perform(async move { rx.await.ok() }, move |r| {
         r.map(&to).unwrap_or(Message::Dismiss)
+    })
+}
+
+/// Like [`work`], for work that reports as it goes: `f` gets a function to
+/// report with, and each report arrives as a message before the result.
+/// While it runs, `None` arrives every [`own::TICK`], so the window can show
+/// time passing.
+fn watch<P: Send + 'static, T: Send + 'static>(
+    f: impl FnOnce(&mut dyn FnMut(P)) -> T + Send + 'static,
+    report: impl Fn(Option<P>) -> Message + Send + 'static,
+    done: impl Fn(T) -> Message + Send + 'static,
+) -> Task<Message> {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    enum Event<P, T> {
+        Report(Option<P>),
+        Done(T),
+    }
+    let (tx, rx) = iced::futures::channel::mpsc::unbounded();
+    let running = Arc::new(AtomicBool::new(true));
+    let (ticks, ticking) = (tx.clone(), running.clone());
+    std::thread::spawn(move || {
+        while ticking.load(Ordering::Relaxed) && ticks.unbounded_send(Event::Report(None)).is_ok() {
+            std::thread::sleep(own::TICK);
+        }
+    });
+    std::thread::spawn(move || {
+        let reports = tx.clone();
+        let out = f(&mut |p| {
+            let _ = reports.unbounded_send(Event::Report(Some(p)));
+        });
+        running.store(false, Ordering::Relaxed);
+        let _ = tx.unbounded_send(Event::Done(out));
+    });
+    Task::run(rx, move |e| match e {
+        Event::Report(p) => report(p),
+        Event::Done(t) => done(t),
     })
 }
 
@@ -513,6 +557,7 @@ impl Rustyard {
         let state = Rustyard {
             start_menu: own,
             own_update: OwnUpdate::Idle,
+            own_run: None,
             exe,
             managed,
             paths,

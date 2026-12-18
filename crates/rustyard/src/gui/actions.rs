@@ -87,11 +87,14 @@ impl Rustyard {
             return Task::none();
         }
         self.own_update = OwnUpdate::Running;
+        self.own_run = Some(own::OwnRun::new());
         let (paths, platform) = (self.paths.clone(), self.host.platform);
-        work(
-            move || {
-                self_update::update(&release, platform, &exe, &paths, false, &mut |_| {}).map_err(|e| e.to_string())
+        watch(
+            move |report| {
+                self_update::update(&release, platform, &exe, &paths, false, &mut |p| report(p))
+                    .map_err(|e| e.to_string())
             },
+            Message::OwnProgress,
             Message::SelfUpdated,
         )
     }
@@ -549,13 +552,29 @@ impl Rustyard {
             }
             Message::SkipStartMenu => self.answer_start_menu(),
             Message::UpdateSelf => return self.update_self(),
-            Message::SelfUpdated(r) => match r {
-                Ok(()) => self.own_update = OwnUpdate::Done,
-                Err(e) => {
-                    self.own_update = OwnUpdate::Idle;
-                    self.notify(format!("Rustyard was not updated: {e}"), true);
+            Message::OwnProgress(p) => {
+                if let Some(run) = &mut self.own_run {
+                    run.take(p);
                 }
-            },
+            }
+            Message::ToggleOwnLog => {
+                if let Some(run) = &mut self.own_run {
+                    run.open = !run.open;
+                }
+            }
+            Message::SelfUpdated(r) => {
+                if let Some(run) = &mut self.own_run {
+                    run.end(r.clone());
+                }
+                match r {
+                    Ok(()) => self.own_update = OwnUpdate::Done,
+                    // The banner has the whole story; this reaches other pages.
+                    Err(_) => {
+                        self.own_update = OwnUpdate::Idle;
+                        self.notify("Rustyard was not updated. Updates shows what went wrong.", true);
+                    }
+                }
+            }
             Message::Restart => {
                 let started = self.exe.as_ref().map(|exe| std::process::Command::new(exe).spawn());
                 match started {

@@ -4,8 +4,17 @@ use super::*;
 use iced::widget::column;
 
 impl Rustyard {
-    /// One line about a newer Rustyard, with the step to take.
+    /// One line about a newer Rustyard, with the step to take, and how the
+    /// update goes once it runs.
     pub(super) fn own_update_row(&self) -> Option<Element<'_, Message>> {
+        let head = self.own_update_head()?;
+        Some(match &self.own_run {
+            Some(run) => column![head, run.view()].spacing(12).into(),
+            None => head,
+        })
+    }
+
+    fn own_update_head(&self) -> Option<Element<'_, Message>> {
         let act = |label: String, m: Option<Message>| {
             button(text(label).size(13))
                 .padding([6, 14])
@@ -25,22 +34,20 @@ impl Rustyard {
         }
         let new = version::display(&self.own_release()?.version);
         let running = self.own_update == OwnUpdate::Running;
-        let update = |label: String| {
-            if running {
-                act("Updating…".into(), None)
-            } else {
-                act(label, Some(Message::UpdateSelf))
-            }
-        };
+        // While it runs, the status under the sentence says what happens.
+        let update = |label: String| (!running).then(|| act(label, Some(Message::UpdateSelf)));
         let Some(managed) = self.own_managed() else {
             let what = format!("Rustyard {new} is out. You have {VERSION}.");
-            return Some(line(what, Some(update("Update".into()))));
+            return Some(line(what, update("Update".into())));
         };
-        let what = format!("Rustyard {new} is out. You have {VERSION}. {}", managed.advice);
+        let mut what = format!("Rustyard {new} is out. You have {VERSION}. {}", managed.advice);
+        if managed.admin && managed.package.is_some() {
+            what.push_str(" macOS asks for your administrator password to replace it.");
+        }
         Some(match (managed.package, &managed.command) {
             // Rustyard runs the package manager itself.
             (Some((manager, _)), command) => column![
-                line(what, Some(update(format!("Update with {}", manager.label())))),
+                line(what, update(format!("Update with {}", manager.label()))),
                 command
                     .as_ref()
                     .map(|c| faint(format!("Runs {c}")).size(11).font(style::MONO)),

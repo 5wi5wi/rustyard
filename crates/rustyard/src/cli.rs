@@ -248,6 +248,8 @@ fn progress(p: Progress) {
         Progress::Extract => eprintln!("  extracting"),
         Progress::Install => eprintln!("  installing"),
         Progress::Run(cmd) => eprintln!("  running: {cmd}"),
+        // The command shares the terminal and prints there itself.
+        Progress::Output(_) => {}
     }
 }
 
