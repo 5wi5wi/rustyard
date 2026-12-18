@@ -162,6 +162,17 @@ pub fn attested(owner: &str, name: &str, sha256: &str) -> Result<bool> {
     Ok(found.is_some_and(|a| !a.attestations.is_empty()))
 }
 
+#[derive(Deserialize)]
+struct Entry {
+    name: String,
+}
+
+/// Names of the files and folders at the top of the default branch.
+pub fn root_names(owner: &str, name: &str) -> Result<Vec<String>> {
+    let entries: Option<Vec<Entry>> = api(&format!("/repos/{owner}/{name}/contents"))?;
+    Ok(entries.unwrap_or_default().into_iter().map(|e| e.name).collect())
+}
+
 pub fn repo(owner: &str, name: &str) -> Result<Option<Repo>> {
     api(&format!("/repos/{owner}/{name}"))
 }

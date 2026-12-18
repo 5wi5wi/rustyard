@@ -38,6 +38,7 @@ Everything else (description, license, stars, latest release, assets, checksums,
 CI rejects a manifest when:
 
 - it has unknown fields (there is deliberately no way to run scripts or commands);
+- the repository has no license (Rustyard lists open-source applications only; a license GitHub does not recognise is checked by a reviewer);
 - the repository does not exist, or Rust is less than 30% of its code, or Rust is not its largest or second largest language (see "Partly Rust" below);
 - another manifest already lists the same repository or a name that differs only in case and punctuation;
 - release-asset matching is ambiguous on any platform;

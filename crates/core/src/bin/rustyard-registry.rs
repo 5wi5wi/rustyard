@@ -199,6 +199,8 @@ fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
         .ok_or_else(|| format!("{}: repository not found", m.id))?;
     let mut report = Vec::new();
     let mut warn = Vec::new();
+    let root = || github::root_names(owner, repo).map_err(|e| e.to_string());
+    report.extend(license_check(info.license.as_ref(), root).map_err(|e| format!("{}: {e}", m.id))?);
     if info.archived {
         report.push("repository is archived".to_string());
     }
@@ -643,11 +645,46 @@ fn reuse(manifests: Vec<Manifest>, previous: Vec<App>, policy: &Policy) -> (Vec<
     let (mut same, mut changed) = (Vec::new(), Vec::new());
     for m in manifests {
         match known.remove(&m.id) {
-            Some(a) if a.manifest == m && !release_blocked(&a, policy) => same.push(a),
+            Some(mut a) if a.manifest == m && !release_blocked(&a, policy) => {
+                relabel(&mut a, now_secs());
+                same.push(a)
+            }
             _ => changed.push(m),
         }
     }
     (same, changed)
+}
+
+/// A reused entry gets its New project label from what it already knows,
+/// so the label changes without a full build when a project comes of age.
+fn relabel(app: &mut App, now: u64) {
+    if let Some(created) = app.meta.created_at.as_deref() {
+        app.meta.new_project = !established(app.meta.stars, Some(created), now);
+    }
+}
+
+/// Rustyard lists open-source applications only. `Ok(Some(_))` is a line
+/// for the reviewer when GitHub cannot tell which license the repository
+/// has. `root` lists the repository's top level, read only when GitHub
+/// found no license, since it misses some layouts (a `LICENSES` folder).
+fn license_check(
+    license: Option<&github::License>,
+    root: impl FnOnce() -> Result<Vec<String>, String>,
+) -> Result<Option<String>, String> {
+    const UNRECOGNISED: &str = "GitHub does not recognise the license: check that it is open source";
+    match license.and_then(|l| l.spdx_id.as_deref()) {
+        Some("NOASSERTION") => Ok(Some(UNRECOGNISED.into())),
+        Some(_) => Ok(None),
+        None if root()?.iter().any(|n| is_license_name(n)) => Ok(Some(UNRECOGNISED.into())),
+        None => Err("the repository has no license, so it is not open source: \
+             add a LICENSE file with an open-source license"
+            .into()),
+    }
+}
+
+fn is_license_name(name: &str) -> bool {
+    let n = name.to_ascii_uppercase();
+    ["LICENSE", "LICENCE", "COPYING"].iter().any(|p| n.starts_with(p))
 }
 
 fn release_blocked(app: &App, policy: &Policy) -> bool {
@@ -1341,6 +1378,41 @@ mod tests {
     }
 
     const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    #[test]
+    fn reused_entries_are_relabelled() {
+        let mut a = new_project(&[TAR]);
+        a.meta.new_project = false;
+        a.meta.stars = 5;
+        a.meta.created_at = Some("2026-12-01T00:00:00Z".into());
+        relabel(&mut a, 1_797_500_000);
+        assert!(a.meta.new_project);
+        a.meta.stars = 500;
+        a.meta.created_at = Some("2024-01-01T00:00:00Z".into());
+        relabel(&mut a, 1_797_500_000);
+        assert!(!a.meta.new_project);
+        a.meta.created_at = None;
+        a.meta.new_project = true;
+        relabel(&mut a, 1_797_500_000);
+        assert!(a.meta.new_project);
+    }
+
+    #[test]
+    fn a_repository_needs_a_license() {
+        let l = |id: &str| github::License {
+            spdx_id: Some(id.into()),
+        };
+        let root = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            move || Ok(names)
+        };
+        let unread = || -> Result<Vec<String>, String> { panic!("read the repository for a known license") };
+        assert_eq!(license_check(Some(&l("MIT")), unread), Ok(None));
+        assert!(license_check(Some(&l("NOASSERTION")), unread).unwrap().is_some());
+        assert!(license_check(None, root(&["README.md", "src"])).is_err());
+        assert!(license_check(Some(&github::License { spdx_id: None }), root(&[])).is_err());
+        assert!(license_check(None, root(&["LICENSES", "src"])).unwrap().is_some());
+    }
+
     fn new_project(files: &[&str]) -> App {
         let digest = format!("sha256:{SHA}");
         let files: Vec<(&str, &str)> = files.iter().map(|n| (*n, digest.as_str())).collect();
