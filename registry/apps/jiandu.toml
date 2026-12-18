@@ -1,0 +1,26 @@
+name = "Jiandu"
+repository = "https://github.com/bigduu/Jiandu"
+description = "Local memory for AI agents. A stdio MCP server stores and searches notes across sessions, projects and shared workspaces on disk."
+category = "development"
+binaries = ["jiandu"]
+alternatives_to = [
+  { name = "mcp-server-memory", relation = "partial", notes = "Both servers persist memory for MCP clients. Jiandu stores and searches notes by session, project and global scope. Keep MCP Memory Server if your client relies on its entity and relation tools." },
+]
+
+[packages]
+cargo = "jiandu-mcp"
+homebrew = "bigduu/tap/jiandu"
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "jiandu-v*-universal-apple-darwin.tar.gz"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "jiandu-v*-x86_64-unknown-linux-gnu.tar.gz"
+arches = ["x86_64"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "jiandu-v*-x86_64-pc-windows-msvc.zip"
+arches = ["x86_64"]

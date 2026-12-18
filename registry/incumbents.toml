@@ -1105,6 +1105,12 @@ apps = ["Rhythmbox"]
 os = ["linux"]
 
 [[incumbent]]
+id = "mcp-server-memory"
+name = "MCP Memory Server"
+aliases = ["@modelcontextprotocol/server-memory", "Knowledge Graph Memory Server"]
+commands = ["mcp-server-memory"]
+
+[[incumbent]]
 id = "skydive"
 name = "OpenAI Skydive"
 maker = "OpenAI"
