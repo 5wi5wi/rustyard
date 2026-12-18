@@ -1,92 +1,125 @@
-//! Quiet neutral surfaces in one plane, and the logo orange (#FD5501) kept for primary actions
-//! and where you are.
+//! The Yard theme of rustyard.store: warm ivory surfaces (warm charcoal in
+//! the dark), hairlines between things, ink for the main action, and the logo
+//! orange (#FD5501) for the logo, stars and where you are.
 
 use iced::widget::{button, container, progress_bar, text_input};
-use iced::{Border, Color, Font, Shadow, Theme, color, font, theme::Palette};
+use iced::{Border, Color, Font, Shadow, Theme, Vector, color, font, theme::Palette};
 
-// iced's text engine asks for "Open Sans" and "Noto Sans Mono", which macOS
-// does not ship; bold text then fell back to a monospace face. Name fonts
-// every Mac has instead ("System Font", SF Pro, is a variable font whose
-// bold the text engine does not pick). Other systems keep the generic
-// families.
-#[cfg(target_os = "macos")]
-const SANS: font::Family = font::Family::Name("Helvetica Neue");
-#[cfg(not(target_os = "macos"))]
-const SANS: font::Family = font::Family::SansSerif;
-#[cfg(target_os = "macos")]
-const MONO_FAMILY: font::Family = font::Family::Name("Menlo");
-#[cfg(not(target_os = "macos"))]
-const MONO_FAMILY: font::Family = font::Family::Monospace;
+/// Geist and Geist Mono (SIL Open Font License, `assets/fonts/OFL.txt`),
+/// loaded at start so every system shows the same type.
+pub const FONTS: [&[u8]; 4] = [
+    include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
+    include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+    include_bytes!("../../assets/fonts/GeistMono-Regular.ttf"),
+];
 
-pub const UI: Font = Font {
-    family: SANS,
-    ..Font::DEFAULT
-};
-pub const MONO: Font = Font {
-    family: MONO_FAMILY,
-    ..Font::DEFAULT
-};
-pub const BOLD: Font = Font {
-    weight: font::Weight::Bold,
+pub const UI: Font = Font::with_name("Geist");
+pub const MONO: Font = Font::with_name("Geist Mono");
+pub const MEDIUM: Font = Font {
+    weight: font::Weight::Medium,
     ..UI
 };
-/// Helvetica Neue has no semibold face and would show bold, so macOS uses
-/// its medium weight to keep the step between labels and headings.
+/// Headings, names and labels that must stand out; the theme has no bolder weight.
 pub const SEMIBOLD: Font = Font {
-    weight: if cfg!(target_os = "macos") {
-        font::Weight::Medium
-    } else {
-        font::Weight::Semibold
-    },
+    weight: font::Weight::Semibold,
     ..UI
 };
-pub const RADIUS: f32 = 6.0;
-pub const CARD_RADIUS: f32 = 8.0;
 
-/// Neutral colours the iced palette has no slot for.
+/// Buttons and fields.
+pub const RADIUS: f32 = 9.0;
+/// Cards and panels, as on the website.
+pub const CARD_RADIUS: f32 = 18.0;
+
+/// The logo orange, the same in both themes: it is a mark, not text.
+pub const ORANGE: Color = color!(0xfd5501);
+
+/// The colours of the theme the iced palette has no slot for.
 pub struct Forge {
-    pub surface: Color,
-    /// A surface under the pointer, and controls that sit on a surface.
+    pub page: Color,
+    /// The fill of a card on the page.
+    pub card: Color,
+    /// White in the light theme: search, buttons, logos, panels.
+    pub paper: Color,
+    /// A row under the pointer.
     pub hover: Color,
-    /// A control on a surface, under the pointer.
-    pub raised: Color,
+    /// Chips and the track of a segmented control.
+    pub chip: Color,
+    /// The hairline between sections.
     pub line: Color,
-    /// The accent as text and small marks; darker in light mode to stay
-    /// readable on white.
+    /// The quieter hairline between rows of a list.
+    pub soft: Color,
+    /// The outline of controls on paper.
+    pub edge: Color,
+    pub edge_hover: Color,
+    /// Running text: descriptions, subtitles.
+    pub body: Color,
+    /// Facts about a thing: counts, versions, labels.
+    pub meta: Color,
+    /// Links and small marks.
     pub accent: Color,
-    pub on_primary: Color,
+    pub accent_hover: Color,
+    /// The fill of the main action.
+    pub ink: Color,
+    pub ink_hover: Color,
+    pub on_ink: Color,
+    pub shadow: Color,
 }
 
 pub fn forge(theme: &Theme) -> Forge {
     if theme.extended_palette().is_dark {
         Forge {
-            surface: color!(0x1a1a1d),
-            hover: color!(0x242428),
-            raised: color!(0x2f2f34),
-            line: color!(0x26262b),
-            accent: color!(0xff6a1f),
-            on_primary: color!(0x111113),
+            page: color!(0x191816),
+            card: color!(0x201f1c),
+            paper: color!(0x262522),
+            hover: color!(0x2c2b27),
+            chip: color!(0x2c2b27),
+            line: color!(0x302e2a),
+            soft: color!(0x292825),
+            edge: color!(0x3b3934),
+            edge_hover: color!(0x4c4a44),
+            body: color!(0xd2cdc3),
+            meta: color!(0xa8a39a),
+            accent: color!(0xf0814a),
+            accent_hover: color!(0xf6a67f),
+            ink: color!(0xf2efe8),
+            ink_hover: color!(0xffffff),
+            on_ink: color!(0x191816),
+            shadow: Color::from_rgba(0.0, 0.0, 0.0, 0.5),
         }
     } else {
         Forge {
-            surface: color!(0xf3f3f4),
-            hover: color!(0xe9e9eb),
-            raised: color!(0xdcdce0),
-            line: color!(0xe4e4e7),
-            accent: color!(0xc2410c),
-            on_primary: color!(0x111113),
+            page: color!(0xfaf9f5),
+            card: color!(0xfdfdfa),
+            paper: color!(0xffffff),
+            hover: color!(0xf4f2ea),
+            chip: color!(0xefece3),
+            line: color!(0xe2ddd0),
+            soft: color!(0xefece3),
+            edge: color!(0xe8e6dc),
+            edge_hover: color!(0xd3cebf),
+            body: color!(0x4a4945),
+            meta: color!(0x6b6a65),
+            accent: color!(0xb83c0a),
+            accent_hover: color!(0x8f2e07),
+            ink: color!(0x1f1e1d),
+            ink_hover: color!(0x3a3936),
+            on_ink: color!(0xfaf9f5),
+            shadow: Color::from_rgba8(60, 40, 20, 0.35),
         }
     }
 }
 
+/// `primary` is the ink, so iced's own controls (checkboxes) match the main
+/// action instead of turning orange.
 pub fn theme(dark: bool) -> Theme {
     if dark {
         Theme::custom(
             "Rustyard Dark",
             Palette {
-                background: color!(0x111113),
-                text: color!(0xf4f4f5),
-                primary: color!(0xfd5501),
+                background: color!(0x191816),
+                text: color!(0xf2efe8),
+                primary: color!(0xf2efe8),
                 success: color!(0x6dbba6),
                 warning: color!(0xd9a441),
                 danger: color!(0xf07f6c),
@@ -96,14 +129,23 @@ pub fn theme(dark: bool) -> Theme {
         Theme::custom(
             "Rustyard Light",
             Palette {
-                background: color!(0xffffff),
-                text: color!(0x18181b),
-                primary: color!(0xfd5501),
-                success: color!(0x2b7060),
+                background: color!(0xfaf9f5),
+                text: color!(0x1f1e1d),
+                primary: color!(0x1f1e1d),
+                success: color!(0x1d7a5e),
                 warning: color!(0x8f6212),
                 danger: color!(0xb0412d),
             },
         )
+    }
+}
+
+/// Section titles, a shade softer than the text.
+pub fn heading(theme: &Theme) -> Color {
+    if theme.extended_palette().is_dark {
+        theme.palette().text
+    } else {
+        color!(0x2b2a27)
     }
 }
 
@@ -112,47 +154,42 @@ pub fn accent(theme: &Theme) -> Color {
 }
 
 pub fn muted(theme: &Theme) -> Color {
-    // Dark text on white blends paler than white text on black.
-    let dark = theme.extended_palette().is_dark;
-    Color {
-        a: if dark { 0.62 } else { 0.72 },
-        ..theme.palette().text
-    }
+    forge(theme).body
 }
 
 pub fn faint(theme: &Theme) -> Color {
-    let dark = theme.extended_palette().is_dark;
-    Color {
-        a: if dark { 0.45 } else { 0.55 },
-        ..theme.palette().text
-    }
+    forge(theme).meta
 }
 
 fn hovered(status: button::Status) -> bool {
     matches!(status, button::Status::Hovered | button::Status::Pressed)
 }
 
-/// The sidebar shares the page background; a hairline separates them.
-pub fn sidebar(theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(theme.palette().background.into()),
-        ..container::Style::default()
+fn soft_shadow(theme: &Theme, y: f32, blur: f32, strength: f32) -> Shadow {
+    let c = forge(theme).shadow;
+    Shadow {
+        color: Color { a: c.a * strength, ..c },
+        offset: Vector::new(0.0, y),
+        blur_radius: blur,
     }
 }
 
 pub fn divider(theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(forge(theme).line.into()),
-        ..container::Style::default()
-    }
+    container::background(forge(theme).line)
 }
 
-/// A block on the page: a hairline outline on the page colour, no fill
-/// and no shadow, so lists read as one plane.
+/// The quieter line between rows of a list.
+pub fn rule(theme: &Theme) -> container::Style {
+    container::background(forge(theme).soft)
+}
+
+/// A block on the page: the card fill with an edge, no shadow.
 pub fn card(theme: &Theme) -> container::Style {
+    let f = forge(theme);
     container::Style {
+        background: Some(f.card.into()),
         border: Border {
-            color: forge(theme).line,
+            color: f.edge,
             width: 1.0,
             radius: CARD_RADIUS.into(),
         },
@@ -162,50 +199,106 @@ pub fn card(theme: &Theme) -> container::Style {
 
 /// A short explanation beside the mouse.
 pub fn hint(theme: &Theme) -> container::Style {
-    let panel = panel(theme);
+    let f = forge(theme);
     container::Style {
-        border: panel.border.rounded(8),
-        shadow: Shadow {
-            offset: iced::Vector::new(0.0, 4.0),
-            blur_radius: 14.0,
-            ..panel.shadow
+        text_color: Some(theme.palette().text),
+        background: Some(f.paper.into()),
+        border: Border {
+            color: f.line,
+            width: 1.0,
+            radius: 8.0.into(),
         },
-        ..panel
+        shadow: soft_shadow(theme, 6.0, 18.0, 0.5),
+        ..container::Style::default()
     }
 }
 
 pub fn panel(theme: &Theme) -> container::Style {
+    let f = forge(theme);
     container::Style {
-        background: Some(theme.palette().background.into()),
+        background: Some(f.paper.into()),
         border: Border {
-            color: forge(theme).line,
+            color: f.line,
             width: 1.0,
-            radius: 12.0.into(),
+            radius: 16.0.into(),
         },
-        shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.28),
-            offset: iced::Vector::new(0.0, 12.0),
-            blur_radius: 40.0,
-        },
+        shadow: soft_shadow(theme, 24.0, 48.0, 1.0),
         ..container::Style::default()
     }
 }
 
-pub fn backdrop(_: &Theme) -> container::Style {
+/// A line about Rustyard itself: a hairline capsule on the page.
+pub fn notice(theme: &Theme) -> container::Style {
+    let f = forge(theme);
     container::Style {
-        background: Some(Color::from_rgba(0.0, 0.0, 0.0, 0.5).into()),
-        ..container::Style::default()
-    }
-}
-
-pub fn code(theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(forge(theme).surface.into()),
+        background: Some(f.paper.into()),
         border: Border {
-            radius: RADIUS.into(),
+            color: f.line,
+            width: 1.0,
+            radius: 999.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+pub fn backdrop(theme: &Theme) -> container::Style {
+    let dark = theme.extended_palette().is_dark;
+    container::background(if dark {
+        Color::from_rgba(0.0, 0.0, 0.0, 0.55)
+    } else {
+        Color::from_rgba8(31, 30, 29, 0.35)
+    })
+}
+
+/// Commands and install plans, in Geist Mono on paper.
+pub fn code(theme: &Theme) -> container::Style {
+    let f = forge(theme);
+    container::Style {
+        text_color: Some(theme.palette().text),
+        background: Some(f.paper.into()),
+        border: Border {
+            color: f.line,
+            width: 1.0,
+            radius: CARD_RADIUS.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A message at the foot of the window: ink, like the main action.
+pub fn toast(error: bool) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let f = forge(theme);
+        container::Style {
+            text_color: Some(f.on_ink),
+            background: Some(f.ink.into()),
+            border: Border {
+                color: if error { theme.palette().danger } else { f.ink },
+                width: if error { 2.0 } else { 0.0 },
+                radius: CARD_RADIUS.into(),
+            },
+            shadow: soft_shadow(theme, 18.0, 40.0, 1.0),
+            ..container::Style::default()
+        }
+    }
+}
+
+pub fn toast_button(theme: &Theme, status: button::Status) -> button::Style {
+    let f = forge(theme);
+    button::Style {
+        background: Some(
+            Color {
+                a: if hovered(status) { 0.24 } else { 0.12 },
+                ..f.on_ink
+            }
+            .into(),
+        ),
+        text_color: f.on_ink,
+        border: Border {
+            radius: 7.0.into(),
             ..Border::default()
         },
-        ..container::Style::default()
+        ..button::Style::default()
     }
 }
 
@@ -215,7 +308,7 @@ pub enum Tone {
     Warn,
     Danger,
     Neutral,
-    /// The orange of the Rust logo as text, for "Partly Rust".
+    /// The accent as text, for "Partly Rust".
     Rust,
 }
 
@@ -242,8 +335,8 @@ pub fn relation(theme: &Theme, direct: bool) -> Color {
     }
 }
 
-/// The relation mark: a filled dot for direct, a ring for partial, so the
-/// two differ in shape as well as colour.
+/// The relation mark: a filled square for direct, an outlined one for
+/// partial, so the two differ in shape as well as colour.
 pub fn relation_dot(direct: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let c = relation(theme, direct);
@@ -251,8 +344,8 @@ pub fn relation_dot(direct: bool) -> impl Fn(&Theme) -> container::Style {
             background: direct.then(|| c.into()),
             border: Border {
                 color: c,
-                width: if direct { 0.0 } else { 1.5 },
-                radius: 4.0.into(),
+                width: 1.5,
+                radius: 0.0.into(),
             },
             ..container::Style::default()
         }
@@ -265,11 +358,11 @@ pub fn tint(tone: Tone) -> impl Fn(&Theme) -> container::Style {
         container::Style {
             text_color: Some(c),
             background: Some(match tone {
-                Tone::Neutral => forge(theme).surface.into(),
-                _ => Color { a: 0.12, ..c }.into(),
+                Tone::Neutral => forge(theme).chip.into(),
+                _ => Color { a: 0.1, ..c }.into(),
             }),
             border: Border {
-                radius: 10.0.into(),
+                radius: 8.0.into(),
                 ..Border::default()
             },
             ..container::Style::default()
@@ -284,19 +377,37 @@ pub fn pill(tone: Tone) -> impl Fn(&Theme) -> container::Style {
         container::Style {
             text_color: Some(c),
             border: Border {
-                color: c,
+                color: Color { a: 0.6, ..c },
                 width: 1.0,
-                radius: 10.0.into(),
+                radius: 6.0.into(),
             },
             ..container::Style::default()
         }
     }
 }
 
-pub fn count(theme: &Theme) -> container::Style {
+/// A fact about an app in a small box on paper: its kind, its category.
+pub fn chip(theme: &Theme) -> container::Style {
+    let f = forge(theme);
     container::Style {
-        text_color: Some(forge(theme).on_primary),
-        background: Some(theme.palette().primary.into()),
+        text_color: Some(f.body),
+        background: Some(f.paper.into()),
+        border: Border {
+            color: f.line,
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// How many updates wait, beside Updates in the sidebar.
+pub fn count(theme: &Theme) -> container::Style {
+    let f = forge(theme);
+    let dark = theme.extended_palette().is_dark;
+    container::Style {
+        text_color: Some(if dark { f.on_ink } else { Color::WHITE }),
+        background: Some(f.accent.into()),
         border: Border {
             radius: 10.0.into(),
             ..Border::default()
@@ -309,8 +420,8 @@ pub fn count(theme: &Theme) -> container::Style {
 pub fn tile(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
-        text_color: Some(muted(theme)),
-        background: Some(f.hover.into()),
+        text_color: Some(f.meta),
+        background: Some(f.chip.into()),
         border: Border {
             radius: RADIUS.into(),
             ..Border::default()
@@ -319,92 +430,92 @@ pub fn tile(theme: &Theme) -> container::Style {
     }
 }
 
-/// The 3 px orange mark beside the current page in the sidebar.
-pub fn marker(theme: &Theme) -> container::Style {
-    container::Style {
-        background: Some(theme.palette().primary.into()),
-        border: Border {
-            radius: 2.0.into(),
-            ..Border::default()
-        },
-        ..container::Style::default()
+/// The paper frame around an app's logo.
+pub fn frame(radius: f32) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let f = forge(theme);
+        container::Style {
+            text_color: Some(f.meta),
+            background: Some(f.paper.into()),
+            border: Border {
+                color: f.line,
+                width: 1.0,
+                radius: radius.into(),
+            },
+            ..container::Style::default()
+        }
     }
 }
 
-pub fn primary(theme: &Theme, status: button::Status) -> button::Style {
-    let p = theme.extended_palette();
-    let base = p.primary.base.color;
-    let bg = match status {
-        button::Status::Hovered => Color {
-            r: (base.r * 1.06).min(1.0),
-            g: (base.g * 1.12).min(1.0),
-            b: (base.b * 1.12).min(1.0),
-            ..base
+fn plain(background: Option<Color>, text: Color, edge: Option<Color>) -> button::Style {
+    button::Style {
+        background: background.map(Into::into),
+        text_color: text,
+        border: Border {
+            color: edge.unwrap_or(Color::TRANSPARENT),
+            width: if edge.is_some() { 1.0 } else { 0.0 },
+            radius: RADIUS.into(),
         },
-        button::Status::Pressed => p.primary.strong.color,
-        button::Status::Disabled => Color { a: 0.35, ..base },
-        button::Status::Active => base,
+        ..button::Style::default()
+    }
+}
+
+/// The main action of a page: ink fill.
+pub fn primary(theme: &Theme, status: button::Status) -> button::Style {
+    let f = forge(theme);
+    let fill = match status {
+        button::Status::Hovered | button::Status::Pressed => f.ink_hover,
+        button::Status::Disabled => Color { a: 0.35, ..f.ink },
+        button::Status::Active => f.ink,
     };
     button::Style {
-        background: Some(bg.into()),
-        text_color: forge(theme).on_primary,
-        border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
+        shadow: soft_shadow(theme, 1.0, 2.0, 0.3),
+        ..plain(Some(fill), f.on_ink, None)
     }
 }
 
-/// Every action that is not the page's main one: a soft neutral fill, one
-/// step above the cards it often sits on.
+/// Every other action: paper with an outline.
 pub fn secondary(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
-    let disabled = status == button::Status::Disabled;
-    button::Style {
-        background: Some(if hovered(status) { f.raised } else { f.hover }.into()),
-        text_color: if disabled { faint(theme) } else { theme.palette().text },
-        border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
+    match status {
+        button::Status::Disabled => plain(Some(f.paper), f.meta, Some(f.line)),
+        s if hovered(s) => plain(Some(f.hover), theme.palette().text, Some(f.edge_hover)),
+        _ => plain(Some(f.paper), theme.palette().text, Some(f.edge)),
     }
 }
 
 pub fn danger(theme: &Theme, status: button::Status) -> button::Style {
+    let f = forge(theme);
     let c = theme.palette().danger;
-    button::Style {
-        background: hovered(status).then(|| Color { a: 0.12, ..c }.into()),
-        text_color: c,
-        border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
-    }
+    plain(
+        Some(if hovered(status) {
+            Color { a: 0.08, ..c }
+        } else {
+            f.paper
+        }),
+        c,
+        Some(if hovered(status) { Color { a: 0.5, ..c } } else { f.edge }),
+    )
 }
 
 pub fn link(theme: &Theme, status: button::Status) -> button::Style {
+    let f = forge(theme);
     button::Style {
         background: None,
-        text_color: if status == button::Status::Hovered {
-            theme.palette().text
-        } else {
-            accent(theme)
-        },
+        text_color: if hovered(status) { f.accent_hover } else { f.accent },
         ..button::Style::default()
     }
 }
 
-/// An outlined card that is also a button: it fills under the pointer.
+/// A card that is also a button, as the website's app cards: the card
+/// fill with an edge, which darkens under the pointer.
 pub fn swap(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
     button::Style {
-        background: hovered(status).then(|| f.surface.into()),
+        background: Some(f.card.into()),
         text_color: theme.palette().text,
         border: Border {
-            color: f.line,
+            color: if hovered(status) { f.edge_hover } else { f.edge },
             width: 1.0,
             radius: CARD_RADIUS.into(),
         },
@@ -412,12 +523,64 @@ pub fn swap(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
+/// How closely an app replaces another, in an outlined box on its card.
+pub fn fit(theme: &Theme) -> container::Style {
+    let f = forge(theme);
+    container::Style {
+        background: Some(f.paper.into()),
+        border: Border {
+            color: f.edge,
+            width: 1.0,
+            radius: 7.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A page in the sidebar: the current one sits on a quiet fill, the others
+/// fill only under the pointer.
+pub fn side_link(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let f = forge(theme);
+        button::Style {
+            background: if active {
+                Some(f.chip.into())
+            } else if hovered(status) {
+                Some(f.hover.into())
+            } else {
+                None
+            },
+            text_color: if active { heading(theme) } else { f.body },
+            border: Border {
+                radius: 8.0.into(),
+                ..Border::default()
+            },
+            ..button::Style::default()
+        }
+    }
+}
+
+/// A small orange mark, as beside a step that is running.
+pub fn mark(_: &Theme) -> container::Style {
+    container::background(ORANGE)
+}
+
+/// A button as round as the website's.
+pub fn round(base: fn(&Theme, button::Status) -> button::Style) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let mut s = base(theme, status);
+        s.border.radius = 999.0.into();
+        s
+    }
+}
+
+/// A row of a list: it fills under the pointer.
 pub fn row(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
-        background: hovered(status).then(|| forge(theme).surface.into()),
+        background: hovered(status).then(|| forge(theme).hover.into()),
         text_color: theme.palette().text,
         border: Border {
-            radius: CARD_RADIUS.into(),
+            radius: 8.0.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -427,74 +590,33 @@ pub fn row(theme: &Theme, status: button::Status) -> button::Style {
 /// A row that can be picked: it fills under the pointer. The checkbox
 /// alone shows whether it is picked.
 pub fn pick_row(theme: &Theme, status: button::Status) -> button::Style {
-    button::Style {
-        background: hovered(status).then(|| forge(theme).surface.into()),
-        text_color: theme.palette().text,
-        border: Border {
-            radius: RADIUS.into(),
-            ..Border::default()
-        },
-        ..button::Style::default()
-    }
+    row(theme, status)
 }
 
 pub fn quiet(theme: &Theme, status: button::Status) -> button::Style {
+    let f = forge(theme);
     button::Style {
-        background: hovered(status).then(|| forge(theme).raised.into()),
-        text_color: if hovered(status) {
-            theme.palette().text
-        } else {
-            muted(theme)
-        },
+        background: hovered(status).then(|| f.hover.into()),
+        text_color: if hovered(status) { theme.palette().text } else { f.body },
         border: Border {
-            radius: 6.0.into(),
+            radius: 8.0.into(),
             ..Border::default()
         },
         ..button::Style::default()
     }
 }
 
-/// The "Oxidize your app?" card at the foot of the sidebar.
-pub fn promo(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme, status| {
-        let f = forge(theme);
-        button::Style {
-            background: (active || hovered(status)).then(|| f.surface.into()),
-            text_color: theme.palette().text,
-            border: Border {
-                color: f.line,
-                width: 1.0,
-                radius: RADIUS.into(),
-            },
-            ..button::Style::default()
-        }
-    }
-}
-
-/// A floating bar pinned to the bottom of the page.
+/// The bar along the bottom of Oxidize.
 pub fn bar(theme: &Theme) -> container::Style {
     let f = forge(theme);
-    container::Style {
-        background: Some(theme.palette().background.into()),
-        border: Border {
-            color: f.line,
-            width: 1.0,
-            radius: 10.0.into(),
-        },
-        shadow: Shadow {
-            color: Color::from_rgba(0.0, 0.0, 0.0, 0.25),
-            offset: iced::Vector::new(0.0, 8.0),
-            blur_radius: 28.0,
-        },
-        ..container::Style::default()
-    }
+    container::background(Color { a: 0.97, ..f.page })
 }
 
 /// A progress bar: an orange fill on a quiet track.
 pub fn gauge(theme: &Theme) -> progress_bar::Style {
     progress_bar::Style {
-        background: forge(theme).raised.into(),
-        bar: theme.palette().primary.into(),
+        background: forge(theme).chip.into(),
+        bar: ORANGE.into(),
         border: Border {
             radius: 3.0.into(),
             ..Border::default()
@@ -505,7 +627,7 @@ pub fn gauge(theme: &Theme) -> progress_bar::Style {
 /// The groove a progress bar fills.
 pub fn track(theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(forge(theme).raised.into()),
+        background: Some(forge(theme).chip.into()),
         border: Border {
             radius: 3.0.into(),
             ..Border::default()
@@ -515,9 +637,9 @@ pub fn track(theme: &Theme) -> container::Style {
 }
 
 /// What fills a progress bar.
-pub fn meter(theme: &Theme) -> container::Style {
+pub fn meter(_: &Theme) -> container::Style {
     container::Style {
-        background: Some(theme.palette().primary.into()),
+        background: Some(ORANGE.into()),
         border: Border {
             radius: 3.0.into(),
             ..Border::default()
@@ -529,76 +651,90 @@ pub fn meter(theme: &Theme) -> container::Style {
 /// The track of a segmented control.
 pub fn segments(theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(forge(theme).surface.into()),
+        background: Some(forge(theme).chip.into()),
         border: Border {
-            radius: RADIUS.into(),
+            radius: 10.0.into(),
             ..Border::default()
         },
         ..container::Style::default()
     }
 }
 
-/// One option of a segmented control; the chosen one is raised.
+/// One option of a segmented control; the chosen one is raised on paper.
 pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
         button::Style {
             background: if active {
-                Some(theme.palette().background.into())
+                Some(f.paper.into())
             } else if hovered(status) {
-                Some(f.hover.into())
+                Some(Color { a: 0.5, ..f.paper }.into())
             } else {
                 None
             },
-            text_color: if active { theme.palette().text } else { muted(theme) },
+            text_color: if active { theme.palette().text } else { f.body },
             border: Border {
-                color: if active { f.line } else { Color::TRANSPARENT },
-                width: 1.0,
-                radius: 6.0.into(),
-            },
-            ..button::Style::default()
-        }
-    }
-}
-
-pub fn nav(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme, status| {
-        let f = forge(theme);
-        button::Style {
-            background: if active || hovered(status) {
-                Some(f.surface.into())
-            } else {
-                None
-            },
-            text_color: if active { theme.palette().text } else { muted(theme) },
-            border: Border {
-                radius: RADIUS.into(),
+                radius: 8.0.into(),
                 ..Border::default()
             },
+            shadow: if active {
+                soft_shadow(theme, 1.0, 2.0, 0.4)
+            } else {
+                Shadow::default()
+            },
             ..button::Style::default()
         }
     }
 }
 
+/// A category filter: ink when chosen, paper otherwise.
+pub fn filter(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let f = forge(theme);
+        if active {
+            plain(Some(f.ink), f.on_ink, Some(f.ink))
+        } else if hovered(status) {
+            plain(Some(f.hover), theme.palette().text, Some(f.edge_hover))
+        } else {
+            plain(Some(f.paper), f.body, Some(f.line))
+        }
+    }
+}
+
+/// The search field: paper with a hairline and a soft shadow, the edge
+/// darkening while it has focus.
 pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     let f = forge(theme);
-    let p = theme.palette();
     let focused = matches!(status, text_input::Status::Focused { .. });
     let hover = matches!(status, text_input::Status::Hovered);
     text_input::Style {
-        background: if hover && !focused { f.hover } else { f.surface }.into(),
+        background: f.paper.into(),
         border: Border {
             color: if focused {
-                Color { a: 0.7, ..p.primary }
+                f.meta
+            } else if hover {
+                f.edge_hover
             } else {
-                Color::TRANSPARENT
+                f.line
             },
             width: 1.0,
-            radius: CARD_RADIUS.into(),
+            radius: 13.0.into(),
         },
-        icon: muted(theme),
-        placeholder: faint(theme),
-        value: p.text,
-        selection: Color { a: 0.3, ..p.primary },
+        icon: f.meta,
+        placeholder: f.meta,
+        value: theme.palette().text,
+        selection: Color { a: 0.28, ..ORANGE },
+    }
+}
+
+/// The frame around the search field that carries its shadow.
+pub fn search_shadow(theme: &Theme) -> container::Style {
+    container::Style {
+        border: Border {
+            radius: 13.0.into(),
+            ..Border::default()
+        },
+        shadow: soft_shadow(theme, 10.0, 28.0, 0.45),
+        ..container::Style::default()
     }
 }

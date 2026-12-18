@@ -1,6 +1,6 @@
-//! The search on the front page of rustyard.store. The page carries the
-//! registry cut down to what search reads; the browser runs the same
-//! [`search::search`] as `rustyard search`, so both rank alike.
+//! The front page's search. The page carries the registry cut down to what
+//! search reads; the browser runs the same [`search::search`] as
+//! `rustyard search`, so both rank alike.
 
 use rustyard_core::platform::Os;
 use rustyard_core::registry::Index;
@@ -55,7 +55,6 @@ impl Search {
 pub fn parse_os(os: &str) -> Option<Os> {
     serde_json::from_value(Value::String(os.to_owned())).ok()
 }
-pub use rustyard_core;
 
 #[cfg(test)]
 mod tests {

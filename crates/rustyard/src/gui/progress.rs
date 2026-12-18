@@ -208,7 +208,7 @@ impl Rustyard {
         let n = run.rows.len();
         let over = run.over();
         let finished = run.summary.is_some();
-        let mut head = column![text(run.title()).size(20).font(style::BOLD)].spacing(12);
+        let mut head = column![text(run.title()).size(20).font(style::SEMIBOLD)].spacing(12);
         if !finished {
             head = head.push(
                 row![

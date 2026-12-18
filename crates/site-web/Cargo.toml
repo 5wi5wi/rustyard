@@ -1,0 +1,41 @@
+[package]
+name = "rustyard-site-web"
+description = "Everything rustyard.store runs in the browser, in Rust compiled to WebAssembly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+search = ["dep:rustyard-core", "dep:serde_json", "web-sys/HtmlSelectElement", "web-sys/Url", "web-sys/UrlSearchParams", "web-sys/History", "web-sys/KeyboardEvent", "web-sys/HtmlFormElement", "web-sys/FocusOptions", "web-sys/ScrollIntoViewOptions", "web-sys/ScrollBehavior", "web-sys/HtmlCollection", "web-sys/Location", "web-sys/console"]
+
+[dependencies]
+rustyard-core = { path = "../core", default-features = false, optional = true }
+serde_json = { version = "1", optional = true }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "AddEventListenerOptions",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTimeElement",
+    "MediaQueryList",
+    "Navigator",
+    "Node",
+    "NodeList",
+    "Storage",
+    "Window",
+] }

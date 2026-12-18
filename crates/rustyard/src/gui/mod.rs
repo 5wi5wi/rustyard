@@ -8,6 +8,7 @@ mod dialog;
 mod icons;
 mod library;
 mod own;
+mod pixels;
 mod progress;
 mod settings;
 mod sidebar;
@@ -40,16 +41,22 @@ use style::Tone;
 use takeover::{Choice, Choices};
 
 const FILL: Length = Length::Fill;
-const SIDEBAR: f32 = 232.0;
-const PAGE_WIDTH: f32 = 1000.0;
-const PAGE_MARGIN: f32 = 44.0;
+const SIDEBAR: f32 = 224.0;
+/// The website's widest column, 1200 px less its margins.
+const PAGE_WIDTH: f32 = 1136.0;
+const PAGE_MARGIN: f32 = 36.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run() -> Result<(), String> {
-    iced::application(Rustyard::boot, Rustyard::update, Rustyard::view)
+    style::FONTS
+        .into_iter()
+        .fold(
+            iced::application(Rustyard::boot, Rustyard::update, Rustyard::view),
+            |app, font| app.font(font),
+        )
         .title(|_: &Rustyard| "Rustyard".to_string())
         .default_font(style::UI)
-        .theme(Rustyard::theme)
+        .theme(Rustyard::window_theme)
         .subscription(Rustyard::subscription)
         .window(chrome::settings())
         .run()
@@ -122,6 +129,8 @@ enum Message {
     AutoPlans(Vec<Result<Plan, String>>),
     Nav(Page),
     Query(String),
+    /// Show only one category on Discover, or all of them.
+    Category(Option<String>),
     Open(String),
     Back,
     ToggleTech,
@@ -212,7 +221,10 @@ struct Rustyard {
     page: Page,
     detail: Option<String>,
     query: String,
-    system_dark: bool,
+    /// The category Discover shows, or all.
+    category: Option<String>,
+    /// Whether the system is in dark mode, once it has said.
+    system_dark: Option<bool>,
     /// Applications with an operation in flight, and what it is.
     busy: HashMap<String, &'static str>,
     /// The latest progress of the operations in `busy`.
@@ -267,7 +279,7 @@ const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// Discover results laid out at first. Keeps every frame (typing, scrolling,
 /// resizing, restoring the window) cheap however large the registry grows.
-const PAGE: usize = 20;
+const PAGE: usize = 24;
 
 fn work<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
@@ -473,25 +485,39 @@ fn verification_tone(v: Verification) -> Tone {
 }
 
 fn relation<'a>(rel: Relation) -> Element<'a, Message> {
-    let direct = rel == Relation::Direct;
-    let (name, meaning) = if direct {
-        ("Direct replacement", "Same job, same way of working")
+    let name = if rel == Relation::Direct {
+        "Direct replacement"
     } else {
-        ("Partial alternative", "Overlaps, but works differently")
+        "Partial alternative"
+    };
+    relation_tag(rel, name)
+}
+
+/// The relation in one word, for lists.
+fn fit<'a>(rel: Relation) -> Element<'a, Message> {
+    relation_tag(rel, if rel == Relation::Direct { "Direct" } else { "Partial" })
+}
+
+fn relation_tag<'a>(rel: Relation, name: &'static str) -> Element<'a, Message> {
+    let direct = rel == Relation::Direct;
+    let meaning = if direct {
+        "Same job, same way of working"
+    } else {
+        "Overlaps, but works differently"
     };
     let tag = row![
         container(Space::new())
-            .width(8)
-            .height(8)
+            .width(7)
+            .height(7)
             .style(style::relation_dot(direct)),
         text(name)
-            .size(12)
-            .font(style::SEMIBOLD)
+            .size(12.5)
+            .font(style::MEDIUM)
             .style(move |t: &Theme| text::Style {
                 color: Some(style::relation(t, direct)),
             }),
     ]
-    .spacing(7)
+    .spacing(6)
     .align_y(Alignment::Center);
     tooltip(
         tag,
@@ -509,7 +535,7 @@ fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
         .find(|c| c.is_alphanumeric())
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
-    container(text(letter).size(size * 0.46).font(style::BOLD))
+    container(text(letter).size(size * 0.46).font(style::SEMIBOLD))
         .width(size)
         .height(size)
         .align_x(Alignment::Center)
@@ -518,8 +544,43 @@ fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
         .into()
 }
 
+/// The title of a section of a page.
 fn group_title<'a>(s: &str) -> text::Text<'a> {
-    text(s.to_string()).size(15).font(style::SEMIBOLD)
+    text(s.to_string())
+        .size(22)
+        .font(style::SEMIBOLD)
+        .line_height(1.2)
+        .style(|t: &Theme| text::Style {
+            color: Some(style::heading(t)),
+        })
+}
+
+/// A small label in capitals over a block of facts.
+fn caps<'a>(s: &str) -> text::Text<'a> {
+    faint(s.to_uppercase()).size(12.5).font(style::SEMIBOLD)
+}
+
+/// The hairline between sections and above a list.
+fn hairline<'a>() -> Element<'a, Message> {
+    container(Space::new())
+        .width(FILL)
+        .height(1)
+        .style(style::divider)
+        .into()
+}
+
+/// The quieter line between the rows of a list.
+fn soft_line<'a>() -> Element<'a, Message> {
+    container(Space::new()).width(FILL).height(1).style(style::rule).into()
+}
+
+/// Rows under a hairline, with quieter lines between them.
+fn list<'a>(rows: Vec<Element<'a, Message>>, pad: impl Into<iced::Padding> + Copy) -> Element<'a, Message> {
+    let mut col = column![hairline()];
+    for r in rows {
+        col = col.push(container(r).padding(pad).width(FILL)).push(soft_line());
+    }
+    col.into()
 }
 
 fn decode(png: &[u8]) -> img::Handle {
@@ -548,9 +609,9 @@ fn rust_logo(tint: iced::Color) -> img::Handle {
 
 /// In the logo orange in both themes: it is a mark, not text, and the
 /// darker text shade turns it brown on white. The asset is rendered at
-/// 128 px from the official SVG, close to its 2x size on screen, so it stays
+/// 128 px from the official SVG, about its 3x size on screen, so it stays
 /// sharp instead of being shrunk from a large image.
-static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(iced::color!(0xfd5501)));
+static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(style::ORANGE));
 
 fn logo<'a>(size: f32) -> Element<'a, Message> {
     img::Image::new(LOGO.clone()).width(size).height(size).into()
@@ -574,23 +635,43 @@ fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widge
 /// registry still lists an alternative for it.
 const FEATURED: [&str; 4] = rustyard_core::registry::FEATURED;
 
-/// The Discover headline: 36 pt bold. The R inside the Rust logo runs
-/// from 25.5% to 71.7% of the logo's height, so a logo of 18.6 / 0.462 px
-/// makes it as tall as the lowercase "ust" beside it (Helvetica Neue's
-/// x-height is 18.6 px at 36 pt), which keeps the gear about as tall as the
-/// words. The website does the same.
-const HEADLINE_SIZE: f32 = 36.0;
-const HEADLINE_LOGO: f32 = 40.3;
-/// How far the logo moves down so the R's foot (71.7% down it, 28.9 px)
-/// meets the words' baseline, 36.9 px below the top of their line.
-const HEADLINE_LOGO_TOP: f32 = 8.0;
+/// The Discover headline: 40 px Geist SemiBold. The R inside the Rust logo
+/// runs from 25.5% to 71.7% of the logo's height, so a logo of 1.12 em makes
+/// it about as tall as the lowercase "ust" beside it (Geist's x-height is
+/// 0.534 em), as on the website.
+const HEADLINE_SIZE: f32 = 40.0;
+const HEADLINE_LOGO: f32 = 44.8;
+/// How far the logo moves down so the R's foot (71.7% down it, 32.1 px)
+/// meets the words' baseline: Geist's ascent, 1.005 em, below the top of a
+/// line exactly as tall as its ascent and descent (1.3 em, iced's default).
+const HEADLINE_LOGO_TOP: f32 = 8.1;
 
 fn headline_word<'a>(s: &'a str, color: Option<iced::Color>) -> Element<'a, Message> {
-    let mut t = text(s).size(HEADLINE_SIZE).font(style::BOLD);
-    if let Some(c) = color {
-        t = t.color(c);
+    let t = text(s).size(HEADLINE_SIZE).font(style::SEMIBOLD);
+    match color {
+        Some(c) => t.color(c),
+        None => t.style(|t: &Theme| text::Style {
+            color: Some(t.palette().text),
+        }),
     }
-    t.into()
+    .into()
+}
+
+type ButtonStyle = fn(&Theme, button::Status) -> button::Style;
+
+/// A button of a list row: 30 px tall and as wide as its label, which stays
+/// centred when a caller sets a wider width.
+fn small<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::widget::Button<'a, Message> {
+    button(
+        text(label)
+            .size(13)
+            .font(style::MEDIUM)
+            .align_x(Alignment::Center)
+            .align_y(Alignment::Center),
+    )
+    .height(30)
+    .padding([0, 12])
+    .style(style)
 }
 
 /// A filled block around a group of facts or settings.
@@ -602,22 +683,55 @@ fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-/// Rows in one filled block, split by hairlines, as in a settings list.
-fn group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
-    let mut col = column![];
-    for (i, r) in rows.into_iter().enumerate() {
-        if i > 0 {
-            col = col.push(container(Space::new()).width(FILL).height(1).style(style::divider));
-        }
-        col = col.push(container(r).padding([12, 0]).width(FILL));
+/// A page with nothing to show yet, as the website's empty state: a panel
+/// with what will be here and, if there is one, the way to get it.
+fn empty<'a>(title: &'a str, body: &'a str, action: Option<(&'a str, Message)>) -> Element<'a, Message> {
+    let mut c = column![
+        text(title)
+            .size(17)
+            .font(style::SEMIBOLD)
+            .style(|t: &Theme| text::Style {
+                color: Some(style::heading(t)),
+            }),
+        muted(body).size(14.5).align_x(Alignment::Center),
+    ]
+    .spacing(6)
+    .max_width(460)
+    .align_x(Alignment::Center);
+    if let Some((label, msg)) = action {
+        c = c.push(Space::new().height(12)).push(
+            button(
+                text(label)
+                    .size(14)
+                    .font(style::MEDIUM)
+                    .height(FILL)
+                    .align_y(Alignment::Center),
+            )
+            .height(38)
+            .padding([0, 18])
+            .style(style::round(style::primary))
+            .on_press(msg),
+        );
     }
-    container(col).padding([4, 18]).width(FILL).style(style::card).into()
+    container(c)
+        .width(FILL)
+        .padding([48, 24])
+        .center_x(FILL)
+        .style(style::card)
+        .into()
 }
 
-fn heading<'a>(title: &'a str, subtitle: &'a str) -> Element<'a, Message> {
-    column![text(title).size(28).font(style::BOLD), muted(subtitle).size(14)]
-        .spacing(6)
-        .into()
+/// Rows under a hairline, split by quieter lines, as in a settings list.
+fn group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
+    list(rows, [13, 4])
+}
+
+fn title<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(s).size(36).font(style::SEMIBOLD).line_height(1.1)
+}
+
+fn heading<'a>(title_: impl text::IntoFragment<'a>, subtitle: impl text::IntoFragment<'a>) -> Element<'a, Message> {
+    column![title(title_), muted(subtitle).size(14.5)].spacing(6).into()
 }
 
 impl Rustyard {
@@ -674,7 +788,8 @@ impl Rustyard {
             page: Page::Discover,
             detail: None,
             query: String::new(),
-            system_dark: true,
+            category: None,
+            system_dark: None,
             busy: HashMap::new(),
             progress: HashMap::new(),
             plans: HashMap::new(),
@@ -732,13 +847,23 @@ impl Rustyard {
         ])
     }
 
-    fn theme(&self) -> Theme {
-        let dark = match self.config.theme {
+    fn dark(&self) -> Option<bool> {
+        match self.config.theme {
             ThemeChoice::System => self.system_dark,
-            ThemeChoice::Dark => true,
-            ThemeChoice::Light => false,
-        };
-        style::theme(dark)
+            ThemeChoice::Dark => Some(true),
+            ThemeChoice::Light => Some(false),
+        }
+    }
+
+    fn theme(&self) -> Theme {
+        style::theme(self.dark().unwrap_or(false))
+    }
+
+    /// `None` until the system reports light or dark, which comes a few frames
+    /// after the window opens, so iced draws those frames in its own theme of
+    /// the system's mode instead of a guess.
+    fn window_theme(&self) -> Option<Theme> {
+        self.dark().map(style::theme)
     }
 
     /// Load the index's logos that are not loaded or loading yet.
@@ -757,6 +882,15 @@ impl Rustyard {
         work(move || icons::load(&paths, &urls), Message::Icons)
     }
 
+    /// An app's logo on paper with a hairline around it, as in lists.
+    fn framed<'a>(&self, id: &str, name: &str, size: f32) -> Element<'a, Message> {
+        let radius = (size * 0.25).round();
+        container(self.tile(id, name, size - 2.0))
+            .padding(1)
+            .style(style::frame(radius))
+            .into()
+    }
+
     fn tile<'a>(&self, id: &str, name: &str, size: f32) -> Element<'a, Message> {
         let logo = self.index.app(id).and_then(|a| a.meta.icon.as_ref());
         match logo.and_then(|url| self.icons.get(url)?.as_ref()) {
@@ -767,6 +901,11 @@ impl Rustyard {
                 .into(),
             None => monogram(name, size),
         }
+    }
+
+    /// How wide the content column is in this window.
+    fn page_width(&self) -> f32 {
+        (self.width - (SIDEBAR + 1.0) - 2.0 * PAGE_MARGIN).min(PAGE_WIDTH)
     }
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {
@@ -879,13 +1018,15 @@ impl Rustyard {
             Some(ask) => column![ask, content].spacing(16).into(),
             None => content,
         };
+        let bar = self.oxidize_bar();
+        let bar_shown = bar.is_some();
         let main = smooth::smooth(
             scrollable(
-                container(container(content).max_width(PAGE_WIDTH))
+                container(container(content).width(FILL).max_width(PAGE_WIDTH))
                     .padding(iced::Padding {
-                        top: 6.0,
+                        top: 12.0,
                         right: PAGE_MARGIN,
-                        bottom: 36.0,
+                        bottom: 64.0,
                         left: PAGE_MARGIN,
                     })
                     .center_x(FILL),
@@ -893,41 +1034,50 @@ impl Rustyard {
             .height(FILL),
         );
         let divider = container(Space::new()).width(1).height(FILL).style(style::divider);
-        let body = row![self.sidebar(), divider, column![chrome::strip(true), main]];
+        let body = row![self.sidebar(), divider, column![chrome::strip(true), main, bar]];
 
         let mut layers = stack![body].width(FILL).height(FILL);
-        if let Some(bar) = self.oxidize_bar() {
-            // Centred over the content column, clear of the sidebar.
-            layers = layers.push(row![
-                Space::new().width(SIDEBAR + 1.0),
-                container(opaque(bar))
-                    .width(FILL)
-                    .height(FILL)
-                    .align_x(Alignment::Center)
-                    .align_y(Alignment::End)
-                    .padding(20),
-            ]);
-        }
         if let Some((msg, error)) = &self.notice {
             let toast = container(
                 row![
-                    text(msg.as_str()).size(13).width(FILL),
-                    button(text("Dismiss").size(12))
-                        .style(style::link)
-                        .on_press(Message::Dismiss)
+                    text(msg.as_str()).size(13.5).width(FILL),
+                    button(
+                        text("\u{d7}")
+                            .size(16)
+                            .line_height(1.0)
+                            .align_x(Alignment::Center)
+                            .align_y(Alignment::Center)
+                            .width(FILL)
+                            .height(FILL)
+                    )
+                    .width(26)
+                    .height(26)
+                    .padding(0)
+                    .style(style::toast_button)
+                    .on_press(Message::Dismiss)
                 ]
                 .spacing(12)
                 .align_y(Alignment::Center),
             )
-            .padding([12, 16])
-            .max_width(640)
-            .style(style::tint(if *error { Tone::Danger } else { Tone::Patina }));
-            let toast = container(container(toast).style(style::panel))
+            .padding(iced::Padding {
+                top: 12.0,
+                right: 14.0,
+                bottom: 12.0,
+                left: 16.0,
+            })
+            .max_width(420)
+            .style(style::toast(*error));
+            let toast = container(opaque(toast))
                 .width(FILL)
                 .height(FILL)
-                .align_x(Alignment::Center)
+                .align_x(Alignment::End)
                 .align_y(Alignment::End)
-                .padding(24);
+                .padding(iced::Padding {
+                    top: 24.0,
+                    right: 28.0,
+                    bottom: if bar_shown { 88.0 } else { 24.0 },
+                    left: 24.0,
+                });
             layers = layers.push(toast);
         }
         let modal = match (&self.dialog, &self.run) {
@@ -1067,6 +1217,61 @@ mod tests {
         let index = (*app.index).clone();
         let task = app.update(Message::Synced(Ok(Some(index))));
         assert_eq!(task.units(), before + 1, "logos and a new plan for the open page");
+    }
+
+    #[test]
+    fn discover_lists_one_category_when_one_is_picked() {
+        let mut app = opened();
+        let index = app.index.clone();
+        let Some(category) = index.apps.iter().find_map(|a| a.manifest.category.clone()) else {
+            return;
+        };
+        let _ = app.update(Message::More);
+        let _ = app.update(Message::Category(Some(category.clone())));
+        assert_eq!(app.shown, PAGE, "a new list starts at its first page");
+        let listed: Vec<&App> = index.apps.iter().filter(|a| app.in_category(a)).collect();
+        assert!(!listed.is_empty());
+        assert!(
+            listed
+                .iter()
+                .all(|a| a.manifest.category.as_deref() == Some(category.as_str()))
+        );
+        let _ = app.update(Message::Category(None));
+        assert!(index.apps.iter().all(|a| app.in_category(a)));
+    }
+
+    #[test]
+    fn every_page_can_be_drawn() {
+        let mut app = opened();
+        let first = app.index.apps[0].id().to_string();
+        app.found = Some(vec![Found {
+            incumbent: "grep".into(),
+            path: "/usr/bin/grep".into(),
+            commands: vec!["grep".into()],
+            alternatives: vec![(first.clone(), Relation::Direct, Some("A note.".into()))],
+            partial: Vec::new(),
+        }]);
+        app.picked.insert(first);
+        app.width = 640.0;
+        for page in [
+            Page::Discover,
+            Page::Installed,
+            Page::Updates,
+            Page::Oxidize,
+            Page::Settings,
+            Page::Port,
+        ] {
+            let _ = app.update(Message::Nav(page));
+            let _ = app.view();
+        }
+        assert!(app.oxidize_bar().is_none(), "the bar belongs to Oxidize");
+        let _ = app.update(Message::Nav(Page::Oxidize));
+        assert!(app.oxidize_bar().is_some());
+        let id = app.index.apps[0].id().to_string();
+        let _ = app.update(Message::Open(id));
+        let _ = app.view();
+        app.notice = Some(("Installed.".into(), false));
+        let _ = app.view();
     }
 
     #[test]

@@ -212,7 +212,7 @@ impl Rustyard {
                     ([p], _) => format!("{verb} {}?", version::titled(&p.name, &p.version)),
                     _ => format!("{verb} {} apps?", plans.len()),
                 };
-                let mut col = column![text(title).size(20).font(style::BOLD)].spacing(16);
+                let mut col = column![text(title).size(20).font(style::SEMIBOLD)].spacing(16);
                 let mut list = column![].spacing(14);
                 for (i, p) in plans.iter().enumerate() {
                     let row_ = choices.as_ref().and_then(|c| c.rows.get(i).filter(|r| r.id == p.id));
@@ -322,7 +322,7 @@ impl Rustyard {
                 column![
                     text(format!("Replace {} with {}?", r.names.join(", "), r.name))
                         .size(20)
-                        .font(style::BOLD),
+                        .font(style::SEMIBOLD),
                     self.dialog_row(
                         &r.id,
                         &r.name,
@@ -355,7 +355,7 @@ impl Rustyard {
                     ),
                 };
                 column![
-                    text(format!("Uninstall {}?", r.name)).size(20).font(style::BOLD),
+                    text(format!("Uninstall {}?", r.name)).size(20).font(style::SEMIBOLD),
                     muted(what).size(13),
                     command.map(|c| text(c).size(12).font(style::MONO)),
                     self.buttons("Uninstall", true),

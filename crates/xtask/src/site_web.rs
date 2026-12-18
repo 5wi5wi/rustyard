@@ -3,6 +3,10 @@ use std::process::{Command, Stdio};
 
 type Result<T = ()> = std::result::Result<T, String>;
 
+/// Every page loads `site`; the front page loads `home` instead, which adds
+/// the search and the catalog, so other pages skip the registry code.
+const BUILDS: [(&str, &[&str]); 2] = [("site", &[]), ("home", &["--features", "search"])];
+
 pub fn run(root: &Path) -> Result {
     let lock = root.join("Cargo.lock");
     let lock = std::fs::read_to_string(&lock).map_err(|e| format!("{}: {e}", lock.display()))?;
@@ -21,34 +25,35 @@ pub fn run(root: &Path) -> Result {
             ],
         )?;
     }
-    cargo(
-        root,
-        &[
+    for (name, features) in BUILDS {
+        let mut args = vec![
             "build",
             "-q",
             "-p",
-            "rustyard-site-search",
+            "rustyard-site-web",
             "--release",
             "--target",
             "wasm32-unknown-unknown",
-        ],
-    )?;
-    let status = Command::new("wasm-bindgen")
-        .args([
-            "--target",
-            "web",
-            "--no-typescript",
-            "--out-dir",
-            "target/site-search",
-            "--out-name",
-            "site-search",
-        ])
-        .arg("target/wasm32-unknown-unknown/release/rustyard_site_search.wasm")
-        .current_dir(root)
-        .status()
-        .map_err(|e| format!("wasm-bindgen: {e}"))?;
-    if !status.success() {
-        return Err(format!("wasm-bindgen failed: {status}"));
+        ];
+        args.extend(features);
+        cargo(root, &args)?;
+        let status = Command::new("wasm-bindgen")
+            .args([
+                "--target",
+                "web",
+                "--no-typescript",
+                "--out-dir",
+                "target/site-web",
+                "--out-name",
+                name,
+            ])
+            .arg("target/wasm32-unknown-unknown/release/rustyard_site_web.wasm")
+            .current_dir(root)
+            .status()
+            .map_err(|e| format!("wasm-bindgen: {e}"))?;
+        if !status.success() {
+            return Err(format!("wasm-bindgen failed: {status}"));
+        }
     }
     Ok(())
 }

@@ -4,34 +4,42 @@ use iced::widget::column;
 impl Rustyard {
     pub(super) fn port_view(&self) -> Element<'_, Message> {
         let code = |lines: &[&str]| -> Element<'_, Message> {
-            container(
-                Column::with_children(
-                    lines
-                        .iter()
-                        .map(|l| text(l.to_string()).size(12).font(style::MONO).into()),
-                )
-                .spacing(2),
-            )
-            .padding(14)
+            container(Column::with_children(lines.iter().map(|l| {
+                text(l.to_string()).size(12.5).font(style::MONO).line_height(1.8).into()
+            })))
+            .padding([12, 18])
             .width(FILL)
             .style(style::code)
             .into()
         };
-        let step = |n: &str, title: &'static str, body: &'static str| {
-            row![
-                container(text(n.to_string()).size(12).font(style::SEMIBOLD))
-                    .padding([2, 8])
-                    .style(style::tile),
-                column![text(title).size(15).font(style::BOLD), muted(body).size(13)]
-                    .spacing(3)
-                    .width(FILL),
+        let step = |n: &str, title_: &'static str, body: &'static str, extra: Option<Element<'static, Message>>| {
+            let mut words = column![text(title_).size(15).font(style::SEMIBOLD), muted(body).size(13.5)]
+                .spacing(3)
+                .width(FILL);
+            if let Some(e) = extra {
+                words = words.push(Space::new().height(8)).push(e);
+            }
+            column![
+                row![
+                    text(n.to_string())
+                        .size(22)
+                        .font(style::MONO)
+                        .line_height(1.3)
+                        .width(28)
+                        .style(|t: &Theme| text::Style {
+                            color: Some(style::accent(t)),
+                        }),
+                    words,
+                ]
+                .spacing(18)
+                .padding([16, 2]),
+                hairline(),
             ]
-            .spacing(12)
         };
         let link = |label: &'static str, url: &'static str| {
-            button(text(label).size(13))
-                .padding([6, 14])
-                .style(style::secondary)
+            button(text(format!("{label} \u{2192}")).size(14).font(style::SEMIBOLD))
+                .padding(0)
+                .style(style::link)
                 .on_press(Message::Url(url.into()))
         };
         column![
@@ -39,68 +47,86 @@ impl Rustyard {
                 "Oxidize your app",
                 "Rewrite a tool you made in Rust, then put it in front of everyone looking for a faster one."
             ),
-            group_title("1 · Port it to Rust"),
-            muted("Rust Anything is a third-party, open-source (MIT) tool. It records how your current program behaves, replays the same inputs against the Rust port and shows where the two differ, so you can rewrite piece by piece. It runs locally with no account. Rustyard does not vouch for it; read what it does before running it.")
-                .size(13),
-            code(&["cargo install rust-anything", "rust-anything doctor", "rust-anything analyze ."]),
-            muted("`analyze` ranks what to port first. Your coding agent writes the Rust; `diff` and `gate` check it against the recording. A pass covers only the inputs that were tested.").size(13),
-            row![link("Rust Anything on GitHub", RUST_ANYTHING)].spacing(8),
-            Space::new().height(12),
-            group_title("2 · List it on Rustyard"),
-            step("1", "Publish releases", "A public GitHub repository, mostly Rust, with prebuilt downloads (zip or tar.gz per platform) on each release. Add a SHA-256 checksum file so installs show as verified."),
-            step("2", "Write a manifest", "A few lines of TOML in registry/apps/<id>.toml. No scripts: Rustyard only downloads and unpacks."),
-            code(&[
-                "name = \"mytool\"",
-                "repository = \"https://github.com/you/mytool\"",
-                "category = \"terminal\"",
-                "alternatives_to = [\"grep\"]",
-            ]),
-            step("3", "Check it locally", "The registry tool resolves your latest release on all six platforms and tells you what is missing."),
-            code(&["rustyard-registry validate registry"]),
-            step("4", "Open a pull request", "Once merged, the daily registry build picks it up and every Rustyard sees it on the next sync."),
-            row![link("Contribution guide", CONTRIBUTING)].spacing(8),
+            column![
+                caps("1 · Port it to Rust"),
+                muted("Rust Anything is a third-party, open-source (MIT) tool. It records how your current program behaves, replays the same inputs against the Rust port and shows where the two differ, so you can rewrite piece by piece. It runs locally with no account. Rustyard does not vouch for it; read what it does before running it.")
+                    .size(13.5),
+                code(&["cargo install rust-anything", "rust-anything doctor", "rust-anything analyze ."]),
+                muted("`analyze` ranks what to port first. Your coding agent writes the Rust; `diff` and `gate` check it against the recording. A pass covers only the inputs that were tested.").size(13.5),
+                link("Rust Anything on GitHub", RUST_ANYTHING),
+            ]
+            .spacing(12),
+            column![
+                caps("2 · List it on Rustyard"),
+                Space::new().height(10),
+                hairline(),
+                step("1", "Publish releases", "A public GitHub repository, mostly Rust, with prebuilt downloads (zip or tar.gz per platform) on each release. Add a SHA-256 checksum file so installs show as verified.", None),
+                step("2", "Write a manifest", "A few lines of TOML in registry/apps/<id>.toml. No scripts: Rustyard only downloads and unpacks.", Some(code(&[
+                    "name = \"mytool\"",
+                    "repository = \"https://github.com/you/mytool\"",
+                    "category = \"terminal\"",
+                    "alternatives_to = [\"grep\"]",
+                ]))),
+                step("3", "Check it locally", "The registry tool resolves your latest release on all six platforms and tells you what is missing.", Some(code(&["rustyard-registry validate registry"]))),
+                step("4", "Open a pull request", "Once merged, the daily registry build picks it up and every Rustyard sees it on the next sync.", None),
+            ],
+            link("Contribution guide", CONTRIBUTING),
         ]
-        .spacing(12)
+        .spacing(22)
         .into()
     }
 
     pub(super) fn oxidize_view(&self) -> Element<'_, Message> {
         let scanned = self.found.is_some();
         let mut top = row![
-            heading(
+            container(heading(
                 "Oxidize your stack",
                 "Programs on this computer that have a Rust alternative."
-            ),
-            Space::new().width(FILL),
+            ))
+            .width(FILL),
         ]
-        .spacing(8)
-        .align_y(Alignment::Center);
+        .spacing(16)
+        .align_y(Alignment::End);
         if scanned {
             top = top.push(
-                button(text("Scan again").size(13))
-                    .padding([7, 14])
-                    .style(style::secondary)
-                    .on_press(Message::Scan),
+                button(
+                    text("Scan again")
+                        .size(13.5)
+                        .font(style::MEDIUM)
+                        .align_y(Alignment::Center),
+                )
+                .height(34)
+                .padding([0, 14])
+                .style(style::secondary)
+                .on_press(Message::Scan),
             );
         }
-        let note = faint(
-            "The scan checks programs on your PATH and in your app menu, and runs only on this computer. \
-             Replacing changes what the old name opens; the old program stays installed.",
+        let note = container(
+            faint(
+                "The scan checks programs on your PATH and in your app menu, and runs only on this computer. \
+                 Replacing changes what the old name opens; the old program stays installed.",
+            )
+            .size(12.5),
         )
-        .size(12);
-        let mut col = column![top, note].spacing(12);
+        .max_width(620);
+        let col = column![column![top, note].spacing(12)].spacing(22);
         let Some(found) = &self.found else {
             return col
-                .push(Space::new().height(8))
                 .push(panel(
                     row![
                         muted("Find the programs you use that have a Rust alternative.")
                             .size(14)
                             .width(FILL),
-                        button(text("Scan this computer").size(13).font(style::SEMIBOLD))
-                            .padding([7, 16])
-                            .style(style::primary)
-                            .on_press(Message::Scan),
+                        button(
+                            text("Scan this computer")
+                                .size(13.5)
+                                .font(style::MEDIUM)
+                                .align_y(Alignment::Center)
+                        )
+                        .height(36)
+                        .padding([0, 16])
+                        .style(style::primary)
+                        .on_press(Message::Scan),
                     ]
                     .spacing(12)
                     .align_y(Alignment::Center),
@@ -115,9 +141,10 @@ impl Rustyard {
                 .into();
         }
         let os = self.host.platform.os;
+        let mut groups = column![hairline()];
         for f in found {
-            let mut rows = column![];
-            for (i, (id, rel, notes)) in f.alternatives.iter().enumerate() {
+            let mut alts = column![].spacing(4);
+            for (id, rel, notes) in &f.alternatives {
                 let Some(app) = self.index.app(id) else { continue };
                 let installed = self.receipt(id).is_some();
                 let available = app.supports(os) && app.manifest.kind == Kind::Application;
@@ -125,72 +152,50 @@ impl Rustyard {
                 let pick: Element<'_, Message> = if available && !installed {
                     let id2 = id.clone();
                     checkbox(picked)
+                        .size(18)
                         .on_toggle(move |on| Message::Pick(id2.clone(), on))
                         .into()
                 } else {
-                    Space::new().width(16).into()
+                    Space::new().width(18).into()
                 };
-                let mut desc = app.description().to_string();
-                if desc.chars().count() > 110 {
-                    desc = desc.chars().take(109).collect::<String>() + "…";
-                }
-                let mut info = column![
-                    row![
-                        text(app.manifest.name.clone()).size(14).font(style::BOLD),
-                        relation(*rel),
-                        self.stars(app.meta.stars),
-                    ]
-                    .spacing(10)
-                    .align_y(Alignment::Center),
-                    muted(desc).size(13),
+                let mut name = row![
+                    text(app.manifest.name.clone()).size(15).font(style::SEMIBOLD),
+                    fit(*rel),
+                    self.stars(app.meta.stars),
                 ]
-                .spacing(3)
-                .width(FILL);
-                if let Some(n) = notes {
-                    info = info.push(faint(n.clone()).size(12));
+                .spacing(10)
+                .align_y(Alignment::Center);
+                if installed {
+                    name = name.push(badge("Installed", Tone::Patina));
                 }
-                let trailing: Element<'_, Message> = if installed {
-                    badge("Installed", Tone::Patina)
-                } else if !available {
-                    faint(format!("Not for {}", os.label())).size(12).into()
+                let mut info = column![name.wrap().vertical_spacing(4)].spacing(2).width(FILL);
+                if let Some(n) = notes {
+                    info = info.push(muted(n.clone()).size(13));
+                }
+                let trailing: Element<'_, Message> = if !available {
+                    faint(format!("Not for {}", os.label())).size(12.5).into()
                 } else {
-                    button(text("Details").size(12))
-                        .padding([4, 8])
-                        .style(style::quiet)
+                    button(text("Details").size(13).font(style::SEMIBOLD))
+                        .padding(0)
+                        .style(style::link)
                         .on_press(Message::Open(id.clone()))
                         .into()
                 };
-                let line = row![pick, self.tile(id, &app.manifest.name, 36.0), info, trailing]
-                    .spacing(14)
+                let line = row![pick, self.framed(id, &app.manifest.name, 28.0), info, trailing]
+                    .spacing(12)
                     .align_y(Alignment::Center);
                 let press = if installed || !available {
                     Message::Open(id.clone())
                 } else {
                     Message::Pick(id.clone(), !picked)
                 };
-                if i > 0 {
-                    rows = rows.push(
-                        container(container(Space::new()).width(FILL).height(1).style(style::divider)).padding([0, 12]),
-                    );
-                }
-                rows = rows.push(
+                alts = alts.push(
                     button(line)
                         .width(FILL)
-                        .padding([12, 12])
+                        .padding([6, 8])
                         .style(style::pick_row)
                         .on_press(press),
                 );
-            }
-            col = col.push(Space::new().height(8)).push(
-                row![
-                    text(f.incumbent.clone()).size(15).font(style::SEMIBOLD),
-                    faint(f.path.clone()).size(11).font(style::MONO),
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center),
-            );
-            if !f.alternatives.is_empty() {
-                col = col.push(container(rows).padding(6).width(FILL).style(style::card));
             }
             // Partly Rust alternatives are named, so people know they exist,
             // but cannot be picked as replacements.
@@ -198,23 +203,38 @@ impl Rustyard {
             if !partial.is_empty() {
                 let mut also = row![
                     pill("Partly Rust", Tone::Rust),
-                    muted("Also partly written in Rust:").size(12)
+                    muted("Also partly written in Rust:").size(12.5)
                 ]
                 .spacing(4)
                 .align_y(Alignment::Center);
                 for app in partial {
                     also = also.push(
-                        button(text(app.manifest.name.clone()).size(12))
+                        button(text(app.manifest.name.clone()).size(12.5))
                             .padding([2, 6])
                             .style(style::quiet)
                             .on_press(Message::Open(app.id().to_string())),
                     );
                 }
-                col = col.push(container(also.wrap()).padding([0, 12]));
+                alts = alts.push(container(also.wrap()).padding([4, 8]));
             }
+            let program = column![
+                text(f.incumbent.clone()).size(15).font(style::SEMIBOLD),
+                faint(f.path.clone())
+                    .size(12)
+                    .font(style::MONO)
+                    .wrapping(text::Wrapping::Glyph),
+            ]
+            .spacing(2)
+            .width(220);
+            groups = groups
+                .push(
+                    row![container(program).padding(iced::Padding::ZERO.top(6)), alts]
+                        .spacing(20)
+                        .padding([8, 2]),
+                )
+                .push(hairline());
         }
-        // Room under the last card for the floating bar.
-        col.push(Space::new().height(72)).into()
+        col.push(groups).into()
     }
 
     pub(super) fn picked_ids(&self) -> Vec<String> {
@@ -238,29 +258,46 @@ impl Rustyard {
         }
         let choice = |intent| Some(Message::Install(ids.clone(), intent));
         let summary = if n == 1 {
-            text("1 alternative picked").size(13).font(style::SEMIBOLD)
+            text("1 alternative picked").size(14).font(style::SEMIBOLD)
         } else {
-            text(format!("{n} alternatives picked")).size(13).font(style::SEMIBOLD)
+            text(format!("{n} alternatives picked")).size(14).font(style::SEMIBOLD)
         };
-        Some(
-            container(
-                row![
-                    summary.width(FILL),
-                    button(text("Install copy").size(13))
-                        .padding([7, 14])
-                        .style(style::secondary)
-                        .on_press_maybe(choice(Intent::Copy)),
-                    button(text("Replace").size(13).font(style::SEMIBOLD))
-                        .padding([7, 18])
-                        .style(style::primary)
-                        .on_press_maybe(choice(Intent::Replace)),
-                ]
-                .spacing(8)
-                .align_y(Alignment::Center),
+        let content = row![
+            summary,
+            faint("Replace makes the old name open the Rust one. Install copy keeps both side by side.")
+                .size(12.5)
+                .width(FILL),
+            button(
+                text("Install copy")
+                    .size(13.5)
+                    .font(style::MEDIUM)
+                    .align_y(Alignment::Center)
             )
-            .padding([10, 12])
-            .max_width(640)
-            .style(style::bar)
+            .height(36)
+            .padding([0, 14])
+            .style(style::secondary)
+            .on_press_maybe(choice(Intent::Copy)),
+            button(
+                text("Replace")
+                    .size(13.5)
+                    .font(style::MEDIUM)
+                    .align_y(Alignment::Center)
+            )
+            .height(36)
+            .padding([0, 16])
+            .style(style::primary)
+            .on_press_maybe(choice(Intent::Replace)),
+        ]
+        .spacing(12)
+        .align_y(Alignment::Center);
+        Some(
+            column![
+                hairline(),
+                container(container(content).width(FILL).max_width(PAGE_WIDTH))
+                    .padding([14, PAGE_MARGIN as u16])
+                    .center_x(FILL)
+                    .style(style::bar),
+            ]
             .into(),
         )
     }

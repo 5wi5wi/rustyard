@@ -4,7 +4,7 @@ mod macos_app;
 mod packages;
 mod programs;
 mod set_version;
-mod site_search;
+mod site_web;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -16,14 +16,14 @@ const USAGE: &str = "usage:
                                       build the .deb and .rpm packages with nFPM
   cargo xtask macos-app <version> <aarch64-rustyard> <x86_64-rustyard> <out-dir>
                                       build, sign and zip the universal Rustyard.app
-  cargo xtask site-search             build the front page's search for the browser into
-                                      target/site-search, for rustyard-site
+  cargo xtask site-web                build the website's browser code (Rust, as WebAssembly)
+                                      into target/site-web, for rustyard-site
 
 e2e installs into your own folders unless RUSTYARD_HOME points elsewhere. With CI set
 it also tests `replace`, which edits your shell profile, and on Windows `path --add`,
 which edits your user PATH.
 
-site-search needs the wasm32-unknown-unknown target. It installs the wasm-bindgen CLI
+site-web needs the wasm32-unknown-unknown target. It installs the wasm-bindgen CLI
 of the version Cargo.lock holds when that one is missing.
 
 packages takes nfpm from PATH, or on Linux downloads the pinned version and checks it.
@@ -49,7 +49,7 @@ fn main() -> ExitCode {
             Path::new(intel),
             Path::new(out),
         ),
-        ["site-search"] => site_search::run(&workspace_root()),
+        ["site-web"] => site_web::run(&workspace_root()),
         _ => Err(USAGE.to_string()),
     };
     match result {

@@ -3360,12 +3360,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustyard-site-search"
+name = "rustyard-site-web"
 version = "0.22.1"
 dependencies = [
+ "js-sys",
  "rustyard-core",
  "serde_json",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

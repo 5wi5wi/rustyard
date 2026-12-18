@@ -21,7 +21,9 @@ impl Rustyard {
         .padding(3)
         .style(style::segments);
         let setting = |title: String, notes: Vec<text::Text<'static>>, control: Option<Element<'static, Message>>| {
-            let mut info = column![text(title).size(14)].spacing(3).width(FILL);
+            let mut info = column![text(title).size(14.5).font(style::SEMIBOLD)]
+                .spacing(2)
+                .width(FILL);
             for n in notes {
                 info = info.push(n);
             }
@@ -145,13 +147,13 @@ impl Rustyard {
                 "Rustyard has no accounts, no telemetry and no background service."
             ),
             Space::new().height(4),
-            group_title("Appearance"),
+            caps("Appearance"),
             group(vec![setting("Theme".into(), vec![], Some(segments.into()))]),
             Space::new().height(4),
-            group_title("Installation"),
+            caps("Installation"),
             group(installation),
             Space::new().height(4),
-            group_title("Registry"),
+            caps("Registry"),
             group(vec![setting(
                 format!("{} applications", self.index.apps.len()),
                 vec![
@@ -172,7 +174,7 @@ impl Rustyard {
                 ),
             )]),
             Space::new().height(4),
-            group_title("About"),
+            caps("About"),
             group(vec![
                 setting(
                 format!("Rustyard {VERSION}"),
@@ -185,6 +187,7 @@ impl Rustyard {
                          Rustyard is not affiliated with or endorsed by the Rust Foundation."
                     )
                     .size(11),
+                    faint("Geist and Geist Mono by Vercel, SIL Open Font License 1.1.").size(11),
                 ],
                 Some(star("★ Star Rustyard", REPO).into()),
             ),
@@ -204,7 +207,11 @@ impl Rustyard {
                 .style(style::link)
                 .on_press(Message::Url(url.into()))
         };
-        let mut people = column![text("Made by").size(14), muted(credits::summary()).size(12)].spacing(6);
+        let mut people = column![
+            text("Made by").size(14.5).font(style::SEMIBOLD),
+            muted(credits::summary()).size(12)
+        ]
+        .spacing(6);
         for p in credits::PEOPLE {
             let mut r = row![text(p.name).size(13).width(180)]
                 .spacing(12)

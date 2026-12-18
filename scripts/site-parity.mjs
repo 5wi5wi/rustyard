@@ -1,9 +1,12 @@
 // Checks that the website's search ranks exactly like `rustyard search`: the
-// WebAssembly build of crates/site-search, run on registry/index.json and on
+// front page's WebAssembly build of crates/site-web, run on registry/index.json and on
 // the data the built front page carries, against the CLI. That catches front
 // page data that leaves out something search reads, and a build that differs.
 //
-//   node scripts/site-parity.mjs <rustyard binary> <built site dir>
+//   node scripts/site-parity.mjs <rustyard binary> <built site dir> <site-web package dir>
+//
+// The package dir is what `cargo xtask site-web` wrote: rustyard-site serves
+// the same module, with a call that starts it in a browser added to its loader.
 //
 // RUSTYARD_HOME points at an empty directory so the CLI uses no cached index.
 // The CLI ranks apps for the system it runs on higher, so the website's search
@@ -49,9 +52,9 @@ const QUERIES = [
   "Ærlig søk ΟΔΟΣ",
 ];
 
-const [bin, site] = process.argv.slice(2);
-if (!bin || !site) {
-  console.error("usage: node scripts/site-parity.mjs <rustyard binary> <built site dir>");
+const [bin, site, web] = process.argv.slice(2);
+if (!bin || !site || !web) {
+  console.error("usage: node scripts/site-parity.mjs <rustyard binary> <built site dir> <site-web package dir>");
   process.exit(2);
 }
 
@@ -59,14 +62,14 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const os = { darwin: "macos", linux: "linux", win32: "windows" }[process.platform];
 if (!os) throw new Error(`unsupported platform ${process.platform}`);
 
-const glue = await import(pathToFileURL(join(site, "site-search.js")));
-glue.initSync({ module: readFileSync(join(site, "site-search.wasm")) });
+const glue = await import(pathToFileURL(join(web, "home.js")));
+glue.initSync({ module: readFileSync(join(web, "home_bg.wasm")) });
 
 const home = readFileSync(join(site, "index.html"), "utf8");
-const embedded = home.match(
-  /<script type="application\/json" id="search-data" data-glue="\/site-search\.js\?v=\w+" data-wasm="\/site-search\.wasm\?v=\w+">(.*?)<\/script>/s,
-);
-if (!embedded) throw new Error(`${site}/index.html has no search data, or no search to load`);
+const embedded = home.match(/<script type="application\/json" id="search-data">(.*?)<\/script>/s);
+if (!embedded || !/<script type="module" src="\/home\.js\?v=\w+"><\/script>/.test(home)) {
+  throw new Error(`${site}/index.html has no search data, or does not load the search`);
+}
 const runs = [
   ["whole index", new glue.Search(readFileSync(join(repo, "registry/index.json"), "utf8"))],
   ["front page data", new glue.Search(embedded[1])],

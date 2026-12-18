@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/rustyard", "crates/api", "crates/site-search", "crates/xtask"]
+members = ["crates/core", "crates/rustyard", "crates/api", "crates/site-web", "crates/xtask"]
 exclude = ["worker"]
 resolver = "3"
 
