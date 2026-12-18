@@ -176,6 +176,12 @@ impl Rustyard {
             }
             Message::More => self.shown = usize::MAX,
             Message::Resized(w) => self.width = w,
+            Message::Frame => {
+                self.frames = self.frames.saturating_add(1);
+                if self.frames == 2 {
+                    crate::renderer::confirm_started();
+                }
+            }
             Message::AutoUpdate(id, on) => {
                 if on {
                     self.config.auto_update.insert(id);

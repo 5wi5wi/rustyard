@@ -46,10 +46,15 @@ pub fn run() -> Result<(), String> {
         .title(|_: &Rustyard| "Rustyard".to_string())
         .default_font(style::UI)
         .theme(Rustyard::theme)
-        .subscription(|_: &Rustyard| {
+        .subscription(|state: &Rustyard| {
             iced::Subscription::batch([
                 iced::system::theme_changes().map(Message::SystemTheme),
                 iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
+                if state.frames < 2 {
+                    iced::window::frames().map(|_| Message::Frame)
+                } else {
+                    iced::Subscription::none()
+                },
             ])
         })
         .window(chrome::settings())
@@ -183,6 +188,8 @@ enum Message {
     /// How far an install (or, for [`self_update::ID`], Rustyard's own
     /// update) has come.
     Progress(String, Progress),
+    /// Sent as a frame is drawn, before it is presented.
+    Frame,
 }
 
 impl From<chrome::Op> for Message {
@@ -239,6 +246,8 @@ struct Rustyard {
     width: f32,
     /// The first app Rustyard installed, while the ask to star Rustyard is open.
     star_offer: Option<String>,
+    /// Frames counted until the second, which means the first was presented.
+    frames: u8,
 }
 
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
@@ -680,6 +689,7 @@ impl Rustyard {
             shown: PAGE,
             width: 1180.0,
             star_offer: None,
+            frames: 0,
         };
         // One conditional request on start, and one an hour after that, keeps
         // the registry (and so update information) fresh; nothing else

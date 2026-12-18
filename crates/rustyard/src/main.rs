@@ -2,6 +2,8 @@ mod cli;
 #[cfg(feature = "gui")]
 mod gui;
 mod mcp;
+#[cfg(feature = "gui")]
+mod renderer;
 
 use clap::Parser;
 use std::process::ExitCode;
@@ -53,19 +55,44 @@ fn run_gui() -> ExitCode {
     // if no GPU backend works. Only DX12 is built in on Windows (see
     // Cargo.toml), so another choice here means software rendering.
     #[cfg(windows)]
-    if std::env::var_os("WGPU_BACKEND").is_none() {
-        // SAFETY: set before the GUI starts any other thread.
-        unsafe { std::env::set_var("WGPU_BACKEND", "dx12") };
+    {
+        let data = rustyard_core::paths::Paths::detect()
+            .map(|p| p.data)
+            .unwrap_or_else(|_| std::env::temp_dir().join("rustyard"));
+        let user_chose = ["WGPU_BACKEND", "ICED_BACKEND"]
+            .iter()
+            .any(|v| std::env::var_os(v).is_some());
+        match renderer::install(data, user_chose) {
+            renderer::Choice::User => {}
+            // SAFETY: set before the GUI starts any other thread.
+            renderer::Choice::Dx12 => unsafe { std::env::set_var("WGPU_BACKEND", "dx12") },
+            renderer::Choice::Software { last_start_died } => {
+                // SAFETY: as above.
+                unsafe { std::env::set_var("ICED_BACKEND", "tiny-skia") };
+                if last_start_died {
+                    renderer::log("the last start on DX12 ended before its first frame; using the software renderer");
+                }
+            }
+        }
     }
     #[cfg(target_os = "macos")]
     extend_launchd_path();
     match gui::run() {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => {
+            renderer::confirm_started();
+            ExitCode::SUCCESS
+        }
         Err(e) => {
             eprintln!("error: {e}");
             #[cfg(windows)]
-            if !has_console() {
-                show_error(&format!("Rustyard could not open its window.\n\n{e}"));
+            {
+                renderer::log(&format!("could not open the window: {e}"));
+                if renderer::retry_in_software(&e, !has_console()) {
+                    return ExitCode::SUCCESS;
+                }
+                if !has_console() {
+                    show_error(&with_details(format!("Rustyard could not open its window.\n\n{e}")));
+                }
             }
             ExitCode::FAILURE
         }
@@ -151,16 +178,30 @@ fn has_console() -> bool {
 }
 
 /// Without a console, a panic message goes nowhere and the window just
-/// vanishes. Release builds abort on panic, so say why before that.
+/// vanishes. Release builds abort on panic, so say why before that, or,
+/// while DX12 is starting, start again with software rendering.
 #[cfg(all(windows, feature = "gui"))]
 fn report_in_a_box_on_panic() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         report(info);
+        let panic = info.to_string();
+        renderer::log(&format!("panic: {panic}"));
+        if renderer::retry_in_software(&panic, !has_console()) {
+            return;
+        }
         if !has_console() {
-            show_error(&format!("Rustyard stopped unexpectedly.\n\n{info}"));
+            show_error(&with_details(format!("Rustyard stopped unexpectedly.\n\n{panic}")));
         }
     }));
+}
+
+#[cfg(all(windows, feature = "gui"))]
+fn with_details(message: String) -> String {
+    match renderer::log_file() {
+        Some(log) => format!("{message}\n\nDetails: {}", log.display()),
+        None => message,
+    }
 }
 
 #[cfg(all(windows, feature = "gui"))]
