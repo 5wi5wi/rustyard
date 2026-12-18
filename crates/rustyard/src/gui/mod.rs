@@ -1095,11 +1095,8 @@ mod tests {
     /// Plan errors end with a period; the notice must not read "..".
     #[test]
     fn a_failed_plan_notice_has_no_double_period() {
-        let mut app = opened();
-        let _ = app.update(Message::AutoPlans(vec![Err(
-            "Foo: Foo was installed with Homebrew, which is not available on this computer.".into(),
-        )]));
-        let (msg, _) = app.notice.clone().expect("notice");
+        let msg =
+            auto_update_notice(&["Foo: Foo was installed with Homebrew, which is not available on this computer."]);
         assert!(!msg.contains(".."), "{msg}");
     }
 
@@ -1108,5 +1105,37 @@ mod tests {
         let mut app = opened();
         let _ = app.update(Message::AutoPlans(vec![]));
         assert!(app.notice.is_none());
+    }
+
+    fn auto_update_notice(errs: &[&str]) -> String {
+        let mut app = opened();
+        let _ = app.update(Message::AutoPlans(errs.iter().map(|e| Err(e.to_string())).collect()));
+        app.notice.clone().expect("notice").0
+    }
+
+    /// Pulled-release reasons are free text: they may end in "!", "?" or a newline.
+    #[test]
+    fn a_pulled_reason_keeps_its_own_ending() {
+        for reason in [
+            "Compromised.\n",
+            "Do not install this!",
+            "Is this malware? Yes.",
+            "Why was this listed?",
+        ] {
+            let e = format!("Foo: Foo v1.4.0 was pulled from Rustyard on 2026-12-17: {reason}");
+            let msg = auto_update_notice(&[&e]);
+            assert!(
+                !msg.contains('\n') && !msg.contains("!.") && !msg.contains("?.") && !msg.ends_with(".."),
+                "{msg:?}"
+            );
+            assert!(msg.ends_with(['.', '!', '?']), "{msg:?}");
+        }
+    }
+
+    /// Text inside an error is never cut.
+    #[test]
+    fn dots_inside_an_error_are_kept() {
+        let msg = auto_update_notice(&["Foo: Foo 1.2.3 failed: see https://example.com/a.b."]);
+        assert!(msg.contains("Foo 1.2.3 failed: see https://example.com/a.b"), "{msg}");
     }
 }
