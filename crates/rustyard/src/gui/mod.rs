@@ -334,6 +334,16 @@ fn capitalize(s: &str) -> String {
         .unwrap_or_default()
 }
 
+/// "★ Star · 71k": how many have starred it already. Without a count, the
+/// label alone.
+fn star_label(label: &str, stars: u64) -> String {
+    if stars == 0 {
+        label.to_string()
+    } else {
+        format!("{label} · {}", short_number(stars))
+    }
+}
+
 fn short_number(n: u64) -> String {
     if n >= 1000 {
         format!("{:.1}k", n as f64 / 1000.0).replace(".0k", "k")
@@ -480,7 +490,7 @@ const REPO: &str = "https://github.com/rustyardorg/rustyard";
 
 /// Opens a repository on GitHub, where the visitor stars it. Rustyard has no
 /// GitHub sign-in, so the click on Star happens on GitHub.
-fn star<'a>(label: &'a str, repository: &str) -> iced::widget::Button<'a, Message> {
+fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widget::Button<'a, Message> {
     button(text(label).size(13))
         .padding([6, 14])
         .style(style::secondary)
@@ -769,6 +779,14 @@ mod tests {
     fn opened() -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-test-{}", std::process::id()));
         Rustyard::boot_in(Paths::under(dir)).0
+    }
+
+    #[test]
+    fn star_buttons_show_how_many_starred_already() {
+        assert_eq!(star_label("★ Star", 71_234), "★ Star · 71.2k");
+        assert_eq!(star_label("★ Star", 136_000), "★ Star · 136k");
+        assert_eq!(star_label("★ Star", 512), "★ Star · 512");
+        assert_eq!(star_label("★ Star", 0), "★ Star");
     }
 
     #[test]

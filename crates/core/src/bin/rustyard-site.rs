@@ -919,8 +919,12 @@ fn buttons(app: &App) -> String {
 /// A link to the repository, where the visitor stars it. Outside
 /// `.downloads`, which site.js empties down to one button.
 fn star(app: &App) -> String {
+    let count = match app.meta.stars {
+        0 => String::new(),
+        n => format!(" · {}", stars(n)),
+    };
     format!(
-        "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">★ Star on GitHub</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
+        "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">★ Star on GitHub{count}</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
         esc(&app.manifest.repository)
     )
 }
@@ -1493,6 +1497,9 @@ mod tests {
             );
             assert!(html.contains(&link), "{path}");
         }
+        let (_, ripgrep) = pages.iter().find(|(p, _)| p == "apps/ripgrep/").unwrap();
+        let count = stars(index.app("ripgrep").unwrap().meta.stars);
+        assert!(ripgrep.contains(&format!(">★ Star on GitHub · {count}</a>")));
     }
 
     #[test]

@@ -483,7 +483,10 @@ impl Rustyard {
                 );
             }
         }
-        actions = actions.push(star("★ Star on GitHub", &app.manifest.repository));
+        actions = actions.push(star(
+            star_label("★ Star on GitHub", app.meta.stars),
+            &app.manifest.repository,
+        ));
         if let Some(h) = &app.meta.homepage {
             actions = actions.push(
                 button(text("Website").size(13))

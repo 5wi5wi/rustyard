@@ -150,7 +150,7 @@ impl Rustyard {
                         );
                     }
                     if let Some(app) = self.index.app(&r.id) {
-                        actions = actions.push(star("★ Star", &app.manifest.repository));
+                        actions = actions.push(star(star_label("★ Star", app.meta.stars), &app.manifest.repository));
                     }
                     actions = actions
                         .push(
