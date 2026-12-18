@@ -72,9 +72,16 @@ target() {
 		esac
 		;;
 	Linux)
+		from_source="Build it from source instead: cargo install --git $REPO --locked rustyard --no-default-features"
 		if ldd --version 2>&1 | grep -qi musl; then
-			fail "needs glibc 2.35 or later; this system uses musl. Build from source with: cargo install --git $REPO rustyard --no-default-features"
+			fail "needs glibc 2.35 or later; this system uses musl. $from_source"
 		fi
+		glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed -n 's/^glibc //p')
+		case $glibc in
+		2.[0-9] | 2.[0-9].* | 2.[12][0-9] | 2.[12][0-9].* | 2.3[0-4] | 2.3[0-4].*)
+			fail "needs glibc 2.35 or later; this system has $glibc. $from_source"
+			;;
+		esac
 		case $arch in
 		x86_64 | amd64) say x86_64-unknown-linux-gnu ;;
 		aarch64 | arm64) say aarch64-unknown-linux-gnu ;;
@@ -98,6 +105,7 @@ on_path() {
 }
 
 main() {
+	command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || fail "needs curl or wget"
 	triple=$(target)
 	tag=${RUSTYARD_VERSION:-$(latest_tag)}
 	case $tag in
