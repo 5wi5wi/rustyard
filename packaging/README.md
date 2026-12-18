@@ -10,10 +10,11 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 | AUR `rustyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
 | WinGet `Rustyard.Rustyard` | none in this repo; the manifests live in microsoft/winget-pkgs | `winget` job | see [WinGet](#winget) |
 | Nix flake | `flake.nix`, `flake.lock`, `nix/package.nix` | nothing: users build from the repo | none |
+| Windows install script | `site/install.ps1`, served at `https://rustyard.store/install.ps1` | nothing: it reads the latest release from the GitHub API, so it needs the Windows zip names and `.sha256` files to stay as they are | none |
 
 The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
 
-Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there.
+Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there. The copy that `rustyard self install` puts in `%LOCALAPPDATA%\Programs\Rustyard` is not managed elsewhere: it updates itself in place, and `rustyard self uninstall` removes it.
 
 ## Linux packages
 

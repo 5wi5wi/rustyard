@@ -381,7 +381,28 @@ impl Rustyard {
         if self.query.is_empty() {
             col = col.push(self.own_update_row().map(panel));
         }
-        if self.start_menu == Some(Own::Missing) && !self.config.start_menu_answered && self.query.is_empty() {
+        // A copy run from a download is offered a lasting home instead.
+        if self.installable && !self.config.start_menu_answered && self.query.is_empty() {
+            col = col.push(panel(
+                row![
+                    muted(
+                        "Install Rustyard on this computer, so it stays in the Start menu and Windows search finds it."
+                    )
+                    .size(13)
+                    .width(FILL),
+                    button(text("Not now").size(13))
+                        .padding([6, 14])
+                        .style(style::secondary)
+                        .on_press(Message::SkipStartMenu),
+                    button(text("Install").size(13).font(style::SEMIBOLD))
+                        .padding([6, 14])
+                        .style(style::primary)
+                        .on_press(Message::InstallSelf),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            ));
+        } else if self.start_menu == Some(Own::Missing) && !self.config.start_menu_answered && self.query.is_empty() {
             col = col.push(panel(
                 row![
                     muted("Add Rustyard to the Start menu, so you can search for it?")

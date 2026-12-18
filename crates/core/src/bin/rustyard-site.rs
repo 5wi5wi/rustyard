@@ -28,6 +28,8 @@ const REPO: &str = "https://github.com/rustyardorg/rustyard";
 /// Every page sends no referrer. Links to Rustyard's repository send the
 /// origin alone, never the page, so GitHub's traffic page can count the site.
 const TO_REPO: &str = r#"referrerpolicy="origin""#;
+/// The Windows install command on the Get page; nothing in it needs escaping.
+const INSTALL_LINE: &str = "irm https://rustyard.store/install.ps1 | iex";
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
 /// What directories should file Rustyard under as "an alternative to".
 const REPLACES: &str = "Mac App Store, Microsoft Store or Setapp";
@@ -187,26 +189,16 @@ fn build(index: &Path, out: &Path, search: Option<&Path>) -> rustyard_core::Resu
     map.push_str("</urlset>\n");
     let summary = llms(&index);
     let not_found = not_found();
-    let files: [(&str, &[u8]); 9] = [
+    let files: [(&str, &[u8]); 4] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
+        ("404.html", not_found.as_bytes()),
         (
             "robots.txt",
             b"User-agent: *\nAllow: /\nSitemap: https://rustyard.store/sitemap.xml\n",
         ),
-        ("404.html", not_found.as_bytes()),
-        ("style.css", STYLE),
-        ("site.js", SITE_JS),
-        ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
-        ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
-        // The "R" of the headline, as the official vector so it stays sharp
-        // at any size; the stylesheet fills it with orange.
-        (
-            "rust-logo.svg",
-            include_bytes!("../../../rustyard/assets/rust-logo.svg"),
-        ),
     ];
-    for (name, bytes) in files {
+    for (name, bytes) in files.into_iter().chain(STATIC_FILES) {
         std::fs::write(out.join(name), bytes)?;
     }
     Ok(pages.len())
@@ -214,6 +206,23 @@ fn build(index: &Path, out: &Path, search: Option<&Path>) -> rustyard_core::Resu
 
 const STYLE: &[u8] = include_bytes!("../../../../site/style.css");
 const SITE_JS: &[u8] = include_bytes!("../../../../site/site.js");
+/// `irm https://rustyard.store/install.ps1 | iex` installs Rustyard on Windows.
+const INSTALL_PS1: &[u8] = include_bytes!("../../../../site/install.ps1");
+
+/// Files copied into the site root as they are.
+const STATIC_FILES: [(&str, &[u8]); 6] = [
+    ("style.css", STYLE),
+    ("site.js", SITE_JS),
+    ("install.ps1", INSTALL_PS1),
+    ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
+    ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
+    // The "R" of the headline, as the official vector so it stays sharp
+    // at any size; the stylesheet fills it with orange.
+    (
+        "rust-logo.svg",
+        include_bytes!("../../../rustyard/assets/rust-logo.svg"),
+    ),
+];
 
 /// The address of a stylesheet or script, with a version taken from its
 /// contents: `/style.css?v=1a2b3c4d5e`. The host lets browsers keep these
@@ -2120,7 +2129,7 @@ fn get_page(index: &Index) -> String {
 <p class="lede">Finds, installs and updates every app on this site for you. Free and open source, for Windows, Mac and Linux.</p>
 {}</section>
 <ol class="steps">
-<li data-os="windows"><strong>Windows:</strong> open the downloaded file, then open <b>rustyard</b> inside it. If Windows warns you, that is because we haven’t paid for a certificate yet.</li>
+<li data-os="windows"><strong>Windows:</strong> open PowerShell and run <code>{INSTALL_LINE}</code>. It installs Rustyard for your user, in the Start menu, without administrator rights. Or open the downloaded zip and run <b>rustyard</b> to try it without installing. If Windows warns you, that is because we haven’t paid for a certificate yet.</li>
 <li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
 <li data-os="linux"><strong>Linux:</strong> unpack the downloaded file and open <b>rustyard</b> inside it.</li>
 </ol>
@@ -2363,6 +2372,21 @@ mod tests {
         assert!(llms(&index).contains(&credits::summary()));
         assert!(!about.contains("most of"), "a team effort, not one author");
         assert!(about.contains(r#"<a href="https://wybe.me">Wybe Robotics</a>"#));
+    }
+
+    #[test]
+    fn the_get_page_offers_the_windows_installer_the_site_serves() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let (name, script) = STATIC_FILES.iter().find(|(n, _)| *n == "install.ps1").unwrap();
+        assert_eq!(format!("{SITE}/{name}"), "https://rustyard.store/install.ps1");
+        let script = std::str::from_utf8(script).unwrap();
+        assert!(INSTALL_LINE.contains(&format!("{SITE}/{name}")));
+        // Run through `irm | iex`: `exit` would close the user's window.
+        assert!(script.contains(INSTALL_LINE) && script.contains("self install"));
+        assert!(!script.lines().any(|l| l.trim_start().starts_with("exit")));
+        let get = get_page(&index);
+        assert!(get.contains(&format!("<code>{}</code>", esc(INSTALL_LINE))), "{get}");
+        assert!(!get.contains("inside it. If Windows"), "the zip is not the main way");
     }
 
     #[test]

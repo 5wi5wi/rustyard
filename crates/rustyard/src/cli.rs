@@ -7,7 +7,7 @@ use rustyard_core::pkgmgr::{Manager, Task};
 use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
-use rustyard_core::{Result, api, bail, oxidize, pathenv, replace, search, self_update, version};
+use rustyard_core::{Result, api, bail, oxidize, pathenv, replace, search, self_install, self_update, version};
 use std::io::{IsTerminal, Write};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -104,8 +104,71 @@ pub enum Command {
     /// Serve the Model Context Protocol on stdin and stdout, so AI agents
     /// (Claude Code, Codex, Cursor) can search and install through Rustyard.
     Mcp,
+    /// Install or remove Rustyard itself.
+    #[command(name = "self", subcommand)]
+    SelfCmd(SelfCommand),
     /// Open the graphical interface (the default with no command).
     Gui,
+}
+
+#[derive(Subcommand)]
+pub enum SelfCommand {
+    /// Install this copy of Rustyard for your user on Windows: a fixed folder,
+    /// the Start menu, Installed apps and PATH.
+    Install,
+    /// Remove Rustyard installed with `self install`. The apps it installed
+    /// stay unless you pass --apps.
+    Uninstall {
+        /// Also uninstall every app Rustyard installed.
+        #[arg(long)]
+        apps: bool,
+    },
+}
+
+/// Needs neither the registry nor the network.
+fn run_self(cmd: SelfCommand) -> Result<()> {
+    let paths = Paths::detect()?;
+    match cmd {
+        SelfCommand::Install => {
+            let Some(exe) = self_update::this_program() else {
+                bail!("cannot find where Rustyard is installed");
+            };
+            let done = self_install::install(&paths, VERSION, &exe)?;
+            for s in done.steps {
+                println!("{s}");
+            }
+            println!("Open Rustyard from the Start menu, or run `rustyard` in a new terminal.");
+        }
+        SelfCommand::Uninstall { apps } => {
+            let mut failed = 0;
+            if apps {
+                for r in receipts::load_all(&paths) {
+                    match install::uninstall(&r, &paths, true) {
+                        Ok(out) => {
+                            println!("{} uninstalled ({} items removed).", r.name, out.removed.len());
+                            for k in out.kept {
+                                println!("  left in place, because it is not Rustyard's: {}", k.display());
+                            }
+                            if let Some(m) = out.message {
+                                println!("  {m}");
+                            }
+                        }
+                        Err(e) => {
+                            failed += 1;
+                            eprintln!("{}: {e}", r.name);
+                        }
+                    }
+                }
+            }
+            for s in self_install::uninstall(&paths)? {
+                println!("{s}");
+            }
+            if failed > 0 {
+                bail!("{failed} app(s) could not be uninstalled; see above.");
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) struct Ctx {
@@ -357,9 +420,13 @@ fn ask_for_a_star(ctx: &Ctx) {
 }
 
 pub fn run(cmd: Command) -> Result<()> {
+    let cmd = match cmd {
+        Command::SelfCmd(s) => return run_self(s),
+        cmd => cmd,
+    };
     let mut ctx = Ctx::new()?;
     match cmd {
-        Command::Gui => unreachable!(),
+        Command::Gui | Command::SelfCmd(_) => unreachable!(),
         Command::Mcp => return crate::mcp::serve(ctx),
         Command::Search { query, json } => {
             let q = query.join(" ");

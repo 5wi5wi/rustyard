@@ -31,7 +31,7 @@ use rustyard_core::receipts::{self, Method, Receipt, Verification};
 use rustyard_core::registry::{self, App, Index};
 use rustyard_core::replace::{self, Mode as NameMode};
 use rustyard_core::start_menu::{self, Own};
-use rustyard_core::{oxidize, pathenv, search, self_update, version};
+use rustyard_core::{oxidize, pathenv, search, self_install, self_update, version};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -174,6 +174,9 @@ enum Message {
     SkipStartMenu,
     StarRustyard,
     SkipStar,
+    /// Install this copy for the user, in place of the Start menu offer.
+    InstallSelf,
+    SelfInstalled(Result<PathBuf, String>),
     UpdateSelf,
     /// What the update of Rustyard is doing; `None` as time passes.
     OwnProgress(Option<install::Progress>),
@@ -235,6 +238,9 @@ struct Rustyard {
     /// What updates this copy when something else put it here. Looked up
     /// once: it reads the disk.
     managed: Option<self_update::Managed>,
+    /// This copy runs from elsewhere (a download, Temp) on Windows and can
+    /// install itself.
+    installable: bool,
     /// Logos by URL, shared by the apps that use the same one. `None` while
     /// loading or when it could not be loaded, so neither asks again.
     icons: HashMap<String, Option<img::Handle>>,
@@ -648,7 +654,13 @@ impl Rustyard {
             self_update::clean_up(exe);
         }
         let managed = exe.as_deref().and_then(self_update::managed_elsewhere);
+        let installable = cfg!(windows)
+            && exe
+                .as_deref()
+                .is_some_and(|e| !self_install::is_installed_copy(&paths, e))
+            && managed.is_none();
         let mut state = Rustyard {
+            installable,
             start_menu: own,
             own_update: OwnUpdate::Idle,
             own_run: None,

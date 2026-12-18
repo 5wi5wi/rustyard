@@ -47,9 +47,12 @@ flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-# Start menu shortcuts (IShellLink) and the user PATH. Already in the tree through iced.
+# Start menu shortcuts (IShellLink), the user PATH and the entry in Installed
+# apps (RegCreateKeyExW needs Win32_Security). Already in the tree through iced.
 windows = { version = "0.62", features = [
+    "Win32_Security",
     "Win32_System_Com",
+    "Win32_System_Environment",
     "Win32_System_Registry",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",

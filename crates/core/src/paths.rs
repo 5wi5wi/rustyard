@@ -7,6 +7,7 @@
 //! | executables | `<data>\bin`                  | `~/.local/bin`                         | `~/.local/bin`         |
 //! | app bundles | –                             | `~/Applications`                       | –                      |
 //! | launchers   | `Rustyard Apps` in the Start menu | –                                  | `~/.local/share/applications` |
+//! | Rustyard itself (`self install`) | `%LOCALAPPDATA%\Programs\Rustyard` | – | – |
 //!
 //! Setting `RUSTYARD_HOME` puts everything under one directory (portable
 //! mode, and what the tests use).
@@ -27,6 +28,8 @@ pub struct Paths {
     pub mac_apps: PathBuf,
     /// Launcher entries: Linux `.desktop` files, Windows Start menu shortcuts.
     pub desktop_entries: PathBuf,
+    /// Where `rustyard self install` puts Rustyard itself.
+    pub own_home: PathBuf,
     /// Set by `RUSTYARD_HOME`: the user's real shell profiles are left alone.
     pub isolated: bool,
 }
@@ -40,9 +43,9 @@ impl Paths {
             });
         }
         let home = dirs::home_dir().ok_or_else(|| crate::Error::new("cannot find the home directory"))?;
-        let data = dirs::data_local_dir()
-            .unwrap_or_else(|| home.join(".local/share"))
-            .join("rustyard");
+        let local = dirs::data_local_dir().unwrap_or_else(|| home.join(".local/share"));
+        let own_home = local.join("Programs").join("Rustyard");
+        let data = local.join("rustyard");
         let cache = dirs::cache_dir().unwrap_or_else(|| data.join("cache")).join("rustyard");
         let config_dir = dirs::config_dir().unwrap_or_else(|| data.clone()).join("rustyard");
         let bin = if cfg!(windows) {
@@ -69,6 +72,7 @@ impl Paths {
             bin,
             data,
             cache,
+            own_home,
             isolated: false,
         })
     }
@@ -84,6 +88,7 @@ impl Paths {
             downloads: root.join("downloads"),
             mac_apps: root.join("Applications"),
             desktop_entries: root.join("applications"),
+            own_home: root.join("Programs").join("Rustyard"),
             data: root,
             isolated: false,
         }
