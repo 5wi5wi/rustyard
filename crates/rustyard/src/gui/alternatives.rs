@@ -200,9 +200,12 @@ impl Rustyard {
             // but cannot be picked as replacements.
             let partial: Vec<&App> = f.partial.iter().filter_map(|id| self.index.app(id)).collect();
             if !partial.is_empty() {
-                let mut also = row![faint("Also partly written in Rust:").size(12)]
-                    .spacing(4)
-                    .align_y(Alignment::Center);
+                let mut also = row![
+                    pill("Partly Rust", Tone::Rust),
+                    muted("Also partly written in Rust:").size(12)
+                ]
+                .spacing(4)
+                .align_y(Alignment::Center);
                 for app in partial {
                     also = also.push(
                         button(text(app.manifest.name.clone()).size(12))

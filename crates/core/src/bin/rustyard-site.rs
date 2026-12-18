@@ -633,15 +633,26 @@ fn replaces(index: &Index, app: &App) -> Vec<String> {
         .collect()
 }
 
-fn card(index: &Index, app: &App) -> String {
-    let old = replaces(index, app);
+/// The labels beside an app's name, on its card and at the top of its page.
+fn flags(app: &App) -> String {
     let mut flag = String::new();
     if app.unofficial().is_some() {
         flag.push_str(r#" <span class="flag">Unofficial</span>"#);
     }
-    if app.partial_rust() {
-        flag.push_str(r#" <span class="flag part">Partly Rust</span>"#);
+    if let Some(note) = app.partial_rust_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag part" title="{}">Partly Rust · {}%</span>"#,
+            esc(&note),
+            app.meta.rust_percent
+        );
     }
+    flag
+}
+
+fn card(index: &Index, app: &App) -> String {
+    let old = replaces(index, app);
+    let flag = flags(app);
     // site.js swaps the struck names for the one a search matched.
     format!(
         r#"<a class="card" href="/apps/{id}/" data-id="{id}">{tile}<span class="what"><s>{old}</s><strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
@@ -922,11 +933,16 @@ fn app_page(index: &Index, app: &App) -> String {
     let name = esc(&m.name);
     let mut body = format!(
         r#"<p class="back"><a href="/">All applications</a></p>
-<div class="title">{}<div><h1>{name}</h1><p>{}</p></div></div>
+<div class="title">{}<div><h1>{name}{}</h1><p>{}</p></div></div>
 "#,
         tile(app),
+        flags(app),
         esc(app.description())
     );
+    // Said before the download buttons, so it is read before installing.
+    if let Some(note) = app.partial_rust_note() {
+        let _ = writeln!(body, "<p class=\"callout part\">{}</p>", esc(&note));
+    }
     body.push_str(&buttons(app));
     body.push_str(&star(app));
     body.push_str("<dl>");
@@ -970,9 +986,6 @@ fn app_page(index: &Index, app: &App) -> String {
     body.push_str("</dl>\n");
     if let Some(note) = app.unofficial_note() {
         let _ = writeln!(body, "<p class=\"warn\">{}</p>", esc(&note));
-    }
-    if let Some(note) = app.partial_rust_note() {
-        let _ = writeln!(body, "<p class=\"hint\">{}</p>", esc(&note));
     }
     if app.meta.archived {
         body.push_str("<p class=\"warn\">This project is archived: its makers no longer work on it.</p>\n");
@@ -1533,11 +1546,20 @@ mod tests {
             rustdesk.contains("alternative partly written in Rust</title>"),
             "{rustdesk}"
         );
-        assert!(rustdesk.contains("Partly written in Rust: Rust is 44% of the code"));
+        // The label sits beside the name, and the note before the downloads.
+        assert!(
+            rustdesk.contains("<h1>RustDesk <span class=\"flag part\""),
+            "{rustdesk}"
+        );
+        assert!(rustdesk.contains(">Partly Rust · 44%</span></h1>"));
+        let note = rustdesk
+            .find("<p class=\"callout part\">Partly written in Rust: Rust is 44% of the code")
+            .unwrap();
+        assert!(note < rustdesk.find("<dl>").unwrap());
         let teamviewer = page("alternatives/teamviewer/");
         let (main, apart) = teamviewer.split_once("<h2>Partly written in Rust</h2>").unwrap();
         assert!(!main.contains("href=\"/apps/rustdesk/\""));
-        assert!(apart.contains("href=\"/apps/rustdesk/\"") && apart.contains("Partly Rust</span>"));
+        assert!(apart.contains("href=\"/apps/rustdesk/\"") && apart.contains("Partly Rust · 44%</span>"));
         assert!(page("alternatives/").contains("RustDesk (partly Rust)"));
     }
 

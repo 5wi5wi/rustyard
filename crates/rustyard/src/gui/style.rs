@@ -220,6 +220,8 @@ pub enum Tone {
     Warn,
     Danger,
     Neutral,
+    /// The orange of the Rust logo as text, for "Partly Rust".
+    Rust,
 }
 
 fn tone_color(theme: &Theme, tone: Tone) -> Color {
@@ -229,6 +231,7 @@ fn tone_color(theme: &Theme, tone: Tone) -> Color {
         Tone::Warn => p.warning,
         Tone::Danger => p.danger,
         Tone::Neutral => muted(theme),
+        Tone::Rust => accent(theme),
     }
 }
 
@@ -276,6 +279,23 @@ pub fn tint(tone: Tone) -> impl Fn(&Theme) -> container::Style {
             border: Border {
                 radius: 10.0.into(),
                 ..Border::default()
+            },
+            ..container::Style::default()
+        }
+    }
+}
+
+/// An outlined label beside a name, as "Partly Rust". Outlined, not filled,
+/// so it stands out without reading as a button.
+pub fn pill(tone: Tone) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let c = tone_color(theme, tone);
+        container::Style {
+            text_color: Some(c),
+            border: Border {
+                color: c,
+                width: 1.0,
+                radius: 10.0.into(),
             },
             ..container::Style::default()
         }

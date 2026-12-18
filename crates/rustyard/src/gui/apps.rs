@@ -80,10 +80,10 @@ impl Rustyard {
             );
         }
         if app.unofficial().is_some() {
-            title = title.push(badge("Unofficial", Tone::Warn));
+            title = title.push(pill("Unofficial", Tone::Warn));
         }
         if app.partial_rust() {
-            title = title.push(badge("Partly Rust", Tone::Neutral));
+            title = title.push(partly_rust(app));
         }
         if self.receipt(app.id()).is_some() {
             title = title.push(badge("Installed", Tone::Patina));
@@ -498,7 +498,9 @@ impl Rustyard {
             );
         }
 
-        let mut kind_row = row![badge(app.manifest.kind.label(), Tone::Neutral)].spacing(6);
+        let mut kind_row = row![badge(app.manifest.kind.label(), Tone::Neutral)]
+            .spacing(6)
+            .align_y(Alignment::Center);
         if let Some(c) = &app.manifest.category {
             kind_row = kind_row.push(faint("·").size(12));
             kind_row = kind_row.push(badge(capitalized(c), Tone::Neutral));
@@ -507,10 +509,10 @@ impl Rustyard {
             kind_row = kind_row.push(badge("Archived", Tone::Warn));
         }
         if app.unofficial().is_some() {
-            kind_row = kind_row.push(badge("Unofficial", Tone::Warn));
+            kind_row = kind_row.push(pill("Unofficial", Tone::Warn));
         }
         if app.partial_rust() {
-            kind_row = kind_row.push(badge("Partly Rust", Tone::Neutral));
+            kind_row = kind_row.push(partly_rust(app));
         }
         let mut about = column![
             text(app.manifest.name.clone()).size(28).font(style::BOLD),
@@ -523,7 +525,11 @@ impl Rustyard {
             about = about.push(badge(note, Tone::Warn));
         }
         if let Some(note) = app.partial_rust_note() {
-            about = about.push(faint(note).size(12));
+            about = about.push(
+                container(text(note).size(13))
+                    .padding([6, 10])
+                    .style(style::tint(Tone::Rust)),
+            );
         }
         // Someone who has it is the most likely to star it.
         if receipt.is_some() {

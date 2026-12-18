@@ -364,6 +364,20 @@ fn faint<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
     })
 }
 
+/// A label that must not be missed beside a name, as "Unofficial" or
+/// "Partly Rust": its colour, with an outline around it.
+fn pill<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
+    container(text(label).size(11).font(style::SEMIBOLD))
+        .padding([1, 7])
+        .style(style::pill(tone))
+        .into()
+}
+
+/// "Partly Rust" and how much of the code is Rust.
+fn partly_rust<'a>(app: &App) -> Element<'a, Message> {
+    pill(format!("Partly Rust · {}%", app.meta.rust_percent), Tone::Rust)
+}
+
 /// A status word in its colour, without a pill around it.
 fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
     text(label)
