@@ -1,0 +1,8 @@
+name = "unanimity"
+repository = "https://github.com/ppmpreetham/unanimity"
+category = "terminal"
+alternatives_to = [
+  { name = "aria2", relation = "partial", notes = "Splits one download across separate network connections at once, such as Wi-Fi plus Ethernet, a tethered phone or a friend's shared mobile data. HTTP(S) only: aria2 also does BitTorrent, Metalink and FTP. A stopped download cannot be resumed yet, and servers that refuse range requests download over one connection." },
+  { name = "axel", relation = "partial", notes = "Splits a download across separate network interfaces and nearby devices, not only across several connections on one link. A stopped download cannot be resumed yet." },
+  { name = "idm", relation = "partial", notes = "A command-line tool with no browser integration or download queue; keep IDM if you rely on those. HTTP(S) only, and a stopped download cannot be resumed yet." },
+]
