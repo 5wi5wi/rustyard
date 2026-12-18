@@ -12,7 +12,7 @@ pub struct Person {
     pub login: &'static str,
 }
 
-/// In the order credited. Einar Holt started Rustyard and wrote most of it.
+/// In the order credited. Rustyard is a team effort; Einar Holt started it.
 pub const PEOPLE: [Person; 3] = [
     Person {
         name: "Einar Holt",
@@ -21,20 +21,35 @@ pub const PEOPLE: [Person; 3] = [
         login: "byggmesterPRO",
     },
     Person {
-        name: "Oscar Westbye",
-        linkedin: Some("https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/"),
-        github: "https://github.com/Oscar-west",
-        login: "Oscar-west",
-    },
-    Person {
         name: "Mikkel Skretteberg",
         linkedin: Some("https://www.linkedin.com/in/mikkelskretteberg/"),
         github: "https://github.com/mskre",
         login: "mskre",
     },
+    Person {
+        name: "Oscar Westbye",
+        linkedin: Some("https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/"),
+        github: "https://github.com/Oscar-west",
+        login: "Oscar-west",
+    },
 ];
 
-/// "Einar Holt, Oscar Westbye and Mikkel Skretteberg".
+/// Where all three work, and its website.
+pub const EMPLOYER: (&str, &str) = ("Wybe Robotics", "https://wybe.me");
+
+/// What all three do there.
+pub const ROLE: &str = "AI engineer";
+
+/// The credit in one sentence, the same on the website and in the app.
+pub fn summary() -> String {
+    format!(
+        "Rustyard is a team effort by {}, AI engineers at {}. Einar Holt started the project in December 2026.",
+        names(),
+        EMPLOYER.0
+    )
+}
+
+/// "Einar Holt, Mikkel Skretteberg and Oscar Westbye".
 pub fn names() -> String {
     let names: Vec<&str> = PEOPLE.iter().map(|p| p.name).collect();
     match names.split_last() {
@@ -49,7 +64,15 @@ mod tests {
 
     #[test]
     fn names_read_as_a_list() {
-        assert_eq!(names(), "Einar Holt, Oscar Westbye and Mikkel Skretteberg");
+        assert_eq!(names(), "Einar Holt, Mikkel Skretteberg and Oscar Westbye");
+    }
+
+    #[test]
+    fn the_credit_says_team_effort_started_by_einar() {
+        assert_eq!(
+            summary(),
+            "Rustyard is a team effort by Einar Holt, Mikkel Skretteberg and Oscar Westbye, AI engineers at Wybe Robotics. Einar Holt started the project in December 2026."
+        );
     }
 
     #[test]

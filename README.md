@@ -158,7 +158,7 @@ Start with its [README](https://github.com/erkamyaman/rust-anything#readme) and 
 
 ## Who makes Rustyard
 
-Rustyard is made by Einar Holt ([LinkedIn](https://www.linkedin.com/in/einarholt), [GitHub](https://github.com/byggmesterPRO)), Oscar Westbye ([LinkedIn](https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/), [GitHub](https://github.com/Oscar-west)) and Mikkel Skretteberg ([LinkedIn](https://www.linkedin.com/in/mikkelskretteberg/), [GitHub](https://github.com/mskre)). Einar Holt started it and wrote most of the code. [More about us](https://rustyard.store/about/).
+Rustyard is a team effort by Einar Holt ([LinkedIn](https://www.linkedin.com/in/einarholt), [GitHub](https://github.com/byggmesterPRO)), Mikkel Skretteberg ([LinkedIn](https://www.linkedin.com/in/mikkelskretteberg/), [GitHub](https://github.com/mskre)) and Oscar Westbye ([LinkedIn](https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/), [GitHub](https://github.com/Oscar-west)), AI engineers at [Wybe Robotics](https://wybe.me). Einar Holt started the project in December 2026. [More about us](https://rustyard.store/about/).
 
 ## License
 

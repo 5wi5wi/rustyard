@@ -14,6 +14,7 @@ use rustyard_core::platform::{Arch, Os, Platform};
 use rustyard_core::registry::{App, FEATURED, Incumbent, Index};
 use rustyard_core::version;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::Path;
@@ -66,6 +67,7 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
     }
     map.push_str("</urlset>\n");
     let summary = llms(&index);
+    let not_found = not_found();
     let files: [(&str, &[u8]); 10] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
@@ -73,10 +75,10 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
             "robots.txt",
             b"User-agent: *\nAllow: /\nSitemap: https://rustyard.store/sitemap.xml\n",
         ),
-        ("404.html", NOT_FOUND.as_bytes()),
-        ("style.css", include_bytes!("../../../../site/style.css")),
-        ("site.js", include_bytes!("../../../../site/site.js")),
-        ("search.js", include_bytes!("../../../../site/search.js")),
+        ("404.html", not_found.as_bytes()),
+        ("style.css", STYLE),
+        ("site.js", SITE_JS),
+        ("search.js", SEARCH_JS),
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         // The "R" of the headline, as the official vector so it stays sharp
@@ -92,8 +94,33 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
     Ok(pages.len())
 }
 
-const NOT_FOUND: &str = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Not found · Rustyard</title>\
-<link rel=\"stylesheet\" href=\"/style.css\"><main><h1>Nothing here.</h1><p><a href=\"/\">Search all applications</a></p></main></html>\n";
+const STYLE: &[u8] = include_bytes!("../../../../site/style.css");
+const SITE_JS: &[u8] = include_bytes!("../../../../site/site.js");
+const SEARCH_JS: &[u8] = include_bytes!("../../../../site/search.js");
+
+/// The address of a stylesheet or script, with a version taken from its
+/// contents: `/style.css?v=1a2b3c4d5e`. The host lets browsers keep these
+/// files for hours, so a changed file needs a new address to reach visitors
+/// with the pages that need it.
+fn asset(name: &str) -> String {
+    let bytes = match name {
+        "style.css" => STYLE,
+        "site.js" => SITE_JS,
+        "search.js" => SEARCH_JS,
+        _ => panic!("no asset named {name}"),
+    };
+    let hash = Sha256::digest(bytes);
+    let version: String = hash[..5].iter().map(|b| format!("{b:02x}")).collect();
+    format!("/{name}?v={version}")
+}
+
+fn not_found() -> String {
+    format!(
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Not found · Rustyard</title>\
+<link rel=\"stylesheet\" href=\"{}\"><main><h1>Nothing here.</h1><p><a href=\"/\">Search all applications</a></p></main></html>\n",
+        asset("style.css")
+    )
+}
 
 /// Text for HTML, including attribute values. Descriptions come from other
 /// people's repositories.
@@ -294,9 +321,9 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\nRustyard is made by {people}. About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
         index.apps.len(),
-        people = credits::names()
+        people = credits::summary()
     );
     for app in &index.apps {
         let old: Vec<String> = app
@@ -431,6 +458,8 @@ fn person_ld(p: &Person) -> Value {
         "name": p.name,
         "url": p.linkedin.unwrap_or(p.github),
         "sameAs": same,
+        "jobTitle": credits::ROLE,
+        "worksFor": { "@type": "Organization", "name": credits::EMPLOYER.0, "url": credits::EMPLOYER.1 },
         "memberOf": { "@id": format!("{SITE}/#organization") },
     })
 }
@@ -470,10 +499,13 @@ fn rustyard_ld() -> Vec<Value> {
 }
 
 fn about_page() -> String {
-    let names = esc(&credits::names());
+    let summary = esc(&credits::summary()).replace(
+        credits::EMPLOYER.0,
+        &format!(r#"<a href="{}">{}</a>"#, credits::EMPLOYER.1, credits::EMPLOYER.0),
+    );
     let mut body = format!(
         r#"<h1>Who makes Rustyard</h1>
-<p class="intro">Rustyard is made by {names}. Einar Holt started it in December 2026 and wrote most of the code. It is free and open source under the MIT license, and <a href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
+<p class="intro">{summary} It is free and open source under the MIT license, and <a href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
 <ul class="people">
 "#
     );
@@ -506,8 +538,9 @@ fn about_page() -> String {
     layout(
         &format!("About Rustyard: made by {}", credits::names()),
         &format!(
-            "Rustyard, the free app store for apps written in Rust, is made by {}. Einar Holt started it and wrote most of the code.",
-            credits::names()
+            "Rustyard, the free app store for apps written in Rust, is a team effort by {}, AI engineers at {}. Einar Holt started the project.",
+            credits::names(),
+            credits::EMPLOYER.0
         ),
         "about/",
         &body,
@@ -527,10 +560,11 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let authors = credits::names();
     // Only the front page searches.
     let search = if path.is_empty() {
-        "<script src=\"/search.js\" defer></script>\n"
+        format!("<script src=\"{}\" defer></script>\n", asset("search.js"))
     } else {
-        ""
+        String::new()
     };
+    let (style, script) = (asset("style.css"), asset("site.js"));
     format!(
         r##"<!doctype html>
 <html lang="en">
@@ -549,8 +583,8 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <meta property="og:url" content="{SITE}/{path}">
 <meta property="og:image" content="{SITE}/logo.png">
 <link rel="icon" href="/favicon.png">
-<link rel="stylesheet" href="/style.css">
-{search}<script src="/site.js" defer></script>
+<link rel="stylesheet" href="{style}">
+{search}<script src="{script}" defer></script>
 </head>
 <body>
 <header>
@@ -1319,6 +1353,20 @@ mod tests {
     }
 
     #[test]
+    fn stylesheets_and_scripts_are_addressed_by_their_contents() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let style = asset("style.css");
+        assert!(style.starts_with("/style.css?v=") && style.len() == "/style.css?v=".len() + 10);
+        assert_ne!(asset("site.js"), asset("search.js"));
+        let home = home(&index);
+        for a in ["style.css", "site.js", "search.js"] {
+            assert!(home.contains(&format!("\"{}\"", asset(a))), "{a}");
+            assert!(!home.contains(&format!("\"/{a}\"")), "{a} without a version");
+        }
+        assert!(not_found().contains(&style));
+    }
+
+    #[test]
     fn every_internal_link_has_a_page() {
         let index = Index::parse(BUNDLED.as_bytes()).unwrap();
         let pages = pages(&index);
@@ -1326,7 +1374,7 @@ mod tests {
         assert_eq!(paths.len(), pages.len(), "two pages share a path");
         for (path, html) in &pages {
             for link in html.split("href=\"/").skip(1) {
-                let link = link.split('"').next().unwrap().split('#').next().unwrap();
+                let link = link.split('"').next().unwrap().split(['#', '?']).next().unwrap();
                 let known = paths.contains(link) || ["style.css", "favicon.png"].contains(&link);
                 assert!(known, "{path} links to /{link}");
             }
@@ -1410,7 +1458,9 @@ mod tests {
         for p in &PEOPLE {
             assert!(home.contains(&format!(r#""name":"{}""#, p.name)), "{}", p.name);
         }
-        assert!(llms(&index).contains(&format!("Rustyard is made by {names}.")));
+        assert!(llms(&index).contains(&credits::summary()));
+        assert!(!about.contains("most of"), "a team effort, not one author");
+        assert!(about.contains(r#"<a href="https://wybe.me">Wybe Robotics</a>"#));
     }
 
     #[test]

@@ -209,7 +209,7 @@ impl Rustyard {
                 .style(style::link)
                 .on_press(Message::Url(url.into()))
         };
-        let mut people = column![text("Made by").size(14)].spacing(6);
+        let mut people = column![text("Made by").size(14), muted(credits::summary()).size(12)].spacing(6);
         for p in credits::PEOPLE {
             let mut r = row![text(p.name).size(13).width(180)]
                 .spacing(12)
