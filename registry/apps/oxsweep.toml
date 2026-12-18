@@ -1,0 +1,10 @@
+name = "oxsweep"
+repository = "https://github.com/ncholis/oxsweep"
+category = "terminal"
+binaries = ["oxsweep"]
+alternatives_to = [
+  { name = "ncdu", relation = "partial", notes = "Has an ncdu-style disk explorer, plus a view for old build folders (target, node_modules, .venv) and developer caches. Deletes go to the Trash by default. Keep ncdu for servers where you cannot install other tools." },
+]
+
+[packages]
+cargo = "oxsweep"

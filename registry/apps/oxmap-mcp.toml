@@ -1,0 +1,7 @@
+name = "oxmap-mcp"
+repository = "https://github.com/ncholis/oxmap-mcp"
+category = "development"
+binaries = ["oxmap-mcp"]
+
+[packages]
+cargo = "oxmap-mcp"

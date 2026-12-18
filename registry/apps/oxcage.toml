@@ -1,0 +1,7 @@
+name = "oxcage"
+repository = "https://github.com/ncholis/oxcage"
+category = "development"
+binaries = ["oxcage"]
+
+[packages]
+cargo = "oxcage-cli"
