@@ -45,6 +45,7 @@ fn full_release() -> Vec<Asset> {
         v.push(asset(&format!("rustyard-{TAG}-{t}-setup.exe")));
     }
     for t in ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"] {
+        v.push(asset(&format!("rustyard-cli-{TAG}-{t}.tar.gz")));
         v.push(asset(&format!("rustyard-{TAG}-{t}.tar.gz.sha256")));
         v.push(asset(&format!("rustyard-{TAG}-{t}.tar.gz")));
     }

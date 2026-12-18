@@ -70,6 +70,8 @@
 |---|---|---|
 | **Windows** | 10 and 11 · x64, Arm64 | `irm https://rustyard.store/install.ps1 \| iex` in PowerShell, [no administrator rights](docs/INSTALL.md#windows). Not in WinGet yet: `winget install Rustyard.Rustyard` works once it is accepted. |
 | **macOS** | 11 or later · Apple silicon, Intel | `brew install --cask rustyardorg/tap/rustyard` |
+| **Command line only** | macOS and Linux · x86-64, ARM64 | `curl -fsSL https://rustyard.store/install.sh \| sh`, [the `rustyard` command without the window](docs/INSTALL.md#command-line-only) |
+| **Command line only, Homebrew** | macOS and Linux · x86-64, ARM64 | `brew install rustyardorg/tap/rustyard-cli` |
 | **Arch Linux** | x86-64, ARM64 | [Download the tar.gz](docs/INSTALL.md#download). Not in the AUR yet: `yay -S rustyard-bin` works once it is published. |
 | **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
 | **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
@@ -80,7 +82,7 @@ Every download, Windows and NixOS notes, updates and a prompt that lets an AI as
 
 ## Usage
 
-Run `rustyard` to open the app. Everything it does also works in a terminal:
+Run `rustyard` to open the app. Everything it does also works in a terminal, and the [command-line edition](docs/HOW-IT-WORKS.md#command-line) has only the terminal part:
 
 ```bash
 rustyard search vscode     # Rust alternatives to a program

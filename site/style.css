@@ -542,6 +542,8 @@ html:has(.jump) { scroll-padding-top: 68px; }
 .steps { max-width: 680px; margin: 32px auto 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .steps li { padding: 16px 18px; border: 1px solid var(--edge); border-radius: 14px; background: var(--card); color: var(--body); }
 .steps strong { color: var(--ink); }
+.get-cli { margin: 40px auto 0; max-width: 680px; }
+.get-cli h2 { margin-top: 0; }
 .hint.safe { max-width: 60ch; margin-inline: auto; }
 .thanks { max-width: 680px; margin: 16px auto 0; padding: 4px 18px; border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); border-radius: 14px; background: color-mix(in srgb, var(--good) 8%, var(--page)); }
 

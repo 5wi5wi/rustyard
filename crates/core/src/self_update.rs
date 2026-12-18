@@ -20,6 +20,22 @@ pub const REPO: &str = "rustyard";
 pub const ID: &str = "rustyard";
 const DOWNLOADS: &str = "https://github.com/rustyardorg/rustyard/releases/download/";
 
+/// Which of Rustyard's own downloads a program came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edition {
+    /// The desktop app, which has every command too.
+    App,
+    /// Only the commands, built without the window.
+    Cli,
+}
+
+const CLI_PREFIX: &str = "rustyard-cli-";
+
+/// Whether `asset_name` is a download of the command-line edition.
+pub fn is_cli_download(asset_name: &str) -> bool {
+    asset_name.starts_with(CLI_PREFIX)
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Release {
     pub version: String,
@@ -47,9 +63,12 @@ fn target_part(platform: Platform) -> &'static str {
 /// Rustyard's own assets for `platform`, checksums left out.
 fn own_assets(assets: &[Asset], platform: Platform) -> impl Iterator<Item = &Asset> {
     let part = target_part(platform);
-    assets
-        .iter()
-        .filter(move |a| a.url.starts_with(DOWNLOADS) && a.name.contains(part) && !a.name.ends_with(".sha256"))
+    assets.iter().filter(move |a| {
+        a.url.starts_with(DOWNLOADS)
+            && a.name.contains(part)
+            && !a.name.ends_with(".sha256")
+            && !is_cli_download(&a.name)
+    })
 }
 
 /// What the website's Download button gives: on Windows the setup program,
@@ -89,6 +108,8 @@ pub fn this_program() -> Option<PathBuf> {
 
 /// The Homebrew cask, by the name that needs no trusted tap.
 const CASK: &str = "rustyardorg/tap/rustyard";
+const FORMULA: &str = "rustyard-cli";
+const TAP_FORMULA: &str = "rustyardorg/tap/rustyard-cli";
 
 /// The page with every release, for copies nothing else updates.
 pub const RELEASES: &str = "https://github.com/rustyardorg/rustyard/releases/latest";
@@ -147,6 +168,18 @@ fn homebrew_cask() -> bool {
     pkgmgr::which("brew")
         .and_then(|brew| brew.parent()?.parent().map(|prefix| prefix.join("Caskroom").join(ID)))
         .is_some_and(|dir| dir.is_dir())
+}
+
+/// `<prefix>/opt/rustyard-cli/bin/rustyard` for a copy of the formula in
+/// `<prefix>/Cellar/rustyard-cli/<version>/bin`: that link moves to the new
+/// version, while the folder `exe` is in is removed.
+fn formula_link(exe: &Path) -> Option<PathBuf> {
+    let keg = exe.ancestors().find(|dir| {
+        dir.file_name().is_some_and(|n| n == FORMULA)
+            && dir.parent().and_then(Path::file_name).is_some_and(|n| n == "Cellar")
+    })?;
+    let prefix = keg.parent()?.parent()?;
+    Some(prefix.join("opt").join(FORMULA).join("bin").join(exe.file_name()?))
 }
 
 /// Whether this user may not replace the app bundle `exe` is in. Homebrew
@@ -215,6 +248,8 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
         Managed::says(
             "It was installed as a system package. Update it with your package manager, or install the new .deb or .rpm from the release page.",
         )
+    } else if formula_link(exe).is_some() {
+        Managed::through("Homebrew installed this copy.", Manager::Homebrew, TAP_FORMULA)
     } else if has("cellar") || has("scoop") {
         Managed::says("It was installed with a package manager. Update it there.")
     } else {
@@ -335,12 +370,15 @@ fn check_runs(program: &Path, expected: &str) -> Result<()> {
     Ok(())
 }
 
-fn programs(release: &Release) -> Vec<Asset> {
+fn programs(release: &Release, edition: Edition) -> Vec<Asset> {
     release
         .assets
         .iter()
         .filter(|a| a.url.starts_with(DOWNLOADS))
-        .filter(|a| a.name.starts_with("rustyard-") && !is_app_bundle(a))
+        .filter(|a| match edition {
+            Edition::App => a.name.starts_with("rustyard-") && !is_cli_download(&a.name) && !is_app_bundle(a),
+            Edition::Cli => is_cli_download(&a.name),
+        })
         .cloned()
         .collect()
 }
@@ -354,6 +392,7 @@ fn is_app_bundle(asset: &Asset) -> bool {
 /// it prints comes as [`Progress::Output`].
 pub fn update(
     release: &Release,
+    edition: Edition,
     platform: Platform,
     exe: &Path,
     paths: &Paths,
@@ -364,13 +403,16 @@ pub fn update(
         Some(Managed {
             package: Some((manager, package)),
             ..
-        }) => return update_through(manager, package, release, exe, paths, interactive, progress),
+        }) => {
+            let after = formula_link(exe).unwrap_or_else(|| exe.to_path_buf());
+            return update_through(manager, package, release, &after, paths, interactive, progress);
+        }
         Some(m) => bail!("{}", m.sentence()),
         None => {}
     }
     clean_up(exe);
     install::tidy(paths);
-    let own = programs(release);
+    let own = programs(release, edition);
     let (asset, format) = match assets::resolve(&own, platform, Filter::default()) {
         Resolution::Selected { asset, format, .. } if format.is_archive() => (asset, format),
         _ => bail!(
@@ -458,7 +500,7 @@ mod tests {
             "v9.0.0",
             "https://github.com/someone/rustyard/releases/download/v9/x.zip",
         );
-        let err = update(&r, Platform::TARGETS[0], &exe, &paths, false, &mut |_| {}).unwrap_err();
+        let err = update(&r, Edition::App, Platform::TARGETS[0], &exe, &paths, false, &mut |_| {}).unwrap_err();
         assert!(err.0.contains("no download"), "{err}");
         assert_eq!(fs::read_to_string(&exe).unwrap(), "old");
         fs::remove_dir_all(dir).unwrap();
@@ -485,7 +527,7 @@ mod tests {
         ];
         r.assets = targets
             .iter()
-            .map(|t| format!("rustyard-v1.0.0-{t}"))
+            .flat_map(|t| [format!("rustyard-v1.0.0-{t}"), format!("rustyard-cli-v1.0.0-{t}")])
             .chain(["Rustyard-v1.0.0-macos-universal.zip".to_string()])
             .chain(packages.iter().map(|p| p.to_string()))
             .flat_map(|n| [n.clone(), format!("{n}.sha256")])
@@ -496,16 +538,26 @@ mod tests {
                 digest: None,
             })
             .collect();
-        let own = programs(&r);
-        for p in Platform::TARGETS {
-            match assets::resolve(&own, p, Filter::default()) {
-                Resolution::Selected { asset, emulated, .. } => {
-                    assert!(
-                        asset.name.starts_with("rustyard-v1.0.0-") && !emulated,
-                        "{p}: {}",
-                        asset.name
-                    );
+        for (edition, prefix) in [
+            (Edition::App, "rustyard-v1.0.0-"),
+            (Edition::Cli, "rustyard-cli-v1.0.0-"),
+        ] {
+            let own = programs(&r, edition);
+            for p in Platform::TARGETS {
+                match assets::resolve(&own, p, Filter::default()) {
+                    Resolution::Selected { asset, emulated, .. } => {
+                        assert!(asset.name.starts_with(prefix) && !emulated, "{p}: {}", asset.name);
+                    }
+                    other => panic!("{edition:?} {p}: {other:?}"),
                 }
+            }
+        }
+        // Copies from before the command-line edition existed filter nothing
+        // out, and still pick the app: its name is the shorter one.
+        let unfiltered: Vec<Asset> = r.assets.iter().filter(|a| !is_app_bundle(a)).cloned().collect();
+        for p in Platform::TARGETS {
+            match assets::resolve(&unfiltered, p, Filter::default()) {
+                Resolution::Selected { asset, .. } => assert!(!is_cli_download(&asset.name), "{p}: {}", asset.name),
                 other => panic!("{p}: {other:?}"),
             }
         }
@@ -525,7 +577,8 @@ mod tests {
             digest: None,
         })
         .into();
-        assert!(programs(&r).is_empty());
+        assert!(programs(&r, Edition::App).is_empty());
+        assert!(programs(&r, Edition::Cli).is_empty());
     }
 
     #[test]
@@ -550,6 +603,25 @@ mod tests {
         // `/` itself is not writable for a user, as `/Applications` can be.
         assert!(locked(Path::new("/Rustyard.app/Contents/MacOS/rustyard")) || writable(Path::new("/")));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn updates_the_formula_through_homebrew() {
+        for prefix in ["/opt/homebrew", "/home/linuxbrew/.linuxbrew"] {
+            let exe = format!("{prefix}/Cellar/rustyard-cli/1.0.0/bin/rustyard");
+            let m = managed_elsewhere(Path::new(&exe)).unwrap();
+            assert_eq!(m.package, Some((Manager::Homebrew, TAP_FORMULA)));
+            assert_eq!(m.command.as_deref(), Some("brew upgrade rustyardorg/tap/rustyard-cli"));
+            assert_eq!(
+                formula_link(Path::new(&exe)),
+                Some(PathBuf::from(format!("{prefix}/opt/rustyard-cli/bin/rustyard")))
+            );
+        }
+        assert_eq!(
+            formula_link(Path::new("/opt/homebrew/Cellar/rustyard/1/bin/rustyard")),
+            None
+        );
+        assert_eq!(formula_link(Path::new("/home/a/.local/bin/rustyard")), None);
     }
 
     #[test]

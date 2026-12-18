@@ -130,8 +130,16 @@ impl Rustyard {
         let (paths, platform) = (self.paths.clone(), self.host.platform);
         watch(
             move |report| {
-                self_update::update(&release, platform, &exe, &paths, false, &mut |p| report(p))
-                    .map_err(|e| e.to_string())
+                self_update::update(
+                    &release,
+                    self_update::Edition::App,
+                    platform,
+                    &exe,
+                    &paths,
+                    false,
+                    &mut |p| report(p),
+                )
+                .map_err(|e| e.to_string())
             },
             Message::OwnProgress,
             Message::SelfUpdated,

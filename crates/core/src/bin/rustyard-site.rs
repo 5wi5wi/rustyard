@@ -46,11 +46,25 @@ struct InstallMethod {
 
 /// How to install Rustyard itself, as llms.txt states it. A test holds the
 /// README's install table to the same `ready` values, so flip one in both.
-const INSTALL: [InstallMethod; 8] = [
+const INSTALL: [InstallMethod; 10] = [
     InstallMethod {
         os: Some(Os::Macos),
         system: "macOS 11 or later",
         how: "`brew install --cask rustyardorg/tap/rustyard`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        os: None,
+        system: "macOS and Linux, command line only",
+        how: "`curl -fsSL https://rustyard.store/install.sh | sh`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        os: None,
+        system: "macOS and Linux with Homebrew, command line only",
+        how: "`brew install rustyardorg/tap/rustyard-cli`",
         ready: true,
         waiting_for: "",
     },
@@ -230,11 +244,15 @@ const STYLE: &str = include_str!("../../../../site/style.css");
 const THEME_ICONS: &str = r#"<svg class="moon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h4v1h-4zM2 1h3v1h-3zM1 2h3v1h-3zM1 3h2v1h-2zM0 4h3v1h-3zM0 5h3v1h-3zM0 6h3v1h-3zM0 7h3v1h-3zM1 8h3v1h-3zM10 8h1v1h-1zM1 9h4v1h-4zM8 9h3v1h-3zM2 10h8v1h-8zM4 11h4v1h-4z"/></svg><svg class="sun" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h2v1h-2zM1 1h1v1h-1zM5 1h2v1h-2zM10 1h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM4 3h4v1h-4zM3 4h6v1h-6zM0 5h2v1h-2zM3 5h6v1h-6zM10 5h2v1h-2zM0 6h2v1h-2zM3 6h6v1h-6zM10 6h2v1h-2zM3 7h6v1h-6zM4 8h4v1h-4zM2 9h1v1h-1zM9 9h1v1h-1zM1 10h1v1h-1zM5 10h2v1h-2zM10 10h1v1h-1zM5 11h2v1h-2z"/></svg>"#;
 /// `irm https://rustyard.store/install.ps1 | iex` installs Rustyard on Windows.
 const INSTALL_PS1: &[u8] = include_bytes!("../../../../site/install.ps1");
+/// `curl -fsSL https://rustyard.store/install.sh | sh` installs the command
+/// on macOS and Linux.
+const INSTALL_SH: &[u8] = include_bytes!("../../../../site/install.sh");
 
 /// Fonts and pictures the pages and the stylesheet load, each served at a
 /// versioned address (see [`asset`]).
-const FILES: [(&str, &[u8]); 14] = [
+const FILES: [(&str, &[u8]); 15] = [
     ("install.ps1", INSTALL_PS1),
+    ("install.sh", INSTALL_SH),
     (
         "fonts/Geist-Regular.woff2",
         include_bytes!("../../../../site/fonts/Geist-Regular.woff2"),
@@ -2611,6 +2629,12 @@ fn get_page(index: &Index) -> String {
 <p><strong>Your download has started.</strong> Follow the step above to open it.</p>
 <p>Like the idea? If you have a GitHub account, <a {TO_REPO} href="{REPO}">give Rustyard a star</a>.{}</p>
 </div>
+<section class="doc get-cli">
+<h2>In a terminal</h2>
+<p>The <code>rustyard</code> command without the window, for servers, containers and anyone who lives in a terminal. On macOS or Linux:</p>
+<pre><code>curl -fsSL {SITE}/install.sh | sh</code></pre>
+<p>It puts <code>rustyard</code> in <code>~/.local/bin</code>, checks the download against its published checksum, and adds the folder to your PATH. <a href="/install.sh">Read the script</a> before you run it, or <a {TO_REPO} href="{REPO}#install">install it with Homebrew</a>. The app above includes the same command.</p>
+</section>
 <p class="hint center"><a {TO_REPO} href="{}">All files and checksums</a></p>
 <p class="hint center safe">{SAFETY}</p>
 "#,
@@ -3374,7 +3398,7 @@ mod tests {
         for m in INSTALL.iter().filter(|m| m.how.starts_with('`')) {
             let line = readme
                 .lines()
-                .find(|l| l.starts_with('|') && l.contains(m.how))
+                .find(|l| l.starts_with('|') && l.replace("\\|", "|").contains(m.how))
                 .unwrap_or_else(|| panic!("README's install table has no {}", m.how));
             assert_eq!(line.contains("yet"), !m.ready, "{line}");
         }

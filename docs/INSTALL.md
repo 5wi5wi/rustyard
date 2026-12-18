@@ -3,6 +3,7 @@
 The quick commands for each system are in the [README](../README.md#install). This page covers the rest: which file to download, notes for Windows, macOS and NixOS, building from source, letting an AI assistant install it, and updates.
 
 - [Download](#download)
+- [Command line only](#command-line-only)
 - [From source](#from-source)
 - [Windows, macOS and NixOS](#windows-macos-and-nixos)
 - [Let an AI assistant install it](#let-an-ai-assistant-install-it)
@@ -29,6 +30,24 @@ Install a `.deb` with `sudo apt install ./rustyard_*.deb` and an `.rpm` with `su
 
 Linux needs glibc 2.35 or later and X11 or Wayland. Every file has a `.sha256` next to it, and `gh attestation verify <file> --repo rustyardorg/rustyard` checks where it was built. The `.deb` and `.rpm` are not signed with a package key, and there is no APT or DNF repository yet.
 
+## Command line only
+
+The `rustyard` command without the window, for terminals, servers and containers: the same commands as the app, built without the GPU and display libraries. On macOS and Linux, x86-64 and ARM64:
+
+```bash
+curl -fsSL https://rustyard.store/install.sh | sh
+```
+
+[The script](../site/install.sh) downloads `rustyard-cli-v<version>-<target>.tar.gz` from the latest release, checks its SHA-256 and that it starts, puts `rustyard` in `~/.local/bin` (next to the programs Rustyard installs) and runs `rustyard path --add` if that folder is not on PATH. `RUSTYARD_VERSION=v1.2.3` picks a release and `RUSTYARD_NO_MODIFY_PATH=1` leaves your shell profiles alone. To remove it, delete `~/.local/bin/rustyard`. It needs glibc 2.35 or later on Linux.
+
+With Homebrew, on macOS or Linux:
+
+```bash
+brew install rustyardorg/tap/rustyard-cli
+```
+
+The app and the Homebrew cask already include the same command, so install one or the other.
+
 ## From source
 
 Rust 1.88 or later:
@@ -37,7 +56,7 @@ Rust 1.88 or later:
 cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard
 ```
 
-On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
+On Linux, install `libxkbcommon-dev` and `libwayland-dev` first, or add `--no-default-features` to build the command line only.
 
 ## Windows, macOS and NixOS
 
@@ -81,6 +100,6 @@ Ask me before running anything with sudo or administrator rights.
 
 ## Updates
 
-Rustyard tells you when a new version is out. A downloaded copy [updates itself](HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you and shows its progress.
+Rustyard tells you when a new version is out. A downloaded copy, or one from `install.sh`, [updates itself](HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you and shows its progress.
 
-Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.
+The `rustyard-cli` formula updates with `brew upgrade rustyardorg/tap/rustyard-cli`. Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.

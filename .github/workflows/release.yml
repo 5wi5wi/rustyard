@@ -81,6 +81,9 @@ jobs:
       - name: Build and package
         shell: bash
         run: |
+          checksum() {
+            (cd dist && if command -v sha256sum >/dev/null; then sha256sum "$1" > "$1.sha256"; else shasum -a 256 "$1" > "$1.sha256"; fi)
+          }
           mkdir dist
           for target in ${{ matrix.targets }}; do
             rustup target add "$target"
@@ -104,11 +107,20 @@ jobs:
               cp "target/$target/release/rustyard" "$name/"
               tar czf "dist/$name.tar.gz" "$name"
             fi
-            cd dist
             for asset in $assets; do
-              if command -v sha256sum >/dev/null; then sha256sum "$asset" > "$asset.sha256"; else shasum -a 256 "$asset" > "$asset.sha256"; fi
+              checksum "$asset"
             done
-            cd ..
+            # The command-line edition for install.sh and the rustyard-cli
+            # formula: no GPU or display libraries. Its own target directory
+            # keeps the app's binary in place for the steps below.
+            if [ "${{ matrix.archive }}" = tar.gz ]; then
+              cargo build --release --locked -p rustyard --no-default-features --target "$target" --target-dir target/cli
+              cli=rustyard-cli-${TAG}-$target
+              mkdir "$cli"
+              cp README.md LICENSE "target/cli/$target/release/rustyard" "$cli/"
+              tar czf "dist/$cli.tar.gz" "$cli"
+              checksum "$cli.tar.gz"
+            fi
           done
       - name: Keep the macOS binary for the universal app
         if: runner.os == 'macOS'
@@ -246,8 +258,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run registry.yml -R "$GITHUB_REPOSITORY" --ref main
       # The tap also checks for new releases on a schedule; with this token
-      # set, it updates the cask right away instead.
-      - name: Update the Homebrew cask
+      # set, it updates the cask and the rustyard-cli formula right away instead.
+      - name: Update the Homebrew cask and formula
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
         if: env.GH_TOKEN != ''
