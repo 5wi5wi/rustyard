@@ -28,7 +28,8 @@ Rustyard has no telemetry, so it doesn't count those clicks. You see them as sta
    ```
 
    `check` validates the whole registry and then resolves only the applications you name. It prints, for every platform, which release asset will be installed. Read it: that is what users will get. (`build registry /tmp/index.json` does the same for every application and writes the index.)
-4. Open a pull request.
+4. Scan every file that `check` prints on [VirusTotal](https://www.virustotal.com) (see "VirusTotal scan" below).
+5. Open a pull request, with a link to each VirusTotal report in its description.
 
 Everything else (description, license, stars, latest release, assets, checksums, supported platforms) is derived from GitHub.
 
@@ -41,6 +42,14 @@ CI rejects a manifest when:
 - another manifest already lists the same repository or a name that differs only in case and punctuation;
 - release-asset matching is ambiguous on any platform;
 - no platform has any installation method.
+
+### VirusTotal scan
+
+An application's first submission, as a pull request or as an issue suggesting it, must link a [VirusTotal](https://www.virustotal.com) report for every file Rustyard would download: each release asset that `check` prints, and each fixed `url`. Upload the files yourself and paste the report links (`https://www.virustotal.com/gui/file/<sha256>`). A platform installed only through a package manager needs no report.
+
+Rustyard installs in one click, so people do not get the warnings they would see when downloading by hand. We do not list an application whose file Microsoft Defender flags, even when it is likely a false positive, until it is cleared or signed. Other detections are reviewed case by case; say in the pull request if you know why an engine flags your file.
+
+A submission without the reports is not reviewed until they are added.
 
 ### Releases
 
