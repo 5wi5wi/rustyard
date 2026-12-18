@@ -139,6 +139,17 @@ args = ["mcp"]
 
 **On the web.** `https://api.rustyard.store/mcp` is a read-only MCP server for agents that cannot run programs, such as claude.ai and ChatGPT. The same host has a search API (`/v1/search?q=postman`), and [rustyard.store/api/v1](https://rustyard.store/agents/) has the whole registry as JSON. No key, and queries are not logged. See [rustyard.store/agents](https://rustyard.store/agents/).
 
+## Rewrite your own app in Rust
+
+No Rust alternative for a program you use? You can write one. [Rust Anything](https://github.com/erkamyaman/rust-anything) by [Erkam Yaman](https://github.com/erkamyaman) records what a program does, replays the same inputs against your Rust port and shows where the two differ. It works on TypeScript, JavaScript, Python, Go, C, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, from one slow function up to a whole app. We use it for every Rust rewrite in this repository.
+
+```bash
+cargo install rust-anything
+rust-anything analyze .     # which parts to move first
+```
+
+Start with its [README](https://github.com/erkamyaman/rust-anything#readme) and [porting guide](https://github.com/erkamyaman/rust-anything/blob/main/docs/porting-guide.md). It also ships a skill and an MCP server for Claude Code, Codex and other agents.
+
 ## Learn more
 
 - [How Rustyard works](docs/HOW-IT-WORKS.md): the registry, install methods, security, Replace and Oxidize, where files go, known limitations
