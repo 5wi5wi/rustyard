@@ -1,0 +1,74 @@
+name: New app check
+
+# A pull request that adds an app, or points one at another repository, gets
+# a comment saying what installs on each platform and, for a new project,
+# VirusTotal's verdict on those files. pull_request_target gives pull requests
+# from forks the VirusTotal key, so this job runs only the base branch's code
+# and reads the submitted manifests as data; it never checks out the pull
+# request.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths: ["registry/apps/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read the submitted manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/submitted"
+          git fetch -q --depth=1 origin "refs/pull/$PR/head"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | select(.status != "removed") | .filename' |
+          while read -r f; do
+            [[ $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]] || continue
+            git show "FETCH_HEAD:$f" | head -c 65536 > "$RUNNER_TEMP/submitted/${f##*/}"
+          done
+          ls "$RUNNER_TEMP/submitted"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Review and comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/submitted/*.toml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No submitted manifests."
+            exit 0
+          fi
+          cargo build -q -p rustyard-core --bin rustyard-registry
+          comment="$RUNNER_TEMP/comment.md"
+          set +e
+          target/debug/rustyard-registry review registry "$comment" "${files[@]}"
+          status=$?
+          set -e
+          if [ -s "$comment" ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- rustyard-review -->"))) | .id' | tail -n1)
+            if [ -n "$id" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$comment" > /dev/null
+            else
+              gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$comment" > /dev/null
+            fi
+          fi
+          exit $status

@@ -41,6 +41,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;
 
+#[path = "rustyard-registry/review.rs"]
+mod review;
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
@@ -61,8 +64,9 @@ fn main() -> ExitCode {
             }
         }
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
+        ["review", dir, out, files @ ..] => review_files(Path::new(dir), Path::new(out), files),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] | check <dir> [<id>...]"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>..."
                 .into(),
         ]),
     };
@@ -549,6 +553,36 @@ fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     }
     println!("{} of {total} applications resolve.", resolved.len());
     Ok(())
+}
+
+/// Review manifests submitted in a pull request (see `review`), writing the
+/// comment to `out`, or an empty file when none needs it. Fails when one is
+/// not ready to merge.
+fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(), Vec<String>> {
+    let policy = match std::fs::read_to_string(dir.join("security.toml")) {
+        Ok(t) => Policy::parse(&t).map_err(|e| vec![format!("security.toml: {e}")])?,
+        Err(_) => Policy::default(),
+    };
+    let mut vt = review::VirusTotal::from_env();
+    let sections: Vec<review::Section> = files
+        .iter()
+        .filter_map(|f| {
+            review::review_one(
+                dir,
+                Path::new(f),
+                &policy,
+                vt.as_mut().map(|v| v as &mut dyn review::Scanner),
+            )
+        })
+        .collect();
+    let text = review::comment(&sections).unwrap_or_default();
+    std::fs::write(out, &text).map_err(|e| vec![format!("{}: {e}", out.display())])?;
+    print!("{text}");
+    if sections.iter().all(|s| s.ok) {
+        Ok(())
+    } else {
+        Err(vec!["a submitted app is not ready to merge".into()])
+    }
 }
 
 /// Leave out applications that are blocked as a whole.

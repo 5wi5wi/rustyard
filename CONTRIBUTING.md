@@ -25,9 +25,7 @@ Any open-source app where Rust is the main language, or the second largest, can 
 
    That is all most apps need. Description, license, stars, releases and download files come from GitHub.
 
-2. **Open a pull request.** CI checks the repository and prints which file Rustyard installs on each platform. Read it: that is what people will get.
-
-3. **Link VirusTotal reports, if the repository is new** (see [New projects](#new-projects)). Upload each file CI printed to [VirusTotal](https://www.virustotal.com) and paste the report links (`https://www.virustotal.com/gui/file/<sha256>`) in the pull request.
+2. **Open a pull request.** CI comments on it with the file Rustyard installs on each platform and, for a [new project](#new-projects), a VirusTotal scan of those files. Read it: that is what people will get.
 
 A maintainer reviews it. Once merged, the app is on [rustyard.store](https://rustyard.store) and in the app, with a **★ Star on GitHub** button on its page.
 
@@ -50,7 +48,7 @@ GITHUB_TOKEN=... cargo run -p rustyard-core --bin rustyard-registry -- check reg
 
 A repository is **established** when it has 1,000+ stars, or 100+ stars and is at least 6 months old. Every other app is a **New project**:
 
-- Its first pull request needs VirusTotal reports. We don't list a file Microsoft Defender flags, even as a likely false positive, until it is cleared or signed.
+- CI scans its files on VirusTotal when it is submitted, so you don't have to. We don't list a file Microsoft Defender flags, even as a likely false positive, until it is cleared or signed. Later releases are not scanned.
 - Rustyard labels it New project. Before installing, it shows people its stars, age, publisher, when the release came out if that was this week, and a link to the file on VirusTotal.
 - The label goes away once the repository is established.
 

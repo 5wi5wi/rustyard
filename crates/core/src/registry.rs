@@ -307,12 +307,13 @@ impl App {
 /// How long a new project's release counts as just published.
 pub const FRESH_DAYS: u64 = 7;
 
-fn stars(n: u64) -> String {
+/// "1 star", "12 stars".
+pub fn stars(n: u64) -> String {
     if n == 1 { "1 star".into() } else { format!("{n} stars") }
 }
 
 /// "November 2026" for an RFC 3339 timestamp.
-fn month_year(rfc3339: &str) -> Option<String> {
+pub fn month_year(rfc3339: &str) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "January",
         "February",
