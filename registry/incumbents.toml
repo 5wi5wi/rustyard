@@ -1175,3 +1175,17 @@ name = "Kodi"
 aliases = ["XBMC"]
 commands = ["kodi"]
 apps = ["Kodi"]
+
+[[incumbent]]
+id = "laravel-herd"
+name = "Laravel Herd"
+aliases = ["Herd"]
+commands = ["herd"]
+apps = ["Herd", "Laravel Herd"]
+
+[[incumbent]]
+id = "laragon"
+name = "Laragon"
+commands = ["laragon"]
+apps = ["Laragon"]
+os = ["windows"]

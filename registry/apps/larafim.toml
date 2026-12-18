@@ -1,0 +1,14 @@
+name = "Larafim"
+repository = "https://github.com/josevictoremiliano/larafim"
+description = "Local PHP, Laravel, and Node development for Windows, with per-project PHP versions and .offline domains."
+category = "development"
+gui = true
+alternatives_to = [
+  { name = "laravel-herd", relation = "partial", notes = "Covers local PHP and Laravel development on Windows; no macOS build." },
+  { name = "laragon", relation = "partial", notes = "Covers local PHP and Node development, but is not a drop-in replacement for Laragon's full stack." },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "Larafim_*_x64-setup.exe"
+arches = ["x86_64"]
