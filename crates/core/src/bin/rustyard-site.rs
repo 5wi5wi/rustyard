@@ -1790,15 +1790,13 @@ fn badges(index: &Index, apps: usize) -> String {
     out
 }
 
-/// The catalog in four numbers, all from the index and the star count.
-fn stats(index: &Index, apps: usize) -> String {
+/// The catalog in three numbers: apps, systems and the star count.
+fn stats(apps: usize) -> String {
     let mut out = format!(
         r##"<section class="stats shelf wrap" aria-label="The catalog in numbers"><div class="stat-row">
-<a class="stat" href="#apps"><span class="big">{apps}</span><span>apps in the catalog</span></a>
-<a class="stat" href="/alternatives/"><span class="big">{programs}</span><span>programs with a Rust alternative</span></a>
+<a class="stat" href="#apps"><span class="big">{apps}</span><span>Rust apps you can install</span></a>
 <div class="stat"><span class="big">{systems}</span><span>systems: Windows, Mac and Linux</span></div>
 "##,
-        programs = replaced_programs(index),
         systems = Os::ALL.len(),
     );
     if let Some(n) = own_stars() {
@@ -1941,7 +1939,7 @@ fn home(index: &Index) -> String {
         arrow = icon("arrow"),
         popular = popular(index, n, today()),
         band = asset("art/band.svg"),
-        stats = stats(index, n),
+        stats = stats(n),
         see = see_it(index),
         swaps = swaps(index),
     );
@@ -2932,9 +2930,10 @@ mod tests {
             "the badges sit between the install command and the version line"
         );
         assert!(html.contains(&format!(
-            r#"<span class="big">{}</span><span>programs with a Rust alternative</span>"#,
-            replaced_programs(&index)
+            r#"<span class="big">{}</span><span>Rust apps you can install</span>"#,
+            index.apps.len()
         )));
+        assert!(!html.contains("programs with a Rust alternative"));
         assert!(html.contains(&format!(
             r#"srcset="{}"><img src="{}""#,
             asset("art/hero.png"),
