@@ -15,38 +15,28 @@ fn same_dir(a: &Path, b: &Path) -> bool {
     if cfg!(windows) { norm(a) == norm(b) } else { a == b }
 }
 
+#[cfg(not(windows))]
 const MARKER: &str = "# Added by Rustyard";
 
 /// Returns a sentence describing what changed.
 pub fn add_bin_to_path(paths: &Paths) -> Result<String> {
     let bin = paths.bin.to_string_lossy().into_owned();
-    if cfg!(windows) {
-        if bin.contains(['\'', '"', ';', '`', '$']) {
-            bail!("the bin directory path contains characters Rustyard will not write into PATH");
-        }
-        // Read the raw (unexpanded) value, append, write back as
-        // ExpandString, then set and clear a dummy variable so Windows
-        // broadcasts the change to new terminals.
-        let script = format!(
-            "$k = Get-Item 'HKCU:\\Environment'; \
-             $p = $k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); \
-             if (($p -split ';') -notcontains '{bin}') {{ \
-               $n = if ($p) {{ $p.TrimEnd(';') + ';{bin}' }} else {{ '{bin}' }}; \
-               Set-ItemProperty -Path 'HKCU:\\Environment' -Name Path -Value $n -Type ExpandString; \
-               [Environment]::SetEnvironmentVariable('RUSTYARD_PATH_REFRESH', '1', 'User'); \
-               [Environment]::SetEnvironmentVariable('RUSTYARD_PATH_REFRESH', $null, 'User') }}"
-        );
-        let ok = std::process::Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
-            .status()?
-            .success();
-        if !ok {
-            bail!("could not update the user PATH");
-        }
-        return Ok(format!(
-            "Added {bin} to your user PATH. Newly opened terminals will find installed programs."
-        ));
+    add_dir(&bin)
+}
+
+#[cfg(windows)]
+fn add_dir(bin: &str) -> Result<String> {
+    if let Some(updated) = with_dir(&user_path::read()?, bin)? {
+        user_path::write(&updated)?;
+        user_path::announce();
     }
+    Ok(format!(
+        "Added {bin} to your user PATH. Newly opened terminals will find installed programs."
+    ))
+}
+
+#[cfg(not(windows))]
+fn add_dir(bin: &str) -> Result<String> {
     let home = dirs::home_dir().ok_or_else(|| crate::Error::new("no home directory"))?;
     let mut files = vec![home.join(".profile")];
     if cfg!(target_os = "macos") || std::env::var("SHELL").is_ok_and(|s| s.ends_with("zsh")) {
@@ -79,4 +69,184 @@ pub fn add_bin_to_path(paths: &Paths) -> Result<String> {
             changed.join(", ")
         )
     })
+}
+
+/// `path` with `dir` appended, or `None` when it is already there. Windows
+/// compares PATH entries without regard to case.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn with_dir(path: &str, dir: &str) -> Result<Option<String>> {
+    if dir.contains(';') {
+        bail!("the bin directory path contains a `;`, which would split it in PATH");
+    }
+    if path.split(';').any(|entry| entry.eq_ignore_ascii_case(dir)) {
+        return Ok(None);
+    }
+    let path = path.trim_end_matches(';');
+    Ok(Some(if path.is_empty() {
+        dir.to_owned()
+    } else {
+        format!("{path};{dir}")
+    }))
+}
+
+/// The per-user `Path` in `HKCU\Environment`, read and written unexpanded and
+/// kept as REG_EXPAND_SZ so entries like `%USERPROFILE%\bin` keep working.
+#[cfg(windows)]
+mod user_path {
+    use crate::{Error, Result};
+    use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, LPARAM, WIN32_ERROR, WPARAM};
+    use windows::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_EXPAND_SZ, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE,
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        HWND_BROADCAST, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_SETTINGCHANGE,
+    };
+    use windows::core::PCWSTR;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn check(code: WIN32_ERROR, doing: &str) -> Result<()> {
+        if code == ERROR_SUCCESS {
+            Ok(())
+        } else {
+            Err(Error::new(format!(
+                "could not {doing} the user PATH (Windows error {})",
+                code.0
+            )))
+        }
+    }
+
+    struct Environment(HKEY);
+
+    impl Environment {
+        fn open(access: REG_SAM_FLAGS) -> Result<Environment> {
+            let name = wide("Environment");
+            let mut key = HKEY::default();
+            // SAFETY: `name` is NUL-terminated and outlives the call; `key`
+            // is written only on success and closed by Drop.
+            let code = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, PCWSTR(name.as_ptr()), None, access, &mut key) };
+            check(code, "open")?;
+            Ok(Environment(key))
+        }
+    }
+
+    impl Drop for Environment {
+        fn drop(&mut self) {
+            // SAFETY: the key was opened by `open` and is closed only here.
+            unsafe {
+                let _ = RegCloseKey(self.0);
+            }
+        }
+    }
+
+    pub fn read() -> Result<String> {
+        let key = Environment::open(KEY_QUERY_VALUE)?;
+        let name = wide("Path");
+        let mut kind = REG_VALUE_TYPE::default();
+        let mut bytes = 0u32;
+        // SAFETY: a size query: no data pointer, and both out-pointers are
+        // valid locals.
+        let code = unsafe {
+            RegQueryValueExW(
+                key.0,
+                PCWSTR(name.as_ptr()),
+                None,
+                Some(&mut kind),
+                None,
+                Some(&mut bytes),
+            )
+        };
+        if code == ERROR_FILE_NOT_FOUND {
+            return Ok(String::new());
+        }
+        check(code, "read")?;
+        if kind != REG_SZ && kind != REG_EXPAND_SZ {
+            return Err(Error::new("the user PATH is not text, so Rustyard leaves it alone"));
+        }
+        let mut data = vec![0u16; (bytes as usize).div_ceil(2)];
+        let mut len = (data.len() * 2) as u32;
+        // SAFETY: `data` holds `len` bytes, the size Windows just reported.
+        let code = unsafe {
+            RegQueryValueExW(
+                key.0,
+                PCWSTR(name.as_ptr()),
+                None,
+                None,
+                Some(data.as_mut_ptr().cast()),
+                Some(&mut len),
+            )
+        };
+        check(code, "read")?;
+        data.truncate(len as usize / 2);
+        while data.last() == Some(&0) {
+            data.pop();
+        }
+        String::from_utf16(&data)
+            .map_err(|_| Error::new("the user PATH holds text Rustyard cannot read, so it leaves it alone"))
+    }
+
+    pub fn write(value: &str) -> Result<()> {
+        let key = Environment::open(KEY_SET_VALUE)?;
+        let name = wide("Path");
+        let data: Vec<u8> = wide(value).iter().flat_map(|c| c.to_le_bytes()).collect();
+        // SAFETY: `name` is NUL-terminated and `data` is the NUL-terminated
+        // UTF-16 value as bytes.
+        let code = unsafe { RegSetValueExW(key.0, PCWSTR(name.as_ptr()), None, REG_EXPAND_SZ, Some(&data)) };
+        check(code, "update")
+    }
+
+    /// Tells Explorer, and through it terminals opened later, that the
+    /// environment changed.
+    pub fn announce() {
+        let area = wide("Environment");
+        // SAFETY: `area` is NUL-terminated and outlives the call, which
+        // returns within the timeout even if a window hangs.
+        unsafe {
+            SendMessageTimeoutW(
+                HWND_BROADCAST,
+                WM_SETTINGCHANGE,
+                WPARAM(0),
+                LPARAM(area.as_ptr() as isize),
+                SMTO_ABORTIFHUNG,
+                5000,
+                None,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_dir;
+
+    #[test]
+    fn appends_to_the_user_path() {
+        assert_eq!(
+            with_dir("C:\\a;C:\\b", "C:\\bin").unwrap().as_deref(),
+            Some("C:\\a;C:\\b;C:\\bin")
+        );
+        assert_eq!(with_dir("C:\\a;", "C:\\bin").unwrap().as_deref(), Some("C:\\a;C:\\bin"));
+        assert_eq!(with_dir("", "C:\\bin").unwrap().as_deref(), Some("C:\\bin"));
+    }
+
+    #[test]
+    fn keeps_unexpanded_entries() {
+        assert_eq!(
+            with_dir("%USERPROFILE%\\go\\bin", "C:\\bin").unwrap().as_deref(),
+            Some("%USERPROFILE%\\go\\bin;C:\\bin")
+        );
+    }
+
+    #[test]
+    fn adds_nothing_when_already_there_in_any_case() {
+        assert_eq!(with_dir("C:\\a;c:\\BIN", "C:\\bin").unwrap(), None);
+    }
+
+    #[test]
+    fn refuses_a_directory_that_would_split() {
+        assert!(with_dir("C:\\a", "C:\\x;y").is_err());
+    }
 }

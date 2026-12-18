@@ -71,6 +71,18 @@ if [ -n "${CI:-}" ] && [ "$os" != windows ]; then
   if $shell -ic 'grep --version' 2>/dev/null | has ripgrep; then fail "grep was not given back"; fi
 fi
 
+if [ -n "${CI:-}" ] && [ "$os" = windows ]; then
+  step "add to the user PATH"
+  user_path() { powershell -NoProfile -Command "(Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')" | tr -d '\r'; }
+  powershell -NoProfile -Command "\$p = (Get-Item HKCU:\\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames'); Set-ItemProperty HKCU:\\Environment Path (\$p.TrimEnd(';') + ';%USERPROFILE%\\rustyard-e2e') -Type ExpandString"
+  "$rustyard" path --add
+  "$rustyard" path --add
+  winbin=$(cygpath -w "$bin")
+  [ "$(user_path | tr ';' '\n' | grep -ciFx "$winbin")" = 1 ] || fail "the bin directory is not in the user PATH exactly once"
+  user_path | has -F '%USERPROFILE%\rustyard-e2e' || fail "an unexpanded PATH entry was expanded"
+  [ "$(powershell -NoProfile -Command "(Get-Item HKCU:\\Environment).GetValueKind('Path')" | tr -d '\r')" = ExpandString ] || fail "the user PATH is no longer REG_EXPAND_SZ"
+fi
+
 step "uninstall"
 for app in ripgrep helix $gui; do "$rustyard" uninstall $app --yes; done
 for left in "$bin/rg$exe" "$hx" "$apps/Sniffnet.app" "$menu/rustyard-sniffnet.desktop" "$menu/Alacritty.lnk" "$data/apps/ripgrep" "$data/apps/helix" "$receipt"; do
