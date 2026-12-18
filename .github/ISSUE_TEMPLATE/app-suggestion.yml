@@ -1,6 +1,7 @@
 name: App suggestion
 description: Suggest an application for the registry.
 title: "App suggestion: "
+labels: ["new app"]
 body:
   - type: input
     id: repository
