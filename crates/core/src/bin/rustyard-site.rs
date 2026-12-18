@@ -29,11 +29,15 @@ const SAFETY: &str = "Rustyard checks where software comes from, not what it doe
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [index, out] = args.as_slice() else {
-        eprintln!("usage: rustyard-site <index.json> <out-dir>");
-        return ExitCode::FAILURE;
+    let (index, out, search) = match args.as_slice() {
+        [index, out] => (index, out, None),
+        [index, out, search] => (index, out, Some(Path::new(search))),
+        _ => {
+            eprintln!("usage: rustyard-site <index.json> <out-dir> [<site-search package dir>]");
+            return ExitCode::FAILURE;
+        }
     };
-    match build(Path::new(index), Path::new(out)) {
+    match build(Path::new(index), Path::new(out), search) {
         Ok(n) => {
             println!("wrote {n} pages to {out}");
             ExitCode::SUCCESS
@@ -45,7 +49,9 @@ fn main() -> ExitCode {
     }
 }
 
-fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
+/// `search` is the folder `wasm-bindgen --out-name site-search` wrote the
+/// rustyard-site-search package to. Without it the front page has no search.
+fn build(index: &Path, out: &Path, search: Option<&Path>) -> rustyard_core::Result<usize> {
     let raw = std::fs::read(index)?;
     let index = Index::parse(&raw)?;
     for (path, bytes) in api_files(&index, &raw)? {
@@ -53,7 +59,15 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
         std::fs::create_dir_all(file.parent().expect("API files are in a folder"))?;
         std::fs::write(file, bytes)?;
     }
-    let pages = pages(&index);
+    let mut pages = pages(&index);
+    if let Some(dir) = search {
+        let glue = std::fs::read(dir.join("site-search.js"))?;
+        let wasm = std::fs::read(dir.join("site-search_bg.wasm"))?;
+        let home = &mut pages[0].1;
+        *home = with_search(home, &glue, &wasm);
+        std::fs::write(out.join("site-search.js"), glue)?;
+        std::fs::write(out.join("site-search.wasm"), wasm)?;
+    }
     for (path, html) in &pages {
         let dir = out.join(path);
         std::fs::create_dir_all(&dir)?;
@@ -68,7 +82,7 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
     map.push_str("</urlset>\n");
     let summary = llms(&index);
     let not_found = not_found();
-    let files: [(&str, &[u8]); 10] = [
+    let files: [(&str, &[u8]); 9] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         (
@@ -78,7 +92,6 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
         ("404.html", not_found.as_bytes()),
         ("style.css", STYLE),
         ("site.js", SITE_JS),
-        ("search.js", SEARCH_JS),
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         // The "R" of the headline, as the official vector so it stays sharp
@@ -96,7 +109,6 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
 
 const STYLE: &[u8] = include_bytes!("../../../../site/style.css");
 const SITE_JS: &[u8] = include_bytes!("../../../../site/site.js");
-const SEARCH_JS: &[u8] = include_bytes!("../../../../site/search.js");
 
 /// The address of a stylesheet or script, with a version taken from its
 /// contents: `/style.css?v=1a2b3c4d5e`. The host lets browsers keep these
@@ -106,13 +118,32 @@ fn asset(name: &str) -> String {
     let bytes = match name {
         "style.css" => STYLE,
         "site.js" => SITE_JS,
-        "search.js" => SEARCH_JS,
         _ => panic!("no asset named {name}"),
     };
+    versioned(name, bytes)
+}
+
+fn versioned(name: &str, bytes: &[u8]) -> String {
     let hash = Sha256::digest(bytes);
     let version: String = hash[..5].iter().map(|b| format!("{b:02x}")).collect();
     format!("/{name}?v={version}")
 }
+
+/// Points the front page's search data at the search's WebAssembly, which
+/// site.js loads.
+fn with_search(home: &str, glue: &[u8], wasm: &[u8]) -> String {
+    home.replacen(
+        SEARCH_DATA,
+        &format!(
+            r#"<script type="application/json" id="search-data" data-glue="{}" data-wasm="{}">"#,
+            versioned("site-search.js", glue),
+            versioned("site-search.wasm", wasm)
+        ),
+        1,
+    )
+}
+
+const SEARCH_DATA: &str = r#"<script type="application/json" id="search-data">"#;
 
 fn not_found() -> String {
     format!(
@@ -556,12 +587,6 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let count = own_stars().map(|n| format!(" ({})", stars(n))).unwrap_or_default();
     let nav_count = own_stars().map(|n| format!(" {}", stars(n))).unwrap_or_default();
     let authors = credits::names();
-    // Only the front page searches.
-    let search = if path.is_empty() {
-        format!("<script src=\"{}\" defer></script>\n", asset("search.js"))
-    } else {
-        String::new()
-    };
     let (style, script) = (asset("style.css"), asset("site.js"));
     format!(
         r##"<!doctype html>
@@ -569,7 +594,7 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <title>{title}</title>
 <meta name="description" content="{description}">
@@ -582,7 +607,7 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <meta property="og:image" content="{SITE}/logo.png">
 <link rel="icon" href="/favicon.png">
 <link rel="stylesheet" href="{style}">
-{search}<script src="{script}" defer></script>
+<script src="{script}" defer></script>
 </head>
 <body>
 <header>
@@ -663,9 +688,9 @@ fn card(index: &Index, app: &App) -> String {
     )
 }
 
-/// What the front page's search reads (site/search.js): registry/index.json
-/// cut down to the fields `search::search` uses, in the index's order. `<` is
-/// escaped so that no text can end the script element.
+/// What the front page's search reads (crates/site-search): registry/index.json
+/// cut down to the fields `search::search` uses and those an [`Index`] needs, in
+/// the index's order. `<` is escaped so that no text can end the script element.
 fn search_data(index: &Index) -> String {
     let apps: Vec<Value> = index
         .apps
@@ -676,6 +701,7 @@ fn search_data(index: &Index) -> String {
                 "manifest": {
                     "id": m.id,
                     "name": m.name,
+                    "repository": m.repository,
                     "binaries": m.binaries,
                     "alternatives_to": m.alternatives_to,
                     "category": m.category,
@@ -697,9 +723,14 @@ fn search_data(index: &Index) -> String {
         .iter()
         .map(|i| json!({ "id": i.id, "name": i.name, "aliases": i.aliases }))
         .collect();
-    json!({ "apps": apps, "incumbents": incumbents })
-        .to_string()
-        .replace('<', "\\u003c")
+    json!({
+        "schema": index.schema,
+        "generated_at": index.generated_at,
+        "apps": apps,
+        "incumbents": incumbents,
+    })
+    .to_string()
+    .replace('<', "\\u003c")
 }
 
 /// Popular swaps, as on the app's Discover page: the first alternative that
@@ -769,7 +800,7 @@ fn home(index: &Index) -> String {
         r#"</div>
 <p id="none" hidden>Nothing found. Try what the software does, like “search” or “terminal”, or <a href="{REPO}/issues/new">suggest an application</a>.</p>
 </section>
-<script type="application/json" id="search-data">{}</script>
+{SEARCH_DATA}{}</script>
 "#,
         search_data(index)
     );
@@ -1346,6 +1377,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
 mod tests {
     use super::*;
     use rustyard_core::registry::BUNDLED;
+    use rustyard_core::search;
 
     #[test]
     fn api_files_cover_every_app_and_keep_the_index_intact() {
@@ -1371,13 +1403,25 @@ mod tests {
         let index = Index::parse(BUNDLED.as_bytes()).unwrap();
         let style = asset("style.css");
         assert!(style.starts_with("/style.css?v=") && style.len() == "/style.css?v=".len() + 10);
-        assert_ne!(asset("site.js"), asset("search.js"));
+        assert_ne!(asset("site.js"), asset("style.css"));
         let home = home(&index);
-        for a in ["style.css", "site.js", "search.js"] {
+        for a in ["style.css", "site.js"] {
             assert!(home.contains(&format!("\"{}\"", asset(a))), "{a}");
             assert!(!home.contains(&format!("\"/{a}\"")), "{a} without a version");
         }
         assert!(not_found().contains(&style));
+    }
+
+    #[test]
+    fn the_front_page_loads_the_search_by_its_contents() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let plain = home(&index);
+        assert!(!plain.contains("data-glue"), "no search without its files");
+        let home = with_search(&plain, b"glue", b"wasm");
+        let glue = format!("data-glue=\"{}\"", versioned("site-search.js", b"glue"));
+        let wasm = format!("data-wasm=\"{}\"", versioned("site-search.wasm", b"wasm"));
+        assert!(home.contains(&format!(r#"id="search-data" {glue} {wasm}>"#)), "{home}");
+        assert_ne!(with_search(&plain, b"glue", b"other"), home);
     }
 
     #[test]
@@ -1432,6 +1476,16 @@ mod tests {
             .collect();
         let want: Vec<&str> = index.apps.iter().map(|a| a.id()).collect();
         assert_eq!(ids, want, "the index's order, which search breaks ties with");
+        let carried: Index = serde_json::from_str(json).expect("the search reads it as an index");
+        for q in ["vscode", "grep", "replace grep", "terminal", "partly", ""] {
+            let ids = |i: &Index| -> Vec<(String, i64)> {
+                search::search(i, q, Some(Os::Linux))
+                    .iter()
+                    .map(|h| (h.app.id().to_string(), h.score))
+                    .collect()
+            };
+            assert_eq!(ids(&carried), ids(&index), "{q}");
+        }
         assert_eq!(data["incumbents"].as_array().unwrap().len(), index.incumbents.len());
         for app in &index.apps {
             assert!(

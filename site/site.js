@@ -8,9 +8,22 @@ const system = /Android|iPhone|iPad/.test(ua) ? "" : /Windows/.test(ua) ? "windo
 const input = document.getElementById("q");
 const data = document.getElementById("search-data");
 
-if (input && data && globalThis.RustyardSearch) {
-  // The same search and order as the app: search.js is its port.
-  const index = JSON.parse(data.textContent);
+if (input && data?.dataset.glue) {
+  // The app's own search (rustyard-core), compiled to WebAssembly.
+  import(data.dataset.glue)
+    .then(async (glue) => {
+      await glue.default({ module_or_path: data.dataset.wasm });
+      startSearch(new glue.Search(data.textContent));
+    })
+    .catch((e) => {
+      console.error("search did not load:", e);
+      input.disabled = true;
+      input.value = "";
+      input.placeholder = "Search needs WebAssembly, which this browser blocks";
+    });
+}
+
+function startSearch(index) {
   const grid = document.getElementById("grid");
   const count = document.getElementById("count");
   const none = document.getElementById("none");
@@ -24,13 +37,10 @@ if (input && data && globalThis.RustyardSearch) {
 
   const show = () => {
     const query = input.value;
-    const hits = RustyardSearch.search(index, query, system || undefined).filter(
-      (h) => !category || h.app.manifest.category === category,
-    );
     const shown = [];
-    for (const h of hits) {
-      const card = cards.get(h.app.manifest.id);
-      if (!card) continue;
+    for (const h of JSON.parse(index.run(query, system))) {
+      const card = cards.get(h.id);
+      if (!card || (category && h.category !== category)) continue;
       // Like the app: name what the search matched, and how closely.
       card.old.textContent = h.replaces ? h.replaces.name : card.names;
       card.old.classList.toggle("partial", h.replaces?.relation === "partial");
@@ -62,7 +72,8 @@ if (input && data && globalThis.RustyardSearch) {
       show();
     });
   }
-  input.value = new URL(location.href).searchParams.get("q") ?? "";
+  // Keep what the visitor typed while the search loaded.
+  input.value ||= new URL(location.href).searchParams.get("q") ?? "";
   // Also with nothing typed: apps for this system come first, as in the app.
   show();
 }

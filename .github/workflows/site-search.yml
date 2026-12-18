@@ -1,27 +1,31 @@
 name: Site search
 
-# The front page of rustyard.store searches in the browser with site/search.js,
-# a port of crates/core/src/search.rs. This checks that both rank every test
-# query the same way, on the whole index and on the data the front page
-# carries. CI skips site/**, and the Site workflow only deploys, so the check
-# runs here.
+# The front page of rustyard.store searches in the browser with
+# crates/site-search: crates/core/src/search.rs compiled to WebAssembly. This
+# checks that it ranks every test query like `rustyard search`, on the whole
+# index and on the data the front page carries. CI skips site/**, and the Site
+# workflow only deploys, so the check runs here.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
-      - "crates/core/src/search.rs"
-      - "crates/core/src/registry.rs"
+      - "crates/core/src/**"
+      - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
+      - "crates/site-search/**"
+      - "scripts/site-search.sh"
       - "registry/index.json"
       - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
   pull_request:
     paths:
       - "site/**"
-      - "crates/core/src/search.rs"
-      - "crates/core/src/registry.rs"
+      - "crates/core/src/**"
+      - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
+      - "crates/site-search/**"
+      - "scripts/site-search.sh"
       - "registry/index.json"
       - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
@@ -39,15 +43,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@v5
         with:
           node-version: 26
-      - name: Build the CLI and the pages
+      - name: Build the CLI, the search and the pages
         run: |
           cargo build -q -p rustyard --no-default-features
-          cargo run -q -p rustyard-core --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site"
+          scripts/site-search.sh
+          cargo run -q -p rustyard-core --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-search
       - name: Website search ranks like rustyard search
         run: node scripts/site-parity.mjs target/debug/rustyard "$RUNNER_TEMP/site"

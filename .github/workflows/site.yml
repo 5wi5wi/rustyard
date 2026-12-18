@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ["site/**", "crates/core/src/bin/rustyard-site.rs", ".github/workflows/site.yml"]
+    paths: ["site/**", "crates/core/src/bin/rustyard-site.rs", "crates/site-search/**", "scripts/site-search.sh", "Cargo.lock", ".github/workflows/site.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
+      - name: Build the search
+        run: scripts/site-search.sh
       - name: Build the pages
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,7 +46,7 @@ jobs:
           done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
           export RUSTYARD_STARS
-          cargo run -q -p rustyard-core --bin rustyard-site -- index.json _site
+          cargo run -q -p rustyard-core --bin rustyard-site -- index.json _site target/site-search
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

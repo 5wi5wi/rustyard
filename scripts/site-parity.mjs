@@ -1,21 +1,20 @@
-// Checks that the website's search (site/search.js) ranks exactly like
-// `rustyard search`.
+// Checks that the website's search ranks exactly like `rustyard search`: the
+// WebAssembly build of crates/site-search, run on registry/index.json and on
+// the data the built front page carries, against the CLI. That catches front
+// page data that leaves out something search reads, and a build that differs.
 //
 //   node scripts/site-parity.mjs <rustyard binary> <built site dir>
 //
-// It runs site/search.js on registry/index.json, which the CLI has compiled
-// in, and on the cut-down data the built front page carries. RUSTYARD_HOME
-// points at an empty directory so the CLI uses no cached index. The CLI ranks
-// apps for the system it runs on higher, so the website's search gets the
-// same system.
+// RUSTYARD_HOME points at an empty directory so the CLI uses no cached index.
+// The CLI ranks apps for the system it runs on higher, so the website's search
+// gets the same system.
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { runInNewContext } from "node:vm";
 
 const QUERIES = [
   "vscode",
@@ -60,17 +59,17 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const os = { darwin: "macos", linux: "linux", win32: "windows" }[process.platform];
 if (!os) throw new Error(`unsupported platform ${process.platform}`);
 
-// site/search.js is a browser script: run it and take what it defines.
-const sandbox = {};
-runInNewContext(readFileSync(join(repo, "site/search.js"), "utf8"), sandbox);
-const { search } = sandbox.RustyardSearch;
+const glue = await import(pathToFileURL(join(site, "site-search.js")));
+glue.initSync({ module: readFileSync(join(site, "site-search.wasm")) });
 
 const home = readFileSync(join(site, "index.html"), "utf8");
-const embedded = home.match(/<script type="application\/json" id="search-data">(.*?)<\/script>/s);
-if (!embedded) throw new Error(`${site}/index.html has no search data`);
+const embedded = home.match(
+  /<script type="application\/json" id="search-data" data-glue="\/site-search\.js\?v=\w+" data-wasm="\/site-search\.wasm\?v=\w+">(.*?)<\/script>/s,
+);
+if (!embedded) throw new Error(`${site}/index.html has no search data, or no search to load`);
 const runs = [
-  ["whole index", JSON.parse(readFileSync(join(repo, "registry/index.json"), "utf8"))],
-  ["front page data", JSON.parse(embedded[1])],
+  ["whole index", new glue.Search(readFileSync(join(repo, "registry/index.json"), "utf8"))],
+  ["front page data", new glue.Search(embedded[1])],
 ];
 
 const cliHome = mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "rustyard-parity-"));
@@ -84,10 +83,8 @@ try {
     });
     const want = JSON.parse(out).items.map((i) => [i.id, i.alternative_to]);
     let ok = true;
-    for (const [name, data] of runs) {
-      // Array.from and the spread make plain objects of this realm, which
-      // isDeepStrictEqual compares with the CLI's.
-      const got = Array.from(search(data, q, os), (h) => [h.app.manifest.id, h.replaces && { ...h.replaces }]);
+    for (const [name, search] of runs) {
+      const got = JSON.parse(search.run(q, os)).map((h) => [h.id, h.replaces]);
       if (!isDeepStrictEqual(want, got)) {
         ok = false;
         const i = want.findIndex((w, n) => !isDeepStrictEqual(w, got[n]));
