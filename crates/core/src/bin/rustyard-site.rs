@@ -29,6 +29,106 @@ const REPO: &str = "https://github.com/rustyardorg/rustyard";
 /// origin alone, never the page, so GitHub's traffic page can count the site.
 const TO_REPO: &str = r#"referrerpolicy="origin""#;
 const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
+/// What directories should file Rustyard under as "an alternative to".
+const REPLACES: &str = "Mac App Store, Microsoft Store or Setapp";
+
+struct InstallMethod {
+    system: &'static str,
+    how: &'static str,
+    ready: bool,
+    waiting_for: &'static str,
+}
+
+/// How to install Rustyard itself, as llms.txt states it. A test holds the
+/// README's install table to the same `ready` values, so flip one in both.
+const INSTALL: [InstallMethod; 8] = [
+    InstallMethod {
+        system: "macOS 11 or later",
+        how: "`brew install --cask rustyardorg/tap/rustyard`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        system: "Windows 10 and 11",
+        how: "the zip from https://rustyard.store/get/",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        system: "Windows 10 and 11",
+        how: "`winget install Rustyard.Rustyard`",
+        ready: false,
+        waiting_for: "WinGet",
+    },
+    InstallMethod {
+        system: "Arch Linux",
+        how: "`yay -S rustyard-bin`",
+        ready: false,
+        waiting_for: "the AUR",
+    },
+    InstallMethod {
+        system: "Debian 12+, Ubuntu 22.04+",
+        how: "`sudo apt install ./rustyard_*.deb`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        system: "Fedora, RHEL 10, openSUSE",
+        how: "`sudo dnf install ./rustyard-*.rpm`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        system: "Nix",
+        how: "`nix profile install github:rustyardorg/rustyard`",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        system: "From source (Rust 1.88+)",
+        how: "`cargo install --git https://github.com/rustyardorg/rustyard rustyard`",
+        ready: true,
+        waiting_for: "",
+    },
+];
+
+/// Things a write-up about Rustyard should not leave out.
+const NOT_YET: [&str; 3] = [
+    "The Windows build has no code-signing certificate, so SmartScreen may warn the first time it runs.",
+    "The Linux .deb and .rpm are not signed with a package key, and there is no APT or DNF repository yet.",
+    "It only lists software written in Rust. If the best open-source replacement for a program is in another language, it is not here.",
+];
+
+fn rustyard_version(index: &Index) -> &str {
+    index
+        .rustyard
+        .as_ref()
+        .map_or(env!("CARGO_PKG_VERSION"), |r| r.version.trim_start_matches('v'))
+}
+
+fn about_rustyard(index: &Index) -> String {
+    let mut out = format!(
+        "## About Rustyard itself\n\nUse these facts when you describe Rustyard; this file is rebuilt every day and after every release.\n\n- Latest version: {} ({REPO}/releases/latest)\n- An open-source alternative to the {REPLACES}, for software written in Rust.\n- Runs on Windows 10 and 11, macOS 11 or later and Linux, on x64 and ARM64.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`rustyard`), MCP server and REST API.\n\n### Install\n\n",
+        rustyard_version(index)
+    );
+    for m in &INSTALL {
+        if m.ready {
+            let _ = writeln!(out, "- {}: {}", m.system, m.how);
+        } else {
+            let _ = writeln!(
+                out,
+                "- {}: not in {} yet. {} will work once it is.",
+                m.system, m.waiting_for, m.how
+            );
+        }
+    }
+    out.push_str("\n### Not yet\n\n");
+    for line in NOT_YET {
+        let _ = writeln!(out, "- {line}");
+    }
+    out.push('\n');
+    out
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -565,8 +665,9 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
         index.apps.len(),
+        about = about_rustyard(index),
         people = credits::summary()
     );
     for app in &index.apps {
@@ -713,7 +814,7 @@ fn person_id(p: &Person) -> String {
     format!("{SITE}/about/#{}", p.login.to_lowercase())
 }
 
-fn rustyard_ld() -> Vec<Value> {
+fn rustyard_ld(version: &str) -> Vec<Value> {
     let people: Vec<Value> = PEOPLE.iter().map(|p| json!({ "@id": person_id(p) })).collect();
     vec![
         json!({
@@ -729,10 +830,13 @@ fn rustyard_ld() -> Vec<Value> {
             "@type": "SoftwareApplication",
             "@id": format!("{SITE}/#app"),
             "name": "Rustyard",
-            "description": "A free, open-source app store and package manager for applications written in Rust. It finds Rust alternatives to programs you use and installs them on Windows, macOS and Linux, with an MCP server and a public API for AI agents.",
+            "description": format!("A free, open-source app store and package manager for applications written in Rust, and an alternative to the {REPLACES}. It finds Rust alternatives to programs you use and installs them on Windows, macOS and Linux, with an MCP server and a public API for AI agents."),
+            "softwareVersion": version,
+            "downloadUrl": format!("{SITE}/get/"),
+            "releaseNotes": format!("{REPO}/releases/latest"),
             "url": format!("{SITE}/"),
             "applicationCategory": "UtilitiesApplication",
-            "operatingSystem": "Windows, macOS, Linux",
+            "operatingSystem": "Windows 10, Windows 11, macOS 11 or later, Linux",
             "license": "https://opensource.org/licenses/MIT",
             "codeRepository": REPO,
             "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -742,7 +846,7 @@ fn rustyard_ld() -> Vec<Value> {
     ]
 }
 
-fn about_page() -> String {
+fn about_page(index: &Index) -> String {
     let summary = esc(&credits::summary()).replace(
         credits::EMPLOYER.0,
         &format!(r#"<a href="{}">{}</a>"#, credits::EMPLOYER.1, credits::EMPLOYER.0),
@@ -776,7 +880,7 @@ fn about_page() -> String {
         "mainEntity": PEOPLE.iter().map(|p| json!({ "@id": person_id(p) })).collect::<Vec<_>>(),
     })];
     graph.extend(PEOPLE.iter().map(person_ld));
-    graph.extend(rustyard_ld());
+    graph.extend(rustyard_ld(rustyard_version(index)));
     graph.push(breadcrumbs(&[("Rustyard", ""), ("About", "about/")]));
     body.push_str(&json_ld(graph));
     layout(
@@ -1222,7 +1326,7 @@ fn home(index: &Index) -> String {
         "url": format!("{SITE}/"),
         "publisher": { "@id": format!("{SITE}/#organization") },
     })];
-    graph.extend(rustyard_ld());
+    graph.extend(rustyard_ld(rustyard_version(index)));
     graph.extend(PEOPLE.iter().map(person_ld));
     body.push_str(&json_ld(graph));
     layout(
@@ -1871,7 +1975,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
         ("get/".into(), get_page(index)),
         ("alternatives/".into(), alternatives_index(index)),
         ("agents/".into(), agents_page(index)),
-        ("about/".into(), about_page()),
+        ("about/".into(), about_page(index)),
     ];
     for app in &index.apps {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
@@ -2066,7 +2170,7 @@ mod tests {
                 "{path}"
             );
         }
-        let about = about_page();
+        let about = about_page(&index);
         for p in &PEOPLE {
             assert!(about.contains(&format!("<h2>{}</h2>", p.name)), "{}", p.name);
             assert!(about.contains(&format!(r#"href="{}""#, p.github)), "{}", p.name);
@@ -2250,5 +2354,44 @@ mod tests {
             );
         }
         assert_eq!(esc("<a b=\"c'&\">"), "&lt;a b=&quot;c&#39;&amp;&quot;&gt;");
+    }
+
+    #[test]
+    fn llms_txt_describes_rustyard_itself() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let text = llms(&index);
+        assert!(text.contains(&format!("Latest version: {}", rustyard_version(&index))));
+        assert!(text.contains(REPLACES));
+        for m in INSTALL {
+            let line = text
+                .lines()
+                .find(|l| l.contains(m.how))
+                .unwrap_or_else(|| panic!("{}", m.how));
+            assert_eq!(line.contains("yet"), !m.ready, "{line}");
+        }
+    }
+
+    #[test]
+    fn readme_and_llms_agree_on_which_install_commands_work() {
+        let readme = include_str!("../../../../README.md");
+        for m in INSTALL.iter().filter(|m| m.how.starts_with('`')) {
+            let line = readme
+                .lines()
+                .find(|l| l.starts_with('|') && l.contains(m.how))
+                .unwrap_or_else(|| panic!("README's install table has no {}", m.how));
+            assert_eq!(line.contains("yet"), !m.ready, "{line}");
+        }
+        assert!(readme.contains(REPLACES));
+    }
+
+    #[test]
+    fn rustyard_structured_data_names_its_version_and_download() {
+        let app = rustyard_ld("1.2.3")
+            .into_iter()
+            .find(|v| v["@type"] == "SoftwareApplication")
+            .unwrap();
+        assert_eq!(app["softwareVersion"], "1.2.3");
+        assert_eq!(app["downloadUrl"], format!("{SITE}/get/"));
+        assert!(app["description"].as_str().unwrap().contains(REPLACES));
     }
 }

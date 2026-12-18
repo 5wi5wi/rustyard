@@ -30,7 +30,7 @@ Desktop app, CLI, MCP server and public API for finding and installing Rust alte
 
 ---
 
-**Rustyard** is a free, open-source app store and package manager for applications written in Rust. Type the name of a program you already use, such as VS Code, grep or TeamViewer, and Rustyard shows the Rust alternatives (Zed, ripgrep, RustDesk), how closely each one replaces it, and what it can't do yet. One click installs it on Windows, macOS or Linux, checked against its published checksum.
+**Rustyard** is a free, open-source app store and package manager for applications written in Rust. Type the name of a program you already use, such as VS Code, grep or TeamViewer, and Rustyard shows the Rust alternatives (Zed, ripgrep, RustDesk), how closely each one replaces it, and what it can't do yet. One click installs it on Windows, macOS or Linux, checked against its published checksum. Think of it as an open-source alternative to the Mac App Store, Microsoft Store or Setapp, for software written in Rust.
 
 The same catalog is open to scripts and AI agents: a built-in **MCP server** for Claude Code, Codex and Cursor, a remote MCP server for claude.ai and ChatGPT, a **REST API** with an OpenAPI 3.1 description, and the full **registry** as JSON.
 
@@ -71,17 +71,16 @@ The same catalog is open to scripts and AI agents: a built-in **MCP server** for
 
 | System | Runs on | Command |
 |---|---|---|
-| **Windows** | 10 and 11 · x64, Arm64 | `winget install Rustyard.Rustyard` ¹ |
+| **Windows** | 10 and 11 · x64, Arm64 | [Download the zip](#download). Not in WinGet yet: `winget install Rustyard.Rustyard` works once it is accepted. |
 | **macOS** | 11 or later · Apple silicon, Intel | `brew install --cask rustyardorg/tap/rustyard` |
-| **Arch Linux** | x86-64, ARM64 | `yay -S rustyard-bin` ¹ |
-| **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` ² |
-| **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` ² |
+| **Arch Linux** | x86-64, ARM64 | [Download the tar.gz](#download). Not in the AUR yet: `yay -S rustyard-bin` works once it is published. |
+| **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` ¹ |
+| **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` ¹ |
 | **Nix** | Linux x86-64 and ARM64, Apple silicon | `nix profile install github:rustyardorg/rustyard` |
-| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard rustyard` ³ |
+| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard rustyard` ² |
 
-¹ Not listed yet. Until `winget search Rustyard.Rustyard` or `yay -Ss rustyard-bin` finds it, [download it](#download) instead.<br>
-² Download the `.deb` or `.rpm` for your CPU from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) first. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.<br>
-³ On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
+¹ Download the `.deb` or `.rpm` for your CPU from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) first. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.<br>
+² On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
 
 ### Download
 
