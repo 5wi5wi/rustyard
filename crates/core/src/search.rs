@@ -5,6 +5,7 @@
 use crate::manifest::Relation;
 use crate::platform::Os;
 use crate::registry::{App, Index, normalize};
+use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hit<'a> {
@@ -74,8 +75,10 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         }
                     }
                 }
-                if score == 0 {
+                if score == 0 && !words.is_empty() {
+                    // Each description word once per app, not once per query word.
                     let desc = app.description().to_lowercase();
+                    let desc: HashSet<String> = desc.split(|c: char| !c.is_alphanumeric()).map(normalize).collect();
                     let cat = app.manifest.category.as_deref().map(normalize).unwrap_or_default();
                     for w in &words {
                         if &cat == w {
@@ -87,7 +90,7 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         if (w == "partial" || w == "partly") && app.partial_rust() {
                             score += 150;
                         }
-                        if desc.split(|c: char| !c.is_alphanumeric()).any(|d| normalize(d) == *w) {
+                        if desc.contains(w) {
                             score += 100;
                         }
                     }

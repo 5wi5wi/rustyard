@@ -1,17 +1,31 @@
 //! HTTPS-only networking. Redirects to plain HTTP are refused.
+//!
+//! Without the `net` feature (the Cloudflare Worker, which runs as
+//! WebAssembly and fetches through the Workers runtime) every request fails
+//! with an error instead.
 
-use crate::{Error, Result, bail};
+#[cfg(feature = "net")]
+use crate::Error;
+use crate::{Result, bail};
+#[cfg(feature = "net")]
 use reqwest::StatusCode;
+#[cfg(feature = "net")]
 use reqwest::blocking::Client;
+#[cfg(feature = "net")]
 use reqwest::header::{CONTENT_RANGE, ETAG, IF_NONE_MATCH, RANGE};
 use sha2::{Digest, Sha256};
-use std::io::{Read, Seek, Write};
+use std::io::Read;
+#[cfg(feature = "net")]
+use std::io::{Seek, Write};
 use std::path::Path;
+#[cfg(feature = "net")]
 use std::sync::OnceLock;
+#[cfg(feature = "net")]
 use std::time::Duration;
 
 pub const USER_AGENT: &str = concat!("rustyard/", env!("CARGO_PKG_VERSION"));
 
+#[cfg(feature = "net")]
 pub fn client() -> Result<&'static Client> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     if let Some(c) = CLIENT.get() {
@@ -37,6 +51,7 @@ pub fn client() -> Result<&'static Client> {
     Ok(CLIENT.get_or_init(|| c))
 }
 
+#[cfg(feature = "net")]
 fn check_https(url: &str) -> Result<()> {
     if !url.starts_with("https://") {
         bail!("refusing non-HTTPS URL {url}");
@@ -44,6 +59,7 @@ fn check_https(url: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "net")]
 pub fn get_text(url: &str) -> Result<String> {
     check_https(url)?;
     let resp = client()?.get(url).timeout(Duration::from_secs(60)).send()?;
@@ -57,6 +73,7 @@ pub fn get_text(url: &str) -> Result<String> {
 }
 
 /// GET a small binary resource such as a logo, capped at `max` bytes.
+#[cfg(feature = "net")]
 pub fn get_bytes(url: &str, max: u64) -> Result<Vec<u8>> {
     check_https(url)?;
     let resp = client()?.get(url).timeout(Duration::from_secs(30)).send()?;
@@ -77,6 +94,7 @@ pub enum Fetched {
 }
 
 /// GET with `If-None-Match`, for incremental registry synchronisation.
+#[cfg(feature = "net")]
 pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
     check_https(url)?;
     let mut req = client()?.get(url).timeout(Duration::from_secs(60));
@@ -104,15 +122,19 @@ pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
 /// `progress(done, total)` is called as data arrives (`total` 0 if unknown).
 /// A dropped or stalled connection is retried, continuing where it stopped
 /// if the server still has the same file.
+#[cfg(feature = "net")]
 pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<String> {
     check_https(url)?;
     download_with(client()?, url, dest, Duration::from_secs(1), progress)
 }
 
 /// Attempts in a row that may fail without getting `PROGRESS` bytes further.
+#[cfg(feature = "net")]
 const ATTEMPTS: u32 = 4;
+#[cfg(feature = "net")]
 const PROGRESS: u64 = 1024 * 1024;
 
+#[cfg(feature = "net")]
 fn download_with(
     client: &Client,
     url: &str,
@@ -151,6 +173,7 @@ fn download_with(
     Ok(hex(&part.hasher.finalize()))
 }
 
+#[cfg(feature = "net")]
 enum Failure {
     /// Trying again may help: the connection or the server failed.
     Retry(Error),
@@ -158,6 +181,7 @@ enum Failure {
 }
 
 /// A download so far: `file` and `hasher` have both seen `done` bytes.
+#[cfg(feature = "net")]
 struct Partial {
     file: std::fs::File,
     hasher: Sha256,
@@ -167,6 +191,7 @@ struct Partial {
     etag: Option<String>,
 }
 
+#[cfg(feature = "net")]
 impl Partial {
     fn restart(&mut self) -> std::io::Result<()> {
         self.file.set_len(0)?;
@@ -244,6 +269,26 @@ impl Partial {
     }
 }
 
+#[cfg(not(feature = "net"))]
+pub fn get_text(url: &str) -> Result<String> {
+    bail!("{url}: this build of Rustyard has no network access")
+}
+
+#[cfg(not(feature = "net"))]
+pub fn get_bytes(url: &str, _max: u64) -> Result<Vec<u8>> {
+    get_text(url).map(String::into_bytes)
+}
+
+#[cfg(not(feature = "net"))]
+pub fn get_if_changed(url: &str, _etag: Option<&str>) -> Result<Fetched> {
+    get_text(url).map(|_| Fetched::NotModified)
+}
+
+#[cfg(not(feature = "net"))]
+pub fn download(url: &str, _dest: &Path, _progress: &mut dyn FnMut(u64, u64)) -> Result<String> {
+    get_text(url)
+}
+
 pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -262,6 +307,7 @@ pub fn sha256_file(path: &Path) -> Result<String> {
     Ok(hex(&h.finalize()))
 }
 
+#[cfg(feature = "net")]
 #[cfg(test)]
 mod tests {
     use super::*;

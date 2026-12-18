@@ -104,6 +104,16 @@ args = ["mcp"]
 - The Worker's search also takes `category`, applied after ranking. Bad `os` or `limit` values get a 400.
 - The parity check compares full records for 29 queries, not only the order of ids.
 
+### Later the same day: the Worker in Rust
+
+Mikkel asked for the MCP server, the API and the registry data to be Rust throughout. The TypeScript Worker (deployed once, 18 December) was replaced:
+
+- `crates/core` builds for `wasm32-unknown-unknown` with `--no-default-features`: the `net` feature (reqwest) is off there, and requests and process launches fail with an error instead.
+- `crates/api` (new) answers every request: REST, MCP over stateless HTTP and the checks on a new `index.json`. It calls `search::search` and `api::*` directly, so the port and the parity check are gone.
+- `worker/` is a thin `workers-rs` shell. It reads only `index.json` (attested) instead of `apps.json`, `incumbents.json` and per-app files.
+- Before switching, the Rust Worker answered 43 requests (search, filters, apps, alternatives) byte for byte the same as the live TypeScript one.
+- `search.rs` builds each app's description words once per query, so long queries no longer cost one pass per word (same results on 4,698 searches).
+
 ## Tasks
 
 ### 0. Branch

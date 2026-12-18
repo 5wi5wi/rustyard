@@ -711,6 +711,12 @@ fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Ch
     Ok((child, readers))
 }
 
+/// No processes to run, as in the Cloudflare Worker (WebAssembly).
+#[cfg(not(any(unix, windows)))]
+fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
+    crate::bail!("{}: this build of Rustyard cannot run programs", cmd.program.display())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

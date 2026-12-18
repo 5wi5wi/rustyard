@@ -159,13 +159,13 @@ scripts/macos-app.sh v0.3.1 target/aarch64-apple-darwin/release/rustyard target/
 
 The bundle is ad-hoc signed unless `MACOS_SIGN_IDENTITY` names a Developer ID Application identity in your keychain. With it, the script also notarizes and staples the app when it has credentials: `NOTARY_PROFILE` (saved with `xcrun notarytool store-credentials`), or an App Store Connect API key in `NOTARY_KEY_PATH`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. The Release workflow takes these from the `MACOS_CERTIFICATE_P12` (base64), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER_ID` secrets, and ad-hoc signs when they are missing.
 
-The workspace has two crates: `rustyard-core` (registry, search, asset resolution, installation engine, and the `rustyard-registry` CI tool) and `rustyard` (CLI and iced GUI). The GUI draws with the GPU (wgpu) so scrolling stays smooth, and falls back to iced's software renderer (tiny-skia) where no GPU is available. The GPU path costs about 200 MB of mostly driver memory; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+The workspace has three crates: `rustyard-core` (registry, search, asset resolution, installation engine, and the `rustyard-registry` CI tool), `rustyard` (CLI and iced GUI) and `rustyard-api` (what api.rustyard.store answers; `worker/` runs it on Cloudflare Workers). The GUI draws with the GPU (wgpu) so scrolling stays smooth, and falls back to iced's software renderer (tiny-skia) where no GPU is available. The GPU path costs about 200 MB of mostly driver memory; see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 Dependencies and why each is here: `iced` (native UI), `reqwest` with rustls (HTTPS), `serde`/`serde_json`/`toml` (index, manifests, receipts), `clap` (CLI), `sha2` (checksums), `zip`, `tar`, `flate2`, `lzma-rust2` (archives, pure Rust), `dirs` (platform directories), `image` (logos, PNG and JPEG only), `windows` (Start menu shortcuts, Windows only). Tokio is not a direct dependency; background work in the GUI runs on short-lived threads.
 
 ### Public records
 
-`crates/core/src/api.rs` defines the JSON that `--json`, `rustyard mcp`, rustyard.store/api/v1 and the Worker return. Other people's programs read it. Within `api::SCHEMA` you may add fields, never rename or remove one; update `site/openapi.json` in the same change. A change to `crates/core/src/search.rs` needs the same change in `worker/src/search.ts`: the Worker workflow fails until the two rank alike.
+`crates/core/src/api.rs` defines the JSON that `--json`, `rustyard mcp`, rustyard.store/api/v1 and the Worker return. Other people's programs read it. Within `api::SCHEMA` you may add fields, never rename or remove one; update `site/openapi.json` in the same change. The Worker on api.rustyard.store compiles `crates/core` to WebAssembly through `crates/api`, so core must keep building with `--no-default-features --target wasm32-unknown-unknown` (no network client, no processes): the Worker workflow checks it.
 
 ## Releases
 

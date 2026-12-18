@@ -11,11 +11,16 @@ rust-version.workspace = true
 name = "rustyard-registry"
 path = "src/bin/rustyard-registry.rs"
 
+[features]
+default = ["net"]
+# HTTPS through reqwest. Off for the Cloudflare Worker (WebAssembly).
+net = ["dep:reqwest"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "http2"], optional = true }
 sha2 = "0.11"
 dirs = "6"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

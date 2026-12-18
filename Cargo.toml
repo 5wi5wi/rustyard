@@ -1,5 +1,6 @@
 [workspace]
-members = ["crates/core", "crates/rustyard"]
+members = ["crates/core", "crates/rustyard", "crates/api"]
+exclude = ["worker"]
 resolver = "3"
 
 [workspace.package]

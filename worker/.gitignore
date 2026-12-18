@@ -1,4 +1,4 @@
-node_modules/
+build/
+target/
 .wrangler/
 .dev.vars*
-test/fixtures/

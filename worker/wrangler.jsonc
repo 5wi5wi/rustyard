@@ -1,20 +1,25 @@
+// api.rustyard.store: the search API and the read-only remote MCP server,
+// written in Rust (src/lib.rs over crates/api) and compiled to WebAssembly.
+// Deploy: `npx wrangler deploy` (runs the build below). CI deploys on main.
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rustyard-api",
-  "main": "src/index.ts",
+  "main": "build/index.js",
   "compatibility_date": "2026-12-16",
-  // Only the custom domain; no workers.dev or preview URLs.
+  // CI builds first and sets RUSTYARD_PREBUILT, so the deploy step (which
+  // holds the token) runs no build scripts.
+  "build": {
+    "command": "[ -n \"$RUSTYARD_PREBUILT\" ] || (cargo install -q worker-build@0.9.0 && worker-build --release)"
+  },
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "api.rustyard.store", "custom_domain": true }],
   "vars": {
-    // The static API files the site build writes (crates/core/src/bin/rustyard-site.rs).
+    // index.json and the other public files, built by the Site workflow.
     "DATA_URL": "https://rustyard.store/api/v1"
   },
-  // Per client IP (CF-Connecting-IP). namespace_id is any number unique within the account.
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } }
   ],
-  // No Workers Logs or traces: queries are not logged.
+  // No request logs: queries are not recorded.
   "observability": { "enabled": false }
 }

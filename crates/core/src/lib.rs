@@ -53,6 +53,7 @@ impl From<std::io::Error> for Error {
     }
 }
 
+#[cfg(feature = "net")]
 impl From<reqwest::Error> for Error {
     fn from(e: reqwest::Error) -> Self {
         Error(format!("network error: {e}"))

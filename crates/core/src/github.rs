@@ -4,6 +4,8 @@
 //! has no release data. `GITHUB_TOKEN` / `GH_TOKEN` raise the rate limit
 //! but are never required.
 
+// Without `net`, the request helpers and their imports go unused.
+#![cfg_attr(not(feature = "net"), allow(unused))]
 use crate::assets::Asset;
 use crate::{Result, bail, net};
 use serde::Deserialize;
@@ -107,6 +109,13 @@ fn rate_limit_message(token_var: Option<&str>) -> String {
 }
 
 /// GET a GitHub API path. `Ok(None)` for 404.
+#[cfg(not(feature = "net"))]
+fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
+    net::get_text(&format!("{API}{path}")).map(|_| None)
+}
+
+/// GET a GitHub API path. `Ok(None)` for 404.
+#[cfg(feature = "net")]
 fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     let mut req = net::client()?
         .get(format!("{API}{path}"))
@@ -171,6 +180,16 @@ pub fn languages(owner: &str, name: &str) -> Result<BTreeMap<String, u64>> {
 }
 
 /// A file from the default branch, or `None` if it does not exist.
+#[cfg(not(feature = "net"))]
+pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Option<String>> {
+    net::get_text(&format!(
+        "https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}"
+    ))
+    .map(Some)
+}
+
+/// A file from the default branch, or `None` if it does not exist.
+#[cfg(feature = "net")]
 pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Option<String>> {
     let url = format!("https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}");
     let resp = net::client()?.get(&url).timeout(Duration::from_secs(30)).send()?;
