@@ -12,12 +12,6 @@
 # reason = "v1.4.0 was uploaded from a compromised account."
 # date = "2026-12-17"
 #
-# Offer a release before its cooldown ends, for example an urgent fix.
-#
-# [[allow]]
-# app = "example"
-# version = "v1.4.1"
-#
 # Follow a checked change of repository or owner instead of holding the
 # application at its previous release.
 #

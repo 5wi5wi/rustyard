@@ -48,9 +48,8 @@ CI rejects a manifest when:
 
 ### Established repositories
 
-A repository with at least 100 stars that GitHub created at least 6 months ago is established. Enough people use it to notice a bad release, so:
+A repository with at least 1,000 stars, or at least 100 stars that GitHub created at least 6 months ago, is established. Enough people use it to notice a bad release, so:
 
-- its new releases are offered as soon as they are published, with no three-day wait (see "Releases");
 - its first submission needs no VirusTotal reports;
 - it is not labelled a new project.
 
@@ -66,15 +65,15 @@ A submission without the reports is not reviewed until they are added.
 
 ### New projects
 
-The reports cover the release you submit, not the ones after it, and the registry does not scan later releases. So an application whose repository is not established is labelled **New project** in Rustyard, the CLI's JSON and on rustyard.store. Before it installs one, Rustyard shows its stars, how long it has been on GitHub, who publishes it, whether GitHub has a build attestation for the exact file (it was built by GitHub Actions in your repository), and a link to the file on VirusTotal. The label goes once the repository is established.
+The reports cover the release you submit, not the ones after it, and the registry does not scan later releases. So an application whose repository is not established is labelled **New project** in Rustyard, the CLI's JSON and on rustyard.store. Before it installs one, Rustyard shows its stars, how long it has been on GitHub, who publishes it, when the release came out if that was in the last week, whether GitHub has a build attestation for the exact file (it was built by GitHub Actions in your repository), and a link to the file on VirusTotal. The label goes once the repository is established.
 
 To show that your files come from your own CI, attest them in your release workflow with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance).
 
 ### Releases
 
-Rustyard offers a new release only once it has been out for three days, unless your repository is established. Until then it offers your previous stable release, and it looks for that release among your 20 newest releases on GitHub, pre-releases included. If more than 19 pre-releases sit above your latest stable release, Rustyard cannot find the previous one and offers the new release as soon as it is published, with no wait.
+Rustyard offers your latest stable release, the one GitHub marks as Latest, as soon as you publish it. Pre-releases and drafts are never offered. The registry picks up a new release within a day; `check` shows which release Rustyard offers.
 
-So keep your stable releases within your 20 newest. If you publish a nightly on every push, publish it as one rolling pre-release whose files you replace, or delete old nightlies so fewer than 20 sit above your latest stable release. `check` shows which release Rustyard offers: if it prints `no older release qualifies` while you have older stable releases, they are out of reach.
+If a maintainer blocks a release in `security.toml`, Rustyard offers the newest one before it that is not blocked, looking among your 20 newest releases.
 
 ### Describing alternatives honestly
 
@@ -160,10 +159,6 @@ versions = ["v1.4.0"]        # leave out versions and sha256 to pull the whole a
 sha256 = ["<64 hex digits>"] # optional: an exact download, if a file was swapped under a version
 reason = "v1.4.0 was uploaded from a compromised account."   # shown to people who have it
 date = "2026-12-17"
-
-[[allow]]                    # offer a release before its three days are up, e.g. an urgent fix
-app = "example"
-version = "v1.4.1"
 
 [[accept]]                   # a repository move or re-creation you have checked
 app = "example"

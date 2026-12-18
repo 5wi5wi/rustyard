@@ -230,12 +230,16 @@ impl App {
         })
     }
     /// What to tell someone about to install a new project's file
-    /// (`sha256`, when it is known). Empty for other apps.
-    pub fn new_project_warning(&self, sha256: Option<&str>) -> Vec<String> {
+    /// (`sha256`, when it is known) at `now` (Unix seconds). Empty for
+    /// other apps.
+    pub fn new_project_warning(&self, sha256: Option<&str>, now: u64) -> Vec<String> {
         let Some(note) = self.new_project_note() else {
             return Vec::new();
         };
         let mut lines = vec![note];
+        if let Some(line) = self.fresh_release_note(now) {
+            lines.push(line);
+        }
         let source = self.manifest.github().map(|(owner, repo)| format!("{owner}/{repo}"));
         if let Some(source) = &source {
             lines.push(format!(
@@ -262,6 +266,32 @@ impl App {
         })
     }
 }
+
+impl App {
+    /// Said of a new project's release published within `FRESH_DAYS`.
+    fn fresh_release_note(&self, now: u64) -> Option<String> {
+        let published = self.meta.released_at.as_deref()?;
+        let days = (0..FRESH_DAYS)
+            .find(|d| published >= crate::policy::rfc3339(now.saturating_sub((d + 1) * 86_400)).as_str())?;
+        let when = match days {
+            0 => "today".to_string(),
+            1 => "yesterday".to_string(),
+            d => format!("{d} days ago"),
+        };
+        let version = self
+            .meta
+            .latest_version
+            .as_deref()
+            .map(crate::version::display)
+            .unwrap_or("This release");
+        Some(format!(
+            "New release: {version} came out {when}, so few people have tried it yet."
+        ))
+    }
+}
+
+/// How long a new project's release counts as just published.
+pub const FRESH_DAYS: u64 = 7;
 
 fn stars(n: u64) -> String {
     if n == 1 { "1 star".into() } else { format!("{n} stars") }
@@ -497,7 +527,7 @@ mod tests {
     fn a_new_project_says_what_is_known_about_its_file() {
         let sha = "ab".repeat(32);
         let mut app = new_project();
-        let warning = app.new_project_warning(Some(&sha));
+        let warning = app.new_project_warning(Some(&sha), NOW);
         assert!(
             warning[0].starts_with("New project: 1 star, on GitHub since February 2026."),
             "{warning:?}"
@@ -509,12 +539,36 @@ mod tests {
         assert!(warning[2].starts_with("GitHub has no build record"), "{warning:?}");
 
         app.meta.attested = vec![sha.clone()];
-        let warning = app.new_project_warning(Some(&sha));
+        let warning = app.new_project_warning(Some(&sha), NOW);
         assert_eq!(
             warning[2],
             "GitHub confirms this file was built by GitHub Actions in someone/tool."
         );
-        assert_eq!(app.new_project_warning(None).len(), 2);
+        assert_eq!(app.new_project_warning(None, NOW).len(), 2);
+    }
+
+    const NOW: u64 = 1_797_500_000;
+
+    #[test]
+    fn a_fresh_release_of_a_new_project_is_called_out() {
+        let mut app = new_project();
+        app.meta.latest_version = Some("v0.4.0".into());
+        let at = |secs_ago: u64| Some(crate::policy::rfc3339(NOW - secs_ago));
+        app.meta.released_at = at(3_600);
+        assert_eq!(
+            app.new_project_warning(None, NOW)[1],
+            "New release: 0.4.0 came out today, so few people have tried it yet."
+        );
+        app.meta.released_at = at(86_400 + 60);
+        assert!(app.new_project_warning(None, NOW)[1].contains("came out yesterday"));
+        app.meta.released_at = at(3 * 86_400 + 60);
+        assert!(app.new_project_warning(None, NOW)[1].contains("came out 3 days ago"));
+        app.meta.released_at = at(8 * 86_400);
+        assert!(
+            !app.new_project_warning(None, NOW)
+                .iter()
+                .any(|l| l.starts_with("New release"))
+        );
     }
 
     #[test]
@@ -522,7 +576,7 @@ mod tests {
         let mut app = new_project();
         app.meta.new_project = false;
         assert!(app.new_project_note().is_none());
-        assert!(app.new_project_warning(Some(&"ab".repeat(32))).is_empty());
+        assert!(app.new_project_warning(Some(&"ab".repeat(32)), NOW).is_empty());
     }
 
     #[test]

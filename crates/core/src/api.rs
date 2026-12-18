@@ -37,7 +37,7 @@ pub struct AppRecord {
     pub partly_rust: bool,
     /// The service this is an unofficial client for.
     pub unofficial: Option<String>,
-    /// Under 100 stars or under six months old: Rustyard does not check
+    /// Under 1,000 stars, and under 100 or under six months old: Rustyard does not check
     /// its releases, and few people use it yet.
     pub new_project: bool,
     pub archived: bool,

@@ -1,7 +1,6 @@
 //! Maintainer decisions about releases, from `registry/security.toml`:
-//! releases and applications that must not be installed (`[[block]]`),
-//! releases that may skip the cooldown (`[[allow]]`), and upstream identity
-//! changes a maintainer has checked (`[[accept]]`).
+//! releases and applications that must not be installed (`[[block]]`), and
+//! upstream identity changes a maintainer has checked (`[[accept]]`).
 //!
 //! Blocks also travel in the index, so clients can refuse them and warn
 //! about copies already installed. In the index they are read leniently;
@@ -11,20 +10,17 @@ use crate::manifest::is_valid_id;
 use crate::version;
 use serde::{Deserialize, Serialize};
 
-/// Days a release must have been published before the registry offers it.
-/// Established repositories skip the wait: enough people use them to notice
-/// a bad release.
-pub const COOLDOWN_DAYS: u64 = 3;
-
-/// Stars and age that make a repository established: no cooldown, and no
-/// VirusTotal scan.
+/// Stars and age that make a repository established: enough people use it
+/// to notice a bad release. Others are labelled New project.
+/// A repository this popular is established at any age.
+pub const POPULAR_STARS: u64 = 1_000;
 pub const ESTABLISHED_STARS: u64 = 100;
 pub const ESTABLISHED_DAYS: u64 = 183;
 
 /// `created_at` is GitHub's RFC 3339 creation time of the repository.
 pub fn established(stars: u64, created_at: Option<&str>, now: u64) -> bool {
     let cutoff = rfc3339(now.saturating_sub(ESTABLISHED_DAYS * 86_400));
-    stars >= ESTABLISHED_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
+    stars >= POPULAR_STARS || stars >= ESTABLISHED_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,14 +62,6 @@ fn same_version(a: &str, b: &str) -> bool {
     version::display(a) == version::display(b)
 }
 
-/// A release that may be offered before the cooldown ends, such as an urgent fix.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Allow {
-    pub app: String,
-    pub version: String,
-}
-
 /// A checked change of repository or owner: the registry follows it instead
 /// of holding the application at its previous release.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -89,7 +77,6 @@ pub struct Accept {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Policy {
     pub block: Vec<Block>,
-    pub allow: Vec<Allow>,
     pub accept: Vec<Accept>,
 }
 
@@ -112,8 +99,6 @@ struct PolicyFile {
     #[serde(default)]
     block: Vec<BlockEntry>,
     #[serde(default)]
-    allow: Vec<Allow>,
-    #[serde(default)]
     accept: Vec<Accept>,
 }
 
@@ -132,13 +117,12 @@ impl Policy {
                     date: b.date,
                 })
                 .collect(),
-            allow: file.allow,
             accept: file.accept,
         })
     }
 
-    /// Problems with the entries. `apps` are the ids in the registry: allows
-    /// and accepts must name one; a block may outlive its manifest.
+    /// Problems with the entries. `apps` are the ids in the registry:
+    /// accepts must name one; a block may outlive its manifest.
     pub fn validate(&self, apps: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         let known = |id: &str| apps.contains(&id);
@@ -164,14 +148,6 @@ impl Policy {
                 }
             }
         }
-        for a in &self.allow {
-            if !known(&a.app) {
-                problems.push(format!("allow: no application `{}`", a.app));
-            }
-            if a.version.trim().is_empty() {
-                problems.push(format!("allow `{}`: empty version", a.app));
-            }
-        }
         for a in &self.accept {
             if !known(&a.app) {
                 problems.push(format!("accept: no application `{}`", a.app));
@@ -189,12 +165,6 @@ impl Policy {
 
     pub fn blocks_app(&self, id: &str) -> Option<&Block> {
         self.block.iter().find(|b| b.app == id && b.whole_app())
-    }
-
-    pub fn allows(&self, id: &str, version: &str) -> bool {
-        self.allow
-            .iter()
-            .any(|a| a.app == id && same_version(&a.version, version))
     }
 
     pub fn accepts_repo(&self, id: &str, repo_id: u64) -> bool {
@@ -269,10 +239,6 @@ sha256 = ["ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789"]
 reason = "Swapped file."
 date = "2026-12-17"
 
-[[allow]]
-app = "foo"
-version = "v1.4.1"
-
 [[accept]]
 app = "foo"
 repo_id = 42
@@ -287,8 +253,6 @@ repo_id = 42
         assert!(p.blocks_app("gone").is_some());
         assert!(p.blocks_app("foo").is_none());
         assert!(p.blocks_version("gone", "anything").is_some());
-        assert!(p.allows("foo", "1.4.1"));
-        assert!(!p.allows("foo", "1.4.2"));
         assert!(p.accepts_repo("foo", 42));
         assert!(!p.accepts_owner("foo", 42));
         assert_eq!(
@@ -328,10 +292,6 @@ reason = " "
 date = "17.12.2026"
 sha256 = ["abc"]
 
-[[allow]]
-app = "nope"
-version = "v1"
-
 [[accept]]
 app = "foo"
 "#,
@@ -344,7 +304,6 @@ app = "foo"
                 "block `Foo`: `reason` is empty",
                 "block `Foo`: `date` must be YYYY-MM-DD, not `17.12.2026`",
                 "block `Foo`: `abc` is not a SHA-256",
-                "allow: no application `nope`",
                 "accept `foo`: name `repo_id`, `owner_id` or both",
             ]
         );
@@ -370,13 +329,15 @@ app = "foo"
     }
 
     #[test]
-    fn established_needs_both_stars_and_age() {
+    fn established_needs_many_stars_or_some_stars_and_age() {
         let now = 1_797_500_000;
         let old = Some("2025-01-01T00:00:00Z");
         let new = Some("2026-11-20T18:22:30Z");
         assert!(established(100, old, now));
         assert!(!established(99, old, now));
-        assert!(!established(66_000, new, now));
-        assert!(!established(66_000, None, now));
+        assert!(established(66_000, new, now));
+        assert!(established(1_000, None, now));
+        assert!(!established(999, new, now));
+        assert!(!established(500, None, now));
     }
 }

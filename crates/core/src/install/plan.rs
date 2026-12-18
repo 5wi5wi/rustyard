@@ -114,7 +114,7 @@ impl Plan {
     /// What to tell someone about to install a new project, as text lines
     /// ending with the VirusTotal link. Empty for other apps.
     pub fn new_project_warning(&self, app: &crate::registry::App) -> Vec<String> {
-        let mut lines = app.new_project_warning(self.sha256());
+        let mut lines = app.new_project_warning(self.sha256(), crate::policy::now_secs());
         if !lines.is_empty()
             && let Some(url) = self.virustotal_url()
         {

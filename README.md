@@ -262,7 +262,7 @@ apt = "ripgrep"
 cargo = "ripgrep"
 ```
 
-Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists and that Rust is its largest or second-largest language, picks the newest release that is at least three days old, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download, and apps from smaller or younger repositories are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [Acceptance rules](CONTRIBUTING.md#acceptance-rules).
+Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists, is open source and that Rust is its largest or second-largest language, picks the newest release, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download, and apps from smaller or younger repositories are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [Acceptance rules](CONTRIBUTING.md#acceptance-rules).
 
 ### Download the registry
 
@@ -341,8 +341,29 @@ Add a TOML manifest to `registry/apps` and open a pull request. [CONTRIBUTING.md
 
 ## Contributing
 
-- [Add an application](CONTRIBUTING.md#add-an-application) to the registry
-- [Work on Rustyard itself](CONTRIBUTING.md#work-on-rustyard-itself): build, test and release
+Rustyard grows through the people who add apps to it. If you have built something in Rust, or use a Rust app you like, add it.
+
+### Add an app
+
+1. Create `registry/apps/<id>.toml`. Four lines are enough:
+
+   ```toml
+   name = "ripgrep"
+   repository = "https://github.com/BurntSushi/ripgrep"
+   alternatives_to = ["grep", "ag", "ack"]
+   category = "terminal"
+   ```
+
+2. Open a pull request. CI checks the repository and prints the file Rustyard will install on each platform.
+3. Unless the repository has 1,000+ stars, or 100+ stars and is six months old, scan those files on [VirusTotal](https://www.virustotal.com) and link the reports in the pull request.
+
+A maintainer reviews it, and once it is merged the app is on rustyard.store and in the app. New releases reach people as soon as you publish them. Apps from smaller or younger repositories are labelled **New project** ([which ones](CONTRIBUTING.md#established-repositories)), and Rustyard tells people so before they install one.
+
+Don't want to write the file? [Suggest the app](https://github.com/rustyardorg/rustyard/issues/new?template=app-suggestion.yml) in an issue. All the rules are in [CONTRIBUTING.md](CONTRIBUTING.md#add-an-application).
+
+### Work on Rustyard
+
+- [Build, test and release](CONTRIBUTING.md#work-on-rustyard-itself)
 - [How Rustyard works](docs/HOW-IT-WORKS.md): registry, install methods, Replace and Oxidize, where files go, known limitations
 - [Performance targets](docs/PERFORMANCE.md) · [Packaging](packaging/README.md) · [API and Worker](worker/README.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 

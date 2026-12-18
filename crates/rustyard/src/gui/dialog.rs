@@ -119,7 +119,7 @@ impl Rustyard {
                         }));
                     }
                     if let Some(app) = self.index.app(&p.id) {
-                        let warning = app.new_project_warning(p.sha256());
+                        let warning = app.new_project_warning(p.sha256(), rustyard_core::policy::now_secs());
                         if !warning.is_empty() {
                             let mut w = column![].spacing(4);
                             for line in warning {
