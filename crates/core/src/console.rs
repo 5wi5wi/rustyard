@@ -11,16 +11,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-/// Lines kept from one command; older ones drop off the top.
-const KEEP: usize = 2000;
+const MAX_LINES: usize = 2000;
 /// Homebrew draws a download line for at most as many downloads as the
 /// terminal has rows.
 #[cfg(unix)]
 const ROWS: u16 = 24;
 #[cfg(unix)]
 const COLUMNS: u16 = 100;
-/// How often the caller hears about new output at most.
-const THROTTLE: Duration = Duration::from_millis(100);
+const REPORT_INTERVAL: Duration = Duration::from_millis(100);
 /// How long output may still come after the command ended. Something it
 /// started can keep the terminal open longer than that.
 const GRACE: Duration = Duration::from_millis(500);
@@ -189,8 +187,8 @@ impl Screen {
     fn line(&mut self) -> &mut Vec<char> {
         if self.lines.len() <= self.row {
             self.lines.resize_with(self.row + 1, Vec::new);
-            if self.lines.len() > KEEP {
-                let drop = self.lines.len() - KEEP;
+            if self.lines.len() > MAX_LINES {
+                let drop = self.lines.len() - MAX_LINES;
                 self.lines.drain(..drop);
                 self.row -= drop;
             }
@@ -469,8 +467,7 @@ fn step(line: &str) -> String {
     words.join(" ")
 }
 
-/// What `sudo` and system package managers say when they need root.
-const ROOT: [&str; 6] = [
+const NEEDS_ROOT: [&str; 6] = [
     "[sudo] passw",
     "no password was provided",
     "incorrect password attempt",
@@ -490,7 +487,7 @@ const QUESTION: [&str; 6] = [
 pub fn needs(line: &str) -> Option<Need> {
     let l = line.trim().to_lowercase();
     let sudo = l.starts_with("sudo:") && (l.contains("passw") || l.contains("terminal"));
-    if sudo || l.ends_with("password:") || ROOT.iter().any(|p| l.contains(p)) {
+    if sudo || l.ends_with("password:") || NEEDS_ROOT.iter().any(|p| l.contains(p)) {
         Some(Need::Admin)
     } else if QUESTION.iter().any(|p| l.contains(p)) {
         Some(Need::Answer)
@@ -529,7 +526,7 @@ impl CommandLine {
         let mut fresh = false;
         let mut ended: Option<Instant> = None;
         loop {
-            match rx.recv_timeout(THROTTLE) {
+            match rx.recv_timeout(REPORT_INTERVAL) {
                 Ok(bytes) => {
                     screen.feed(&bytes);
                     fresh = true;
@@ -537,7 +534,7 @@ impl CommandLine {
                 Err(RecvTimeoutError::Disconnected) => break,
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            if fresh && told.elapsed() >= THROTTLE {
+            if fresh && told.elapsed() >= REPORT_INTERVAL {
                 report(screen.output());
                 told = Instant::now();
                 fresh = false;
@@ -674,13 +671,12 @@ fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Chi
 fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
     use std::os::windows::process::CommandExt;
     use std::process::Stdio;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut child = std::process::Command::new(&cmd.program)
         .args(&cmd.args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .creation_flags(CREATE_NO_WINDOW)
+        .creation_flags(crate::platform::CREATE_NO_WINDOW)
         .spawn()?;
     let mut readers: Readers = Vec::new();
     if let Some(out) = child.stdout.take() {
@@ -797,12 +793,12 @@ mod tests {
     #[test]
     fn keeps_the_newest_lines() {
         let mut s = Screen::default();
-        for i in 0..KEEP + 10 {
+        for i in 0..MAX_LINES + 10 {
             s.feed(format!("line {i}\n").as_bytes());
         }
         let lines = s.lines();
-        assert_eq!(lines.len(), KEEP - 1);
-        assert_eq!(lines.last().unwrap(), &format!("line {}", KEEP + 9));
+        assert_eq!(lines.len(), MAX_LINES - 1);
+        assert_eq!(lines.last().unwrap(), &format!("line {}", MAX_LINES + 9));
     }
 
     #[test]

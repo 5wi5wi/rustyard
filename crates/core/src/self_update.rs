@@ -12,6 +12,7 @@ use crate::{Error, Result, archive, bail, console, net, receipts, version};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 pub const OWNER: &str = "rustyardorg";
 pub const REPO: &str = "rustyard";
@@ -32,15 +33,20 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
         .filter(|r| version::is_newer(&r.version, current))
 }
 
-/// Homebrew starts it through a link, which an update must not replace. Ask
-/// once, at start: after an update Linux answers with the old file's new name.
+/// Homebrew starts it through a link, which an update must not replace.
 pub fn this_program() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    if cfg!(windows) {
-        Some(exe)
-    } else {
-        exe.canonicalize().ok()
-    }
+    // After an update Linux answers with the old file's new name.
+    static AT_START: OnceLock<Option<PathBuf>> = OnceLock::new();
+    AT_START
+        .get_or_init(|| {
+            let exe = std::env::current_exe().ok()?;
+            if cfg!(windows) {
+                Some(exe)
+            } else {
+                exe.canonicalize().ok()
+            }
+        })
+        .clone()
 }
 
 /// The Homebrew cask, by the name that needs no trusted tap.
@@ -270,8 +276,7 @@ fn quiet(program: &Path) -> std::process::Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::platform::CREATE_NO_WINDOW);
     }
     cmd
 }
@@ -292,10 +297,13 @@ fn programs(release: &Release) -> Vec<Asset> {
         .assets
         .iter()
         .filter(|a| a.url.starts_with(DOWNLOADS))
-        // The plain program, not the `Rustyard-…-macos-universal` app bundle.
-        .filter(|a| a.name.starts_with("rustyard-"))
+        .filter(|a| a.name.starts_with("rustyard-") && !is_app_bundle(a))
         .cloned()
         .collect()
+}
+
+fn is_app_bundle(asset: &Asset) -> bool {
+    asset.name.contains("-macos-universal")
 }
 
 /// The running program carries on as the old version until it is started
@@ -451,6 +459,23 @@ mod tests {
                 other => panic!("{p}: {other:?}"),
             }
         }
+    }
+
+    #[test]
+    fn never_takes_the_mac_app_bundle() {
+        let mut r = release("v1.0.0", "");
+        r.assets = [
+            "Rustyard-v1.0.0-macos-universal.zip",
+            "rustyard-v1.0.0-macos-universal.zip",
+        ]
+        .map(|name| Asset {
+            url: format!("{DOWNLOADS}v1.0.0/{name}"),
+            name: name.into(),
+            size: 1,
+            digest: None,
+        })
+        .into();
+        assert!(programs(&r).is_empty());
     }
 
     #[test]

@@ -7,10 +7,8 @@ use iced::widget::{button, center, column, container, mouse_area, row, stack, te
 use iced::window::{self, Direction};
 use iced::{Color, Element, Length, Size, Task, Theme, border, color, mouse};
 
-/// Whether Rustyard draws the frame itself.
-pub const CUSTOM: bool = !cfg!(target_os = "macos");
-/// Height of the title-bar strip at the top of the window.
-pub const HEIGHT: f32 = if CUSTOM { 36.0 } else { 28.0 };
+pub const DRAWS_OWN_FRAME: bool = !cfg!(target_os = "macos");
+pub const TITLE_BAR_HEIGHT: f32 = if DRAWS_OWN_FRAME { 36.0 } else { 28.0 };
 const EDGE: f32 = 5.0;
 
 #[derive(Debug, Clone, Copy)]
@@ -37,7 +35,7 @@ pub fn settings() -> window::Settings {
     let mut s = window::Settings {
         size: Size::new(1180.0, 780.0),
         min_size: Some(Size::new(860.0, 560.0)),
-        decorations: !CUSTOM,
+        decorations: !DRAWS_OWN_FRAME,
         icon: icon(),
         ..window::Settings::default()
     };
@@ -99,7 +97,7 @@ fn window_button<'a, M: Clone + From<Op> + 'a>(op: Op) -> Element<'a, M> {
     let close = matches!(op, Op::Close);
     button(center(icon))
         .width(46)
-        .height(HEIGHT)
+        .height(TITLE_BAR_HEIGHT)
         .padding(0)
         .on_press(M::from(op))
         .style(move |theme, status| {
@@ -124,10 +122,10 @@ fn window_button<'a, M: Clone + From<Op> + 'a>(op: Op) -> Element<'a, M> {
 /// A strip that moves the window when dragged and maximises it on a
 /// double click. `trailing` holds the window buttons, if this strip has them.
 pub fn strip<'a, M: Clone + From<Op> + 'a>(trailing: bool) -> Element<'a, M> {
-    let drag = mouse_area(container(row![]).width(Length::Fill).height(HEIGHT))
+    let drag = mouse_area(container(row![]).width(Length::Fill).height(TITLE_BAR_HEIGHT))
         .on_press(M::from(Op::Drag))
         .on_double_click(M::from(Op::Maximize));
-    if !(trailing && CUSTOM) {
+    if !(trailing && DRAWS_OWN_FRAME) {
         return drag.into();
     }
     row![
@@ -141,7 +139,7 @@ pub fn strip<'a, M: Clone + From<Op> + 'a>(trailing: bool) -> Element<'a, M> {
 
 /// Wraps the whole window in invisible edges that resize it.
 pub fn frame<'a, M: Clone + From<Op> + 'a>(content: Element<'a, M>) -> Element<'a, M> {
-    if !CUSTOM {
+    if !DRAWS_OWN_FRAME {
         return content;
     }
     let edge = |d: Direction, w: Length, h: Length, i: mouse::Interaction| {

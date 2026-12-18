@@ -103,7 +103,7 @@ impl Rustyard {
                     let mut c = column![
                         row![
                             text(p.name.clone()).size(14).font(style::SEMIBOLD),
-                            badge(p.verification.label(), checked(p.verification))
+                            badge(p.verification.label(), verification_tone(p.verification))
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),

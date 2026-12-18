@@ -136,6 +136,11 @@ impl Manager {
         }
     }
 
+    /// The manager whose packages this one installs under the same names.
+    pub fn same_packages_as(self) -> Option<Manager> {
+        (self == Manager::CargoBinstall).then_some(Manager::Cargo)
+    }
+
     /// Both kinds of Homebrew package come from the one `brew` the user has.
     pub fn same_tool(self, other: Manager) -> bool {
         self.program() == other.program()
@@ -279,8 +284,8 @@ impl Manager {
             return None;
         }
         let (program, args): (&str, &[&str]) = match self {
-            Manager::Homebrew => ("brew", &["list", "--versions"]),
-            Manager::HomebrewCask => ("brew", &["list", "--cask", "--versions"]),
+            Manager::Homebrew => ("brew", &["list", "--versions", pkg]),
+            Manager::HomebrewCask => ("brew", &["list", "--cask", "--versions", pkg]),
             Manager::Winget => (
                 "winget",
                 &[
@@ -289,27 +294,23 @@ impl Manager {
                     "--disable-interactivity",
                     "--exact",
                     "--id",
+                    pkg,
                 ],
             ),
-            Manager::Scoop => ("scoop", &["list"]),
-            Manager::Flatpak => ("flatpak", &["info"]),
-            Manager::Apt => ("dpkg-query", &["-W", "-f=${Version}"]),
-            Manager::Dnf => ("rpm", &["-q", "--qf", "%{VERSION}"]),
-            Manager::Pacman => ("pacman", &["-Q"]),
-            // Lists every crate it installed, so no package argument.
+            Manager::Scoop => ("scoop", &["list", pkg]),
+            Manager::Flatpak => ("flatpak", &["info", pkg]),
+            Manager::Apt => ("dpkg-query", &["-W", "-f=${Version}", pkg]),
+            Manager::Dnf => ("rpm", &["-q", "--qf", "%{VERSION}", pkg]),
+            Manager::Pacman => ("pacman", &["-Q", pkg]),
             Manager::Cargo | Manager::CargoBinstall => ("cargo", &["install", "--list"]),
         };
         let mut cmd = Command::new(which(program)?);
         cmd.args(args);
-        if !matches!(self, Manager::Cargo | Manager::CargoBinstall) {
-            cmd.arg(pkg);
-        }
         cmd.env("LC_ALL", "C").stdin(std::process::Stdio::null());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            cmd.creation_flags(CREATE_NO_WINDOW);
+            cmd.creation_flags(crate::platform::CREATE_NO_WINDOW);
         }
         let out = cmd.output().ok().filter(|o| o.status.success())?;
         self.parse_installed(pkg, &String::from_utf8_lossy(&out.stdout))
@@ -365,6 +366,43 @@ fn upstream(manager: Manager, v: &str) -> &str {
     }
 }
 
+/// Where a command Rustyard runs reads its input and writes its output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Streams {
+    /// Rustyard's own, such as the terminal it runs in.
+    Inherit,
+    /// No input, and output on Rustyard's stderr, so that its stdout carries
+    /// only what Rustyard writes there, like `rustyard mcp`'s messages.
+    Stderr,
+    /// A console window of its own, where tools that ask questions, like
+    /// WinGet's agreement prompt, can still be answered. It inherits
+    /// Rustyard's stdout all the same: `rustyard mcp` must not run WinGet or
+    /// Scoop.
+    #[cfg(windows)]
+    NewConsole,
+}
+
+impl Streams {
+    /// For a command run without a terminal to share (GUI, `rustyard mcp`).
+    #[cfg(windows)]
+    pub const DETACHED: Streams = Streams::NewConsole;
+    #[cfg(not(windows))]
+    pub const DETACHED: Streams = Streams::Stderr;
+
+    pub(crate) fn apply(self, cmd: &mut Command) -> &mut Command {
+        match self {
+            Streams::Inherit => cmd,
+            Streams::Stderr => cmd.stdin(std::process::Stdio::null()).stdout(std::io::stderr()),
+            #[cfg(windows)]
+            Streams::NewConsole => {
+                use std::os::windows::process::CommandExt;
+                const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+                cmd.creation_flags(CREATE_NEW_CONSOLE)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandLine {
     pub program: PathBuf,
@@ -384,29 +422,15 @@ impl CommandLine {
             .join(" ")
     }
 
-    /// Run to completion. `interactive`: share the terminal (CLI). Otherwise
-    /// (GUI) Windows gets its own console window, so tools that ask
-    /// questions, like WinGet's agreement prompt, can still be answered.
-    /// `rustyard mcp` never runs WinGet or Scoop: on Windows the child would
-    /// still inherit its stdin and stdout.
+    /// Run to completion, in the terminal when `interactive` (CLI), otherwise
+    /// with [`Streams::DETACHED`].
     pub fn run(&self, interactive: bool) -> Result<()> {
-        let mut cmd = Command::new(&self.program);
-        cmd.args(&self.args);
-        if !interactive {
-            // The new console is also where its input and output go.
-            // Elsewhere its output goes to stderr: `rustyard mcp` speaks
-            // to the agent on stdout, and a manager's progress there would
-            // break the messages.
-            #[cfg(not(windows))]
-            cmd.stdin(std::process::Stdio::null()).stdout(std::io::stderr());
-            #[cfg(windows)]
-            {
-                use std::os::windows::process::CommandExt;
-                const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-                cmd.creation_flags(CREATE_NEW_CONSOLE);
-            }
-        }
-        let status = cmd.status()?;
+        let streams = if interactive {
+            Streams::Inherit
+        } else {
+            Streams::DETACHED
+        };
+        let status = streams.apply(Command::new(&self.program).args(&self.args)).status()?;
         if !status.success() && !nothing_newer(&self.args, status.code()) {
             bail!("`{}` failed ({status})", self.display());
         }
@@ -429,8 +453,7 @@ fn query(program: &str, args: &[&str]) -> Option<String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::platform::CREATE_NO_WINDOW);
     }
     let out = cmd.output().ok()?;
     out.status

@@ -121,21 +121,20 @@ fn run_gui() -> ExitCode {
 /// console just for this process; release it so no empty window lingers.
 #[cfg(all(windows, feature = "gui"))]
 fn detach_own_console() {
-    unsafe extern "system" {
-        fn GetConsoleProcessList(list: *mut u32, count: u32) -> u32;
-        fn FreeConsole() -> i32;
-        fn SetStdHandle(which: u32, handle: *mut std::ffi::c_void) -> i32;
-    }
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Console::{
+        FreeConsole, GetConsoleProcessList, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetStdHandle,
+    };
     let mut pids = [0u32; 2];
-    // SAFETY: the buffer is valid for `count` entries; the calls have no other preconditions.
+    // SAFETY: the calls have no preconditions.
     unsafe {
-        if GetConsoleProcessList(pids.as_mut_ptr(), pids.len() as u32) == 1 {
-            FreeConsole();
+        if GetConsoleProcessList(&mut pids) == 1 {
+            let _ = FreeConsole();
             // The standard handles still name the closed console. Left like
             // that, starting a setup program, a package manager or Rustyard
             // itself fails with "The request is not supported".
-            for which in [-10i32, -11, -12] {
-                SetStdHandle(which as u32, std::ptr::null_mut());
+            for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+                let _ = SetStdHandle(which, HANDLE(std::ptr::null_mut()));
             }
         }
     }

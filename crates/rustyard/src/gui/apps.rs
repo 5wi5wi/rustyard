@@ -189,13 +189,14 @@ impl Rustyard {
         if entries.len() > n {
             why.push_str("\n\nThe rest work differently or come with a note, so they are replaced one at a time.");
         }
-        // Sidebar and page padding take about 320 px; each card wants 240.
-        let cols = (((self.width - 320.0).min(1000.0) / 240.0) as usize).clamp(1, 4);
+        const CARD_WIDTH: f32 = 240.0;
+        let page = (self.width - (SIDEBAR + 1.0) - 2.0 * PAGE_MARGIN).min(PAGE_WIDTH);
+        let cols = ((page / CARD_WIDTH) as usize).clamp(1, 4);
         // Two rows here; the full list is on Oxidize.
         let shown = (cols * 2).min(entries.len());
         let mut head = row![
             column![
-                label("On this computer"),
+                group_title("On this computer"),
                 muted(format!("{} tools you use have a Rust alternative.", found.len())).size(13)
             ]
             .spacing(4)
@@ -394,12 +395,12 @@ impl Rustyard {
             col = col.push(Space::new().height(24));
             col = match self.local_swaps() {
                 Some(local) => col.push(local),
-                None => col.push(label("Popular swaps")).push(self.swaps()),
+                None => col.push(group_title("Popular swaps")).push(self.swaps()),
             };
         }
         let count = hits.len();
         let header = if self.query.is_empty() {
-            label(&format!("All applications · {count}"))
+            group_title(&format!("All applications · {count}"))
         } else if hits.is_empty() {
             muted(format!(
                 "Nothing found for “{}”. Try what the software does, like “search” or “terminal”.",
@@ -407,7 +408,7 @@ impl Rustyard {
             ))
             .size(13)
         } else {
-            label(&format!("{count} results for “{}”", self.query))
+            group_title(&format!("{count} results for “{}”", self.query))
         };
         col = col.push(Space::new().height(24)).push(header);
         let cards =
@@ -501,7 +502,7 @@ impl Rustyard {
             .align_y(Alignment::Center);
         if let Some(c) = &app.manifest.category {
             kind_row = kind_row.push(faint("·").size(12));
-            kind_row = kind_row.push(badge(capitalized(c), Tone::Neutral));
+            kind_row = kind_row.push(badge(capitalize(c), Tone::Neutral));
         }
         if app.meta.archived {
             kind_row = kind_row.push(badge("Archived", Tone::Warn));
@@ -615,7 +616,7 @@ impl Rustyard {
             }
         }
 
-        let mut replaces = column![label("Replaces")].spacing(10);
+        let mut replaces = column![group_title("Replaces")].spacing(10);
         if app.manifest.alternatives_to.is_empty() {
             replaces = replaces.push(muted("No mapping listed.").size(13));
         }
@@ -708,11 +709,4 @@ impl Rustyard {
         }
         container(c).padding(14).width(FILL).style(style::code).into()
     }
-}
-
-fn capitalized(s: &str) -> String {
-    let mut c = s.chars();
-    c.next()
-        .map(|f| f.to_uppercase().chain(c).collect())
-        .unwrap_or_default()
 }

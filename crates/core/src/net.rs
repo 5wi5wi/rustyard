@@ -147,7 +147,7 @@ fn download_with(
         file: std::fs::File::create(dest)?,
         hasher: Sha256::new(),
         done: 0,
-        total: 0,
+        total: None,
         etag: None,
     };
     let (mut failures, mut furthest) = (0, 0);
@@ -183,8 +183,7 @@ struct Partial {
     file: std::fs::File,
     hasher: Sha256,
     done: u64,
-    /// Full size, 0 if the server did not say.
-    total: u64,
+    total: Option<u64>,
     etag: Option<String>,
 }
 
@@ -226,16 +225,18 @@ impl Partial {
         };
         let etag = header(ETAG);
         if resume && (status == StatusCode::PARTIAL_CONTENT || status == StatusCode::RANGE_NOT_SATISFIABLE) {
-            let rest = format!("bytes {}-{}/{}", self.done, self.total.saturating_sub(1), self.total);
-            if status != StatusCode::PARTIAL_CONTENT || etag != self.etag || header(CONTENT_RANGE) != Some(rest) {
+            let rest = self
+                .total
+                .map(|t| format!("bytes {}-{}/{t}", self.done, t.saturating_sub(1)));
+            if status != StatusCode::PARTIAL_CONTENT || etag != self.etag || header(CONTENT_RANGE) != rest {
                 self.restart().map_err(local)?;
                 return Err(Failure::Retry(Error::new("the file changed during the download")));
             }
         } else if status.is_success() {
             self.restart().map_err(local)?;
-            self.total = resp.content_length().unwrap_or(0);
+            self.total = resp.content_length();
             // Only a strong ETag promises identical bytes.
-            self.etag = etag.filter(|t| self.total > 0 && !t.starts_with("W/"));
+            self.etag = etag.filter(|t| self.total.is_some() && !t.starts_with("W/"));
         } else {
             let e = Error::new(format!("download failed: HTTP {status} for {url}"));
             let passing = status.is_server_error()
@@ -254,12 +255,12 @@ impl Partial {
             self.file.write_all(&buf[..n]).map_err(local)?;
             self.hasher.update(&buf[..n]);
             self.done += n as u64;
-            progress(self.done, self.total);
+            progress(self.done, self.total.unwrap_or(0));
         }
-        if self.total != 0 && self.done != self.total {
+        if let Some(total) = self.total.filter(|&t| t != self.done) {
             return Err(Failure::Retry(Error::new(format!(
-                "download incomplete: got {} of {} bytes",
-                self.done, self.total
+                "download incomplete: got {} of {total} bytes",
+                self.done
             ))));
         }
         Ok(())
@@ -310,10 +311,11 @@ mod tests {
     use super::*;
     use std::net::{TcpListener, TcpStream};
 
+    type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
+
     /// A server that hands each connection, in order, to the next of `replies`
     /// together with the request it got. Returns its URL and the thread,
     /// which yields the requests.
-    type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
     fn serve(replies: Vec<Reply>) -> (String, std::thread::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/file", listener.local_addr().unwrap());

@@ -35,6 +35,8 @@ use style::Tone;
 
 const FILL: Length = Length::Fill;
 const SIDEBAR: f32 = 232.0;
+const PAGE_WIDTH: f32 = 1000.0;
+const PAGE_MARGIN: f32 = 44.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn run() -> Result<(), String> {
@@ -132,12 +134,11 @@ enum Message {
     ConfirmCopy,
     Confirm,
     Cancel,
-    /// Installs, the PATH change, and what happened to old names.
-    Done(
-        Vec<(String, Result<Receipt, String>)>,
-        Option<Result<String, String>>,
-        Vec<Result<String, String>>,
-    ),
+    Done {
+        installs: Vec<(String, Result<Receipt, String>)>,
+        path_change: Option<Result<String, String>>,
+        old_names: Vec<Result<String, String>>,
+    },
     Restore(String),
     Renamed(String, Result<String, String>),
     Copy(String),
@@ -389,8 +390,7 @@ fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Mess
         .into()
 }
 
-/// The color that goes with who checked a download.
-fn checked(v: Verification) -> Tone {
+fn verification_tone(v: Verification) -> Tone {
     match v {
         Verification::PackageManager => Tone::Neutral,
         v if v.is_verified() => Tone::Patina,
@@ -444,8 +444,7 @@ fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// The title of a group on a page, as in "Popular swaps".
-fn label<'a>(s: &str) -> text::Text<'a> {
+fn group_title<'a>(s: &str) -> text::Text<'a> {
     text(s.to_string()).size(15).font(style::SEMIBOLD)
 }
 
@@ -678,7 +677,7 @@ impl Rustyard {
         !self.old_names(app.id()).is_empty()
             && self
                 .receipt(app.id())
-                .is_none_or(|r| r.replaces.is_empty() && replace::possible(r, app))
+                .is_none_or(|r| r.replaces.is_empty() && replace::can_take_over(r, app))
     }
 
     /// The newer Rustyard, until it is in place.
@@ -704,12 +703,12 @@ impl Rustyard {
         };
         let main = smooth::smooth(
             scrollable(
-                container(container(content).max_width(1000))
+                container(container(content).max_width(PAGE_WIDTH))
                     .padding(iced::Padding {
                         top: 6.0,
-                        right: 44.0,
+                        right: PAGE_MARGIN,
                         bottom: 36.0,
-                        left: 44.0,
+                        left: PAGE_MARGIN,
                     })
                     .center_x(FILL),
             )

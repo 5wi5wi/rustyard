@@ -272,8 +272,7 @@ impl Manifest {
                 let own = self.install.values().find(|o| o.source() == Ok(Source::Package(m)))?;
                 own.package.as_deref()
             })
-            // It installs the same crates.
-            .or_else(|| (m == Manager::CargoBinstall).then(|| listed(Manager::Cargo)).flatten())
+            .or_else(|| listed(m.same_packages_as()?))
     }
 
     /// The package managers that have the application, each program once.

@@ -4,14 +4,13 @@
 //! has no release data. `GITHUB_TOKEN` / `GH_TOKEN` raise the rate limit
 //! but are never required.
 
-// Without `net`, the request helpers and their imports go unused.
-#![cfg_attr(not(feature = "net"), allow(unused))]
 use crate::assets::Asset;
-use crate::{Result, bail, net};
+use crate::{Result, net};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use std::collections::BTreeMap;
-use std::time::Duration;
+#[cfg(feature = "net")]
+use {crate::bail, std::time::Duration};
 
 const API: &str = "https://api.github.com";
 
@@ -93,6 +92,7 @@ pub struct License {
 }
 
 /// The token to send, and the variable it came from.
+#[cfg(feature = "net")]
 fn token() -> Option<(&'static str, String)> {
     ["GITHUB_TOKEN", "GH_TOKEN"]
         .into_iter()
@@ -101,6 +101,7 @@ fn token() -> Option<(&'static str, String)> {
 
 /// Which hourly limit ran out: the token's own, or the shared one for
 /// unauthenticated requests from this address.
+#[cfg(feature = "net")]
 fn rate_limit_message(token_var: Option<&str>) -> String {
     match token_var {
         Some(var) => format!("GitHub's rate limit for the token in {var} is used up; try again later"),
@@ -219,6 +220,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "net")]
     fn the_rate_limit_message_names_the_limit_that_ran_out() {
         let with_token = rate_limit_message(Some("GITHUB_TOKEN"));
         assert!(with_token.contains("token in GITHUB_TOKEN"), "{with_token}");

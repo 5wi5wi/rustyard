@@ -41,8 +41,7 @@ pub const SEMIBOLD: Font = Font {
     ..UI
 };
 pub const RADIUS: f32 = 6.0;
-/// Corner radius of cards, list rows and the search field.
-pub const ROUND: f32 = 8.0;
+pub const CARD_RADIUS: f32 = 8.0;
 
 /// Neutral colours the iced palette has no slot for.
 pub struct Forge {
@@ -155,7 +154,7 @@ pub fn card(theme: &Theme) -> container::Style {
         border: Border {
             color: forge(theme).line,
             width: 1.0,
-            radius: ROUND.into(),
+            radius: CARD_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -407,7 +406,7 @@ pub fn swap(theme: &Theme, status: button::Status) -> button::Style {
         border: Border {
             color: f.line,
             width: 1.0,
-            radius: ROUND.into(),
+            radius: CARD_RADIUS.into(),
         },
         ..button::Style::default()
     }
@@ -418,7 +417,7 @@ pub fn row(theme: &Theme, status: button::Status) -> button::Style {
         background: hovered(status).then(|| forge(theme).surface.into()),
         text_color: theme.palette().text,
         border: Border {
-            radius: ROUND.into(),
+            radius: CARD_RADIUS.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -583,7 +582,7 @@ pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
                 Color::TRANSPARENT
             },
             width: 1.0,
-            radius: ROUND.into(),
+            radius: CARD_RADIUS.into(),
         },
         icon: muted(theme),
         placeholder: faint(theme),

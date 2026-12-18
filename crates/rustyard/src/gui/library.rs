@@ -179,7 +179,7 @@ impl Rustyard {
                         .align_y(Alignment::Center),
                         row![
                             muted(r.method.label()).size(12),
-                            badge(r.verification.label(), checked(r.verification))
+                            badge(r.verification.label(), verification_tone(r.verification))
                         ]
                         .spacing(8)
                         .align_y(Alignment::Center),

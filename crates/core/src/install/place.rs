@@ -2,6 +2,8 @@
 //! anything that is not Rustyard's.
 
 use super::*;
+use crate::pkgmgr::Streams;
+use std::ffi::OsString;
 
 pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     #[cfg(unix)]
@@ -236,23 +238,31 @@ pub(super) fn find_executables(app: &App, files: &[Extracted], os: Os) -> Vec<Pa
     out
 }
 
+/// An `.app` bundle in `dir` or one folder down.
 pub(super) fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
-    let mut stack = vec![(dir.to_path_buf(), 0)];
-    while let Some((d, level)) = stack.pop() {
-        for e in fs::read_dir(&d).ok()?.flatten() {
-            let p = e.path();
-            // Disk images carry a link to /Applications; what is in there
-            // is not part of the download.
-            let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
-            if p.extension().is_some_and(|x| x == "app") && is_dir {
-                return Some(p);
-            }
-            if level < 1 && is_dir {
-                stack.push((p, level + 1));
-            }
+    let is_bundle = |p: &PathBuf| p.extension().is_some_and(|x| x == "app");
+    let top = folders_in(dir)?;
+    if let Some(bundle) = top.iter().find(|p| is_bundle(p)) {
+        return Some(bundle.clone());
+    }
+    for folder in top.iter().rev() {
+        if let Some(bundle) = folders_in(folder)?.into_iter().find(is_bundle) {
+            return Some(bundle);
         }
     }
     None
+}
+
+/// The folders in `dir`, not counting links: disk images carry one to
+/// /Applications, and what is in there is not part of the download.
+fn folders_in(dir: &Path) -> Option<Vec<PathBuf>> {
+    let entries = fs::read_dir(dir).ok()?.flatten();
+    Some(
+        entries
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .map(|e| e.path())
+            .collect(),
+    )
 }
 
 /// A Windows program that can be copied on its own: next to it are only
@@ -428,15 +438,24 @@ pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     }
 }
 
+/// How the name starts that `expose` gives a running program in the bin
+/// directory when it moves it aside; the time follows.
+fn link_aside_prefix(link: &Path) -> OsString {
+    let mut prefix = link.file_stem().unwrap_or_default().to_os_string();
+    prefix.push(".old-");
+    prefix
+}
+
 /// Copies of a program in the bin directory that `expose` had to move aside
 /// while it was running, which only Windows makes necessary. Elsewhere that
 /// directory is the user's own `~/.local/bin`. Only files with exactly ten
-/// digits, the time as written there: anything else could be the user's.
+/// digits, the time as `expose` writes it: anything else could be the user's.
 pub(super) fn clear_link_left_behind(link: &Path) {
-    let (true, Some(stem)) = (cfg!(windows), link.file_stem()) else {
+    if !cfg!(windows) {
         return;
-    };
-    let prefix = format!("{}.old-", stem.to_string_lossy());
+    }
+    let prefix = link_aside_prefix(link);
+    let prefix = prefix.to_string_lossy();
     for e in link
         .parent()
         .and_then(|d| fs::read_dir(d).ok())
@@ -445,7 +464,7 @@ pub(super) fn clear_link_left_behind(link: &Path) {
         .flatten()
     {
         let name = e.file_name();
-        let time = name.to_str().and_then(|n| n.strip_prefix(&prefix));
+        let time = name.to_str().and_then(|n| n.strip_prefix(prefix.as_ref()));
         if time.is_some_and(|t| t.len() == 10 && t.chars().all(|c| c.is_ascii_digit()))
             && e.file_type().is_ok_and(|t| t.is_file())
         {
@@ -458,7 +477,9 @@ pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
     clear_link_left_behind(link);
     if fs::symlink_metadata(link).is_ok() && remove_path(link).is_err() {
         // A running .exe cannot be deleted on Windows, but can be renamed.
-        let aside = link.with_extension(format!("old-{}", receipts::now()));
+        let mut aside = link_aside_prefix(link);
+        aside.push(receipts::now().to_string());
+        let aside = link.with_file_name(aside);
         fs::rename(link, &aside)?;
     }
     #[cfg(unix)]
@@ -491,12 +512,8 @@ pub(super) fn copy_app_from_dmg(dmg: &Path, mount: &Path, content: &Path) -> Res
         fs::create_dir_all(content)?;
         let dest = content.join(bundle.file_name().unwrap_or_default());
         // `ditto` preserves bundle symlinks, extended attributes and code signatures.
-        // Its output goes to stderr: `rustyard mcp` uses stdout for messages.
-        let ok = Command::new("ditto")
-            .arg(&bundle)
-            .arg(&dest)
-            .stdin(Stdio::null())
-            .stdout(std::io::stderr())
+        let ok = Streams::Stderr
+            .apply(Command::new("ditto").arg(&bundle).arg(&dest))
             .status()?
             .success();
         if !ok {

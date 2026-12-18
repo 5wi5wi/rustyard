@@ -39,14 +39,14 @@ impl Rustyard {
                 "Oxidize your app",
                 "Rewrite a tool you made in Rust, then put it in front of everyone looking for a faster one."
             ),
-            label("1 · Port it to Rust"),
+            group_title("1 · Port it to Rust"),
             muted("Rust Anything is a third-party, open-source (MIT) tool. It records how your current program behaves, replays the same inputs against the Rust port and shows where the two differ, so you can rewrite piece by piece. It runs locally with no account. Rustyard does not vouch for it; read what it does before running it.")
                 .size(13),
             code(&["cargo install rust-anything", "rust-anything doctor", "rust-anything analyze ."]),
             muted("`analyze` ranks what to port first. Your coding agent writes the Rust; `diff` and `gate` check it against the recording. A pass covers only the inputs that were tested.").size(13),
             row![link("Rust Anything on GitHub", RUST_ANYTHING)].spacing(8),
             Space::new().height(12),
-            label("2 · List it on Rustyard"),
+            group_title("2 · List it on Rustyard"),
             step("1", "Publish releases", "A public GitHub repository, mostly Rust, with prebuilt downloads (zip or tar.gz per platform) on each release. Add a SHA-256 checksum file so installs show as verified."),
             step("2", "Write a manifest", "A few lines of TOML in registry/apps/<id>.toml. No scripts: Rustyard only downloads and unpacks."),
             code(&[

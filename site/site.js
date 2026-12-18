@@ -67,8 +67,7 @@ if (input && data && globalThis.RustyardSearch) {
   show();
 }
 
-// One big button for this computer; the other systems become small links.
-const pickDownload = async () => {
+const showDownloadForThisComputer = async () => {
   const box = document.querySelector(".downloads");
   const all = [...document.querySelectorAll(".downloads [data-os]")];
   if (!all.length) return;
@@ -108,7 +107,7 @@ const pickDownload = async () => {
     for (const s of steps) s.hidden = s.dataset.os !== system;
   }
 };
-pickDownload();
+showDownloadForThisComputer();
 
 const thanks = document.getElementById("thanks");
 if (thanks) {

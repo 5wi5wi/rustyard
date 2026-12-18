@@ -22,8 +22,7 @@ pub const SITE: &str = "https://rustyard.store";
 pub const DOCS: &str = "https://rustyard.store/agents/";
 pub const OPENAPI: &str = "https://rustyard.store/api/v1/openapi.json";
 
-/// In characters, not bytes.
-pub const MAX_QUERY: usize = 200;
+pub const MAX_QUERY_CHARS: usize = 200;
 pub const DEFAULT_LIMIT: usize = 20;
 pub const MAX_LIMIT: usize = 100;
 /// MCP request bodies. One tool call fits in a few hundred bytes.
@@ -264,8 +263,8 @@ fn limit_error() -> String {
 }
 
 pub fn capped<'a>(value: &'a str, what: &str) -> Result<&'a str, String> {
-    if value.chars().count() > MAX_QUERY {
-        return Err(format!("{what} is longer than {MAX_QUERY} characters"));
+    if value.chars().count() > MAX_QUERY_CHARS {
+        return Err(format!("{what} is longer than {MAX_QUERY_CHARS} characters"));
     }
     Ok(value)
 }
@@ -400,7 +399,7 @@ pub(crate) mod tests {
             assert!(res.value()["error"].is_string(), "{url}");
             assert_eq!(res.get("cache-control"), Some("no-store"));
         }
-        let long = "a".repeat(MAX_QUERY + 1);
+        let long = "a".repeat(MAX_QUERY_CHARS + 1);
         assert_eq!(get(&format!("/v1/search?q={long}")).status, 400);
         assert_eq!(get(&format!("/v1/search?q=x&category={long}")).status, 400);
         assert_eq!(get(&format!("/v1/alternatives/{long}")).status, 400);

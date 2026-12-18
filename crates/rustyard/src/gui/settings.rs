@@ -145,13 +145,13 @@ impl Rustyard {
                 "Rustyard has no accounts, no telemetry and no background service."
             ),
             Space::new().height(4),
-            label("Appearance"),
+            group_title("Appearance"),
             group(vec![setting("Theme".into(), vec![], Some(segments.into()))]),
             Space::new().height(4),
-            label("Installation"),
+            group_title("Installation"),
             group(installation),
             Space::new().height(4),
-            label("Registry"),
+            group_title("Registry"),
             group(vec![setting(
                 format!("{} applications", self.index.apps.len()),
                 vec![
@@ -172,7 +172,7 @@ impl Rustyard {
                 ),
             )]),
             Space::new().height(4),
-            label("About"),
+            group_title("About"),
             group(vec![
                 setting(
                 format!("Rustyard {VERSION}"),

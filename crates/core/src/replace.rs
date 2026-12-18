@@ -68,8 +68,7 @@ fn generated(paths: &Paths, family: Family) -> PathBuf {
     })
 }
 
-/// How to start `r` from a terminal.
-fn program(r: &Receipt, app: &App) -> Result<String> {
+fn launch_command(r: &Receipt, app: &App) -> Result<String> {
     let stem = |p: &Path| p.file_stem().map(|s| s.to_string_lossy().into_owned());
     let main = r.launch.as_deref().and_then(stem);
     if let Some(p) = r.executables.iter().find(|p| stem(p) == main).or(r.executables.first()) {
@@ -104,9 +103,8 @@ pub fn names<'a>(found: impl Iterator<Item = (Relation, &'a [String])> + Clone) 
     }
 }
 
-/// Whether an installed app can be opened by an old name at all.
-pub fn possible(r: &Receipt, app: &App) -> bool {
-    program(r, app).is_ok()
+pub fn can_take_over(r: &Receipt, app: &App) -> bool {
+    launch_command(r, app).is_ok()
 }
 
 /// After an update the program may have moved. True if the shells need to know.
@@ -114,7 +112,9 @@ pub(crate) fn refresh(r: &mut Receipt, app: &App) -> bool {
     if r.replaces.is_empty() {
         return false;
     }
-    let Ok(program) = program(r, app) else { return false };
+    let Ok(program) = launch_command(r, app) else {
+        return false;
+    };
     let moved = r.replaces.iter().any(|t| t.program != program);
     for t in &mut r.replaces {
         t.program.clone_from(&program);
@@ -128,7 +128,7 @@ pub fn apply(paths: &Paths, app: &App, commands: &[String], mode: Mode) -> Resul
     let Some(mut r) = receipts::load(paths, app.id()) else {
         bail!("{} is not installed", app.manifest.name);
     };
-    let program = program(&r, app)?;
+    let program = launch_command(&r, app)?;
     let commands: Vec<&String> = commands
         .iter()
         .filter(|c| crate::manifest::is_valid_binary(c))
@@ -198,12 +198,10 @@ fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
 /// Bring the generated files and profiles in line with the receipts.
 /// Returns why replacing cannot take effect yet, if the system prevents it.
 pub fn sync(paths: &Paths) -> Result<Option<String>> {
-    // A separate RUSTYARD_HOME must not change the user's real profiles.
-    let isolated = std::env::var_os("RUSTYARD_HOME").is_some_and(|v| !v.is_empty());
     let takeovers: Vec<Takeover> = receipts::load_all(paths).into_iter().flat_map(|r| r.replaces).collect();
     let mut blocked = None;
     let mut profiles = Vec::new();
-    if !isolated {
+    if !paths.isolated {
         for p in profiles_here() {
             // PowerShell reports an error on every start if a profile exists
             // that its policy forbids, so none is written until it may run.
@@ -285,8 +283,7 @@ fn scripts_allowed(exe: &str) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::platform::CREATE_NO_WINDOW);
     }
     cmd.output().is_ok_and(|o| {
         let policy = String::from_utf8_lossy(&o.stdout).trim().to_lowercase();

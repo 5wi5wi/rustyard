@@ -91,6 +91,12 @@ impl Answer {
     }
 }
 
+enum Line {
+    Fits(Vec<u8>),
+    /// Longer than [`MAX_LINE`]: the rest of it is read and dropped.
+    TooLong,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Change {
     Install,
@@ -127,14 +133,15 @@ impl<R: BufRead, W: Write> Server<R, W> {
 
     fn read(&mut self) -> Result<Option<Value>> {
         loop {
-            let Some((line, whole)) = self.read_line()? else {
-                return Ok(None);
-            };
             let error = |code: i64, message: &str| json!({ "jsonrpc": "2.0", "id": null, "error": { "code": code, "message": message } });
-            if !whole {
-                self.send(&error(-32600, "message too large: at most 1 MiB per line"))?;
-                continue;
-            }
+            let line = match self.read_line()? {
+                None => return Ok(None),
+                Some(Line::TooLong) => {
+                    self.send(&error(-32600, "message too large: at most 1 MiB per line"))?;
+                    continue;
+                }
+                Some(Line::Fits(line)) => line,
+            };
             if line.iter().all(u8::is_ascii_whitespace) {
                 continue;
             }
@@ -148,30 +155,26 @@ impl<R: BufRead, W: Write> Server<R, W> {
         }
     }
 
-    /// One line of bytes without its newline, and whether it fit in
-    /// [`MAX_LINE`] (the rest of a longer line is read and dropped).
-    fn read_line(&mut self) -> Result<Option<(Vec<u8>, bool)>> {
-        let mut line = Vec::new();
-        let mut whole = true;
+    fn read_line(&mut self) -> Result<Option<Line>> {
+        let mut line = Line::Fits(Vec::new());
         loop {
             let buf = self.input.fill_buf()?;
             if buf.is_empty() {
-                return Ok((!line.is_empty() || !whole).then_some((line, whole)));
+                let empty = matches!(&line, Line::Fits(bytes) if bytes.is_empty());
+                return Ok((!empty).then_some(line));
             }
             let (chunk, done) = match buf.iter().position(|b| *b == b'\n') {
                 Some(i) => (&buf[..i], Some(i + 1)),
                 None => (buf, None),
             };
-            if whole && line.len() + chunk.len() <= MAX_LINE {
-                line.extend_from_slice(chunk);
-            } else {
-                whole = false;
-                line.clear();
+            match &mut line {
+                Line::Fits(bytes) if bytes.len() + chunk.len() <= MAX_LINE => bytes.extend_from_slice(chunk),
+                _ => line = Line::TooLong,
             }
             let used = done.unwrap_or(buf.len());
             self.input.consume(used);
             if done.is_some() {
-                return Ok(Some((line, whole)));
+                return Ok(Some(line));
             }
         }
     }
@@ -247,18 +250,18 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 _ => Err(format!("`{key}` is required")),
             }
         };
-        if !TOOLS.iter().any(|t| t.0 == name) {
+        if !TOOLS.iter().any(|t| t.name == name) {
             return Err(format!("unknown tool: {name}"));
         }
-        if self.offline {
-            // Tests: never contact the registry.
-        } else if matches!(name, "install" | "update") {
-            // Like the CLI: look at the registry before changing anything, so
-            // a release maintainers pulled minutes ago is refused.
-            self.ctx.sync(true);
-            self.synced = Some(Instant::now());
-        } else {
-            self.sync_if_old();
+        if !self.offline {
+            if matches!(name, "install" | "update") {
+                // Like the CLI: look at the registry before changing anything, so
+                // a release maintainers pulled minutes ago is refused.
+                self.ctx.sync(true);
+                self.synced = Some(Instant::now());
+            } else {
+                self.sync_if_old();
+            }
         }
         let result = match name {
             "search" => {
@@ -615,50 +618,55 @@ fn refusal(plan: &Plan) -> Option<String> {
     }
 }
 
-/// Name, description and whether it only reads.
-const TOOLS: [(&str, &str, bool); 7] = [
-    (
-        "search",
-        "Search Rustyard's registry of applications written in Rust. Searching for a program the user already uses (\"vscode\", \"grep\", \"Postman\") finds what replaces it, with `alternative_to` set; names, program names, categories and words from descriptions also match. Ranked for this computer's operating system.",
-        true,
-    ),
-    (
-        "info",
-        "Details about one application: what it replaces and how well, platforms, license, release files with SHA-256, and `this_computer`: the installed version and what installing would do here (file, source, checksum, whether it needs administrator rights).",
-        true,
-    ),
-    (
-        "list_installed",
-        "Applications Rustyard installed on this computer, with available updates and any copy that maintainers pulled (remove those).",
-        true,
-    ),
-    (
-        "oxidize",
-        "Scan this computer for programs that have a Rust alternative in the registry, such as grep (ripgrep) or ls (eza). Only reads; changes nothing.",
-        true,
-    ),
-    (
-        "install",
-        "Install an application with Rustyard, next to what the user already has. Use only when the user asked for this app. Direct downloads are checked against a checksum; Homebrew installs are left to Homebrew. Refuses downloads without a checksum, system installers, anything that needs administrator rights and other package managers, and then says which command the user can run.",
-        false,
-    ),
-    (
-        "update",
-        "Update an application Rustyard installed to the newest version in the registry. Same checks as `install`.",
-        false,
-    ),
-    (
-        "uninstall",
-        "Remove an application Rustyard installed. Never removes programs or files Rustyard did not install, and refuses removals that need administrator rights. Use only when the user asked for it.",
-        false,
-    ),
+struct Tool {
+    name: &'static str,
+    description: &'static str,
+    read_only: bool,
+}
+
+const TOOLS: [Tool; 7] = [
+    Tool {
+        name: "search",
+        description: "Search Rustyard's registry of applications written in Rust. Searching for a program the user already uses (\"vscode\", \"grep\", \"Postman\") finds what replaces it, with `alternative_to` set; names, program names, categories and words from descriptions also match. Ranked for this computer's operating system.",
+        read_only: true,
+    },
+    Tool {
+        name: "info",
+        description: "Details about one application: what it replaces and how well, platforms, license, release files with SHA-256, and `this_computer`: the installed version and what installing would do here (file, source, checksum, whether it needs administrator rights).",
+        read_only: true,
+    },
+    Tool {
+        name: "list_installed",
+        description: "Applications Rustyard installed on this computer, with available updates and any copy that maintainers pulled (remove those).",
+        read_only: true,
+    },
+    Tool {
+        name: "oxidize",
+        description: "Scan this computer for programs that have a Rust alternative in the registry, such as grep (ripgrep) or ls (eza). Only reads; changes nothing.",
+        read_only: true,
+    },
+    Tool {
+        name: "install",
+        description: "Install an application with Rustyard, next to what the user already has. Use only when the user asked for this app. Direct downloads are checked against a checksum; Homebrew installs are left to Homebrew. Refuses downloads without a checksum, system installers, anything that needs administrator rights and other package managers, and then says which command the user can run.",
+        read_only: false,
+    },
+    Tool {
+        name: "update",
+        description: "Update an application Rustyard installed to the newest version in the registry. Same checks as `install`.",
+        read_only: false,
+    },
+    Tool {
+        name: "uninstall",
+        description: "Remove an application Rustyard installed. Never removes programs or files Rustyard did not install, and refuses removals that need administrator rights. Use only when the user asked for it.",
+        read_only: false,
+    },
 ];
 
 fn tools() -> Vec<Value> {
     TOOLS
         .iter()
-        .map(|(name, description, read_only)| {
-            let schema = match *name {
+        .map(|&Tool { name, description, read_only }| {
+            let schema = match name {
                 "search" => json!({
                     "type": "object",
                     "properties": {
@@ -676,12 +684,12 @@ fn tools() -> Vec<Value> {
                     "required": ["app"],
                 }),
             };
-            let annotations = if *read_only {
-                json!({ "readOnlyHint": true, "openWorldHint": *name == "search" || *name == "info" })
+            let annotations = if read_only {
+                json!({ "readOnlyHint": true, "openWorldHint": name == "search" || name == "info" })
             } else {
                 json!({
                     "readOnlyHint": false,
-                    "destructiveHint": *name != "install",
+                    "destructiveHint": name != "install",
                     "idempotentHint": true,
                     "openWorldHint": true,
                 })

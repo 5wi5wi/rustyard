@@ -27,12 +27,17 @@ pub struct Paths {
     pub mac_apps: PathBuf,
     /// Launcher entries: Linux `.desktop` files, Windows Start menu shortcuts.
     pub desktop_entries: PathBuf,
+    /// Set by `RUSTYARD_HOME`: the user's real shell profiles are left alone.
+    pub isolated: bool,
 }
 
 impl Paths {
     pub fn detect() -> Result<Paths> {
         if let Some(home) = std::env::var_os("RUSTYARD_HOME").filter(|v| !v.is_empty()) {
-            return Ok(Paths::under(PathBuf::from(home)));
+            return Ok(Paths {
+                isolated: true,
+                ..Paths::under(PathBuf::from(home))
+            });
         }
         let home = dirs::home_dir().ok_or_else(|| crate::Error::new("cannot find the home directory"))?;
         let data = dirs::data_local_dir()
@@ -64,6 +69,7 @@ impl Paths {
             bin,
             data,
             cache,
+            isolated: false,
         })
     }
 
@@ -79,6 +85,7 @@ impl Paths {
             mac_apps: root.join("Applications"),
             desktop_entries: root.join("applications"),
             data: root,
+            isolated: false,
         }
     }
 
