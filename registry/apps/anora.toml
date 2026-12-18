@@ -1,0 +1,24 @@
+name = "Anora"
+repository = "https://github.com/skidium/Anora"
+category = "productivity"
+alternatives_to = [
+  { name = "youtube-music", relation = "partial", notes = "A desktop player for YouTube Music with word-by-word synced lyrics, gapless playback, crossfade and an equalizer. It also plays Spotify playlists (matched on YouTube Music) and your own files. It is an unofficial client: it uses your own sign-in and YouTube's web endpoints, so changes at YouTube can break playback or sign-in, and Google could restrict an account that uses it." },
+  { name = "spotify", relation = "partial", notes = "Imports your Spotify playlists and liked songs, but plays them from YouTube Music, not Spotify. It reads them through your own Spotify session and Spotify's web endpoints, so changes at Spotify can break importing, and Spotify could restrict an account that uses it. Keep Spotify for podcasts, Connect and Spotify's own audio quality." },
+]
+unofficial = "YouTube Music and Spotify"
+icon = "https://raw.githubusercontent.com/skidium/Anora/HEAD/.github/assets/logo.png"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "Anora-Setup-*.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Anora-*-macos-universal.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Anora-*-x86_64.AppImage"
+arches = ["x86_64"]
