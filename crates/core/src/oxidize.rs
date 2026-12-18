@@ -4,9 +4,9 @@
 //! nothing is ever uninstalled.
 
 use crate::manifest::Relation;
-use crate::pkgmgr::which;
+use crate::pkgmgr::{extensions, is_executable};
 use crate::registry::{App, Incumbent, Index, normalize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
@@ -26,9 +26,10 @@ pub struct Finding<'a> {
 pub fn scan(index: &Index) -> Vec<Finding<'_>> {
     let os = crate::platform::Os::current();
     let menu = installed_apps();
+    let programs = Programs::new(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
     scan_with(
         index,
-        |c| which(c).or_else(|| built_in(c)),
+        |c| programs.find(c).or_else(|| built_in(c, &programs)),
         |a| menu.get(&normalize(a)).cloned(),
     )
     .into_iter()
@@ -37,10 +38,61 @@ pub fn scan(index: &Index) -> Vec<Finding<'_>> {
 }
 
 /// Names PowerShell itself answers to, without a program on PATH.
-fn built_in(command: &str) -> Option<PathBuf> {
+fn built_in(command: &str, programs: &Programs) -> Option<PathBuf> {
     (cfg!(windows) && ["ls", "cat", "diff", "man"].contains(&command))
-        .then(|| which("powershell"))
+        .then(|| programs.find("powershell"))
         .flatten()
+}
+
+/// The file names in every PATH directory. Finds what `which` finds, but a
+/// scan looks for a few hundred commands, and asking the disk for each one in
+/// each directory with each extension takes seconds on a long PATH.
+struct Programs {
+    /// No names for a directory that can be searched but not listed.
+    dirs: Vec<(PathBuf, Option<HashSet<String>>)>,
+    extensions: Vec<String>,
+}
+
+impl Programs {
+    fn new(path: impl Iterator<Item = PathBuf>) -> Programs {
+        let mut seen = HashSet::new();
+        let dirs = path
+            .filter(|d| !d.as_os_str().is_empty() && seen.insert(d.clone()))
+            .filter_map(|d| match std::fs::read_dir(&d) {
+                Ok(entries) => {
+                    let names = entries.flatten().map(|e| file_key(&e.file_name().to_string_lossy()));
+                    let names = names.collect();
+                    Some((d, Some(names)))
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Some((d, None)),
+                Err(_) => None,
+            })
+            .collect();
+        Programs {
+            dirs,
+            extensions: extensions(),
+        }
+    }
+
+    fn find(&self, command: &str) -> Option<PathBuf> {
+        let files: Vec<String> = self.extensions.iter().map(|e| format!("{command}{e}")).collect();
+        self.dirs.iter().find_map(|(dir, names)| {
+            files
+                .iter()
+                .filter(|f| names.as_ref().is_none_or(|n| n.contains(&file_key(f))))
+                .map(|f| dir.join(f))
+                .find(|p| is_executable(p))
+        })
+    }
+}
+
+/// File names on Windows and macOS are the same in any case.
+fn file_key(name: &str) -> String {
+    if cfg!(any(windows, target_os = "macos")) {
+        name.to_lowercase()
+    } else {
+        name.to_string()
+    }
 }
 
 /// Applications in the Start menu, in /Applications or with a `.desktop`
@@ -194,6 +246,39 @@ mod tests {
             found[0].partial_rust.iter().map(|a| a.id()).collect::<Vec<_>>(),
             ["rustdesk"]
         );
+    }
+
+    #[test]
+    fn finds_the_same_programs_as_which() {
+        let path = || std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
+        let programs = Programs::new(path().into_iter());
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let mut commands: Vec<&str> = index
+            .incumbents
+            .iter()
+            .flat_map(|i| &i.commands)
+            .map(String::as_str)
+            .collect();
+        commands.extend(["cargo", "rustc", "no-such-program"]);
+        for c in commands {
+            assert_eq!(programs.find(c), crate::pkgmgr::which(c), "{c}");
+        }
+    }
+
+    #[test]
+    fn skips_what_cannot_run() {
+        let root = crate::archive::tests::temp_dir("programs");
+        let (a, b) = (root.join("a"), root.join("b"));
+        let file = if cfg!(windows) { "tool.exe" } else { "tool" };
+        // A folder with the program's name comes first on PATH.
+        std::fs::create_dir_all(a.join(file)).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        std::fs::write(b.join(file), "").unwrap();
+        crate::install::make_executable(&b.join(file)).unwrap();
+        let programs = Programs::new([root.join("missing"), a, b.clone()].into_iter());
+        assert_eq!(programs.find("tool"), Some(b.join(file)));
+        assert_eq!(programs.find("other"), None);
+        std::fs::remove_dir_all(root).ok();
     }
 
     #[test]

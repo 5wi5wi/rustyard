@@ -32,7 +32,7 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
             } else {
                 for alt in &app.manifest.alternatives_to {
                     let inc = index.incumbent(alt.name());
-                    let exact = inc.is_some_and(|i| i.matches(query)) || normalize(alt.name()) == q;
+                    let exact = inc.is_some_and(|i| i.matches_normalized(&q)) || normalize(alt.name()) == q;
                     let prefix = q.len() >= 3
                         && (normalize(alt.name()).starts_with(&q)
                             || inc.is_some_and(|i| normalize(&i.name).starts_with(&q)));
@@ -67,7 +67,7 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         let inc = index.incumbent(alt.name());
                         if words
                             .iter()
-                            .any(|w| inc.is_some_and(|i| i.matches(w)) || normalize(alt.name()) == *w)
+                            .any(|w| inc.is_some_and(|i| i.matches_normalized(w)) || normalize(alt.name()) == *w)
                         {
                             score = 800 + if alt.relation() == Relation::Direct { 50 } else { 0 };
                             replaces = Some((index.incumbent_name(alt.name()).to_string(), alt.relation()));

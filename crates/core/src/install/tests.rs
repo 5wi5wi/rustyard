@@ -636,3 +636,39 @@ fn uninstall_asks_the_manager_in_the_receipt() {
     );
     fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn a_failed_swap_keeps_the_old_version() {
+    let dir = crate::archive::tests::temp_dir("swap fails");
+    let dst = dir.join("app");
+    fs::create_dir_all(&dst).unwrap();
+    fs::write(dst.join("v"), "old").unwrap();
+    assert!(swap_into(&dir.join("missing"), &dst).is_err());
+    assert_eq!(fs::read_to_string(dst.join("v")).unwrap(), "old");
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 1, "nothing left beside it");
+    fs::remove_dir_all(dir).ok();
+}
+
+/// A virus scanner holding a new file must not fail the update after the new
+/// files are in place.
+#[cfg(windows)]
+#[test]
+fn swaps_in_files_that_are_open() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const SHARE_READ: u32 = 1;
+    let dir = crate::archive::tests::temp_dir("swap open");
+    let (src, dst) = (dir.join("staged"), dir.join("app"));
+    for (d, v) in [(&src, "new"), (&dst, "old")] {
+        fs::create_dir_all(d).unwrap();
+        fs::write(d.join("v"), v).unwrap();
+    }
+    let open = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(SHARE_READ)
+        .open(src.join("v"))
+        .unwrap();
+    swap_into(&src, &dst).unwrap();
+    assert_eq!(fs::read_to_string(dst.join("v")).unwrap(), "new");
+    drop(open);
+    fs::remove_dir_all(dir).ok();
+}

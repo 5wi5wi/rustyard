@@ -50,7 +50,8 @@ fn run_gui() -> ExitCode {
     // every Vulkan swapchain resize stalled about 2 s (60 resize steps:
     // 60-120 s), against about 50 ms per step on DX12. Prefer DX12 unless
     // the user chose a backend; iced still falls back to software rendering
-    // if no GPU backend works.
+    // if no GPU backend works. Only DX12 is built in on Windows (see
+    // Cargo.toml), so another choice here means software rendering.
     #[cfg(windows)]
     if std::env::var_os("WGPU_BACKEND").is_none() {
         // SAFETY: set before the GUI starts any other thread.

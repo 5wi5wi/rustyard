@@ -12,17 +12,46 @@ pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Rename, falling back to copy + delete across filesystems.
+/// Rename, falling back to a copy, across filesystems for one. `to` never
+/// holds half a copy; `from` may stay behind if something has it open.
 pub(super) fn move_path(from: &Path, to: &Path) -> Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
-    if fs::rename(from, to).is_ok() {
+    if rename_patiently(from, to).is_ok() {
         return Ok(());
     }
-    copy_recursive(from, to)?;
-    remove_path(from)?;
+    let name = to.file_name().unwrap_or_default().to_string_lossy();
+    let copy = to.with_file_name(format!(".{name}.new-{}", std::process::id()));
+    remove_path(&copy)?;
+    let copied = copy_recursive(from, &copy).and_then(|()| Ok(rename_patiently(&copy, to)?));
+    if copied.is_err() {
+        let _ = remove_path(&copy);
+    }
+    copied?;
+    let _ = remove_path(from);
     Ok(())
+}
+
+/// Windows refuses to rename a folder while any file in it is open, and virus
+/// scanners open new files for a moment. Give them about a second.
+fn rename_patiently(from: &Path, to: &Path) -> std::io::Result<()> {
+    const SHARING_VIOLATION: i32 = 32;
+    let mut wait = std::time::Duration::from_millis(40);
+    loop {
+        match fs::rename(from, to) {
+            Err(e)
+                if cfg!(windows)
+                    && wait.as_millis() < 1000
+                    && (e.kind() == std::io::ErrorKind::PermissionDenied
+                        || e.raw_os_error() == Some(SHARING_VIOLATION)) =>
+            {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            done => return done,
+        }
+    }
 }
 
 pub(super) fn copy_recursive(from: &Path, to: &Path) -> Result<()> {
@@ -129,7 +158,12 @@ pub(super) fn swap_into(src: &Path, dst: &Path) -> Result<()> {
     }
     if let Err(e) = move_path(src, dst) {
         if had_old {
-            let _ = fs::rename(&aside, dst);
+            rename_patiently(&aside, dst).map_err(|undo| {
+                Error::new(format!(
+                    "{e}. The version you had could not be put back ({undo}); it is in {}",
+                    aside.display()
+                ))
+            })?;
         }
         return Err(e);
     }

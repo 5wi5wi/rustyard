@@ -1,10 +1,11 @@
 //! HTTPS-only networking. Redirects to plain HTTP are refused.
 
 use crate::{Error, Result, bail};
+use reqwest::StatusCode;
 use reqwest::blocking::Client;
-use reqwest::header::{ETAG, IF_NONE_MATCH};
+use reqwest::header::{CONTENT_RANGE, ETAG, IF_NONE_MATCH, RANGE};
 use sha2::{Digest, Sha256};
-use std::io::{Read, Write};
+use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -19,7 +20,9 @@ pub fn client() -> Result<&'static Client> {
     let c = Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(15))
-        .timeout(None)
+        // For each wait, not for the whole download: first for the headers,
+        // then for every read. A request can set its own total instead.
+        .timeout(Duration::from_secs(30))
         .https_only(true)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             if attempt.url().scheme() != "https" {
@@ -81,7 +84,7 @@ pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
         req = req.header(IF_NONE_MATCH, tag);
     }
     let resp = req.send()?;
-    if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+    if resp.status() == StatusCode::NOT_MODIFIED {
         return Ok(Fetched::NotModified);
     }
     if !resp.status().is_success() {
@@ -99,37 +102,146 @@ pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
 
 /// Stream `url` into `dest`, hashing as it goes. Returns the SHA-256 hex.
 /// `progress(done, total)` is called as data arrives (`total` 0 if unknown).
+/// A dropped or stalled connection is retried, continuing where it stopped
+/// if the server still has the same file.
 pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<String> {
     check_https(url)?;
-    let mut resp = client()?.get(url).send()?;
-    if !resp.status().is_success() {
-        bail!("download failed: HTTP {} for {url}", resp.status());
-    }
-    let total = resp.content_length().unwrap_or(0);
+    download_with(client()?, url, dest, Duration::from_secs(1), progress)
+}
+
+/// Attempts in a row that may fail without getting `PROGRESS` bytes further.
+const ATTEMPTS: u32 = 4;
+const PROGRESS: u64 = 1024 * 1024;
+
+fn download_with(
+    client: &Client,
+    url: &str,
+    dest: &Path,
+    pause: Duration,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<String> {
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let mut file = std::fs::File::create(dest)?;
-    let mut hasher = Sha256::new();
-    let mut buf = vec![0u8; 64 * 1024];
-    let mut done = 0u64;
+    let mut part = Partial {
+        file: std::fs::File::create(dest)?,
+        hasher: Sha256::new(),
+        done: 0,
+        total: 0,
+        etag: None,
+    };
+    let (mut failures, mut furthest) = (0, 0);
     loop {
-        let n = resp
-            .read(&mut buf)
-            .map_err(|e| Error::new(format!("download interrupted: {e}")))?;
-        if n == 0 {
-            break;
+        match part.fetch(client, url, progress) {
+            Ok(()) => break,
+            Err(Failure::Final(e)) => return Err(e),
+            Err(Failure::Retry(e)) => {
+                if part.done >= furthest + PROGRESS {
+                    (failures, furthest) = (0, part.done);
+                }
+                failures += 1;
+                if failures == ATTEMPTS {
+                    return Err(e);
+                }
+                std::thread::sleep(pause * 2u32.pow(failures - 1));
+            }
         }
-        hasher.update(&buf[..n]);
-        file.write_all(&buf[..n])?;
-        done += n as u64;
-        progress(done, total);
     }
-    file.sync_all()?;
-    if total != 0 && done != total {
-        bail!("download incomplete: got {done} of {total} bytes");
+    part.file.sync_all()?;
+    Ok(hex(&part.hasher.finalize()))
+}
+
+enum Failure {
+    /// Trying again may help: the connection or the server failed.
+    Retry(Error),
+    Final(Error),
+}
+
+/// A download so far: `file` and `hasher` have both seen `done` bytes.
+struct Partial {
+    file: std::fs::File,
+    hasher: Sha256,
+    done: u64,
+    /// Full size, 0 if the server did not say.
+    total: u64,
+    etag: Option<String>,
+}
+
+impl Partial {
+    fn restart(&mut self) -> std::io::Result<()> {
+        self.file.set_len(0)?;
+        self.file.rewind()?;
+        self.hasher = Sha256::new();
+        self.done = 0;
+        Ok(())
     }
-    Ok(hex(&hasher.finalize()))
+
+    /// One request, for the part that is still missing.
+    fn fetch(
+        &mut self,
+        client: &Client,
+        url: &str,
+        progress: &mut dyn FnMut(u64, u64),
+    ) -> std::result::Result<(), Failure> {
+        let local = |e: std::io::Error| Failure::Final(e.into());
+        // Without an ETag there is no telling whether it is still the same file.
+        let resume = self.done > 0 && self.etag.is_some();
+        let mut req = client.get(url);
+        if resume {
+            req = req.header(RANGE, format!("bytes={}-", self.done));
+        }
+        let mut resp = req.send().map_err(|e| {
+            if e.is_redirect() || e.is_builder() {
+                Failure::Final(e.into())
+            } else {
+                Failure::Retry(e.into())
+            }
+        })?;
+        let status = resp.status();
+        let header = |name| {
+            let value = resp.headers().get(name)?;
+            value.to_str().ok().map(str::to_string)
+        };
+        let etag = header(ETAG);
+        if resume && (status == StatusCode::PARTIAL_CONTENT || status == StatusCode::RANGE_NOT_SATISFIABLE) {
+            let rest = format!("bytes {}-{}/{}", self.done, self.total.saturating_sub(1), self.total);
+            if status != StatusCode::PARTIAL_CONTENT || etag != self.etag || header(CONTENT_RANGE) != Some(rest) {
+                self.restart().map_err(local)?;
+                return Err(Failure::Retry(Error::new("the file changed during the download")));
+            }
+        } else if status.is_success() {
+            self.restart().map_err(local)?;
+            self.total = resp.content_length().unwrap_or(0);
+            // Only a strong ETag promises identical bytes.
+            self.etag = etag.filter(|t| self.total > 0 && !t.starts_with("W/"));
+        } else {
+            let e = Error::new(format!("download failed: HTTP {status} for {url}"));
+            let passing = status.is_server_error()
+                || status == StatusCode::TOO_MANY_REQUESTS
+                || status == StatusCode::REQUEST_TIMEOUT;
+            return Err(if passing { Failure::Retry(e) } else { Failure::Final(e) });
+        }
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n = resp
+                .read(&mut buf)
+                .map_err(|e| Failure::Retry(Error::new(format!("download interrupted: {e}"))))?;
+            if n == 0 {
+                break;
+            }
+            self.file.write_all(&buf[..n]).map_err(local)?;
+            self.hasher.update(&buf[..n]);
+            self.done += n as u64;
+            progress(self.done, self.total);
+        }
+        if self.total != 0 && self.done != self.total {
+            return Err(Failure::Retry(Error::new(format!(
+                "download incomplete: got {} of {} bytes",
+                self.done, self.total
+            ))));
+        }
+        Ok(())
+    }
 }
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -148,4 +260,128 @@ pub fn sha256_file(path: &Path) -> Result<String> {
         h.update(&buf[..n]);
     }
     Ok(hex(&h.finalize()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::{TcpListener, TcpStream};
+
+    /// A server that hands each connection, in order, to the next of `replies`
+    /// together with the request it got. Returns its URL and the thread,
+    /// which yields the requests.
+    type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
+    fn serve(replies: Vec<Reply>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/file", listener.local_addr().unwrap());
+        let thread = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            for reply in replies {
+                let (mut s, _) = listener.accept().unwrap();
+                let mut head = Vec::new();
+                let mut byte = [0];
+                while !head.ends_with(b"\r\n\r\n") && s.read(&mut byte).unwrap() == 1 {
+                    head.push(byte[0]);
+                }
+                requests.push(String::from_utf8(head).unwrap().to_lowercase());
+                reply(&mut s);
+            }
+            requests
+        });
+        (url, thread)
+    }
+
+    fn reply(text: &'static str) -> Reply {
+        Box::new(move |s| s.write_all(text.as_bytes()).unwrap())
+    }
+
+    fn get(url: &str) -> (Result<String>, Vec<u8>) {
+        let client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_millis(400))
+            .build()
+            .unwrap();
+        let dir = crate::archive::tests::temp_dir("net");
+        let dest = dir.join("file");
+        let r = download_with(&client, url, &dest, Duration::ZERO, &mut |_, _| {});
+        let bytes = std::fs::read(&dest).unwrap();
+        std::fs::remove_dir_all(dir).ok();
+        (r, bytes)
+    }
+
+    const CUT: &str = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nETag: \"a\"\r\n\r\n0123";
+
+    #[test]
+    fn resumes_after_a_dropped_connection() {
+        let (url, server) = serve(vec![
+            reply(CUT),
+            reply(
+                "HTTP/1.1 206 Partial Content\r\nContent-Length: 6\r\nETag: \"a\"\r\nContent-Range: bytes 4-9/10\r\n\r\n456789",
+            ),
+        ]);
+        let (r, bytes) = get(&url);
+        assert_eq!(bytes, b"0123456789");
+        assert_eq!(r.unwrap(), hex(&Sha256::digest(b"0123456789")));
+        let requests = server.join().unwrap();
+        assert!(!requests[0].contains("range:"));
+        assert!(requests[1].contains("range: bytes=4-\r\n"), "{}", requests[1]);
+    }
+
+    #[test]
+    fn starts_over_when_the_file_changed() {
+        let whole = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nETag: \"b\"\r\n\r\nnew";
+        for second in [
+            "HTTP/1.1 206 Partial Content\r\nContent-Length: 6\r\nETag: \"b\"\r\nContent-Range: bytes 4-9/10\r\n\r\n456789",
+            "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\n\r\n",
+        ] {
+            let (url, server) = serve(vec![reply(CUT), reply(second), reply(whole)]);
+            let (r, bytes) = get(&url);
+            assert_eq!(bytes, b"new");
+            assert_eq!(r.unwrap(), hex(&Sha256::digest(b"new")));
+            assert!(!server.join().unwrap()[2].contains("range:"));
+        }
+        // A server that ignores the range sends everything again.
+        let (url, server) = serve(vec![reply(CUT), reply(whole)]);
+        assert_eq!(get(&url).1, b"new");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_stall_fails_but_a_slow_download_does_not() {
+        let (url, server) = serve(vec![
+            Box::new(|s| {
+                s.write_all(CUT.as_bytes()).unwrap();
+                // Stays open and silent while the next connection is served.
+                let open = s.try_clone().unwrap();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(3));
+                    drop(open);
+                });
+            }),
+            Box::new(|s| {
+                s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n").unwrap();
+                for _ in 0..6 {
+                    std::thread::sleep(Duration::from_millis(150));
+                    s.write_all(b"x").unwrap();
+                }
+            }),
+        ]);
+        let (r, bytes) = get(&url);
+        r.unwrap();
+        assert_eq!(bytes, b"xxxxxx");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn gives_up() {
+        let missing = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+        let (url, server) = serve(vec![reply(missing)]);
+        assert!(get(&url).0.unwrap_err().to_string().contains("404"));
+        server.join().unwrap();
+
+        let busy = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (url, server) = serve((0..ATTEMPTS).map(|_| reply(busy)).collect());
+        assert!(get(&url).0.unwrap_err().to_string().contains("503"));
+        server.join().unwrap();
+    }
 }

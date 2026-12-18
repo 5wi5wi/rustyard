@@ -9,15 +9,27 @@ rust-version.workspace = true
 
 [features]
 default = ["gui"]
-gui = ["dep:iced", "dep:image"]
+gui = ["dep:iced", "dep:image", "dep:wgpu"]
 
 [dependencies]
 rustyard-core.workspace = true
 clap = { version = "4", features = ["derive"] }
 serde = "1"
 serde_json = "1"
-iced = { version = "0.14", optional = true, default-features = false, features = ["wgpu", "tiny-skia", "image-without-codecs", "crisp", "thread-pool", "x11", "wayland", "linux-theme-detection", "canvas", "advanced"] }
+iced = { version = "0.14", optional = true, default-features = false, features = ["wgpu-bare", "tiny-skia", "image-without-codecs", "crisp", "thread-pool", "x11", "wayland", "linux-theme-detection", "advanced"] }
 image = { version = "0.25", optional = true, default-features = false, features = ["png", "jpeg"] }
+
+# The GPU backends each system uses, rather than all of them everywhere:
+# Rustyard asks for DX12 on Windows. Without a working one, iced falls back
+# to software rendering (tiny-skia). Same version as iced's wgpu.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "27", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "dx12"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+wgpu = { version = "27", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "metal"] }
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+wgpu = { version = "27", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "gles"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = { version = "0.1", default-features = false }

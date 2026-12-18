@@ -446,16 +446,7 @@ fn query(program: &str, args: &[&str]) -> Option<String> {
 /// Find an executable on PATH, honouring PATHEXT on Windows.
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
-    let exts: Vec<String> = if cfg!(windows) {
-        std::env::var("PATHEXT")
-            .unwrap_or_else(|_| ".EXE;.CMD;.BAT;.COM".into())
-            .split(';')
-            .filter(|e| !e.is_empty())
-            .map(|e| e.to_lowercase())
-            .collect()
-    } else {
-        vec![String::new()]
-    };
+    let exts = extensions();
     for dir in std::env::split_paths(&path) {
         if dir.as_os_str().is_empty() {
             continue;
@@ -470,14 +461,28 @@ pub fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// What a command's file name may end in, in order of preference.
+pub(crate) fn extensions() -> Vec<String> {
+    if cfg!(windows) {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".EXE;.CMD;.BAT;.COM".into())
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(|e| e.to_lowercase())
+            .collect()
+    } else {
+        vec![String::new()]
+    }
+}
+
 #[cfg(unix)]
-fn is_executable(p: &std::path::Path) -> bool {
+pub(crate) fn is_executable(p: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
 #[cfg(not(unix))]
-fn is_executable(p: &std::path::Path) -> bool {
+pub(crate) fn is_executable(p: &std::path::Path) -> bool {
     p.is_file()
 }
 

@@ -184,21 +184,25 @@ impl App {
     }
 }
 
+fn normalized(s: &str) -> impl Iterator<Item = char> {
+    s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase)
+}
+
 /// Lowercase alphanumerics only: "VS Code" and "vscode" compare equal.
 pub fn normalize(s: &str) -> String {
-    s.chars()
-        .filter(|c| c.is_alphanumeric())
-        .flat_map(char::to_lowercase)
-        .collect()
+    normalized(s).collect()
 }
 
 impl Incumbent {
     pub fn matches(&self, name: &str) -> bool {
-        let n = normalize(name);
-        !n.is_empty()
-            && (normalize(&self.id) == n
-                || normalize(&self.name) == n
-                || self.aliases.iter().any(|a| normalize(a) == n))
+        self.matches_normalized(&normalize(name))
+    }
+
+    /// Search asks this tens of thousands of times, so it builds no strings
+    /// and stops at the first character that differs.
+    pub(crate) fn matches_normalized(&self, n: &str) -> bool {
+        let same = |s: &str| normalized(s).eq(n.chars());
+        !n.is_empty() && (same(&self.id) || same(&self.name) || self.aliases.iter().any(|a| same(a)))
     }
 }
 
@@ -257,7 +261,8 @@ impl Index {
     }
 
     pub fn incumbent(&self, name: &str) -> Option<&Incumbent> {
-        self.incumbents.iter().find(|i| i.matches(name))
+        let n = normalize(name);
+        self.incumbents.iter().find(|i| i.matches_normalized(&n))
     }
 
     /// Display name of what an `alternatives_to` entry refers to.
