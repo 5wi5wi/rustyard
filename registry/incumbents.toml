@@ -1189,3 +1189,15 @@ name = "Laragon"
 commands = ["laragon"]
 apps = ["Laragon"]
 os = ["windows"]
+
+[[incumbent]]
+id = "startallback"
+name = "StartAllBack"
+os = ["windows"]
+
+[[incumbent]]
+id = "start11"
+name = "Start11"
+aliases = ["Stardock Start11"]
+apps = ["Start11"]
+os = ["windows"]

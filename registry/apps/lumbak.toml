@@ -1,0 +1,16 @@
+name = "lumbak"
+repository = "https://github.com/Joansitoh/lumbak"
+category = "productivity"
+description = "Replaces the Windows taskbar, Start menu, tray and notification banners, with designs modelled on Windows 7, 8.1, 10 and 11, a floating dock or a full-width bar."
+icon = "https://raw.githubusercontent.com/Joansitoh/lumbak/HEAD/apps/settings/src-tauri/icons/icon.png"
+alternatives_to = [
+  { name = "taskbar", relation = "partial", notes = "Replaces the taskbar, Start menu, tray and notification banners on 64-bit Windows 10 and 11. The built-in taskbar is hidden while it runs and comes back when you quit. The installer is not code-signed yet, so SmartScreen warns and Microsoft Defender may flag it. Keep the built-in taskbar if you want the stock layout." },
+  { name = "startallback", relation = "partial", notes = "Windows 7 and 10 style taskbars and Start menus, among other designs, free and open source. It is a bar of its own that hides the built-in one, so it does not restyle File Explorer or context menus as StartAllBack does. The installer is not code-signed yet, so SmartScreen warns and Microsoft Defender may flag it." },
+  { name = "start11", relation = "partial", notes = "Its own Start menus (Windows 7 and 10 styles, the Windows 8.1 Start screen, a grid, full screen), whose search finds apps, Settings pages, files and text inside files, free and open source. It has no Windows 11 style Start of its own: that design opens the built-in one. It also replaces the taskbar, tray and notification banners. The installer is not code-signed yet, so SmartScreen warns and Microsoft Defender may flag it." },
+]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "lumbak_*_x64-setup.exe"
+arches = ["x86_64"]
