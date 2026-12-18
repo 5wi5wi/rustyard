@@ -316,12 +316,12 @@ pub fn list_categories(index: &Index) -> api::List<api::Category> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use rustyard_core::registry::BUNDLED;
+    use rustyard_core::registry::bundled;
     use std::sync::OnceLock;
 
     pub fn index() -> &'static Index {
         static INDEX: OnceLock<Index> = OnceLock::new();
-        INDEX.get_or_init(|| Index::parse(BUNDLED.as_bytes()).unwrap())
+        INDEX.get_or_init(|| Index::parse(bundled().as_bytes()).unwrap())
     }
 
     pub fn get(url: &str) -> Response {

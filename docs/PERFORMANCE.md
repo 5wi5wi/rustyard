@@ -21,7 +21,22 @@ Rustyard should feel instantaneous and cost nothing while idle. These are the ta
 - **Logos are shrunk once and cached** as 96 px PNGs, so later starts decode only tiny images and work offline.
 - **No database**: a few hundred entries fit in memory; receipts are one small TOML file each.
 - **No async runtime of our own**: work runs on short-lived threads that exit when done.
-- **Release profile**: `opt-level = "s"`, fat LTO, one codegen unit, `panic = "abort"`, stripped symbols.
+- **Release profile**: `opt-level = "z"`, fat LTO, one codegen unit, `panic = "abort"`, stripped symbols, with `opt-level = 3` for the crates that hash, decompress and decode (sha2, zlib-rs, lzma-rust2, crc32fast, simd-adler32, image, png, fdeflate, zune-jpeg, serde_json). `"z"` alone saved 1.0 MB but made SHA-256 1.5x and logo decoding 1.8-3.6x slower; the overrides keep most of the saving and make those paths faster than before. What is left slower is code in rustyard-core itself: a search takes about 0.4 ms longer and parsing the index about 1.5 ms. Measured on Windows 11 (Ryzen AI 9 465, loaded machine) on 2026-12-18 with a throwaway benchmark at high priority, the four builds interleaved; min / median of 9 runs in ms unless noted:
+
+  | | `"s"` (before) | `"z"` | **`"z"` + overrides** | `"s"` + overrides |
+  |---|---|---|---|---|
+  | `rustyard.exe` | 10.28 MB | 9.24 MB | **9.35 MB** | 10.41 MB |
+  | SHA-256 of 200 MB | 240 / 257 | 349 / 420 | **191 / 208** | 184 / 227 |
+  | Extract typst 0.15.1 `.tar.xz` (17 MB) | 1320 / 1831 | 1456 / 1870 | **1452 / 1699** | 1341 / 1807 |
+  | Extract typst 0.15.1 `.zip` (22 MB) | 456 / 531 | 464 / 603 | **394 / 520** | 452 / 621 |
+  | Parse `registry/index.json` | 5.3 / 6.4 | 6.6 / 7.3 | **6.8 / 7.1** | 6.0 / 7.1 |
+  | One search | 2.4 / 2.6 | 2.8 / 3.0 | **2.8 / 3.2** | 2.6 / 2.7 |
+  | Decode a 512 px PNG logo and shrink it to 96 px | 9.0 / 10.4 | 16.0 / 17.1 | **8.4 / 9.2** | 8.4 / 8.9 |
+  | The same for a JPEG | 5.6 / 6.9 | 20.3 / 21.4 | **4.6 / 5.7** | 4.6 / 5.0 |
+  | `rustyard search grep`, 15 runs | 59 / 95 | 69 / 92 | **77 / 98** | 70 / 94 |
+  | GUI window visible, fresh `RUSTYARD_HOME`, 8 runs | 435 / 824 | 481 / 665 | **462 / 758** | 522 / 827 |
+
+  The last two rows show no difference beyond the machine's noise (a second run of 30, `"s"` against the chosen profile: 92 / 124 and 95 / 129 ms). iced creates its window hidden and shows it once the wgpu device and shaders are ready, so the GUI row includes naga's shader translation. With fat LTO, per-crate levels still count: whole-program optimization runs at the root crate's level, but functions keep their own crate's size attributes. Generic code is compiled where it is used, so the `serde_json` override does not reach the index's `Deserialize` code in rustyard-core.
 
 ## Measured on Windows 11 x86-64 (2026-12-14)
 

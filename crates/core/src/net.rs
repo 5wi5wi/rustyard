@@ -89,22 +89,32 @@ pub fn get_bytes(url: &str, max: u64) -> Result<Vec<u8>> {
 
 pub enum Fetched {
     NotModified,
-    Body { bytes: Vec<u8>, etag: Option<String> },
+    /// HTTP 404, so the caller can try somewhere else.
+    NotFound,
+    Body {
+        bytes: Vec<u8>,
+        etag: Option<String>,
+    },
 }
 
 #[cfg(feature = "net")]
 pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
     check_https(url)?;
-    let mut req = client()?.get(url).timeout(Duration::from_secs(60));
+    get_if_changed_with(client()?, url, etag)
+}
+
+#[cfg(feature = "net")]
+pub(crate) fn get_if_changed_with(client: &Client, url: &str, etag: Option<&str>) -> Result<Fetched> {
+    let mut req = client.get(url).timeout(Duration::from_secs(60));
     if let Some(tag) = etag {
         req = req.header(IF_NONE_MATCH, tag);
     }
     let resp = req.send()?;
-    if resp.status() == StatusCode::NOT_MODIFIED {
-        return Ok(Fetched::NotModified);
-    }
-    if !resp.status().is_success() {
-        bail!("{url}: HTTP {}", resp.status());
+    match resp.status() {
+        StatusCode::NOT_MODIFIED => return Ok(Fetched::NotModified),
+        StatusCode::NOT_FOUND => return Ok(Fetched::NotFound),
+        s if !s.is_success() => bail!("{url}: HTTP {s}"),
+        _ => {}
     }
     let etag = resp
         .headers()
@@ -307,16 +317,16 @@ pub fn sha256_file(path: &Path) -> Result<String> {
 
 #[cfg(feature = "net")]
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::net::{TcpListener, TcpStream};
 
-    type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
+    pub(crate) type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
 
     /// A server that hands each connection, in order, to the next of `replies`
     /// together with the request it got. Returns its URL and the thread,
     /// which yields the requests.
-    fn serve(replies: Vec<Reply>) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    pub(crate) fn serve(replies: Vec<Reply>) -> (String, std::thread::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/file", listener.local_addr().unwrap());
         let thread = std::thread::spawn(move || {
@@ -336,16 +346,21 @@ mod tests {
         (url, thread)
     }
 
-    fn reply(text: &'static str) -> Reply {
+    pub(crate) fn reply(text: &'static str) -> Reply {
         Box::new(move |s| s.write_all(text.as_bytes()).unwrap())
     }
 
-    fn get(url: &str) -> (Result<String>, Vec<u8>) {
-        let client = Client::builder()
+    /// Plain HTTP, no proxy, and short waits: for the local test server.
+    pub(crate) fn test_client() -> Client {
+        Client::builder()
             .no_proxy()
             .timeout(Duration::from_millis(400))
             .build()
-            .unwrap();
+            .unwrap()
+    }
+
+    fn get(url: &str) -> (Result<String>, Vec<u8>) {
+        let client = test_client();
         let dir = crate::archive::tests::temp_dir("net");
         let dest = dir.join("file");
         let r = download_with(&client, url, &dest, Duration::ZERO, &mut |_, _| {});
@@ -415,6 +430,27 @@ mod tests {
         r.unwrap();
         assert_eq!(bytes, b"xxxxxx");
         server.join().unwrap();
+    }
+
+    #[test]
+    fn conditional_get() {
+        let (url, server) = serve(vec![
+            reply("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nETag: \"e1\"\r\nConnection: close\r\n\r\n{}"),
+            reply("HTTP/1.1 304 Not Modified\r\nETag: \"e1\"\r\nConnection: close\r\n\r\n"),
+            reply("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+        ]);
+        let client = test_client();
+        let Fetched::Body { bytes, etag } = get_if_changed_with(&client, &url, None).unwrap() else {
+            panic!("expected a body");
+        };
+        assert_eq!((bytes.as_slice(), etag.as_deref()), (&b"{}"[..], Some("\"e1\"")));
+        let r = get_if_changed_with(&client, &url, Some("\"e1\"")).unwrap();
+        assert!(matches!(r, Fetched::NotModified));
+        let r = get_if_changed_with(&client, &url, None).unwrap();
+        assert!(matches!(r, Fetched::NotFound));
+        let requests = server.join().unwrap();
+        assert!(!requests[0].contains("if-none-match"));
+        assert!(requests[1].contains("if-none-match: \"e1\"\r\n"), "{}", requests[1]);
     }
 
     #[test]

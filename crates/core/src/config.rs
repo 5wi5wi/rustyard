@@ -17,6 +17,8 @@ pub enum ThemeChoice {
 #[serde(default)]
 pub struct Config {
     pub theme: ThemeChoice,
+    /// Where the compact registry index is downloaded from.
+    #[serde(deserialize_with = "current_registry_url")]
     pub registry_url: String,
     /// Allow installing through package managers already on this machine
     /// (Homebrew, WinGet, Scoop, Flatpak, Cargo, ...) when no direct
@@ -40,6 +42,17 @@ pub struct Config {
 /// other settings are lost.
 fn known_manager<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Manager>, D::Error> {
     Ok(Manager::from_key(&String::deserialize(d)?))
+}
+
+/// Saving any setting wrote the default URL too, so a saved old default is
+/// not a choice the user made: it moves with the default. Other URLs stay.
+fn current_registry_url<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
+    let url = String::deserialize(d)?;
+    Ok(if url == registry::LEGACY_URL {
+        registry::DEFAULT_URL.to_string()
+    } else {
+        url
+    })
 }
 
 impl Default for Config {
@@ -91,5 +104,15 @@ mod tests {
         // A manager from a newer version must not reset the rest.
         let c: Config = toml::from_str("theme = \"dark\"\ninstall_with = \"someday\"\n").unwrap();
         assert_eq!((c.install_with, c.theme), (None, ThemeChoice::Dark));
+    }
+
+    #[test]
+    fn a_saved_old_default_registry_url_follows_the_default() {
+        let read = |url: &str| toml::from_str::<Config>(&format!("registry_url = \"{url}\"\n")).unwrap();
+        assert_eq!(read(registry::LEGACY_URL).registry_url, registry::DEFAULT_URL);
+        assert_eq!(read(registry::DEFAULT_URL).registry_url, registry::DEFAULT_URL);
+        let own = "https://example.com/mirror/index.json";
+        assert_eq!(read(own).registry_url, own);
+        assert_eq!(Config::default().registry_url, registry::DEFAULT_URL);
     }
 }

@@ -373,11 +373,11 @@ pub struct OnThisComputer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::BUNDLED;
+    use crate::registry::bundled;
     use crate::search::search;
 
     fn index() -> Index {
-        Index::parse(BUNDLED.as_bytes()).unwrap()
+        Index::parse(bundled().as_bytes()).unwrap()
     }
 
     #[test]

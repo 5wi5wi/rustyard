@@ -19,7 +19,7 @@ use iced::widget::{
 };
 use iced::{Alignment, Element, Length, Task, Theme, mouse, theme::Mode};
 use rustyard_core::config::{Config, ThemeChoice};
-use rustyard_core::install::{self, Action, Host, Plan};
+use rustyard_core::install::{self, Action, Host, Plan, Progress};
 use rustyard_core::manifest::{Kind, Relation};
 use rustyard_core::paths::Paths;
 use rustyard_core::pkgmgr::{Manager, Task as Job};
@@ -31,6 +31,8 @@ use rustyard_core::start_menu::{self, Own};
 use rustyard_core::{oxidize, pathenv, search, self_update, version};
 use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 use style::Tone;
 
 const FILL: Length = Length::Fill;
@@ -174,7 +176,11 @@ enum Message {
     SystemTheme(Mode),
     Dismiss,
     Window(chrome::Op),
+    /// Logos by URL.
     Icons(Vec<(String, img::Handle)>),
+    /// How far an install (or, for [`self_update::ID`], Rustyard's own
+    /// update) has come.
+    Progress(String, Progress),
 }
 
 impl From<chrome::Op> for Message {
@@ -187,7 +193,8 @@ struct Rustyard {
     paths: Paths,
     config: Config,
     host: Host,
-    index: Index,
+    /// Shared with the worker threads (logos, sync, scan) instead of copied.
+    index: Arc<Index>,
     receipts: Vec<Receipt>,
     page: Page,
     detail: Option<String>,
@@ -195,6 +202,8 @@ struct Rustyard {
     system_dark: bool,
     /// Applications with an operation in flight, and what it is.
     busy: HashMap<String, &'static str>,
+    /// The latest progress of the operations in `busy`.
+    progress: HashMap<String, Progress>,
     plans: HashMap<String, Result<Plan, String>>,
     dialog: Option<Dialog>,
     show_tech: bool,
@@ -216,7 +225,9 @@ struct Rustyard {
     /// What updates this copy when something else put it here. Looked up
     /// once: it reads the disk.
     managed: Option<self_update::Managed>,
-    icons: HashMap<String, img::Handle>,
+    /// Logos by URL, shared by the apps that use the same one. `None` while
+    /// loading or when it could not be loaded, so neither asks again.
+    icons: HashMap<String, Option<img::Handle>>,
     /// Updates available for installed apps, recomputed when the index or
     /// receipts change rather than on every frame.
     pending: Vec<install::Update>,
@@ -243,6 +254,53 @@ fn work<T: Send + 'static>(
     Task::perform(async move { rx.await.ok() }, move |r| {
         r.map(&to).unwrap_or(Message::Dismiss)
     })
+}
+
+/// Like [`work`], but `f` can also send messages while it runs.
+fn work_reporting<T: Send + 'static>(
+    f: impl FnOnce(&dyn Fn(Message)) -> T + Send + 'static,
+    to: impl Fn(T) -> Message + Send + 'static,
+) -> Task<Message> {
+    let (tx, rx) = iced::futures::channel::mpsc::unbounded();
+    std::thread::spawn(move || {
+        let send = |m| {
+            let _ = tx.unbounded_send(m);
+        };
+        let out = f(&send);
+        send(to(out));
+    });
+    Task::run(rx, |m| m)
+}
+
+/// Passes progress of `id` on as messages: a new phase at once, download
+/// bytes at most ten times a second, so a fast download does not redraw the
+/// window for every chunk.
+fn throttled(id: &str, send: impl Fn(Message)) -> impl FnMut(Progress) {
+    let id = id.to_string();
+    let mut last: Option<Instant> = None;
+    move |p| {
+        let bytes = matches!(p, Progress::Download { .. });
+        if bytes && last.is_some_and(|t| t.elapsed() < Duration::from_millis(100)) {
+            return;
+        }
+        last = bytes.then(Instant::now);
+        send(Message::Progress(id.clone(), p));
+    }
+}
+
+/// What the user sees for an operation in flight: `busy`, or how far it is.
+fn progress_label(busy: &str, progress: Option<&Progress>) -> String {
+    let mb = |b: u64| b as f64 / 1e6;
+    match progress {
+        Some(Progress::Download { done, total }) if *total > 0 => {
+            format!("Downloading {:.1} / {:.1} MB", mb(*done), mb(*total))
+        }
+        Some(Progress::Download { done, .. }) => format!("Downloading {:.1} MB", mb(*done)),
+        Some(Progress::Verify) => "Verifying…".into(),
+        Some(Progress::Extract) => "Unpacking…".into(),
+        Some(Progress::Install) => "Installing…".into(),
+        Some(Progress::Run(_) | Progress::Output(_)) | None => busy.into(),
+    }
 }
 
 /// Like [`work`], for work that reports as it goes: `f` gets a function to
@@ -320,11 +378,17 @@ fn open_url(url: &str) -> bool {
     }
     #[cfg(not(windows))]
     {
+        // xdg-open can run the browser itself and last as long as it does, so
+        // the window must not wait for it. A thread reaps it; a failure it
+        // reports later is lost, but a missing opener is still caught here.
         let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-        std::process::Command::new(program)
-            .arg(url)
-            .status()
-            .is_ok_and(|s| s.success())
+        match std::process::Command::new(program).arg(url).spawn() {
+            Ok(mut child) => {
+                std::thread::spawn(move || child.wait());
+                true
+            }
+            Err(_) => false,
+        }
     }
 }
 
@@ -553,16 +617,20 @@ impl Rustyard {
 
     fn boot_in(paths: Paths) -> (Self, Task<Message>) {
         let config = Config::load(&paths);
-        let host = Host::detect().unwrap_or(Host {
-            platform: rustyard_core::platform::Platform {
+        let host = Host::detect().unwrap_or_else(|| {
+            let platform = rustyard_core::platform::Platform {
                 os: Os::Linux,
                 arch: rustyard_core::platform::Arch::X86_64,
-            },
-            managers: Vec::new(),
-            dpkg: false,
-            rpm: false,
+            };
+            Host::with_managers(platform, Vec::new())
         });
-        let index = registry::load(&paths);
+        // Look for package managers before a page or a plan asks, on another
+        // thread so the window does not wait. Clones share what it finds.
+        let managers = host.clone();
+        std::thread::spawn(move || {
+            managers.managers();
+        });
+        let index = Arc::new(registry::load(&paths));
         let receipts = receipts::load_all(&paths);
         let pending = install::updates(&index, &receipts);
         let own = cfg!(windows).then(|| start_menu::own_state(&paths));
@@ -576,7 +644,7 @@ impl Rustyard {
             self_update::clean_up(exe);
         }
         let managed = exe.as_deref().and_then(self_update::managed_elsewhere);
-        let state = Rustyard {
+        let mut state = Rustyard {
             start_menu: own,
             own_update: OwnUpdate::Idle,
             own_run: None,
@@ -592,6 +660,7 @@ impl Rustyard {
             query: String::new(),
             system_dark: true,
             busy: HashMap::new(),
+            progress: HashMap::new(),
             plans: HashMap::new(),
             dialog: None,
             show_tech: false,
@@ -636,13 +705,25 @@ impl Rustyard {
         style::theme(dark)
     }
 
-    fn load_icons(&self) -> Task<Message> {
-        let (paths, index) = (self.paths.clone(), self.index.clone());
-        work(move || icons::load(&paths, &index), Message::Icons)
+    /// Load the index's logos that are not loaded or loading yet.
+    fn load_icons(&mut self) -> Task<Message> {
+        let mut urls = Vec::new();
+        for url in self.index.apps.iter().filter_map(|a| a.meta.icon.as_ref()) {
+            if !self.icons.contains_key(url) {
+                self.icons.insert(url.clone(), None);
+                urls.push(url.clone());
+            }
+        }
+        if urls.is_empty() {
+            return Task::none();
+        }
+        let paths = self.paths.clone();
+        work(move || icons::load(&paths, &urls), Message::Icons)
     }
 
     fn tile<'a>(&self, id: &str, name: &str, size: f32) -> Element<'a, Message> {
-        match self.icons.get(id) {
+        let logo = self.index.app(id).and_then(|a| a.meta.icon.as_ref());
+        match logo.and_then(|url| self.icons.get(url)?.as_ref()) {
             Some(h) => img(h.clone())
                 .width(size)
                 .height(size)
@@ -654,6 +735,12 @@ impl Rustyard {
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {
         self.receipts.iter().find(|r| r.id == id)
+    }
+
+    /// What is happening to `id` right now, if anything.
+    fn busy_label(&self, id: &str) -> Option<String> {
+        let busy = self.busy.get(id)?;
+        Some(progress_label(busy, self.progress.get(id)))
     }
 
     fn updates(&self) -> &[install::Update] {
@@ -815,9 +902,9 @@ mod tests {
     #[test]
     fn a_release_published_while_open_is_offered() {
         let mut app = opened();
-        app.index.rustyard = None;
+        Arc::make_mut(&mut app.index).rustyard = None;
         assert!(app.own_release().is_none());
-        let mut index = app.index.clone();
+        let mut index = (*app.index).clone();
         index.rustyard = Some(self_update::Release {
             version: "v999.0.0".into(),
             assets: Vec::new(),
@@ -832,9 +919,25 @@ mod tests {
         let id = app.index.apps[0].id().to_string();
         let _ = app.update(Message::Open(id.clone()));
         let _ = app.update(Message::Planned(id, Err("old".into())));
+        // As if no logo had been asked for, before and after counting.
+        app.icons.clear();
         let before = app.load_icons().units();
-        let index = app.index.clone();
+        app.icons.clear();
+        let index = (*app.index).clone();
         let task = app.update(Message::Synced(Ok(Some(index))));
         assert_eq!(task.units(), before + 1, "logos and a new plan for the open page");
+    }
+
+    #[test]
+    fn logos_are_loaded_once_per_url() {
+        let mut app = opened();
+        let urls: std::collections::HashSet<_> = app.index.apps.iter().filter_map(|a| a.meta.icon.clone()).collect();
+        // Starting asked for every logo, once each.
+        assert_eq!(app.icons.len(), urls.len());
+        app.icons.clear();
+        assert_eq!(app.load_icons().units(), 1);
+        assert_eq!(app.icons.len(), urls.len(), "one entry for each distinct logo");
+        // A new index naming the same logos does not load them again.
+        assert_eq!(app.load_icons().units(), 0);
     }
 }

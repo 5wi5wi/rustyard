@@ -16,6 +16,9 @@ use std::path::{Component, Path, PathBuf};
 
 const MAX_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 200_000;
+/// An xz header names the dictionary the decoder must allocate, up to 4 GiB,
+/// before a single byte is written. `xz -9` needs 64 MiB.
+const XZ_MEMORY_KIB: u32 = 512 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Extracted {
@@ -157,9 +160,13 @@ pub fn extract(archive: &Path, format: Format, dest: &Path) -> Result<Vec<Extrac
     fs::create_dir_all(dest)?;
     match format {
         Format::Zip => extract_zip(archive, dest),
-        Format::TarGz => extract_tar(flate2::read::GzDecoder::new(BufReader::new(File::open(archive)?)), dest),
+        // Some tools write a .tar.gz as several gzip members one after another.
+        Format::TarGz => extract_tar(
+            flate2::read::MultiGzDecoder::new(BufReader::new(File::open(archive)?)),
+            dest,
+        ),
         Format::TarXz => extract_tar(
-            lzma_rust2::XzReader::new(BufReader::new(File::open(archive)?), true),
+            lzma_rust2::XzReader::new_mem_limit(BufReader::new(File::open(archive)?), true, XZ_MEMORY_KIB),
             dest,
         ),
         other => bail!("{} is not an archive", other.label()),
@@ -421,6 +428,59 @@ pub(crate) mod tests {
             );
             assert!(!dir.join("evil").exists(), "{name} escaped");
         }
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn reads_every_gzip_member() {
+        let dir = temp_dir("multigz");
+        let tar = {
+            let mut b = tar::Builder::new(Vec::new());
+            for name in ["pkg/a", "pkg/b"] {
+                let mut h = tar::Header::new_gnu();
+                h.set_size(1);
+                h.set_mode(0o644);
+                b.append_data(&mut h, name, &b"x"[..]).unwrap();
+            }
+            b.into_inner().unwrap()
+        };
+        // The second file is in the second member.
+        let mut ar = Vec::new();
+        for part in [&tar[..1024], &tar[1024..]] {
+            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            gz.write_all(part).unwrap();
+            ar.extend(gz.finish().unwrap());
+        }
+        fs::write(dir.join("a.tar.gz"), ar).unwrap();
+        let out = extract(&dir.join("a.tar.gz"), Format::TarGz, &dir.join("x")).unwrap();
+        assert_eq!(out.len(), 2);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn refuses_a_huge_xz_dictionary() {
+        fn crc32(bytes: &[u8]) -> [u8; 4] {
+            let mut c = !0u32;
+            for b in bytes {
+                c ^= *b as u32;
+                for _ in 0..8 {
+                    c = (c >> 1) ^ (0xEDB8_8320 & (c & 1).wrapping_neg());
+                }
+            }
+            (!c).to_le_bytes()
+        }
+        // A stream header, then a block whose one LZMA2 filter asks for a
+        // 4 GiB dictionary (property 40).
+        let mut xz = vec![0xFD, b'7', b'z', b'X', b'Z', 0, 0, 1];
+        xz.extend(crc32(&[0, 1]));
+        let block = [2, 0, 0x21, 1, 40, 0, 0, 0];
+        xz.extend(block);
+        xz.extend(crc32(&block));
+        xz.extend([0; 64]);
+        let dir = temp_dir("xzdict");
+        fs::write(dir.join("a.tar.xz"), xz).unwrap();
+        let err = extract(&dir.join("a.tar.xz"), Format::TarXz, &dir.join("x")).unwrap_err();
+        assert!(err.0.contains("memory"), "{err}");
         fs::remove_dir_all(dir).ok();
     }
 

@@ -55,6 +55,6 @@ jobs:
         run: |
           cargo build -q -p rustyard --no-default-features
           cargo xtask site-search
-          cargo run -q -p rustyard-core --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-search
+          cargo run -q -p rustyard-core --features site --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-search
       - name: Website search ranks like rustyard search
         run: node scripts/site-parity.mjs target/debug/rustyard "$RUNNER_TEMP/site"

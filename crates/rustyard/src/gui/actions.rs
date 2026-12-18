@@ -16,14 +16,16 @@ impl Rustyard {
         let names: Vec<Vec<String>> = jobs.iter().map(|(p, _)| self.old_names(&p.id)).collect();
         for (p, _) in &jobs {
             self.busy.insert(p.id.clone(), label);
+            self.progress.remove(&p.id);
         }
         let (host, paths) = (self.host.clone(), self.paths.clone());
-        work(
-            move || {
+        work_reporting(
+            move |send| {
                 let results: Vec<_> = jobs
                     .iter()
                     .map(|(plan, app)| {
-                        let r = install::execute(plan, app, &host, &paths, false, &mut |_| {});
+                        let mut progress = throttled(&plan.id, send);
+                        let r = install::execute(plan, app, &host, &paths, false, &mut progress);
                         (plan.id.clone(), r.map_err(|e| e.to_string()))
                     })
                     .collect();
@@ -471,7 +473,7 @@ impl Rustyard {
                 self.syncing = false;
                 match r {
                     Ok(Some(i)) => {
-                        self.index = i;
+                        self.index = Arc::new(i);
                         self.refresh_updates();
                         self.plans.clear();
                         self.sync_status = "updated".into();
@@ -609,8 +611,11 @@ impl Rustyard {
             }
             Message::SystemTheme(mode) => self.system_dark = mode != Mode::Light,
             Message::Dismiss => self.notice = None,
+            Message::Progress(id, p) => {
+                self.progress.insert(id, p);
+            }
             Message::Window(op) => return chrome::apply(op),
-            Message::Icons(list) => self.icons.extend(list),
+            Message::Icons(list) => self.icons.extend(list.into_iter().map(|(url, h)| (url, Some(h)))),
         }
         Task::none()
     }

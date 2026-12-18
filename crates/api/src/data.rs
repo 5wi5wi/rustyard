@@ -36,11 +36,10 @@ fn shrunk(what: &str, now: usize, before: usize) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustyard_core::registry::BUNDLED;
     use serde_json::Value;
 
     fn bundled() -> Value {
-        serde_json::from_str(BUNDLED).unwrap()
+        serde_json::from_str(&rustyard_core::registry::bundled()).unwrap()
     }
 
     fn bytes(v: &Value) -> Vec<u8> {
@@ -49,7 +48,7 @@ mod tests {
 
     #[test]
     fn a_normal_update_is_accepted() {
-        let old = accept(BUNDLED.as_bytes(), None).unwrap();
+        let old = accept(rustyard_core::registry::bundled().as_bytes(), None).unwrap();
         let mut v = bundled();
         v["generated_at"] = "2999-01-01T00:00:00Z".into();
         v["apps"].as_array_mut().unwrap().pop();
@@ -59,7 +58,7 @@ mod tests {
 
     #[test]
     fn a_broken_shrunk_older_or_huge_index_is_refused() {
-        let old = accept(BUNDLED.as_bytes(), None).unwrap();
+        let old = accept(rustyard_core::registry::bundled().as_bytes(), None).unwrap();
 
         assert!(accept(b"{not json", Some(&old)).is_err());
 

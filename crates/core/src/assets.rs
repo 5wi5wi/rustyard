@@ -4,9 +4,11 @@
 //! picks exactly one best asset or reports why it cannot. It never guesses
 //! an architecture or OS that the asset name does not state.
 
+use crate::manifest::{Manifest, Source};
 use crate::platform::{Arch, Os, Platform};
 use crate::wildcard;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Asset {
@@ -413,15 +415,44 @@ pub fn resolve<'a>(assets: &'a [Asset], platform: Platform, filter: Filter<'_>) 
     }
 }
 
-/// Publisher checksum files that may cover `asset_name`, most specific first.
+/// `name` without its archive or program extension (`.zip`, `.tar.gz`,
+/// `.exe`, ...), or `None` if it has none.
+fn stem(name: &str) -> Option<&str> {
+    [
+        ".tar.gz",
+        ".tar.xz",
+        ".tgz",
+        ".txz",
+        ".zip",
+        ".exe",
+        ".msi",
+        ".dmg",
+        ".pkg",
+        ".deb",
+        ".rpm",
+        ".appimage",
+    ]
+    .iter()
+    .find_map(|ext| name.strip_suffix(ext))
+    .filter(|s| !s.is_empty())
+}
+
+/// Publisher checksum files that may cover `asset_name`, most specific first:
+/// `<asset>.sha256`, then `<stem>.sha256` (named after the archive without
+/// its extension), then files with sums for several assets.
 pub fn checksum_candidates<'a>(assets: &'a [Asset], asset_name: &str) -> Vec<&'a Asset> {
     let lower = asset_name.to_lowercase();
+    let stem = stem(&lower);
+    let named = |n: &str, base: &str| n == format!("{base}.sha256") || n == format!("{base}.sha256sum");
     let mut exact: Vec<&Asset> = Vec::new();
+    let mut by_stem: Vec<&Asset> = Vec::new();
     let mut sums: Vec<&Asset> = Vec::new();
     for a in assets {
         let n = a.name.to_lowercase();
-        if n == format!("{lower}.sha256") || n == format!("{lower}.sha256sum") {
+        if named(&n, &lower) {
             exact.push(a);
+        } else if stem.is_some_and(|s| named(&n, s)) {
+            by_stem.push(a);
         } else if (n.contains("sha256") || n.contains("checksums"))
             && !n.contains("sha512")
             && !n.ends_with(".sig")
@@ -432,6 +463,7 @@ pub fn checksum_candidates<'a>(assets: &'a [Asset], asset_name: &str) -> Vec<&'a
             sums.push(a);
         }
     }
+    exact.extend(by_stem);
     exact.extend(sums);
     exact
 }
@@ -445,6 +477,82 @@ pub fn signature_for<'a>(assets: &'a [Asset], asset_name: &str) -> Option<&'a As
             .iter()
             .any(|ext| n == format!("{lower}{ext}"))
     })
+}
+
+/// Formats the website offers first on `os`, because they open with a double
+/// click. Used by `download` in the rustyard-site tool.
+pub fn site_formats(os: Os) -> &'static [Format] {
+    match os {
+        Os::Windows => &[Format::Installer, Format::Msi],
+        Os::Macos => &[Format::Dmg, Format::Pkg],
+        Os::Linux => &[Format::AppImage],
+    }
+}
+
+/// Reduce a release's assets to those a client or the website can use: what
+/// [`resolve`] picks, or finds ambiguous, on every target with every filter
+/// they pass, plus the checksum and signature file each pick is checked with.
+/// Selection on the result is the same as on the full list, because the
+/// winner, its ties and the first checksum and signature file stay, in order.
+/// The digests of checksum and signature files are dropped: nothing reads them.
+/// An empty list would make clients ask the GitHub API for the release, so one
+/// asset stays when nothing is selected.
+pub fn prune(manifest: &Manifest, assets: &mut Vec<Asset>) {
+    let mut picked: BTreeSet<&str> = BTreeSet::new();
+    let mut side: BTreeSet<&str> = BTreeSet::new();
+    for platform in Platform::TARGETS {
+        let mut filters = Vec::new();
+        match manifest.install.get(&platform.os).map(|o| (o, o.source())) {
+            Some((o, Ok(Source::Release(format)))) => filters.push(Filter {
+                pattern: o.asset_pattern.as_deref(),
+                arches: &o.arches,
+                format,
+                ..Filter::default()
+            }),
+            // A fixed URL, a package manager or an invalid override: no asset.
+            Some(_) => {}
+            None => {
+                filters.push(Filter::default());
+                filters.extend(site_formats(platform.os).iter().map(|&f| Filter {
+                    format: Some(f),
+                    ..Filter::default()
+                }));
+            }
+        }
+        // Clients allow .deb and .rpm according to the tools the host has.
+        let filters = filters.into_iter().flat_map(|f| {
+            [(false, false), (true, false), (false, true), (true, true)].map(|(allow_deb, allow_rpm)| Filter {
+                allow_deb,
+                allow_rpm,
+                ..f
+            })
+        });
+        for filter in filters {
+            match resolve(assets, platform, filter) {
+                Resolution::Selected { asset, .. } => {
+                    picked.insert(&asset.name);
+                    if let Some(c) = checksum_candidates(assets, &asset.name).first() {
+                        side.insert(&c.name);
+                    }
+                    if let Some(s) = signature_for(assets, &asset.name) {
+                        side.insert(&s.name);
+                    }
+                }
+                Resolution::Ambiguous(c) => picked.extend(c.iter().map(|a| a.name.as_str())),
+                Resolution::NoMatch(_) => {}
+            }
+        }
+    }
+    if picked.is_empty() && side.is_empty() {
+        assets.truncate(1);
+        return;
+    }
+    let side: BTreeSet<String> = side.difference(&picked).map(|s| s.to_string()).collect();
+    let picked: BTreeSet<String> = picked.into_iter().map(str::to_string).collect();
+    assets.retain(|a| picked.contains(&a.name) || side.contains(&a.name));
+    for a in assets.iter_mut().filter(|a| side.contains(&a.name)) {
+        a.digest = None;
+    }
 }
 
 /// Find the SHA-256 for `asset_name` in a checksum file's text. Accepts
@@ -823,5 +931,65 @@ mod tests {
             ["app.zip.sha256", "SHA256SUMS"]
         );
         assert_eq!(signature_for(&a, "app.zip").unwrap().name, "app.zip.sig");
+    }
+
+    /// Release assets from registry/index.json that name the checksum file
+    /// after the archive without its extension.
+    #[test]
+    fn checksum_named_after_stem() {
+        let first = |names: &[&str], asset: &str| {
+            let a = assets(names);
+            checksum_candidates(&a, asset).first().map(|c| c.name.clone())
+        };
+        let brush = [
+            "brush-aarch64-apple-darwin.sha256",
+            "brush-docs.tar.gz.sha256",
+            "brush-x86_64-pc-windows-msvc.zip",
+            "brush-x86_64-pc-windows-msvc.sha256",
+            "brush-x86_64-unknown-linux-gnu.tar.gz",
+            "brush-x86_64-unknown-linux-gnu.sha256",
+        ];
+        assert_eq!(
+            first(&brush, "brush-x86_64-pc-windows-msvc.zip").unwrap(),
+            "brush-x86_64-pc-windows-msvc.sha256"
+        );
+        assert_eq!(
+            first(&brush, "brush-x86_64-unknown-linux-gnu.tar.gz").unwrap(),
+            "brush-x86_64-unknown-linux-gnu.sha256"
+        );
+        let kdash = [
+            "kdash-windows-aarch64.sha256",
+            "kdash-windows.sha256",
+            "kdash-windows.tar.gz",
+        ];
+        assert_eq!(first(&kdash, "kdash-windows.tar.gz").unwrap(), "kdash-windows.sha256");
+        let ncspot = [
+            "ncspot-v1.5.1-linux-x86_64.sha256",
+            "ncspot-v1.5.1-windows-x86_64.sha256",
+            "ncspot-v1.5.1-windows-x86_64.zip",
+        ];
+        assert_eq!(
+            first(&ncspot, "ncspot-v1.5.1-windows-x86_64.zip").unwrap(),
+            "ncspot-v1.5.1-windows-x86_64.sha256"
+        );
+        let zellij = [
+            "zellij-aarch64-apple-darwin.sha256sum",
+            "zellij-no-web-x86_64-pc-windows-msvc.sha256sum",
+            "zellij-x86_64-pc-windows-msvc.sha256sum",
+            "zellij-x86_64-pc-windows-msvc.zip",
+        ];
+        assert_eq!(
+            first(&zellij, "zellij-x86_64-pc-windows-msvc.zip").unwrap(),
+            "zellij-x86_64-pc-windows-msvc.sha256sum"
+        );
+        // `<asset>.sha256` still wins over the stem.
+        assert_eq!(
+            first(&["t.zip", "t.sha256", "t.zip.sha256"], "t.zip").unwrap(),
+            "t.zip.sha256"
+        );
+        // A stem file holds sums for other files too: only a line that names
+        // the asset counts (zellij's names target/release/zellij.exe).
+        let text = format!("{}  target/release/zellij.exe\n", "a".repeat(64));
+        assert_eq!(parse_checksum(&text, "zellij-x86_64-pc-windows-msvc.zip", false), None);
     }
 }

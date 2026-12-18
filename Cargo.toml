@@ -13,10 +13,36 @@ rust-version = "1.88"
 [workspace.dependencies]
 rustyard-core = { path = "crates/core" }
 
-# Release builds are tuned for size and startup, not peak throughput.
+# Release builds are tuned for size and startup, not peak throughput:
+# "z" everywhere except the crates that hash, decompress and decode,
+# which run at full speed. Measured against "s" for everything: 0.9 MB
+# smaller, SHA-256 and logo decoding faster, search and index parsing
+# about 0.4 and 1.5 ms slower (docs/PERFORMANCE.md).
 [profile.release]
-opt-level = "s"
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.release.package]
+sha2 = { opt-level = 3 }
+zlib-rs = { opt-level = 3 }
+lzma-rust2 = { opt-level = 3 }
+crc32fast = { opt-level = 3 }
+simd-adler32 = { opt-level = 3 }
+image = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+zune-jpeg = { opt-level = 3 }
+serde_json = { opt-level = 3 }
+
+# Debug builds keep file and line numbers for our own code, which is what
+# backtraces need, and no debug info for dependencies. Full debug info made a
+# 345 MB PDB and a 3 GB target directory on Windows. To inspect variables in a
+# debugger, build with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

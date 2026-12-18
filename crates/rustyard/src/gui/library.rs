@@ -128,10 +128,10 @@ impl Rustyard {
         }
         let mut list = Vec::new();
         for r in &self.receipts {
-            let busy = self.busy.get(&r.id);
+            let busy = self.busy_label(&r.id);
             let mut actions = row![].spacing(8).align_y(Alignment::Center);
             match busy {
-                Some(s) => actions = actions.push(muted(*s).size(13)),
+                Some(s) => actions = actions.push(muted(s).size(13)),
                 None => {
                     if matches!(r.method, Method::Package { .. }) {
                         actions = actions.push(

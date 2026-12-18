@@ -118,10 +118,10 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::{BUNDLED, Index};
+    use crate::registry::{Index, bundled};
 
     fn index() -> Index {
-        Index::parse(BUNDLED.as_bytes()).unwrap()
+        Index::parse(bundled().as_bytes()).unwrap()
     }
 
     fn top(q: &str) -> String {

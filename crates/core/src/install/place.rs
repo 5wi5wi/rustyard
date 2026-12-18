@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::pkgmgr::Streams;
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 
 pub(crate) fn make_executable(_path: &Path) -> Result<()> {
@@ -310,6 +311,7 @@ pub(super) fn place(
     files: &[Extracted],
     mut r: Receipt,
 ) -> Result<Receipt> {
+    recover(paths, &r.id);
     let old = receipts::load(paths, &r.id);
     let owned = |p: &Path| {
         old.as_ref()
@@ -330,11 +332,16 @@ pub(super) fn place(
                 target.display()
             );
         }
+        r.files = vec![target.clone()];
+        r.launch = Some(target.clone());
+        r.gui = true;
+        let plist = Path::new("Contents").join("Info.plist");
+        // A bundle without one still installs, only without this safety net.
+        if let Ok(sha) = net::sha256_file(&bundle.join(&plist)) {
+            begin(paths, &r, old.as_ref(), &stale, (target.join(&plist), sha))?;
+        }
         fs::create_dir_all(&paths.mac_apps)?;
         swap_into(&bundle, &target)?;
-        r.files = vec![target.clone()];
-        r.launch = Some(target);
-        r.gui = true;
         remove_stale(&stale, &r);
         return Ok(r);
     }
@@ -381,6 +388,45 @@ pub(super) fn place(
         links.push((exe.clone(), link));
     }
 
+    let main = app
+        .manifest
+        .binaries
+        .first()
+        .and_then(|b| exes.iter().find(|e| &program_stem(e) == b))
+        .unwrap_or(&exes[0])
+        .clone();
+    // What the copies in the bin directory will hash to, known before they
+    // are made. Shims and links are recognised by what they point at.
+    let mut copies = BTreeMap::new();
+    for (exe, link) in &links {
+        if !cfg!(unix) && link.extension().is_none_or(|x| x != "cmd") {
+            let name = link.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            copies.insert(name, net::sha256_file(&content.join(exe))?);
+        }
+    }
+    let desktop_entry =
+        (os == Os::Linux && r.gui).then(|| paths.desktop_entries.join(format!("rustyard-{}.desktop", r.id)));
+    // A shortcut someone else made stays theirs.
+    let shortcut = (cfg!(windows) && r.gui)
+        .then(|| start_menu::entry(paths, &app.manifest.name))
+        .filter(|e| !e.exists() || owned(e));
+
+    r.files = vec![target.clone()];
+    r.executables = links.iter().map(|(_, l)| l.clone()).collect();
+    r.launch = Some(target.join(&main));
+    let mut planned = r.clone();
+    planned.files.extend(desktop_entry.iter().chain(&shortcut).cloned());
+    planned.copies.extend(copies.clone());
+    let main_sha = links
+        .iter()
+        .find(|(exe, _)| *exe == main)
+        .and_then(|(_, l)| copies.get(l.file_name()?.to_str()?).cloned());
+    let main_sha = match main_sha {
+        Some(sha) => sha,
+        None => net::sha256_file(&content.join(&main))?,
+    };
+    begin(paths, &planned, old.as_ref(), &stale, (target.join(&main), main_sha))?;
+
     fs::create_dir_all(&paths.apps)?;
     swap_into(content, &target)?;
     fs::create_dir_all(&paths.bin)?;
@@ -388,24 +434,17 @@ pub(super) fn place(
         expose(&target.join(exe), link)?;
         if !fs::symlink_metadata(link)?.file_type().is_symlink() {
             let name = link.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            r.copies.insert(name, net::sha256_file(link)?);
+            let sha = match copies.remove(&name) {
+                Some(sha) => sha,
+                None => net::sha256_file(link)?,
+            };
+            r.copies.insert(name, sha);
         }
     }
 
-    r.files = vec![target.clone()];
-    r.executables = links.iter().map(|(_, l)| l.clone()).collect();
-    let main = app
-        .manifest
-        .binaries
-        .first()
-        .and_then(|b| exes.iter().find(|e| &program_stem(e) == b))
-        .unwrap_or(&exes[0]);
-    r.launch = Some(target.join(main));
-
-    if os == Os::Linux && r.gui {
-        let entry = paths.desktop_entries.join(format!("rustyard-{}.desktop", r.id));
+    if let Some(entry) = desktop_entry {
         let exec = target
-            .join(main)
+            .join(&main)
             .to_string_lossy()
             .replace('\\', "\\\\")
             .replace('"', "\\\"");
@@ -416,20 +455,114 @@ pub(super) fn place(
         receipts::write_atomic(&entry, text.as_bytes())?;
         r.files.push(entry);
     }
-    if cfg!(windows) && r.gui {
-        let entry = start_menu::entry(paths, &app.manifest.name);
-        // The app is installed either way; a shortcut someone else made
-        // stays theirs, and one Windows refuses to make is no reason to fail.
-        if (!entry.exists() || owned(&entry))
-            && start_menu::create(&entry, &target.join(main), "Installed by Rustyard").is_ok()
-        {
-            r.files.push(entry);
-        }
+    // The app is installed either way; a shortcut Windows refuses to make is
+    // no reason to fail.
+    if let Some(entry) = shortcut
+        && start_menu::create(&entry, &target.join(&main), "Installed by Rustyard").is_ok()
+    {
+        r.files.push(entry);
     }
     remove_stale(&stale, &r);
     Ok(r)
 }
 
+/// What `place` is about to create, written before it changes anything. An
+/// install stopped after the files are in place but before the receipt is
+/// saved (a crash, a closed window) is then recognised as Rustyard's on the
+/// next try, instead of blocking it.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Pending {
+    /// A file of the new version, and its SHA-256: the new files are in place
+    /// exactly when it is there with that hash.
+    marker: PathBuf,
+    marker_sha256: String,
+    /// Hashes of the previous version's copies in the bin directory, which
+    /// those not yet replaced still have.
+    #[serde(default)]
+    before: BTreeMap<String, String>,
+    /// The receipt to be saved, plus what the previous version left that the
+    /// new one has not removed yet.
+    receipt: Receipt,
+}
+
+fn pending_file(paths: &Paths, id: &str) -> Option<PathBuf> {
+    crate::manifest::is_valid_id(id).then(|| paths.receipts.join(format!("{id}.pending")))
+}
+
+/// Record what is about to be placed: `marker` is a file of the new version
+/// where it will be, with its SHA-256. The checks in `place` have passed, so
+/// every path in `r` is free or Rustyard's at this moment.
+fn begin(
+    paths: &Paths,
+    r: &Receipt,
+    old: Option<&Receipt>,
+    stale: &[PathBuf],
+    marker: (PathBuf, String),
+) -> Result<()> {
+    let Some(file) = pending_file(paths, &r.id) else {
+        bail!("invalid application id `{}`", r.id);
+    };
+    let mut receipt = r.clone();
+    let before = old.map(|o| o.copies.clone()).unwrap_or_default();
+    for p in stale {
+        if receipt.files.contains(p) || receipt.executables.contains(p) {
+            continue;
+        }
+        if old.is_some_and(|o| o.executables.contains(p)) {
+            receipt.executables.push(p.clone());
+            let name = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            if let Some(sha) = before.get(&name) {
+                receipt.copies.entry(name).or_insert_with(|| sha.clone());
+            }
+        } else {
+            receipt.files.push(p.clone());
+        }
+    }
+    let pending = Pending {
+        marker: marker.0,
+        marker_sha256: marker.1,
+        before,
+        receipt,
+    };
+    receipts::write_atomic(&file, toml::to_string(&pending)?.as_bytes())
+}
+
+/// Save the receipt of an install that stopped after placing its files, if
+/// one did, so that the files count as Rustyard's again.
+pub(super) fn recover(paths: &Paths, id: &str) {
+    let Some(file) = pending_file(paths, id) else {
+        return;
+    };
+    let Ok(text) = fs::read_to_string(&file) else {
+        return;
+    };
+    // Without the marker the new files never arrived, or were put back.
+    if let Ok(p) = toml::from_str::<Pending>(&text)
+        && net::sha256_file(&p.marker).is_ok_and(|sha| sha == p.marker_sha256)
+    {
+        let mut r = p.receipt;
+        for (name, sha) in &mut r.copies {
+            if let Some(old) = p.before.get(name)
+                && net::sha256_file(&paths.bin.join(name)).is_ok_and(|now| now == *old)
+            {
+                sha.clone_from(old);
+            }
+        }
+        if receipts::save(paths, &r).is_err() {
+            return;
+        }
+    }
+    let _ = fs::remove_file(file);
+}
+
+/// The receipt is saved, or removed: what was pending is settled.
+pub(super) fn settle(paths: &Paths, id: &str) {
+    if let Some(file) = pending_file(paths, id) {
+        let _ = fs::remove_file(file);
+    }
+}
+
+/// Remove files the previous version created that the new one did not.
 pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     for p in old {
         if !new.files.contains(p) && !new.executables.contains(p) {

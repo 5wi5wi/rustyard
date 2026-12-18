@@ -196,11 +196,11 @@ pub fn scan_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::registry::BUNDLED;
+    use crate::registry::bundled;
 
     #[test]
     fn detects_from_fake_path() {
-        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let index = Index::parse(bundled().as_bytes()).unwrap();
         let found = scan_with(
             &index,
             |c| (c == "grep" || c == "code").then(|| PathBuf::from(format!("/usr/bin/{c}"))),
@@ -214,7 +214,7 @@ mod tests {
 
     #[test]
     fn detects_apps_that_are_not_on_path() {
-        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let inc = index.incumbents.iter_mut().find(|i| i.id == "teamviewer").unwrap();
         inc.apps = vec!["TeamViewer".into()];
         let found = scan_with(
@@ -229,7 +229,7 @@ mod tests {
 
     #[test]
     fn partial_rust_is_named_but_not_suggested() {
-        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
         index.incumbents.iter_mut().find(|i| i.id == "teamviewer").unwrap().apps = vec!["TeamViewer".into()];
         for a in index.apps.iter_mut() {
             a.meta.partial_rust = a.id() == "rustdesk";
@@ -252,7 +252,7 @@ mod tests {
     fn finds_the_same_programs_as_which() {
         let path = || std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
         let programs = Programs::new(path().into_iter());
-        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let index = Index::parse(bundled().as_bytes()).unwrap();
         let mut commands: Vec<&str> = index
             .incumbents
             .iter()

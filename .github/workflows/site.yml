@@ -46,7 +46,7 @@ jobs:
           done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
           export RUSTYARD_STARS
-          cargo run -q -p rustyard-core --bin rustyard-site -- index.json _site target/site-search
+          cargo run -q -p rustyard-core --features site --bin rustyard-site -- index.json _site target/site-search
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

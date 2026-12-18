@@ -65,15 +65,82 @@ fn verify_checks() {
         pinned: Some(h.clone()),
         ..Check::default()
     };
-    assert_eq!(verify(&pin, "f", &h).unwrap(), Verification::RegistryPin);
-    assert!(verify(&pin, "f", &"b".repeat(64)).is_err());
+    assert_eq!(verify_with(&pin, None, "f", &h).unwrap(), Verification::RegistryPin);
+    assert!(verify_with(&pin, None, "f", &"b".repeat(64)).is_err());
     let dig = Check {
         digest: Some(format!("sha256:{h}")),
         ..Check::default()
     };
-    assert_eq!(verify(&dig, "f", &h).unwrap(), Verification::GithubDigest);
-    assert!(verify(&dig, "f", &"b".repeat(64)).is_err());
-    assert_eq!(verify(&Check::default(), "f", &h).unwrap(), Verification::Unverified);
+    assert_eq!(verify_with(&dig, None, "f", &h).unwrap(), Verification::GithubDigest);
+    assert!(verify_with(&dig, None, "f", &"b".repeat(64)).is_err());
+    assert_eq!(
+        verify_with(&Check::default(), None, "f", &h).unwrap(),
+        Verification::Unverified
+    );
+}
+
+#[test]
+fn publisher_checksum_is_checked_next_to_the_digest() {
+    let h = "a".repeat(64);
+    let both = Check {
+        checksum_file: Some(("https://example.com/f.sha256".into(), false)),
+        digest: Some(format!("sha256:{h}")),
+        ..Check::default()
+    };
+    let sums = format!("{h}  f\n");
+    assert_eq!(
+        verify_with(&both, Some(&sums), "f", &h).unwrap(),
+        Verification::PublisherChecksum
+    );
+    // The digest agrees, but the publisher's file does not: refused.
+    let other = format!("{}  f\n", "b".repeat(64));
+    assert!(verify_with(&both, Some(&other), "f", &h).is_err());
+    // A file that could not be read is no check, and the plan promised one.
+    let got = verify_with(&both, None, "f", &h).unwrap();
+    assert_eq!(got, Verification::GithubDigest);
+    let only_file = Check {
+        digest: None,
+        ..both.clone()
+    };
+    let got = verify_with(&only_file, None, "f", &h).unwrap();
+    assert!(keeps_promise(Verification::PublisherChecksum, got, "f").is_err());
+    // Fetched while downloading, compared after: a pin never fetches.
+    let pinned = Check {
+        pinned: Some(h.clone()),
+        ..both
+    };
+    let fetch = ChecksumFetch::start(&pinned);
+    assert!(fetch.0.is_none());
+    assert_eq!(fetch.verify(&pinned, "f", &h).unwrap(), Verification::RegistryPin);
+}
+
+#[test]
+fn stem_checksum_file_needs_the_asset_named() {
+    let names = [
+        "zellij-x86_64-pc-windows-msvc.zip",
+        "zellij-x86_64-pc-windows-msvc.sha256sum",
+    ];
+    let assets: Vec<Asset> = names
+        .iter()
+        .map(|n| Asset {
+            name: n.to_string(),
+            url: format!("https://example.com/{n}"),
+            size: 1,
+            digest: None,
+        })
+        .collect();
+    let (action, verification) = download_action(&assets, &assets[0], Format::Zip, &mut Vec::new());
+    let Action::Download { check, .. } = action else {
+        panic!("not a download");
+    };
+    assert_eq!(verification, Verification::PublisherChecksum);
+    assert_eq!(
+        check.checksum_file,
+        Some((
+            "https://example.com/zellij-x86_64-pc-windows-msvc.sha256sum".into(),
+            false
+        ))
+    );
 }
 
 #[test]
@@ -94,15 +161,7 @@ fn plans_from_index_without_network() {
             digest: None,
         },
     ];
-    let host = Host {
-        platform: Platform {
-            os: Os::Linux,
-            arch: Arch::X86_64,
-        },
-        managers: vec![],
-        dpkg: false,
-        rpm: false,
-    };
+    let host = host(Os::Linux, &[]);
     let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert_eq!(p.version, "v1.2.0");
     // Pulled releases are refused, by version, by digest or as a whole app.
@@ -120,22 +179,17 @@ fn plans_from_index_without_network() {
     assert!(plan(&a, &host, &Config::default(), &[block(&["1.1.0"], &[&"d".repeat(64)])]).is_ok());
     assert_eq!(p.verification, Verification::GithubDigest);
     assert!(p.is_automatic());
-    let mac = Host {
-        platform: Platform {
-            os: Os::Macos,
-            arch: Arch::Aarch64,
-        },
-        ..host.clone()
+    let mac_arm = Platform {
+        os: Os::Macos,
+        arch: Arch::Aarch64,
     };
+    let mac = Host::with_managers(mac_arm, vec![]);
     assert!(plan(&a, &mac, &Config::default(), &[]).is_err());
     // With Cargo available and a crate in the registry, building from source is
     // the fallback. The name in Cargo.toml alone is not enough: that crate can
     // be someone else's.
     a.meta.crate_name = Some("tool".into());
-    let mac_cargo = Host {
-        managers: vec![Manager::Cargo, Manager::CargoBinstall],
-        ..mac
-    };
+    let mac_cargo = Host::with_managers(mac_arm, vec![Manager::Cargo, Manager::CargoBinstall]);
     assert!(plan(&a, &mac_cargo, &Config::default(), &[]).is_err());
     let with_cargo = Config {
         install_with: Some(Manager::Cargo),
@@ -143,24 +197,7 @@ fn plans_from_index_without_network() {
     };
     assert!(plan(&a, &mac_cargo, &with_cargo, &[]).is_err());
     a.manifest.packages.insert("cargo".into(), "tool".into());
-    // A release-only route in the registry stays release-only.
-    let mut release_only = a.clone();
-    release_only.manifest.install.insert(
-        Os::Macos,
-        crate::manifest::InstallOverride {
-            kind: "github-release".into(),
-            url: None,
-            asset_pattern: None,
-            arches: Vec::new(),
-            sha256: None,
-            package: None,
-        },
-    );
-    assert!(plan(&release_only, &mac_cargo, &Config::default(), &[]).is_err());
-    let mac_cargo = Host {
-        managers: vec![Manager::Cargo],
-        ..mac_cargo
-    };
+    let mac_cargo = Host::with_managers(mac_arm, vec![Manager::Cargo]);
     let p = plan(&a, &mac_cargo, &Config::default(), &[]).unwrap();
     assert!(matches!(
         p.action,
@@ -183,12 +220,7 @@ fn a_missing_check_stops_the_installation() {
 fn someone_elses_program_is_never_removed_or_overwritten() {
     let dir = crate::archive::tests::temp_dir("ours");
     let paths = Paths::under(dir.clone());
-    let host = Host {
-        platform: Platform::current().unwrap(),
-        managers: Vec::new(),
-        dpkg: false,
-        rpm: false,
-    };
+    let host = Host::with_managers(Platform::current().unwrap(), Vec::new());
     let name = format!("tool{}", host.platform.exe_suffix());
     let app = app(&["tool"]);
     let install = |data: &str| {
@@ -335,15 +367,11 @@ fn updates_compare_versions() {
 fn package_installs_update_through_their_manager() {
     let mut a = app(&[]);
     a.meta.latest_version = Some("v2.0.0".into());
-    let host = Host {
-        platform: Platform {
-            os: Os::Macos,
-            arch: Arch::Aarch64,
-        },
-        managers: vec![Manager::Homebrew],
-        dpkg: false,
-        rpm: false,
+    let mac_arm = Platform {
+        os: Os::Macos,
+        arch: Arch::Aarch64,
     };
+    let host = Host::with_managers(mac_arm, vec![Manager::Homebrew]);
     let r = Receipt {
         id: "tool".into(),
         name: "Tool".into(),
@@ -410,10 +438,7 @@ fn package_installs_update_through_their_manager() {
     assert!(updates(&index, std::slice::from_ref(&old)).len() == 1, "still offered");
 
     // Without the manager it does not fall back to a second copy.
-    let gone = Host {
-        managers: vec![],
-        ..host
-    };
+    let gone = Host::with_managers(mac_arm, vec![]);
     let err = plan_for(&a, &gone, &Config::default(), Some(&r), &[]).unwrap_err();
     assert!(err.0.contains("not available on this computer"), "{err}");
 
@@ -444,12 +469,7 @@ fn packaged(binaries: &[&str]) -> App {
 }
 
 fn host(os: Os, managers: &[Manager]) -> Host {
-    Host {
-        platform: Platform { os, arch: Arch::X86_64 },
-        managers: managers.to_vec(),
-        dpkg: false,
-        rpm: false,
-    }
+    Host::with_managers(Platform { os, arch: Arch::X86_64 }, managers.to_vec())
 }
 
 fn with(choice: Manager) -> Config {
@@ -575,6 +595,63 @@ fn falls_back_and_says_so() {
     );
 }
 
+/// `[install.macos]` with a release pattern.
+fn release_route(a: &mut App, pattern: &str) {
+    let text = format!("type = \"github-release\"\nasset_pattern = \"{pattern}\"");
+    a.manifest.install.insert(Os::Macos, toml::from_str(&text).unwrap());
+}
+
+#[test]
+fn a_release_route_without_a_file_falls_back_like_any_other() {
+    let mut a = packaged(&[]);
+    a.manifest.packages.insert("cargo".into(), "tool".into());
+    release_route(&mut a, "tool-*-apple-darwin.tar.gz");
+    let mac = host(Os::Macos, &[Manager::CargoBinstall, Manager::Cargo]);
+    let p = plan_with(&a, &mac, &Config::default(), ALL).unwrap();
+    assert_eq!(via(&p), Some((Manager::CargoBinstall, "tool", false)));
+    assert_eq!(p.notes, ["No direct download fits this computer."]);
+    // Only where package managers are allowed.
+    let never = Config {
+        use_package_managers: false,
+        ..Config::default()
+    };
+    let e = plan_with(&a, &mac, &never, ALL).unwrap_err().0;
+    assert!(e.contains("cannot be installed automatically"), "{e}");
+    // A pattern that matches more than one file is the registry's mistake,
+    // and stays an error.
+    for name in ["tool-macos-cli.tar.gz", "tool-macos-gui.tar.gz"] {
+        a.meta.assets.push(Asset {
+            name: name.into(),
+            url: format!("https://github.com/a/tool/releases/download/v2.0.0/{name}"),
+            size: 10,
+            digest: None,
+        });
+    }
+    release_route(&mut a, "tool-macos-*");
+    let e = plan_with(&a, &mac, &Config::default(), ALL).unwrap_err().0;
+    assert!(e.contains("needs a more specific asset_pattern"), "{e}");
+}
+
+#[test]
+fn crates_are_not_offered_for_other_systems() {
+    let mut a = packaged(&[]);
+    a.manifest.packages.insert("cargo".into(), "tool".into());
+    a.meta.platforms = vec![Os::Linux];
+    let cargo = [Manager::CargoBinstall, Manager::Cargo];
+    for os in [Os::Windows, Os::Macos] {
+        let h = host(os, &cargo);
+        assert!(plan_with(&a, &h, &Config::default(), ALL).is_err(), "{os:?}");
+        for m in cargo {
+            let p = plan_with(&a, &h, &with(m), ALL);
+            assert!(p.is_err(), "{os:?} {m:?}: {p:?}");
+        }
+    }
+    // Where the index has no platforms, a crate the registry names is enough.
+    a.meta.platforms.clear();
+    let p = plan_with(&a, &host(Os::Macos, &cargo), &Config::default(), ALL).unwrap();
+    assert_eq!(via(&p), Some((Manager::CargoBinstall, "tool", false)));
+}
+
 #[test]
 fn updates_stay_with_what_installed_the_app() {
     let a = packaged(&[]);
@@ -666,5 +743,112 @@ fn swaps_in_files_that_are_open() {
     swap_into(&src, &dst).unwrap();
     assert_eq!(fs::read_to_string(dst.join("v")).unwrap(), "new");
     drop(open);
+    fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn an_install_stopped_before_its_receipt_is_finished_next_time() {
+    let dir = crate::archive::tests::temp_dir("stopped");
+    let paths = Paths::under(dir.clone());
+    let host = Host::with_managers(Platform::current().unwrap(), Vec::new());
+    let name = format!("tool{}", host.platform.exe_suffix());
+    let app = app(&["tool"]);
+    // Placing without saving the receipt is what a crash in between leaves.
+    let place_only = |data: &str| {
+        let content = dir.join("content");
+        fs::create_dir_all(&content).unwrap();
+        fs::write(content.join(&name), data).unwrap();
+        let r = receipt(Method::Managed { format: Format::Zip });
+        place(&app, &host, &paths, &content, &[ex(&name, true)], r)
+    };
+    let install = |data: &str| {
+        let r = place_only(data)?;
+        receipts::save(&paths, &r)?;
+        settle(&paths, &r.id);
+        Ok::<_, Error>(r)
+    };
+    let link = paths.bin.join(&name);
+    let pending = paths.receipts.join("tool.pending");
+
+    // A first install.
+    place_only("one").unwrap();
+    assert!(receipts::load(&paths, "tool").is_none() && pending.exists());
+    install("two").unwrap();
+    assert!(!pending.exists());
+
+    // An update; on Windows the copy in bin is already new.
+    place_only("three").unwrap();
+    install("four").unwrap();
+    assert_eq!(fs::read_to_string(&link).unwrap(), "four");
+
+    // Stopped between the folder and the copy in bin, which only Windows
+    // makes; elsewhere it is a link into the folder.
+    place_only("five").unwrap();
+    if cfg!(windows) {
+        fs::remove_file(&link).unwrap();
+        fs::write(&link, "four").unwrap();
+    }
+    install("six").unwrap();
+    assert_eq!(fs::read_to_string(&link).unwrap(), "six");
+
+    // It never makes someone else's file Rustyard's.
+    place_only("seven").unwrap();
+    fs::remove_file(&link).unwrap();
+    fs::write(&link, "own").unwrap();
+    assert!(install("eight").unwrap_err().0.contains("was changed"));
+    assert_eq!(fs::read_to_string(&link).unwrap(), "own");
+
+    // Nor a folder that is no longer what was put there.
+    let fresh = Paths::under(dir.join("fresh"));
+    let content = dir.join("content");
+    fs::create_dir_all(&content).unwrap();
+    fs::write(content.join(&name), "nine").unwrap();
+    let r = receipt(Method::Managed { format: Format::Zip });
+    place(&app, &host, &fresh, &content, &[ex(&name, true)], r.clone()).unwrap();
+    let own = fresh.apps.join("tool").join(&name);
+    fs::remove_file(&own).unwrap();
+    fs::write(&own, "mine").unwrap();
+    fs::create_dir_all(&content).unwrap();
+    fs::write(content.join(&name), "ten").unwrap();
+    let err = place(&app, &host, &fresh, &content, &[ex(&name, true)], r).unwrap_err();
+    assert!(err.0.contains("not recorded as Rustyard's"), "{err}");
+    assert_eq!(fs::read_to_string(&own).unwrap(), "mine");
+    assert!(!fresh.receipts.join("tool.pending").exists());
+    fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn tidies_what_interrupted_installs_left() {
+    let dir = crate::archive::tests::temp_dir("tidy");
+    let paths = Paths::under(dir.clone());
+    let now = receipts::now();
+    let stage = |name: String| {
+        let d = paths.staging.join(name);
+        fs::create_dir_all(d.join("dl")).unwrap();
+        fs::write(d.join("dl").join("a.zip"), "x").unwrap();
+        d
+    };
+    let killed = stage(format!("tool-12-{}", now - 2 * 24 * 60 * 60));
+    let running = stage(format!("tool-13-{}", now - 60));
+    let other = stage("notes".into());
+    let installer = |id: &str, age: u64| {
+        let d = paths.downloads.join(id);
+        fs::create_dir_all(&d).unwrap();
+        let f = d.join("setup.msi");
+        fs::write(&f, "x").unwrap();
+        let when = std::time::SystemTime::now() - std::time::Duration::from_secs(age);
+        fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(when)
+            .unwrap();
+        d
+    };
+    let expired = installer("old", 8 * 24 * 60 * 60);
+    let recent = installer("new", 24 * 60 * 60);
+    tidy_at(&paths, now);
+    assert!(!killed.exists() && !expired.exists());
+    assert!(running.exists() && other.exists() && recent.exists());
     fs::remove_dir_all(dir).ok();
 }

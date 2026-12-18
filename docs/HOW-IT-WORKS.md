@@ -20,7 +20,7 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
    (declarative data)         releases, assets         attested            update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), fetches its metadata and newest release that is at least three days old, or any newest release for an established repository (see [Security](#security)), checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json` with a build-provenance attestation. Clients download only that file, with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API per application.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), fetches its metadata and newest release that is at least three days old, or any newest release for an established repository (see [Security](#security)), checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download only the gzipped file (GitHub serves release assets uncompressed), with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API per application.
 2. **Resolution.** For your OS and CPU, Rustyard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file Rustyard created. Uninstall removes those files, and only if they are inside Rustyard's own directories.
 
@@ -33,7 +33,7 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
 | DMG / `.app` (macOS) | Copies the app to `~/Applications` | Automatic | Automatic |
 | MSI, setup `.exe`, PKG, DEB, RPM | Verifies the download and opens the system installer | Re-runs the installer | Assisted: you remove it in system settings, which Rustyard opens on Windows |
 | WinGet, Scoop, Homebrew, Flatpak, APT, DNF, pacman | Runs the package manager (only if already installed) | Rustyard asks the same package manager to update it | Automatic |
-| cargo-binstall, Cargo | Last resort when no prebuilt download fits; Cargo compiles from source | By re-install | Automatic |
+| cargo-binstall, Cargo | Last resort when no prebuilt download fits, and only on systems the app is made for. cargo-binstall only fetches prebuilt files; Cargo compiles from source, and the plan says so | By re-install | Automatic |
 
 Rustyard never installs a package manager, and never asks you to.
 

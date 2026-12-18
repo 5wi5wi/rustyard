@@ -99,17 +99,24 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: index
+      # GitHub serves release assets uncompressed, so current clients fetch
+      # index.json.gz (about a quarter the size); older releases index.json.
+      # -n leaves out the name and time: the same index gives the same bytes.
+      - name: Compress the index
+        run: gzip -9 -n -k index.json
       - name: Attest provenance of the index
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: index.json
+          subject-path: |
+            index.json
+            index.json.gz
       - name: Publish to the `registry` release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum index.json > index.json.sha256
           gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated daily by the Registry workflow." --prerelease
-          gh release upload registry index.json index.json.sha256 --clobber
+          gh release upload registry index.json index.json.gz index.json.sha256 --clobber
       # One open issue per application. A later run comments only with lines
       # the issue does not have yet, so a hold that lasts days is not repeated.
       - name: Open issues for held or flagged applications

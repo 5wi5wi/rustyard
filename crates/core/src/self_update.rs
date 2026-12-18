@@ -3,7 +3,7 @@
 //! checksum, and the new program must start before it takes over.
 
 use crate::assets::{self, Asset, Filter, Resolution};
-use crate::install::{self, Action, Cleanup, Progress};
+use crate::install::{self, Action, ChecksumFetch, Cleanup, Progress};
 use crate::paths::Paths;
 use crate::pkgmgr::{self, Manager, Task};
 use crate::platform::Platform;
@@ -326,6 +326,7 @@ pub fn update(
         None => {}
     }
     clean_up(exe);
+    install::tidy(paths);
     let own = programs(release);
     let (asset, format) = match assets::resolve(&own, platform, Filter::default()) {
         Resolution::Selected { asset, format, .. } if format.is_archive() => (asset, format),
@@ -348,11 +349,12 @@ pub fn update(
     fs::create_dir_all(&stage)?;
     let _cleanup = Cleanup(stage.clone());
     let dl = stage.join("download");
+    let sums = ChecksumFetch::start(&check);
     let sha = net::download(&url, &dl, &mut |done, total| {
         progress(Progress::Download { done, total })
     })?;
     progress(Progress::Verify);
-    if !install::verify(&check, &file_name, &sha)?.is_verified() {
+    if !sums.verify(&check, &file_name, &sha)?.is_verified() {
         bail!("{file_name} has no published checksum to check it against, so nothing was changed");
     }
     progress(Progress::Extract);
@@ -373,7 +375,7 @@ pub fn update(
 mod tests {
     use super::*;
     use crate::archive::tests::temp_dir;
-    use crate::registry::BUNDLED;
+    use crate::registry::bundled;
 
     fn release(version: &str, url: &str) -> Release {
         Release {
@@ -389,7 +391,7 @@ mod tests {
 
     #[test]
     fn offers_only_newer_versions() {
-        let mut index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
         index.rustyard = Some(release("v0.4.0", "https://example.com/a.zip"));
         assert!(available(&index, "0.3.9").is_some());
         assert!(available(&index, "0.4.0").is_none());

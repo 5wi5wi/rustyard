@@ -60,15 +60,15 @@ pub use rustyard_core;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustyard_core::registry::BUNDLED;
+    use rustyard_core::registry;
 
     fn bundled() -> Search {
-        Search::from_index(Index::parse(BUNDLED.as_bytes()).unwrap())
+        Search::from_index(Index::parse(registry::bundled().as_bytes()).unwrap())
     }
 
     #[test]
     fn answers_like_the_cli_search() {
-        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let index = Index::parse(registry::bundled().as_bytes()).unwrap();
         let hits: Vec<Value> = serde_json::from_str(&bundled().run("grep", "linux")).unwrap();
         let want = search::search(&index, "grep", Some(Os::Linux));
         assert_eq!(hits.len(), want.len());

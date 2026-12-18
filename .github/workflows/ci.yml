@@ -3,18 +3,36 @@ name: CI
 # Adding applications changes no code. The Registry workflow checks those
 # entries; registry/index.json is built into the program, so it is tested here.
 # The website (site/) is not part of the program; the Site workflow builds it.
+# The release workflows and the macOS app script are not used by these tests.
 on:
   push:
     branches: [main]
-    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "site/**", "**.md"]
+    paths-ignore:
+      - registry/apps/**
+      - registry/incumbents.toml
+      - site/**
+      - "**.md"
+      - .github/workflows/release.yml
+      - .github/workflows/semantic-release.yml
+      - scripts/macos-app.sh
   pull_request:
-    paths-ignore: ["registry/apps/**", "registry/incumbents.toml", "site/**", "**.md"]
+    paths-ignore:
+      - registry/apps/**
+      - registry/incumbents.toml
+      - site/**
+      - "**.md"
+      - .github/workflows/release.yml
+      - .github/workflows/semantic-release.yml
+      - scripts/macos-app.sh
 
 permissions:
   contents: read
 
+# A newer push to the same pull request, or to main, replaces the run before
+# it. Merging a day's pull requests one after another then tests only the
+# last of them on main; each was already tested in its pull request.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # Releases are built with full optimisation in release.yml. Here it only costs
@@ -46,9 +64,9 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo clippy -p rustyard --no-default-features --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - run: cargo test --workspace --all-features
       - name: Validate registry manifests
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
       # The release build costs about 1.5 minutes on Windows and macOS, so only

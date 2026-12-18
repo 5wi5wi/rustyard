@@ -234,7 +234,9 @@ impl Manager {
             (Manager::Pacman, Install | Update) => &["-S", "--noconfirm", "--needed"],
             (Manager::Pacman, Remove) => &["-R", "--noconfirm"],
             // Both build or fetch only what is newer than the installed one.
-            (Manager::CargoBinstall, Install | Update) => &["--no-confirm"],
+            // cargo-binstall would otherwise compile from source when it finds
+            // no prebuilt file; that is Cargo's route, which says so.
+            (Manager::CargoBinstall, Install | Update) => &["--no-confirm", "--disable-strategies", "compile"],
             (Manager::Cargo, Install | Update) => &["install", "--locked"],
             (Manager::CargoBinstall | Manager::Cargo, Remove) => &["uninstall"],
         };
@@ -576,6 +578,20 @@ mod tests {
             "winget upgrade --exact --source winget --id Rustyard.Rustyard"
         );
         assert_eq!(update(Manager::Apt, "x"), "sudo apt-get install -y --only-upgrade x");
+    }
+
+    #[test]
+    fn binstall_never_builds_from_source() {
+        for task in [Task::Install, Task::Update] {
+            assert_eq!(
+                Manager::CargoBinstall.command_text(task, "ripgrep"),
+                "cargo-binstall --no-confirm --disable-strategies compile ripgrep"
+            );
+        }
+        assert_eq!(
+            Manager::Cargo.command_text(Task::Install, "ripgrep"),
+            "cargo install --locked ripgrep"
+        );
     }
 
     #[test]

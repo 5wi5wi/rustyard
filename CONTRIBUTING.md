@@ -133,7 +133,7 @@ Add `[install.windows]`, `[install.macos]` or `[install.linux]`:
 | `url` (or any format above with `url`) | Download a fixed HTTPS URL. Add `sha256` to pin it. |
 | `homebrew`, `homebrew-cask`, `winget`, `scoop`, `flatpak`, `apt`, `dnf`, `pacman`, `cargo`, `cargo-binstall` | Use that package manager, with `package` |
 
-`asset_pattern` is a case-insensitive wildcard (`*`, `?`). When the matched assets do not name their architecture, say which they are built for with `arches = ["x86_64"]` (or `"aarch64"`); otherwise the pattern is trusted for every architecture of that OS, which is right for universal macOS builds.
+`asset_pattern` is a case-insensitive wildcard (`*`, `?`). When the matched assets do not name their architecture, say which they are built for with `arches = ["x86_64"]` (or `"aarch64"`); otherwise the pattern is trusted for every architecture of that OS, which is right for universal macOS builds. When the latest release has no file that matches, Rustyard tries the app's package managers, as it does without an override; a pattern that matches more than one file is an error to fix here.
 
 ```toml
 [install.windows]

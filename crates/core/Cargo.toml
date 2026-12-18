@@ -11,22 +11,35 @@ rust-version.workspace = true
 name = "rustyard-registry"
 path = "src/bin/rustyard-registry.rs"
 
+# Only the website generator shrinks logos, so only it pulls in an image
+# decoder; the app (crates/rustyard) never turns this feature on.
+[[bin]]
+name = "rustyard-site"
+path = "src/bin/rustyard-site.rs"
+required-features = ["site"]
+
 [features]
 default = ["net"]
 # Off for the Cloudflare Worker (WebAssembly).
 net = ["dep:reqwest"]
+site = ["dep:image"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls", "http2"], optional = true }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"], optional = true }
 sha2 = "0.11"
 dirs = "6"
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 tar = { version = "0.4", default-features = false }
 lzma-rust2 = { version = "0", default-features = false, features = ["std", "xz", "optimization"] }
+# Same version and codecs as the GUI's, so a workspace build compiles it once.
+image = { version = "0.25", optional = true, default-features = false, features = ["png", "jpeg"] }
+
+[build-dependencies]
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
 [target.'cfg(unix)'.dependencies]
 # A pseudo-terminal for package managers, which draw progress only on one,
