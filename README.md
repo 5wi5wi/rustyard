@@ -368,10 +368,18 @@ The Rust logo in `crates/rustyard/assets/` is © the Rust Foundation, from [rust
 
 ## Star history
 
-<a href="https://www.star-history.com/?repos=rustyardorg%2Frustyard&type=date&legend=top-left">
+<a href="https://github.com/rustyardorg/rustyard/stargazers">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://rustyard.store/stars-dark.svg" />
+   <source media="(prefers-color-scheme: light)" srcset="https://rustyard.store/stars-light.svg" />
+   <img alt="Rustyard's GitHub stars over time" src="https://rustyard.store/stars-light.svg" />
  </picture>
+</a>
+
+## Contributors
+
+Thank you to everyone who has added an app, fixed a bug or improved Rustyard.
+
+<a href="https://github.com/rustyardorg/rustyard/graphs/contributors">
+  <img alt="Rustyard's contributors" src="https://contrib.rocks/image?repo=rustyardorg/rustyard" />
 </a>

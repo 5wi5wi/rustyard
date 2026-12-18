@@ -50,7 +50,10 @@ jobs:
           gh api --paginate -H "Accept: application/vnd.github.star+json" \
             "repos/$GITHUB_REPOSITORY/stargazers?per_page=100" --jq '.[].starred_at' > stars.txt || : > stars.txt
           RUSTYARD_STAR_TIMES=$PWD/stars.txt
-          export RUSTYARD_STARS RUSTYARD_STAR_TIMES
+          gh api --paginate "repos/$GITHUB_REPOSITORY/contributors?per_page=100" \
+            --jq '.[] | select(.type == "User") | .login' > contributors.txt || : > contributors.txt
+          RUSTYARD_CONTRIBUTORS=$PWD/contributors.txt
+          export RUSTYARD_STARS RUSTYARD_STAR_TIMES RUSTYARD_CONTRIBUTORS
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- index.json _site target/site-web
       - uses: actions/upload-pages-artifact@v3
         with:
