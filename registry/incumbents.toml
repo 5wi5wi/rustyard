@@ -1317,3 +1317,23 @@ id = "daisydisk"
 name = "DaisyDisk"
 apps = ["DaisyDisk"]
 os = ["macos"]
+
+[[incumbent]]
+id = "heroic"
+name = "Heroic Games Launcher"
+aliases = ["Heroic"]
+commands = ["heroic"]
+apps = ["Heroic Games Launcher", "Heroic"]
+
+[[incumbent]]
+id = "lutris"
+name = "Lutris"
+commands = ["lutris"]
+apps = ["Lutris"]
+os = ["linux"]
+
+[[incumbent]]
+id = "playnite"
+name = "Playnite"
+apps = ["Playnite"]
+os = ["windows"]

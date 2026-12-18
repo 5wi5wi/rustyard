@@ -1,0 +1,11 @@
+name = "Heronite"
+repository = "https://github.com/RafaelGoulartB/Heronite"
+icon = "https://raw.githubusercontent.com/RafaelGoulartB/Heronite/HEAD/app/assets/app-icon/graphite.png"
+category = "games"
+alternatives_to = [
+  { name = "heroic", relation = "partial", notes = "Runs Epic, GOG and Amazon games like Heroic, plus Steam and emulators; there is no macOS version." },
+  { name = "lutris", relation = "partial", notes = "Imports a Lutris library and runs games through Wine/Proton, but has no Lutris install scripts." },
+  { name = "playnite", relation = "partial", notes = "One library for every store on Windows; Playnite's extension and theme add-ons do not carry over." },
+]
+gui = true
+keywords = ["proton", "wine", "itch.io", "battle.net", "launcher"]
