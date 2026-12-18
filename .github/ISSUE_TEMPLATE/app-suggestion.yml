@@ -23,7 +23,7 @@ body:
       description: >-
         A report link for each release file Rustyard would download (the installer or archive
         for each platform). Upload the files to https://www.virustotal.com yourself.
-        Suggestions without reports are not reviewed. See CONTRIBUTING.md#virustotal-scan.
+        Suggestions without reports are not reviewed. See CONTRIBUTING.md#new-projects.
       placeholder: https://www.virustotal.com/gui/file/<sha256>
     validations:
       required: true

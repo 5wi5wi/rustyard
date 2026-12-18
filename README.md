@@ -262,7 +262,7 @@ apt = "ripgrep"
 cargo = "ripgrep"
 ```
 
-Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists, is open source and that Rust is its largest or second-largest language, picks the newest release, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download, and apps from smaller or younger repositories are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [Acceptance rules](CONTRIBUTING.md#acceptance-rules).
+Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists, is open source and that Rust is its largest or second-largest language, picks the newest release, and confirms that each of the six target platforms resolves to exactly one release file. New apps also need a VirusTotal report for every file Rustyard would download, and apps from smaller or younger repositories are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [What CI rejects](CONTRIBUTING.md#what-ci-rejects).
 
 ### Download the registry
 
@@ -335,54 +335,24 @@ No. There is no account, no telemetry and no background service. Rustyard fetche
 <details>
 <summary><b>How do I get my app listed?</b></summary>
 
-Add a TOML manifest to `registry/apps` and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md#add-an-application) has the steps and rules. Every app page on rustyard.store links to your repository with a ★ Star on GitHub button. [Why list your app](CONTRIBUTING.md#why-list-your-app).
+Add a four-line file to `registry/apps` and open a pull request: [Add an app](CONTRIBUTING.md#add-an-app). Every app page on rustyard.store links to your repository with a ★ Star on GitHub button.
 
 </details>
 
 ## Contributing
 
-Rustyard grows through the people who add apps to it. If you have built something in Rust, or use a Rust app you like, add it.
+Rustyard grows through the people who add apps to it. Adding one takes a four-line file and a pull request:
 
-### Add an app
+```toml
+name = "ripgrep"
+repository = "https://github.com/BurntSushi/ripgrep"
+alternatives_to = ["grep", "ag", "ack"]
+category = "terminal"
+```
 
-1. Create `registry/apps/<id>.toml`. Four lines are enough:
-
-   ```toml
-   name = "ripgrep"
-   repository = "https://github.com/BurntSushi/ripgrep"
-   alternatives_to = ["grep", "ag", "ack"]
-   category = "terminal"
-   ```
-
-2. Open a pull request. CI checks the repository and prints the file Rustyard will install on each platform.
-3. Unless the repository has 1,000+ stars, or 100+ stars and is six months old, scan those files on [VirusTotal](https://www.virustotal.com) and link the reports in the pull request.
-
-A maintainer reviews it, and once it is merged the app is on rustyard.store and in the app. New releases reach people as soon as you publish them. Apps from smaller or younger repositories are labelled **New project** ([which ones](CONTRIBUTING.md#established-repositories)), and Rustyard tells people so before they install one.
-
-Don't want to write the file? [Suggest the app](https://github.com/rustyardorg/rustyard/issues/new?template=app-suggestion.yml) in an issue. All the rules are in [CONTRIBUTING.md](CONTRIBUTING.md#add-an-application).
-
-### Work on Rustyard
-
-- [Build, test and release](CONTRIBUTING.md#work-on-rustyard-itself)
-- [How Rustyard works](docs/HOW-IT-WORKS.md): registry, install methods, Replace and Oxidize, where files go, known limitations
-- [Performance targets](docs/PERFORMANCE.md) · [Packaging](packaging/README.md) · [API and Worker](worker/README.md) · [Code of conduct](CODE_OF_CONDUCT.md)
-
-<details>
-<summary>Repository layout</summary>
-
-| Path | Contents |
-|---|---|
-| `crates/core` | Registry, search, asset resolution and the install engine. Shared by the CLI, the app, the API and the site. |
-| `crates/rustyard` | The `rustyard` CLI, desktop app (iced) and local MCP server |
-| `crates/api` | Everything api.rustyard.store answers: REST endpoints and the remote MCP server |
-| `crates/site-search` | The search on rustyard.store, compiled to WebAssembly |
-| `crates/xtask` | Project tasks: `cargo xtask set-version`, `cargo xtask e2e` |
-| `worker` | The Cloudflare Worker shell around `crates/api` |
-| `registry` | App manifests, the programs they replace, and pulled releases |
-| `site` | rustyard.store styles, scripts and the OpenAPI file |
-| `packaging` | AUR package and the `.deb` and `.rpm` builds ([all channels](packaging/README.md)) |
-
-</details>
+- [Add an app](CONTRIBUTING.md#add-an-app), or [suggest one in an issue](https://github.com/rustyardorg/rustyard/issues/new?template=app-suggestion.yml)
+- [Work on Rustyard's code](CONTRIBUTING.md#work-on-rustyard) and its [development notes](docs/DEVELOPMENT.md)
+- [How Rustyard works](docs/HOW-IT-WORKS.md) · [Packaging](packaging/README.md) · [API and Worker](worker/README.md) · [Performance](docs/PERFORMANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## Team
 
