@@ -1,0 +1,6 @@
+name = "Rustify"
+repository = "https://github.com/erkamyaman/rustify"
+description = "Desktop app for porting functions, CLI apps and HTTP servers to Rust and checking their behavior against the original with Rust Anything."
+category = "development"
+icon = "https://raw.githubusercontent.com/erkamyaman/rustify/HEAD/assets/rustify.png"
+gui = true
