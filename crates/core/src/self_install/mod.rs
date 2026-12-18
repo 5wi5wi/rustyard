@@ -11,6 +11,8 @@ use crate::paths::Paths;
 use crate::start_menu;
 use crate::{Error, Result, self_update};
 use std::fs;
+#[cfg(windows)]
+use std::os::windows::io::OwnedHandle;
 use std::path::{Path, PathBuf};
 
 pub use crate::pathenv::{with_dir, with_dir_expanded, without_dir, without_dir_expanded};
@@ -318,33 +320,134 @@ fn delete_exe(exe: &Path) -> Result<String> {
 }
 
 /// Windows cannot delete a running program, but can move it. It goes to
-/// Temp, and a hidden `cmd` deletes it once this program has closed.
+/// Temp, and a hidden `cmd` deletes it once every Rustyard using it has closed.
 #[cfg(windows)]
 fn delete_running(exe: &Path) -> Result<String> {
-    use std::os::windows::process::CommandExt;
-    let parked = std::env::temp_dir().join(format!("rustyard-uninstalled-{}.exe", std::process::id()));
+    let parked = std::env::temp_dir().join(format!("{PARKED_PREFIX}{}.exe", std::process::id()));
     let _ = fs::remove_file(&parked);
     fs::rename(exe, &parked)
         .map_err(|e| Error::new(format!("Rustyard cannot move {} out of the way: {e}", exe.display())))?;
-    let parked_text = parked.to_string_lossy();
-    // cmd would read a `"` or `%` in the path as its own syntax.
-    if parked_text.contains(['"', '%']) {
-        return Ok(format!(
-            "Moved the running Rustyard to {parked_text}, where Windows clears temporary files."
-        ));
-    }
-    let deleted = std::process::Command::new("cmd")
-        .args(["/d", "/c"])
-        .raw_arg(format!("ping -n 3 127.0.0.1 >nul & del /f /q \"{parked_text}\""))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .creation_flags(crate::platform::CREATE_NO_WINDOW)
-        .spawn();
-    Ok(match deleted {
-        Ok(_) => format!("Deleted {}. The running copy goes once it closes.", exe.display()),
-        Err(_) => format!("Moved the running Rustyard to {parked_text}, where Windows clears temporary files."),
+    // About an hour of tries, two seconds apart: a GUI may still run this copy.
+    Ok(match delete_later(&parked, 1800, 2) {
+        Ok(_) => format!(
+            "Deleted {}. The copy that is running, {}, goes when the last Rustyard window closes. If a window stays open for more than an hour, or you sign out first, it goes at the next Rustyard install or uninstall.",
+            exe.display(),
+            parked.display()
+        ),
+        Err(_) => format!(
+            "Moved the running Rustyard to {}, where Windows clears temporary files.",
+            parked.display()
+        ),
     })
+}
+
+/// Name start of a running copy that uninstall moved to Temp.
+const PARKED_PREFIX: &str = "rustyard-uninstalled-";
+
+/// A `cmd /d /c` line that tries `tries` times, `wait_secs` apart, to delete
+/// `file`, and stops once it is gone. None when the path holds `"` or `%`,
+/// which cmd would read as its own syntax.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn delete_later_command(file: &Path, tries: u32, wait_secs: u32) -> Option<String> {
+    let p = file.to_string_lossy();
+    if p.contains(['"', '%']) {
+        return None;
+    }
+    let pings = wait_secs.saturating_add(1);
+    // `%i`, not `%%i`: this is a command line, not a batch file. Plain `exit`,
+    // because `exit /b` does not break out of `for /l`.
+    Some(format!(
+        "for /l %i in (1,1,{tries}) do @(if exist \"{p}\" (del /f /q \"{p}\" >nul 2>&1 & ping -n {pings} 127.0.0.1 >nul) else exit 0)"
+    ))
+}
+
+/// Starts a hidden `cmd` that runs [`delete_later_command`] and returns its
+/// process. Not through std's `Command`, which always lets the child inherit
+/// handles: it would hold a caller's pipe open for as long as it waits.
+#[cfg(windows)]
+pub(crate) fn delete_later(file: &Path, tries: u32, wait_secs: u32) -> std::io::Result<OwnedHandle> {
+    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::io::FromRawHandle;
+    use windows::Win32::System::Threading::{CREATE_NO_WINDOW, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW};
+    use windows::core::{PCWSTR, PWSTR};
+
+    // Absolute, because `cmd` runs in another folder.
+    let file = std::path::absolute(file)?;
+    let command = delete_later_command(&file, tries, wait_secs).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "cmd cannot quote a path holding \" or %",
+        )
+    })?;
+    let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(std::iter::once(0)).collect() };
+    let system = system_dir()?;
+    let cmd = wide(system.join("cmd.exe").as_os_str());
+    // As the working folder, System32 leaves the caller's folder free and
+    // makes `cmd` find Windows' own ping.
+    let folder = wide(system.as_os_str());
+    let mut line = wide(format!("cmd /d /c {command}").as_ref());
+    let startup = STARTUPINFOW {
+        cb: size_of::<STARTUPINFOW>() as u32,
+        ..Default::default()
+    };
+    let mut started = PROCESS_INFORMATION::default();
+    // SAFETY: the strings are NUL-terminated and, like the structs, outlive
+    // the call; `line` is writable, as CreateProcessW requires.
+    unsafe {
+        CreateProcessW(
+            PCWSTR(cmd.as_ptr()),
+            Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            false,
+            CREATE_NO_WINDOW,
+            None,
+            PCWSTR(folder.as_ptr()),
+            &startup,
+            &mut started,
+        )?;
+    }
+    // SAFETY: on success both handles are open and only ours to close.
+    unsafe {
+        drop(OwnedHandle::from_raw_handle(started.hThread.0));
+        Ok(OwnedHandle::from_raw_handle(started.hProcess.0))
+    }
+}
+
+/// System32, as Windows itself names it.
+#[cfg(windows)]
+fn system_dir() -> std::io::Result<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::System::SystemInformation::GetSystemDirectoryW;
+    // SAFETY: a size query with no buffer.
+    let needed = unsafe { GetSystemDirectoryW(None) };
+    let mut buf = vec![0u16; needed as usize];
+    // SAFETY: Windows writes at most `buf.len()` characters.
+    let written = unsafe { GetSystemDirectoryW(Some(&mut buf)) } as usize;
+    if written == 0 || written >= buf.len() {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(std::ffi::OsString::from_wide(&buf[..written]).into())
+}
+
+/// Deletes copies an earlier uninstall left in `dir`. One still in use stays.
+/// Returns how many went.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn clean_parked(dir: &Path) -> usize {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|e| {
+            // Only names `delete_running` makes: the prefix, a process id, `.exe`.
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.strip_prefix(PARKED_PREFIX)
+                .and_then(|rest| rest.strip_suffix(".exe"))
+                .is_some_and(|pid| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .filter(|e| fs::remove_file(e.path()).is_ok())
+        .count()
 }
 
 /// What self update left beside the program: old copies and half-made new ones.
@@ -367,6 +470,8 @@ pub fn install(paths: &Paths, version: &str, from: &Path) -> Result<Installed> {
     if paths.isolated {
         install_with(paths, version, from, &mut Untouched(ISOLATED))
     } else {
+        // Best effort: a copy an earlier uninstall could not delete goes now.
+        clean_parked(&std::env::temp_dir());
         install_with(paths, version, from, &mut Registry::real())
     }
 }
@@ -382,6 +487,8 @@ pub fn install(_: &Paths, _: &str, _: &Path) -> Result<Installed> {
 pub fn uninstall(paths: &Paths) -> Result<Vec<String>> {
     #[cfg(windows)]
     if !paths.isolated {
+        // Best effort, as in `install`.
+        clean_parked(&std::env::temp_dir());
         return uninstall_with(paths, &mut Registry::real());
     }
     #[cfg(windows)]

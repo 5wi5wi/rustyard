@@ -1095,3 +1095,277 @@ fn r4_own_entry_rewritten_as_variable_is_removed() {
         "Rustyard's own entry, rewritten as a variable, was left on PATH"
     );
 }
+
+// ---- I-20: the moved copy goes once every Rustyard has closed ----
+
+/// Polls until `done` holds, for at most `secs` seconds.
+#[cfg(windows)]
+fn within(secs: u64, mut done: impl FnMut() -> bool) -> bool {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+    while std::time::Instant::now() < end {
+        if done() {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    done()
+}
+
+/// Waits for the hidden `cmd` to end by itself. Killing it would orphan its ping.
+#[cfg(windows)]
+fn ends_within(process: &std::os::windows::io::OwnedHandle, secs: u32) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::WaitForSingleObject;
+    // SAFETY: `process` is open for the whole call.
+    unsafe { WaitForSingleObject(HANDLE(process.as_raw_handle()), secs * 1000) == WAIT_OBJECT_0 }
+}
+
+/// Holds `file` open so that a delete fails, as it does for a mapped exe.
+#[cfg(windows)]
+fn hold_open(file: &Path) -> std::fs::File {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1) // FILE_SHARE_READ only
+        .open(file)
+        .unwrap()
+}
+
+#[test]
+fn delete_later_command_retries_and_quotes() {
+    let file = temp_dir("i20 cmd").join("rustyard-uninstalled-7.exe");
+    let file_text = file.to_string_lossy().into_owned();
+    assert!(
+        file_text.contains(' '),
+        "the test path should hold a space: {file_text}"
+    );
+    let command = delete_later_command(&file, 1800, 2).expect("a plain path gives a command");
+    assert!(
+        command.contains(&format!("\"{file_text}\"")),
+        "the path is not quoted in: {command}"
+    );
+    assert!(command.contains("del"), "no del in: {command}");
+    assert!(command.contains("1800"), "the tries count is not in: {command}");
+
+    let with_percent = temp_dir("i20-pct").join("100%done").join("rustyard-uninstalled-7.exe");
+    assert_eq!(delete_later_command(&with_percent, 1800, 2), None);
+    let with_quote = PathBuf::from("C:\\a\"b\\rustyard-uninstalled-7.exe");
+    assert_eq!(delete_later_command(&with_quote, 1800, 2), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn delete_later_waits_until_the_file_is_free() {
+    let file = temp_dir("i20 wait").join("rustyard-uninstalled-8.exe");
+    std::fs::write(&file, b"parked").unwrap();
+    let held = hold_open(&file);
+    let process = delete_later(&file, 60, 1).expect("delete_later spawns");
+    // Longer than a single delayed `del` would wait.
+    std::thread::sleep(std::time::Duration::from_secs(6));
+    assert!(file.exists(), "the file went while another program still held it");
+    drop(held);
+    assert!(
+        within(20, || !file.exists()),
+        "the file stayed after the last holder closed it"
+    );
+    assert!(ends_within(&process, 20), "cmd still runs after the file went");
+}
+
+/// Out of tries, the hidden `cmd` ends and the next sweep takes the copy.
+#[cfg(windows)]
+#[test]
+fn delete_later_gives_up_and_the_next_sweep_takes_the_copy() {
+    let dir = temp_dir("i20 limit");
+    let file = dir.join("rustyard-uninstalled-10.exe");
+    std::fs::write(&file, b"parked").unwrap();
+    let held = hold_open(&file);
+    let process = delete_later(&file, 2, 1).expect("delete_later spawns");
+    assert!(ends_within(&process, 30), "cmd did not stop after its tries");
+    assert!(file.exists(), "the file went while another program still held it");
+    drop(held);
+    assert_eq!(clean_parked(&dir), 1);
+    assert!(!file.exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn delete_later_removes_a_free_file_at_once() {
+    let file = temp_dir("i20 free").join("rustyard-uninstalled-9.exe");
+    std::fs::write(&file, b"parked").unwrap();
+    let process = delete_later(&file, 30, 1).expect("delete_later spawns");
+    assert!(within(10, || !file.exists()), "a free file was not deleted within 10 s");
+    assert!(ends_within(&process, 20), "cmd still runs after the file went");
+}
+
+#[test]
+fn clean_parked_removes_only_parked_copies() {
+    let dir = temp_dir("i20-clean");
+    let parked = ["rustyard-uninstalled-1.exe", "rustyard-uninstalled-22.exe"];
+    let others = [
+        "rustyard-uninstalled-my own notes.exe",
+        "rustyard-uninstalled-.exe",
+        "rustyard.exe",
+        "notes.txt",
+    ];
+    for name in parked.iter().chain(&others) {
+        std::fs::write(dir.join(name), b"x").unwrap();
+    }
+    assert_eq!(clean_parked(&dir), 2);
+    for name in parked {
+        assert!(!dir.join(name).exists(), "{name} stayed");
+    }
+    for name in others {
+        assert!(dir.join(name).exists(), "{name} went");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn clean_parked_skips_a_copy_in_use() {
+    let dir = temp_dir("i20-in-use");
+    let file = dir.join("rustyard-uninstalled-3.exe");
+    std::fs::write(&file, b"x").unwrap();
+    let held = hold_open(&file);
+    assert_eq!(clean_parked(&dir), 0);
+    assert!(file.exists());
+    drop(held);
+    assert_eq!(clean_parked(&dir), 1);
+    assert!(!file.exists());
+}
+
+/// Set only for the `i20_child_*` tests, which a parent test runs from a
+/// copy of this test program.
+#[cfg(windows)]
+const I20_ROOT: &str = "RUSTYARD_TEST_I20_ROOT";
+
+/// A child this test started, ended on drop, also when the test fails.
+#[cfg(windows)]
+struct Running(std::process::Child);
+
+#[cfg(windows)]
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+/// Runs the ignored test `name` in the installed copy under `root`, with a Temp of its own.
+#[cfg(windows)]
+fn i20_child(root: &Path, name: &str) -> std::process::Command {
+    let tmp = root.join("tmp");
+    let mut command = std::process::Command::new(installed_exe(&Paths::under(root.to_path_buf())));
+    command
+        .arg(format!("self_install::tests::{name}"))
+        .args(["--exact", "--ignored", "--nocapture"])
+        .env(I20_ROOT, root)
+        .env("TEMP", &tmp)
+        .env("TMP", &tmp)
+        .current_dir(root)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command
+}
+
+/// An open Rustyard window: runs until its stdin closes, so it never outlives the parent.
+#[cfg(windows)]
+#[test]
+#[ignore = "run by uninstall_with_a_window_open"]
+fn i20_child_window() {
+    let Some(root) = std::env::var_os(I20_ROOT) else {
+        return;
+    };
+    std::fs::write(Path::new(&root).join("window-open"), b"").unwrap();
+    let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "run by uninstall_with_a_window_open"]
+fn i20_child_uninstall() {
+    let Some(root) = std::env::var_os(I20_ROOT) else {
+        return;
+    };
+    let paths = Paths::under(PathBuf::from(root));
+    let mut sys = Fake::default();
+    // Neither of the two may sweep Temp.
+    install_with(&paths, "1.2.3", &installed_exe(&paths), &mut sys).unwrap();
+    for step in uninstall_with(&paths, &mut sys).unwrap() {
+        println!("{step}");
+    }
+}
+
+/// The installed copy uninstalls itself while a window of it is open.
+#[cfg(windows)]
+#[test]
+fn uninstall_with_a_window_open() {
+    use std::process::Stdio;
+    let root = temp_dir("i20 window");
+    let paths = Paths::under(root.clone());
+    let exe = installed_exe(&paths);
+    let (tmp, work) = (root.join("tmp"), root.join("work"));
+    for dir in [&paths.own_home, &tmp, &work] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+    // No program has process id 0, so this is never the child's own copy.
+    let earlier = tmp.join("rustyard-uninstalled-0.exe");
+    std::fs::write(&earlier, b"x").unwrap();
+
+    let window = Running(
+        i20_child(&root, "i20_child_window")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    assert!(
+        within(20, || root.join("window-open").exists()),
+        "the window did not open"
+    );
+
+    let mut uninstall = Running(
+        i20_child(&root, "i20_child_uninstall")
+            .current_dir(&work)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let parked = tmp.join(format!("rustyard-uninstalled-{}.exe", uninstall.0.id()));
+    let mut stdout = uninstall.0.stdout.take().unwrap();
+    let (send, output) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        let _ = std::io::Read::read_to_string(&mut stdout, &mut text);
+        let _ = send.send(text);
+    });
+    let output = output
+        .recv_timeout(std::time::Duration::from_secs(20))
+        .expect("the output of uninstall did not end while the window was open");
+    assert!(uninstall.0.wait().unwrap().success(), "{output}");
+    let message = format!(
+        "Deleted {}. The copy that is running, {}, goes when the last Rustyard window closes. \
+         If a window stays open for more than an hour, or you sign out first, \
+         it goes at the next Rustyard install or uninstall.",
+        exe.display(),
+        parked.display()
+    );
+    assert!(output.contains(&message), "{output}");
+    assert!(!exe.exists());
+    assert!(
+        within(10, || std::fs::remove_dir(&work).is_ok()),
+        "the folder uninstall ran from is still in use"
+    );
+
+    // Longer than a single delayed `del` would wait.
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    assert!(parked.exists(), "the copy went while a window still ran it");
+    drop(window);
+    assert!(
+        within(30, || !parked.exists()),
+        "the copy stayed after the window closed"
+    );
+    assert!(earlier.exists(), "another copy in Temp was swept");
+    std::fs::remove_dir_all(root).ok();
+}
