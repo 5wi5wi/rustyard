@@ -77,7 +77,7 @@ The same catalog is open to scripts and AI agents: a built-in **MCP server** for
 | **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` ¹ |
 | **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` ¹ |
 | **Nix** | Linux x86-64 and ARM64, Apple silicon | `nix profile install github:rustyardorg/rustyard` |
-| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard rustyard` ² |
+| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard` ² |
 
 ¹ Download the `.deb` or `.rpm` for your CPU from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) first. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.<br>
 ² On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.

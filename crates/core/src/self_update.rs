@@ -161,7 +161,7 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     } else if has(".cargo") {
         Managed::runs(
             "It was installed with Cargo.",
-            "cargo install --git https://github.com/rustyardorg/rustyard rustyard",
+            "cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard",
         )
     } else if has("winget") {
         // Windows cannot replace a running program, so the user runs it
@@ -523,6 +523,7 @@ mod tests {
             "{}",
             cargo.sentence()
         );
+        assert!(cargo.sentence().contains("--locked"), "{}", cargo.sentence());
         let deb = managed_elsewhere(Path::new("/usr/bin/rustyard")).unwrap();
         assert!(deb.command.is_none() && !deb.sentence().contains('`'));
     }
