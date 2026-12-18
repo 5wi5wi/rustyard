@@ -178,6 +178,10 @@ If your app is in the registry, add the badge to its README. It links to the app
   </tr>
 </table>
 
+## Sponsor
+
+[Sponsor Rustyard on GitHub](https://github.com/sponsors/rustyardorg). Rustyard's maintainers don't keep it: sponsorships go on to the Rust projects listed in Rustyard, to people who contribute to it, and to running costs. See [FUNDING.md](FUNDING.md).
+
 ## Team
 
 <table>
