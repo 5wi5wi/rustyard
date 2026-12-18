@@ -22,6 +22,17 @@ pub const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Unin
 
 const EXE: &str = if cfg!(windows) { "rustyard.exe" } else { "rustyard" };
 
+/// Whether `exe` runs as the release's setup program: its file name has a
+/// `setup` word ("rustyard-v1.0.0-x86_64-pc-windows-msvc-setup.exe").
+pub fn is_setup_program(exe: &Path) -> bool {
+    exe.file_stem().is_some_and(|stem| {
+        stem.to_string_lossy()
+            .to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "setup")
+    })
+}
+
 pub fn installed_exe(paths: &Paths) -> PathBuf {
     paths.own_home.join(EXE)
 }

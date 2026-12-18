@@ -10,13 +10,16 @@ The quick commands for each system are in the [README](../README.md#install). Th
 
 ## Download
 
-No package manager? Download Rustyard from [rustyard.store](https://rustyard.store/get/), unpack it and run it. On Windows the zip is the portable option: run `rustyard` from it to try Rustyard, or `rustyard self install` to install that copy as the [script](#windows) does.
+No package manager? Download Rustyard from [rustyard.store](https://rustyard.store/get/). On macOS and Linux, unpack it and run it.
+
+On Windows the download is the Rustyard setup: open it, choose OK, and it installs Rustyard as the [script](#windows) does, then opens it. If SmartScreen warns you, choose More info, then Run anyway. `rustyard-...-setup.exe --silent` installs with no questions, for scripts. The zip is the portable option: run `rustyard` from it to try Rustyard without installing.
 
 Or take the file for your system from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest):
 
 | System | x64 | ARM64 |
 |---|---|---|
-| Windows | `rustyard-v<version>-x86_64-pc-windows-msvc.zip` | `rustyard-v<version>-aarch64-pc-windows-msvc.zip` |
+| Windows setup | `rustyard-v<version>-x86_64-pc-windows-msvc-setup.exe` | `rustyard-v<version>-aarch64-pc-windows-msvc-setup.exe` |
+| Windows portable | `rustyard-v<version>-x86_64-pc-windows-msvc.zip` | `rustyard-v<version>-aarch64-pc-windows-msvc.zip` |
 | macOS | `Rustyard-v<version>-macos-universal.zip` | same file |
 | Linux | `rustyard-v<version>-x86_64-unknown-linux-gnu.tar.gz` | `rustyard-v<version>-aarch64-unknown-linux-gnu.tar.gz` |
 | Debian, Ubuntu | `rustyard_<version>-1_amd64.deb` | `rustyard_<version>-1_arm64.deb` |

@@ -125,15 +125,20 @@ pub enum SelfCommand {
     },
 }
 
+/// `rustyard self install`, also run by the setup program: what was done.
+pub(crate) fn install_self(paths: &Paths) -> Result<self_install::Installed> {
+    let Some(exe) = self_update::this_program() else {
+        bail!("cannot find where Rustyard is installed");
+    };
+    self_install::install(paths, VERSION, &exe)
+}
+
 /// Needs neither the registry nor the network.
 fn run_self(cmd: SelfCommand) -> Result<()> {
     let paths = Paths::detect()?;
     match cmd {
         SelfCommand::Install => {
-            let Some(exe) = self_update::this_program() else {
-                bail!("cannot find where Rustyard is installed");
-            };
-            let done = self_install::install(&paths, VERSION, &exe)?;
+            let done = install_self(&paths)?;
             for s in done.steps {
                 println!("{s}");
             }

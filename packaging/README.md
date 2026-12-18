@@ -4,7 +4,7 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 
 | Channel | Files | How a release gets there | One-time setup |
 |---|---|---|---|
-| GitHub Releases: zip, tar.gz, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app | none |
+| GitHub Releases: zip, tar.gz, Windows setup, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app | none |
 | `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `cargo xtask packages` | none |
 | Homebrew cask | [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
 | AUR `rustyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
@@ -15,6 +15,10 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
 
 Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there. The copy that `rustyard self install` puts in `%LOCALAPPDATA%\Programs\Rustyard` is not managed elsewhere: it updates itself in place, and `rustyard self uninstall` removes it.
+
+## Windows setup
+
+Each Windows release has three files per CPU: the portable zip, `rustyard-<tag>-<target>-setup.exe` and a version-less copy of it, `rustyard-<target>-setup.exe`, so `releases/latest/download/rustyard-<target>-setup.exe` always gives the newest setup. The setup is `rustyard.exe` itself under another name: started with no arguments under a file name that contains `setup`, it asks OK or Cancel, runs `rustyard self install` and opens the installed copy. `--silent` installs with no questions and opens nothing, for scripts. The website's Windows button gives the setup and links the zip as the portable option. The install script, WinGet and the self-updater keep using the zip. Uninstall from Settings, Apps, or with `rustyard self uninstall`.
 
 ## Linux packages
 

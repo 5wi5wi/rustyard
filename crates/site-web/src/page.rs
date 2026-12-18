@@ -189,7 +189,7 @@ fn show_download(document: &Document, holder: &Element, all: &[HtmlElement], sys
     if others.query_selector("a").ok().flatten().is_some() {
         let _ = holder.after_with_node_1(&others);
     }
-    let steps: Vec<HtmlElement> = elements(document.query_selector_all(".steps [data-os]"));
+    let steps: Vec<HtmlElement> = elements(document.query_selector_all(".steps [data-os], .portable[data-os]"));
     if steps.iter().any(|s| os(s).as_deref() == Some(system)) {
         for s in &steps {
             s.set_hidden(os(s).as_deref() != Some(system));
@@ -212,7 +212,7 @@ pub fn thanks(document: &Document) {
         let link = e
             .target()
             .and_then(|t| t.dyn_into::<Element>().ok())
-            .and_then(|t| t.closest(".downloads a, .others a").ok().flatten());
+            .and_then(|t| t.closest(".downloads a, .others a, .portable a").ok().flatten());
         // Without a direct file the link opens a list to choose from instead.
         let href = link.and_then(|l| Reflect::get(&l, &"href".into()).ok()?.as_string());
         if href.is_some_and(|h| h.contains("/releases/download/")) {

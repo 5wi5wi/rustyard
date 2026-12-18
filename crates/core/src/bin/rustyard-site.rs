@@ -12,7 +12,7 @@ use rustyard_core::credits::{self, PEOPLE, Person};
 use rustyard_core::manifest::{Kind, Relation, Source};
 use rustyard_core::platform::{Arch, Os, Platform};
 use rustyard_core::registry::{App, FEATURED, Incumbent, Index};
-use rustyard_core::version;
+use rustyard_core::{self_update, version};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -2567,17 +2567,7 @@ fn rustyard_downloads(index: &Index) -> Vec<(Platform, String)> {
         // One Mac app fits both kinds.
         .filter(|p| p.os != Os::Macos || p.arch == Arch::Aarch64)
         .map(|p| {
-            let part = match (p.os, p.arch) {
-                (Os::Macos, _) => "macos-universal",
-                (Os::Windows, Arch::Aarch64) => "aarch64-pc-windows",
-                (Os::Windows, _) => "x86_64-pc-windows",
-                (Os::Linux, Arch::Aarch64) => "aarch64-unknown-linux",
-                (Os::Linux, _) => "x86_64-unknown-linux",
-            };
-            let url = assets
-                .iter()
-                .find(|a| a.name.contains(part) && !a.name.ends_with(".sha256") && a.url.starts_with(REPO))
-                .map_or(releases.clone(), |a| a.url.clone());
+            let url = self_update::own_download(assets, p).map_or(releases.clone(), |a| a.url.clone());
             (p, url)
         })
         .collect()
@@ -2586,14 +2576,31 @@ fn rustyard_downloads(index: &Index) -> Vec<(Platform, String)> {
 fn get_page(index: &Index) -> String {
     let releases = format!("{REPO}/releases/latest");
     let found = rustyard_downloads(index);
+    let assets = index.rustyard.as_ref().map(|r| r.assets.as_slice()).unwrap_or_default();
+    // The Windows button is the setup; the zip runs without installing.
+    let portable: Vec<String> = Platform::TARGETS
+        .into_iter()
+        .filter_map(|p| {
+            let a = self_update::own_portable_download(assets, p)?;
+            Some(format!(r#"<a href="{}">{}</a>"#, esc(&a.url), system_name(p)))
+        })
+        .collect();
+    let portable = if portable.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<p class=\"hint center portable\" data-os=\"windows\">Or get the portable zip, which runs without installing: {}.</p>\n",
+            portable.join(", ")
+        )
+    };
     let body = format!(
         r#"<section class="get-hero">
 <img src="/logo.png" width="96" height="96" alt="">
 <h1>Get Rustyard</h1>
 <p class="lede">Finds, installs and updates every app on this site for you. Free and open source, for Windows, Mac and Linux.</p>
-{}</section>
+{}{portable}</section>
 <ol class="steps">
-<li data-os="windows"><strong>Windows:</strong> open PowerShell and run <code>{INSTALL_LINE}</code>. It installs Rustyard for your user, in the Start menu, without administrator rights. Or open the downloaded zip and run <b>rustyard</b> to try it without installing. If Windows warns you, that is because we haven’t paid for a certificate yet.</li>
+<li data-os="windows"><strong>Windows:</strong> open the downloaded Rustyard setup. It installs Rustyard for your user without administrator rights, adds it to the Start menu and to Apps in Settings, then opens it. Or open PowerShell and run <code>{INSTALL_LINE}</code>. If Windows warns you, that is because we haven’t paid for a certificate yet: choose More info, then Run anyway.</li>
 <li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
 <li data-os="linux"><strong>Linux:</strong> unpack the downloaded file and open <b>rustyard</b> inside it.</li>
 </ol>
@@ -3135,6 +3142,45 @@ mod tests {
         let get = get_page(&index);
         assert!(get.contains(&format!("<code>{}</code>", esc(INSTALL_LINE))), "{get}");
         assert!(!get.contains("inside it. If Windows"), "the zip is not the main way");
+        assert!(get.contains("More info") && get.contains("Run anyway"), "{get}");
+    }
+
+    #[test]
+    fn the_get_page_downloads_the_windows_setup_and_offers_the_zip() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let base = "https://github.com/rustyardorg/rustyard/releases/download/v9.0.0/";
+        let names = [
+            "rustyard-v9.0.0-x86_64-pc-windows-msvc.zip",
+            "rustyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe",
+            "rustyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe.sha256",
+        ];
+        let assets = names
+            .iter()
+            .map(|n| assets::Asset {
+                name: n.to_string(),
+                url: format!("{base}{n}"),
+                size: 1,
+                digest: None,
+            })
+            .collect();
+        index.rustyard = Some(self_update::Release {
+            version: "v9.0.0".into(),
+            assets,
+        });
+        let get = get_page(&index);
+        let button = format!(r#"data-os="windows" data-arch="x86" href="{base}{}">"#, names[1]);
+        assert!(get.contains(&button), "{get}");
+        let zip = format!(r#"<a href="{base}{}">Windows</a>"#, names[0]);
+        let portable = get
+            .lines()
+            .find(|l| l.contains("portable zip"))
+            .expect("a portable link");
+        assert!(
+            portable.contains(r#"data-os="windows""#) && portable.contains(&zip),
+            "{portable}"
+        );
+        // No Windows on ARM zip in this release: no link for it.
+        assert!(!portable.contains("Windows on ARM"), "{portable}");
     }
 
     #[test]

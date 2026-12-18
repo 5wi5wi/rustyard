@@ -6,7 +6,7 @@ use crate::assets::{self, Asset, Filter, Resolution};
 use crate::install::{self, Action, ChecksumFetch, Cleanup, Progress};
 use crate::paths::Paths;
 use crate::pkgmgr::{self, Manager, Task};
-use crate::platform::Platform;
+use crate::platform::{Arch, Os, Platform};
 use crate::registry::Index;
 use crate::{Error, Result, archive, bail, console, net, receipts, version};
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,44 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
         .rustyard
         .as_ref()
         .filter(|r| version::is_newer(&r.version, current))
+}
+
+/// The part of an asset name that marks the platform.
+fn target_part(platform: Platform) -> &'static str {
+    match (platform.os, platform.arch) {
+        (Os::Macos, _) => "macos-universal",
+        (Os::Windows, Arch::Aarch64) => "aarch64-pc-windows",
+        (Os::Windows, _) => "x86_64-pc-windows",
+        (Os::Linux, Arch::Aarch64) => "aarch64-unknown-linux",
+        (Os::Linux, _) => "x86_64-unknown-linux",
+    }
+}
+
+/// Rustyard's own assets for `platform`, checksums left out.
+fn own_assets(assets: &[Asset], platform: Platform) -> impl Iterator<Item = &Asset> {
+    let part = target_part(platform);
+    assets
+        .iter()
+        .filter(move |a| a.url.starts_with(DOWNLOADS) && a.name.contains(part) && !a.name.ends_with(".sha256"))
+}
+
+/// What the website's Download button gives: on Windows the setup program,
+/// or the zip before setup programs were published.
+pub fn own_download(assets: &[Asset], platform: Platform) -> Option<&Asset> {
+    if platform.os != Os::Windows {
+        return own_assets(assets, platform).next();
+    }
+    own_assets(assets, platform)
+        .find(|a| a.name.ends_with("-setup.exe"))
+        .or_else(|| own_portable_download(assets, platform))
+}
+
+/// The Windows zip, to run without installing. None elsewhere.
+pub fn own_portable_download(assets: &[Asset], platform: Platform) -> Option<&Asset> {
+    if platform.os != Os::Windows {
+        return None;
+    }
+    own_assets(assets, platform).find(|a| a.name.ends_with(".zip"))
 }
 
 /// Homebrew starts it through a link, which an update must not replace.

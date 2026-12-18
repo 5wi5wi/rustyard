@@ -9,6 +9,10 @@ use clap::Parser;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    if let Some(code) = run_as_setup() {
+        return code;
+    }
     let args = cli::Cli::parse();
     match args.command {
         None | Some(cli::Command::Gui) => run_gui(),
@@ -208,13 +212,107 @@ fn with_details(message: String) -> String {
 
 #[cfg(all(windows, feature = "gui"))]
 fn show_error(message: &str) {
+    const MB_ICONERROR: u32 = 0x10;
+    message_box(message, MB_ICONERROR);
+}
+
+/// An OK/Cancel question; true for OK.
+#[cfg(all(windows, feature = "gui"))]
+fn ask(question: &str) -> bool {
+    const MB_OKCANCEL: u32 = 0x1;
+    const MB_ICONQUESTION: u32 = 0x20;
+    const IDOK: i32 = 1;
+    message_box(question, MB_OKCANCEL | MB_ICONQUESTION) == IDOK
+}
+
+#[cfg(all(windows, feature = "gui"))]
+fn message_box(message: &str, kind: u32) -> i32 {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn MessageBoxW(owner: *mut std::ffi::c_void, text: *const u16, caption: *const u16, kind: u32) -> i32;
     }
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let (text, caption) = (wide(message), wide("Rustyard"));
-    const MB_ICONERROR: u32 = 0x10;
     // SAFETY: both strings are NUL-terminated and outlive the call.
-    unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), MB_ICONERROR) };
+    unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), kind) }
+}
+
+/// Run under a setup file name with no arguments or only `--silent`,
+/// Rustyard installs itself. Other arguments go to the command line as usual.
+#[cfg(windows)]
+fn run_as_setup() -> Option<ExitCode> {
+    let exe = std::env::current_exe().ok()?;
+    if !rustyard_core::self_install::is_setup_program(&exe) {
+        return None;
+    }
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let silent = match args.as_slice() {
+        [] => false,
+        [a] if a == "--silent" => true,
+        _ => return None,
+    };
+    #[cfg(feature = "gui")]
+    if !silent {
+        return Some(setup_with_dialogs());
+    }
+    // Without the GUI there are no dialogs: install and print.
+    #[cfg(not(feature = "gui"))]
+    let _ = silent;
+    Some(setup_silent())
+}
+
+#[cfg(windows)]
+fn setup_silent() -> ExitCode {
+    match rustyard_core::paths::Paths::detect().and_then(|p| cli::install_self(&p)) {
+        Ok(done) => {
+            for s in done.steps {
+                println!("{s}");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Ask, install, then open the installed Rustyard.
+#[cfg(all(windows, feature = "gui"))]
+fn setup_with_dialogs() -> ExitCode {
+    detach_own_console();
+    let failed = |e: &dyn std::fmt::Display| {
+        show_error(&format!("Rustyard could not be installed.\n\n{e}"));
+        ExitCode::FAILURE
+    };
+    let paths = match rustyard_core::paths::Paths::detect() {
+        Ok(p) => p,
+        Err(e) => return failed(&e),
+    };
+    let question = format!(
+        "Install Rustyard for your user? It goes in {}, the Start menu and Settings > Apps. No administrator rights needed.",
+        paths.own_home.display()
+    );
+    if !ask(&question) {
+        return ExitCode::SUCCESS;
+    }
+    let done = match cli::install_self(&paths) {
+        Ok(done) => done,
+        Err(e) => return failed(&e),
+    };
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let started = Command::new(&done.exe)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+    if let Err(e) = started {
+        show_error(&format!(
+            "Rustyard is installed, but could not be opened. Open it from the Start menu.\n\n{e}"
+        ));
+    }
+    ExitCode::SUCCESS
 }
