@@ -1069,4 +1069,32 @@ mod tests {
         // A new index naming the same logos does not load them again.
         assert_eq!(app.load_icons().units(), 0);
     }
+
+    /// An automatic update that could not be planned is not dropped silently.
+    #[test]
+    fn a_failed_automatic_update_plan_is_shown() {
+        let mut app = opened();
+        let _ = app.update(Message::AutoPlans(vec![Err("Foo: the release was pulled".into())]));
+        let (msg, error) = app.notice.clone().expect("a notice about the failed update");
+        assert!(msg.contains("Foo: the release was pulled"), "{msg}");
+        assert!(error);
+    }
+
+    /// Plan errors end with a period; the notice must not read "..".
+    #[test]
+    fn a_failed_plan_notice_has_no_double_period() {
+        let mut app = opened();
+        let _ = app.update(Message::AutoPlans(vec![Err(
+            "Foo: Foo was installed with Homebrew, which is not available on this computer.".into(),
+        )]));
+        let (msg, _) = app.notice.clone().expect("notice");
+        assert!(!msg.contains(".."), "{msg}");
+    }
+
+    #[test]
+    fn no_plans_no_notice() {
+        let mut app = opened();
+        let _ = app.update(Message::AutoPlans(vec![]));
+        assert!(app.notice.is_none());
+    }
 }

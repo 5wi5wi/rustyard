@@ -227,17 +227,31 @@ impl Rustyard {
             }
             Message::AutoPlans(plans) => {
                 self.busy.retain(|_, s| *s != "Preparing…");
-                let (ready, held): (Vec<Plan>, Vec<Plan>) =
-                    plans.into_iter().filter_map(Result::ok).partition(install::unattended);
+                let mut errors = Vec::new();
+                let (ready, held): (Vec<Plan>, Vec<Plan>) = plans
+                    .into_iter()
+                    .filter_map(|p| p.map_err(|e| errors.push(e)).ok())
+                    .partition(install::unattended);
+                let mut parts = Vec::new();
                 if !held.is_empty() {
                     let names: Vec<&str> = held.iter().map(|p| p.name.as_str()).collect();
-                    self.notify(
-                        format!(
-                            "{} can’t update on its own (not a verified portable download). Update it from Updates.",
-                            names.join(", ")
-                        ),
-                        false,
-                    );
+                    parts.push(format!(
+                        "{} can’t update on its own (not a verified portable download). Update it from Updates.",
+                        names.join(", ")
+                    ));
+                }
+                if !errors.is_empty() {
+                    parts.push(format!(
+                        "Could not prepare an automatic update: {}.",
+                        errors
+                            .iter()
+                            .map(|e| e.trim_end_matches('.'))
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ));
+                }
+                if !parts.is_empty() {
+                    self.notify(parts.join(" "), !errors.is_empty());
                 }
                 if !ready.is_empty() {
                     return self.run_plans(ready, true, false, Vec::new(), false);
