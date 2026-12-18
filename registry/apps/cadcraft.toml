@@ -1,0 +1,22 @@
+name = "CADCraft"
+repository = "https://github.com/storytold/cadcraft"
+category = "productivity"
+description = "A 2D CAD and drafting application that reads DXF and DWG."
+icon = "https://raw.githubusercontent.com/storytold/cadcraft/HEAD/assets/app-icon/cadcraft-256.png"
+alternatives_to = [
+  { name = "autocad", relation = "partial", notes = "Reads DXF natively and converts DWG drawings. Its README calls it early and moving fast; its roadmap lists what AutoCAD does that it does not." },
+]
+binaries = ["cadcraft", "cadcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "cadcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "cadcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "cadcraft-*-linux-*.tar.gz"

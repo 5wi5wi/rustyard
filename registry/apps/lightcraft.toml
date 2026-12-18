@@ -1,0 +1,22 @@
+name = "LightCraft"
+repository = "https://github.com/storytold/lightcraft"
+category = "productivity"
+description = "A non-destructive photo editor and library."
+icon = "https://raw.githubusercontent.com/storytold/lightcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.lightcraft.png"
+alternatives_to = [
+  { name = "lightroom", relation = "partial", notes = "A photo library with keywords, faces, ratings and search, and non-destructive develop settings you can sync across a selection." },
+]
+binaries = ["lightcraft", "lightcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "lightcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "lightcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "lightcraft-*-linux-*.tar.gz"

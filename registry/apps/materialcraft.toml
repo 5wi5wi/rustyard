@@ -1,0 +1,22 @@
+name = "MaterialCraft"
+repository = "https://github.com/storytold/materialcraft"
+category = "productivity"
+description = "A node-based material designer."
+icon = "https://raw.githubusercontent.com/storytold/materialcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.materialcraft.png"
+alternatives_to = [
+  { name = "substance-designer", relation = "partial", notes = "A node graph for procedural materials. Its node catalog is still being filled in; the project lists what is implemented and what is missing." },
+]
+binaries = ["materialcraft", "materialcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "materialcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "materialcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "materialcraft-*-linux-*.tar.gz"

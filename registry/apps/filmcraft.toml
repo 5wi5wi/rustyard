@@ -1,0 +1,23 @@
+name = "FilmCraft"
+repository = "https://github.com/storytold/filmcraft"
+category = "productivity"
+description = "A non-linear video editor with color grading and audio mixing."
+icon = "https://raw.githubusercontent.com/storytold/filmcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png"
+alternatives_to = [
+  { name = "premiere-pro", relation = "partial", notes = "Source and Program monitors, bins, a multi-track timeline, every trim tool, color grading, effects, audio and captions, with AAF interchange. Young and changing quickly; camera RAW is not imported yet." },
+  { name = "capcut", relation = "partial", notes = "A full editing timeline with titles, captions, effects and color, on the desktop and in the browser. It is laid out like a professional editor, not a phone app." },
+]
+binaries = ["filmcraft", "filmcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "filmcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "filmcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "filmcraft-*-linux-*.tar.gz"

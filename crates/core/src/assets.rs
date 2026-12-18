@@ -179,6 +179,14 @@ fn is_android(lowercase_name: &str) -> bool {
     lowercase_name.contains("linux-android")
 }
 
+/// A build for an architecture Rustyard never runs on (`riscv64`, `ppc64le`,
+/// `s390x`, ...). It has no architecture Rustyard knows, so under an
+/// `asset_pattern` it would otherwise tie with the build for the platform.
+fn is_unsupported_arch(lowercase_name: &str) -> bool {
+    const PREFIXES: [&str; 7] = ["riscv", "ppc", "powerpc", "s390", "loongarch", "mips", "sparc"];
+    tokens(lowercase_name).any(|t| PREFIXES.iter().any(|p| t.starts_with(p)))
+}
+
 pub fn classify(name: &str) -> Traits {
     let n = name.to_lowercase();
     let toks: Vec<&str> = tokens(&n).collect();
@@ -311,7 +319,8 @@ pub fn resolve<'a>(assets: &'a [Asset], platform: Platform, filter: Filter<'_>) 
             continue;
         }
         // A pattern wide enough to match it does not make it run here.
-        if is_android(&asset.name.to_lowercase()) {
+        let lower = asset.name.to_lowercase();
+        if is_android(&lower) || is_unsupported_arch(&lower) {
             continue;
         }
         let t = classify(&asset.name);
@@ -607,6 +616,39 @@ mod tests {
             "app.vsix",
         ] {
             assert!(classify(n).excluded, "{n} should be excluded");
+        }
+    }
+
+    #[test]
+    fn unsupported_architectures_are_skipped() {
+        for n in [
+            "app-1.0-linux-riscv64.tar.gz",
+            "app-riscv64gc-unknown-linux-gnu.tar.gz",
+            "app-1.0-linux-ppc64le.tar.gz",
+            "app_1.0_s390x.deb",
+            "app-loongarch64-unknown-linux-gnu.tar.gz",
+        ] {
+            assert!(is_unsupported_arch(n), "{n} names an unsupported architecture");
+        }
+        assert!(!is_unsupported_arch("app-1.0-linux-aarch64.tar.gz"));
+        // A pattern that matches every Linux build still picks the right one.
+        let a = assets(&[
+            "app-0.21.1-linux-aarch64.tar.gz",
+            "app-0.21.1-linux-riscv64.tar.gz",
+            "app-0.21.1-linux-x86_64.tar.gz",
+        ]);
+        let f = Filter {
+            pattern: Some("app-*-linux-*.tar.gz"),
+            ..Filter::default()
+        };
+        for (arch, want) in [
+            (Arch::Aarch64, "app-0.21.1-linux-aarch64.tar.gz"),
+            (Arch::X86_64, "app-0.21.1-linux-x86_64.tar.gz"),
+        ] {
+            match resolve(&a, Platform { os: Os::Linux, arch }, f) {
+                Resolution::Selected { asset, .. } => assert_eq!(asset.name, want),
+                r => panic!("{r:?}"),
+            }
         }
     }
 

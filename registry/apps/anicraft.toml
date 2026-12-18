@@ -1,0 +1,22 @@
+name = "AniCraft"
+repository = "https://github.com/storytold/anicraft"
+category = "productivity"
+description = "A 2D animation editor that opens Adobe Animate documents."
+icon = "https://raw.githubusercontent.com/storytold/anicraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.anicraft.png"
+alternatives_to = [
+  { name = "adobe-animate", relation = "partial", notes = "Opens .fla and .xfl documents, imports SVG and exports PNG sequences and animated GIF. Check its README for what is still missing." },
+]
+binaries = ["anicraft", "anicraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "anicraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "anicraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "anicraft-*-linux-*.tar.gz"

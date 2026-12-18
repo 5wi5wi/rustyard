@@ -1,0 +1,22 @@
+name = "PhotoCraft"
+repository = "https://github.com/storytold/photocraft"
+category = "productivity"
+description = "A layered photo and image editor that opens and saves PSD files."
+icon = "https://raw.githubusercontent.com/storytold/photocraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png"
+alternatives_to = [
+  { name = "photoshop", relation = "partial", notes = "Layers, masks, adjustment layers, layer styles, selections and type. Opens and saves PSD and PSB with their layers, and reads layered TIFF and Paint.NET files. Smart selection runs on your computer, with no cloud or account." },
+]
+binaries = ["photocraft", "photocraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "photocraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "photocraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "photocraft-*-linux-*.tar.gz"

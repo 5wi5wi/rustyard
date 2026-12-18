@@ -1,0 +1,19 @@
+name = "FontCraft"
+repository = "https://github.com/storytold/fontcraft"
+category = "productivity"
+description = "A font manager for the ArtCraft apps."
+icon = "https://raw.githubusercontent.com/storytold/fontcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.fontcraft.png"
+binaries = ["fontcraft"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "fontcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "fontcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "fontcraft-*-linux-*.tar.gz"

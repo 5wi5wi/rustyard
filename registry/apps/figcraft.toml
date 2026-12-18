@@ -1,0 +1,22 @@
+name = "FigCraft"
+repository = "https://github.com/storytold/figcraft"
+category = "productivity"
+description = "An interface design and prototyping tool that keeps files on your own disk."
+icon = "https://raw.githubusercontent.com/storytold/figcraft/HEAD/assets/app-icon/figcraft-256.png"
+alternatives_to = [
+  { name = "figma", relation = "partial", notes = "Auto layout, components and variants, variables, prototyping, Developer Mode and sandboxed plug-ins of its own. Files are .figcraft archives on your disk with no account, and collaboration runs on a server you host. Its authors call it alpha." },
+]
+binaries = ["figcraft", "figcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "figcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "figcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "figcraft-?.*-linux-*.tar.gz"

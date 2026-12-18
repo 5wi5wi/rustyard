@@ -1,0 +1,22 @@
+name = "SoundCraft"
+repository = "https://github.com/storytold/soundcraft"
+category = "productivity"
+description = "A digital audio workstation that loads CLAP, VST3 and Audio Units plug-ins."
+icon = "https://raw.githubusercontent.com/storytold/soundcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.soundcraft.png"
+alternatives_to = [
+  { name = "daw", relation = "partial", notes = "Audio and instrument tracks, a piano roll, built-in synths and mixing. Loads CLAP, VST3 and Audio Units plug-ins, and imports and exports MIDI files." },
+]
+binaries = ["soundcraft", "soundcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "soundcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "soundcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "soundcraft-*-linux-*.tar.gz"

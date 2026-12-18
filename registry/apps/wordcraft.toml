@@ -1,0 +1,22 @@
+name = "WordCraft"
+repository = "https://github.com/storytold/wordcraft"
+category = "productivity"
+description = "A word processor that reads and writes .docx."
+icon = "https://raw.githubusercontent.com/storytold/wordcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png"
+alternatives_to = [
+  { name = "microsoft-word", relation = "partial", notes = "Styles, tables, track changes, references and mail merge. Opens and saves .docx, opens .odt, .rtf and older .doc files, and exports PDF." },
+]
+binaries = ["wordcraft", "wordcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "wordcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "wordcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "wordcraft-*-linux-*.tar.gz"

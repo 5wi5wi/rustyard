@@ -759,6 +759,100 @@ aliases = ["Keynote"]
 apps = ["PowerPoint", "Microsoft PowerPoint", "Keynote"]
 
 [[incumbent]]
+id = "photoshop"
+name = "Adobe Photoshop"
+aliases = ["Photoshop"]
+apps = ["Adobe Photoshop", "Adobe Photoshop 2024", "Adobe Photoshop 2025", "Adobe Photoshop 2026", "Adobe Photoshop 2027"]
+
+[[incumbent]]
+id = "illustrator"
+name = "Adobe Illustrator"
+aliases = ["Illustrator"]
+apps = ["Adobe Illustrator", "Adobe Illustrator 2024", "Adobe Illustrator 2025", "Adobe Illustrator 2026", "Adobe Illustrator 2027"]
+
+[[incumbent]]
+id = "indesign"
+name = "Adobe InDesign"
+aliases = ["InDesign"]
+apps = ["Adobe InDesign", "Adobe InDesign 2024", "Adobe InDesign 2025", "Adobe InDesign 2026", "Adobe InDesign 2027"]
+
+[[incumbent]]
+id = "premiere-pro"
+name = "Adobe Premiere Pro"
+aliases = ["Premiere Pro", "Premiere"]
+apps = ["Adobe Premiere Pro", "Adobe Premiere Pro 2024", "Adobe Premiere Pro 2025", "Adobe Premiere Pro 2026", "Adobe Premiere Pro 2027"]
+
+[[incumbent]]
+id = "after-effects"
+name = "Adobe After Effects"
+aliases = ["After Effects"]
+apps = ["Adobe After Effects", "Adobe After Effects 2024", "Adobe After Effects 2025", "Adobe After Effects 2026", "Adobe After Effects 2027"]
+
+[[incumbent]]
+id = "adobe-animate"
+name = "Adobe Animate"
+aliases = ["Animate", "Flash Professional"]
+apps = ["Adobe Animate", "Adobe Animate 2024", "Adobe Animate 2025", "Adobe Animate 2026", "Adobe Animate 2027"]
+
+[[incumbent]]
+id = "lightroom"
+name = "Adobe Lightroom"
+aliases = ["Lightroom", "Lightroom Classic"]
+apps = ["Adobe Lightroom", "Adobe Lightroom Classic"]
+
+[[incumbent]]
+id = "acrobat"
+name = "Adobe Acrobat"
+aliases = ["Acrobat", "Acrobat Reader", "Adobe Reader"]
+apps = ["Adobe Acrobat", "Adobe Acrobat DC", "Adobe Acrobat Reader", "Adobe Acrobat Reader DC"]
+
+[[incumbent]]
+id = "substance-designer"
+name = "Adobe Substance 3D Designer"
+aliases = ["Substance Designer"]
+apps = ["Adobe Substance 3D Designer"]
+
+[[incumbent]]
+id = "substance-painter"
+name = "Adobe Substance 3D Painter"
+aliases = ["Substance Painter"]
+apps = ["Adobe Substance 3D Painter"]
+
+[[incumbent]]
+id = "figma"
+name = "Figma"
+apps = ["Figma"]
+
+[[incumbent]]
+id = "capcut"
+name = "CapCut"
+apps = ["CapCut"]
+
+[[incumbent]]
+id = "microsoft-word"
+name = "Microsoft Word"
+aliases = ["Word", "Pages"]
+apps = ["Microsoft Word", "Word"]
+
+[[incumbent]]
+id = "excel"
+name = "Microsoft Excel"
+aliases = ["Excel", "Numbers"]
+apps = ["Microsoft Excel", "Excel"]
+
+[[incumbent]]
+id = "autocad"
+name = "AutoCAD"
+aliases = ["AutoCAD LT", "DWG"]
+apps = ["AutoCAD", "AutoCAD 2024", "AutoCAD 2025", "AutoCAD 2026", "AutoCAD 2027", "AutoCAD LT 2025", "AutoCAD LT 2026", "AutoCAD LT 2027"]
+
+[[incumbent]]
+id = "daw"
+name = "Digital audio workstation"
+aliases = ["DAW", "Ableton Live", "Logic Pro", "Pro Tools", "FL Studio", "Cubase", "Reaper", "Bitwig"]
+apps = ["Ableton Live 12 Suite", "Ableton Live 12 Standard", "Logic Pro", "Pro Tools", "FL Studio 2025", "Cubase 14", "REAPER", "Bitwig Studio"]
+
+[[incumbent]]
 id = "ccache"
 name = "ccache"
 commands = ["ccache"]

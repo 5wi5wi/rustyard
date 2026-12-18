@@ -1,0 +1,22 @@
+name = "VectorCraft"
+repository = "https://github.com/storytold/vectorcraft"
+category = "productivity"
+description = "A vector illustration tool that imports and exports SVG, PDF and .ai files."
+icon = "https://raw.githubusercontent.com/storytold/vectorcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png"
+alternatives_to = [
+  { name = "illustrator", relation = "partial", notes = "Reads and writes SVG, PDF and PDF-compatible .ai, and opens EPS and DXF. Its README says exchanging .ai files is not yet reliable: live effects survive only on some objects." },
+]
+binaries = ["vectorcraft", "vectorcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "vectorcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "vectorcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "vectorcraft-*-linux-*.tar.gz"

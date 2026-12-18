@@ -1,0 +1,22 @@
+name = "PdfCraft"
+repository = "https://github.com/storytold/pdfcraft"
+category = "productivity"
+description = "A PDF reader and editor."
+icon = "https://raw.githubusercontent.com/storytold/pdfcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.pdfcraft.png"
+alternatives_to = [
+  { name = "acrobat", relation = "partial", notes = "Views PDFs, fills forms, adds comments, and moves, rotates and deletes pages, and respects a document's protection settings. Its README calls it young: full editing and signing are where it is heading." },
+]
+binaries = ["pdfcraft", "pdfcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "pdfcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "pdfcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "pdfcraft-?.*-linux-*.tar.gz"

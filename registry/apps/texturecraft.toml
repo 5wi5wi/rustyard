@@ -1,0 +1,22 @@
+name = "TextureCraft"
+repository = "https://github.com/storytold/texturecraft"
+category = "productivity"
+description = "A 3D texture painting tool."
+icon = "https://raw.githubusercontent.com/storytold/texturecraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.texturecraft.png"
+alternatives_to = [
+  { name = "substance-painter", relation = "partial", notes = "Imports meshes and paints texture sets, including UDIM. Early: its README lists what is still missing." },
+]
+binaries = ["texturecraft", "texturecraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "texturecraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "texturecraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "texturecraft-*-linux-*.tar.gz"

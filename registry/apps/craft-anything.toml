@@ -1,0 +1,19 @@
+name = "Craft Anything"
+repository = "https://github.com/storytold/craft-anything"
+category = "productivity"
+description = "Studies how a program works and helps you build your own version with a coding agent."
+icon = "https://raw.githubusercontent.com/storytold/craft-anything/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.craft-anything.png"
+binaries = ["craft-anything", "craft-anything-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "craft-anything-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "craft-anything-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "craft-anything-*-linux-*.tar.gz"

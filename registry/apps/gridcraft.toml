@@ -1,0 +1,22 @@
+name = "GridCraft"
+repository = "https://github.com/storytold/gridcraft"
+category = "productivity"
+description = "A spreadsheet with .xlsx as its native format."
+icon = "https://raw.githubusercontent.com/storytold/gridcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png"
+alternatives_to = [
+  { name = "excel", relation = "partial", notes = "Saves .xlsx with styles, themes and formulas, including dynamic arrays. Older .xls files open with values and formulas but not their formatting; XLSB and ODS import only saved values." },
+]
+binaries = ["gridcraft", "gridcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "gridcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "gridcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "gridcraft-*-linux-*.tar.gz"

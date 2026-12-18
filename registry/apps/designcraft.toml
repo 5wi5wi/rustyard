@@ -1,0 +1,22 @@
+name = "DesignCraft"
+repository = "https://github.com/storytold/designcraft"
+category = "productivity"
+description = "A page layout editor with IDML and INDD import."
+icon = "https://raw.githubusercontent.com/storytold/designcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.designcraft.png"
+alternatives_to = [
+  { name = "indesign", relation = "partial", notes = "Imports and exports IDML, imports INDD, and exports PDF, PNG and editable .pptx." },
+]
+binaries = ["designcraft", "designcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "designcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "designcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "designcraft-*-linux-*.tar.gz"

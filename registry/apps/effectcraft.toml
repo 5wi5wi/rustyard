@@ -1,0 +1,22 @@
+name = "EffectCraft"
+repository = "https://github.com/storytold/effectcraft"
+category = "productivity"
+description = "A motion graphics and compositing tool with Lottie import and export."
+icon = "https://raw.githubusercontent.com/storytold/effectcraft/HEAD/assets/app-icon/hicolor/256x256/apps/ai.storyteller.effectcraft.png"
+alternatives_to = [
+  { name = "after-effects", relation = "partial", notes = "Compositions, keyframes, effects and footage, with Lottie import and export. Young and changing quickly. After Effects project files and SDK plug-ins are not supported." },
+]
+binaries = ["effectcraft", "effectcraft-cli"]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "effectcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "effectcraft-*-macos-universal.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "effectcraft-*-linux-*.tar.gz"
