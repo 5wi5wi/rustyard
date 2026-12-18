@@ -1,0 +1,17 @@
+name = "Yapfast"
+repository = "https://github.com/yapfast/yapfast"
+description = "A lightweight native Discord client, without a web browser inside."
+category = "social"
+alternatives_to = [{ name = "discord", relation = "partial", notes = "Unofficial: it signs in to Discord with your own account, which is against Discord's terms and could get an account suspended. Keep the official app if you cannot risk that." }]
+unofficial = "Discord"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "Yapfast-*-windows-x64-setup.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Yapfast-*-x86_64.AppImage"
+arches = ["x86_64"]

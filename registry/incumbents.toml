@@ -1140,6 +1140,11 @@ aliases = ["YT Music", "YTM"]
 apps = ["YouTube Music"]
 
 [[incumbent]]
+id = "discord"
+name = "Discord"
+apps = ["Discord"]
+
+[[incumbent]]
 id = "whatsapp"
 name = "WhatsApp"
 aliases = ["WhatsApp Web", "WhatsApp Desktop"]
