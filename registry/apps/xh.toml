@@ -1,6 +1,6 @@
 name = "xh"
 repository = "https://github.com/ducaale/xh"
-alternatives_to = ["httpie", { name = "curl", relation = "partial", notes = "Covers HTTP requests; curl supports many more protocols." }]
+alternatives_to = [{ name = "httpie", relation = "direct", notes = "Uses HTTPie's command syntax; HTTPie's plugins do not work with it." }, { name = "curl", relation = "partial", notes = "Covers HTTP requests; curl supports many more protocols." }]
 category = "development"
 
 [packages]

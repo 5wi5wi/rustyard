@@ -1,6 +1,6 @@
 name = "bat"
 repository = "https://github.com/sharkdp/bat"
-alternatives_to = ["cat"]
+alternatives_to = [{ name = "cat", relation = "direct", notes = "Adds syntax highlighting, line numbers and a pager; prints plain text when piped." }]
 category = "terminal"
 
 [packages]

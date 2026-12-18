@@ -1,6 +1,6 @@
 name = "dust"
 repository = "https://github.com/bootandy/dust"
-alternatives_to = ["du"]
+alternatives_to = [{ name = "du", relation = "direct", notes = "Draws a tree of the largest folders and takes different options than du." }]
 category = "system"
 
 [packages]

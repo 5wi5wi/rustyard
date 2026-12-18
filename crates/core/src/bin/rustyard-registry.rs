@@ -194,11 +194,11 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<S
     for m in &manifests {
         for alt in &m.alternatives_to {
             if !incumbents.iter().any(|i| i.matches(alt.name())) {
-                eprintln!(
-                    "note: {}: `{}` is not in incumbents.toml (searchable, but not detected by Oxidize)",
+                errors.push(format!(
+                    "apps/{}.toml: `{}` is not in incumbents.toml. Add it there, or use a name or alias it already has.",
                     m.id,
                     alt.name()
-                );
+                ));
             }
         }
     }
@@ -1128,6 +1128,23 @@ mod tests {
         let result = check(&dir, &[]);
         std::fs::remove_dir_all(dir).unwrap();
         assert_eq!(result, Ok(()));
+    }
+
+    #[test]
+    fn every_replaced_program_must_be_in_incumbents_toml() {
+        let dir = registry("unknown-incumbent", &[("one", "a/one")]);
+        assert!(validate(&dir).is_ok());
+        std::fs::write(
+            dir.join("apps").join("one.toml"),
+            "name = \"one\"\nrepository = \"https://github.com/a/one\"\nalternatives_to = [\"GREP\", \"ack\"]\ncategory = \"terminal\"\n",
+        )
+        .unwrap();
+        let errors = validate(&dir).unwrap_err();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(
+            errors,
+            ["apps/one.toml: `ack` is not in incumbents.toml. Add it there, or use a name or alias it already has."]
+        );
     }
 
     #[test]

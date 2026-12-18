@@ -1,7 +1,7 @@
 name = "prek"
 repository = "https://github.com/j178/prek"
 category = "development"
-alternatives_to = ["pre-commit"]
+alternatives_to = [{ name = "pre-commit", relation = "direct", notes = "Uses the same .pre-commit-config.yaml." }]
 
 [packages]
 winget = "j178.Prek"

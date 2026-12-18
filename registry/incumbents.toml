@@ -1343,3 +1343,144 @@ id = "playnite"
 name = "Playnite"
 apps = ["Playnite"]
 os = ["windows"]
+
+[[incumbent]]
+id = "raycast"
+name = "Raycast"
+apps = ["Raycast"]
+os = ["macos"]
+
+[[incumbent]]
+id = "alfred"
+name = "Alfred"
+maker = "Running with Crayons"
+apps = ["Alfred 5", "Alfred 4", "Alfred"]
+os = ["macos"]
+
+[[incumbent]]
+id = "readelf"
+name = "readelf"
+aliases = ["GNU readelf"]
+commands = ["readelf"]
+
+[[incumbent]]
+id = "cargo-test"
+name = "cargo test"
+
+[[incumbent]]
+id = "hardhat"
+name = "Hardhat"
+maker = "Nomic Foundation"
+commands = ["hardhat"]
+
+[[incumbent]]
+id = "grammarly"
+name = "Grammarly"
+apps = ["Grammarly Desktop", "Grammarly"]
+
+[[incumbent]]
+id = "languagetool"
+name = "LanguageTool"
+commands = ["languagetool"]
+apps = ["LanguageTool"]
+
+[[incumbent]]
+id = "chatgpt"
+name = "ChatGPT"
+maker = "OpenAI"
+apps = ["ChatGPT"]
+
+[[incumbent]]
+id = "openldap"
+name = "OpenLDAP"
+aliases = ["slapd"]
+commands = ["slapd"]
+
+[[incumbent]]
+id = "otter-ai"
+name = "Otter.ai"
+aliases = ["Otter"]
+
+[[incumbent]]
+id = "telepresence"
+name = "Telepresence"
+maker = "Ambassador Labs"
+commands = ["telepresence"]
+
+[[incumbent]]
+id = "gnu-ld"
+name = "GNU ld"
+aliases = ["ld.bfd", "GNU linker"]
+commands = ["ld.bfd"]
+os = ["linux"]
+
+[[incumbent]]
+id = "4k-video-downloader"
+name = "4K Video Downloader"
+aliases = ["4K Video Downloader+"]
+apps = ["4K Video Downloader", "4K Video Downloader+"]
+
+[[incumbent]]
+id = "stream-deck"
+name = "Stream Deck"
+maker = "Elgato"
+aliases = ["Elgato Stream Deck"]
+apps = ["Elgato Stream Deck", "Stream Deck"]
+
+[[incumbent]]
+id = "nextcloud"
+name = "Nextcloud"
+aliases = ["Nextcloud Server"]
+
+[[incumbent]]
+id = "flink"
+name = "Apache Flink"
+aliases = ["Flink"]
+commands = ["flink"]
+
+[[incumbent]]
+id = "rabbitmq"
+name = "RabbitMQ"
+maker = "Broadcom"
+commands = ["rabbitmq-server"]
+
+[[incumbent]]
+id = "kafka"
+name = "Apache Kafka"
+aliases = ["Kafka"]
+commands = ["kafka-server-start", "kafka-server-start.sh"]
+
+[[incumbent]]
+id = "winscp"
+name = "WinSCP"
+apps = ["WinSCP"]
+os = ["windows"]
+
+[[incumbent]]
+id = "filezilla"
+name = "FileZilla"
+commands = ["filezilla"]
+apps = ["FileZilla"]
+
+[[incumbent]]
+id = "firebase"
+name = "Firebase"
+maker = "Google"
+commands = ["firebase"]
+
+[[incumbent]]
+id = "nx"
+name = "Nx"
+maker = "Nrwl"
+commands = ["nx"]
+
+[[incumbent]]
+id = "synapse"
+name = "Synapse"
+maker = "Element"
+aliases = ["Matrix Synapse"]
+
+[[incumbent]]
+id = "coreutils"
+name = "GNU coreutils"
+aliases = ["coreutils"]

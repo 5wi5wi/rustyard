@@ -1,6 +1,9 @@
 name = "Zellij"
 repository = "https://github.com/zellij-org/zellij"
-alternatives_to = ["tmux", "screen"]
+alternatives_to = [
+  { name = "tmux", relation = "direct", notes = "Its own keybindings and layout files; tmux configurations do not carry over." },
+  { name = "screen", relation = "direct", notes = "Its own keybindings and layout files; screen configurations do not carry over." },
+]
 category = "terminal"
 
 [packages]

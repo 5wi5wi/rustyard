@@ -1,7 +1,7 @@
 name = "fnm"
 repository = "https://github.com/Schniz/fnm"
 category = "development"
-alternatives_to = ["nvm"]
+alternatives_to = [{ name = "nvm", relation = "direct", notes = "Reads .nvmrc and .node-version files." }]
 
 [packages]
 winget = "Schniz.fnm"

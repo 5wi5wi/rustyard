@@ -1,7 +1,7 @@
 name = "Espanso"
 repository = "https://github.com/espanso/espanso"
 category = "productivity"
-alternatives_to = ["textexpander"]
+alternatives_to = [{ name = "textexpander", relation = "partial", notes = "Snippets live in YAML files on your computer; no cloud sync or team sharing." }]
 
 [packages]
 winget = "Espanso.Espanso"

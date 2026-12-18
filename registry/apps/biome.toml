@@ -1,7 +1,7 @@
 name = "Biome"
 repository = "https://github.com/biomejs/biome"
 category = "development"
-alternatives_to = ["prettier", { name = "eslint", relation = "partial", notes = "Covers many ESLint rules but has no plugin ecosystem." }]
+alternatives_to = [{ name = "prettier", relation = "partial", notes = "Formats JavaScript, TypeScript, JSX, JSON and CSS in Prettier's style, but not every language Prettier formats." }, { name = "eslint", relation = "partial", notes = "Covers many ESLint rules but has no plugin ecosystem." }]
 
 [packages]
 winget = "BiomeJS.Biome"
