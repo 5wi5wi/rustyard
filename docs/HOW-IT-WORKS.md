@@ -41,7 +41,7 @@ On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and prog
 
 ## Security
 
-**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the reviewed registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them.
+**What "verified" means.** A download is marked verified when it matches a checksum the project published, a SHA-256 pinned in the reviewed registry, or the digest GitHub recorded at upload. That shows the file is the one the project released; it does not show the software is safe. Unverified downloads are labelled as such before you approve them. Each app's page on [rustyard.store](https://rustyard.store) shows, for every computer, the file Rustyard would install and how it is checked, before you run anything.
 
 - Downloads only over HTTPS from the sources in the reviewed registry; redirects to plain HTTP are refused.
 - Every download is checked, strongest evidence first, and the result is shown before and after installing:
