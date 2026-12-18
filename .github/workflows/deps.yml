@@ -1,0 +1,46 @@
+name: Dependencies
+
+# Advisories are published after a dependency is added, so this also runs
+# weekly on main, not only when the lock files change.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/deps.yml
+  pull_request:
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/deps.yml
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    name: cargo deny (${{ matrix.manifest }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # semantic-release bumps the path crates' versions only in the root
+      # lock file, so worker/Cargo.lock is checked without --locked.
+      matrix:
+        include:
+          - { manifest: Cargo.toml, arguments: --locked }
+          - { manifest: worker/Cargo.toml, arguments: "" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: ${{ matrix.manifest }}
+          command: check
+          arguments: ${{ matrix.arguments }}
