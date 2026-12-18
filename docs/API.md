@@ -38,6 +38,8 @@ The whole [registry](REGISTRY.md) is published as JSON on rustyard.store and reb
 | [`/api/v1/incumbents.json`](https://rustyard.store/api/v1/incumbents.json) | Programs that have a Rust alternative, such as VS Code, grep and Postman |
 | [`/api/v1/categories.json`](https://rustyard.store/api/v1/categories.json) | Categories and app counts |
 | [`/api/v1/index.json`](https://rustyard.store/api/v1/index.json) | The registry index Rustyard itself reads |
+| [`/badge/apps.json`](https://rustyard.store/badge/apps.json) | The number of apps, as a [shields.io endpoint](https://shields.io/badges/endpoint-badge) |
+| [`/badge.svg`](https://rustyard.store/badge.svg) | The **Listed on Rustyard** badge for app READMEs |
 | [`/api/v1/openapi.json`](https://rustyard.store/api/v1/openapi.json) | OpenAPI description of the files and the API |
 
 Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. The CLI gives the same records: add `--json` to `rustyard search`, `info` or `list`. More at [rustyard.store/agents](https://rustyard.store/agents/).

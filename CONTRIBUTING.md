@@ -27,7 +27,7 @@ Any open-source app where Rust is the main language, or the second largest, can 
 
 2. **Open a pull request.** CI comments on it with the file Rustyard installs on each platform and, for a [new project](#new-projects), a VirusTotal scan of those files. Read it: that is what people will get.
 
-A maintainer reviews it. Once merged, the app is on [rustyard.store](https://rustyard.store) and in the app, with a **★ Star on GitHub** button on its page.
+A maintainer reviews it. Once merged, the app is on [rustyard.store](https://rustyard.store) and in the app, with a **★ Star on GitHub** button on its page. The page also has a **Listed on Rustyard** badge to copy into the app's README.
 
 To run CI's check yourself first:
 

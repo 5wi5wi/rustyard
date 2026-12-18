@@ -219,7 +219,8 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
     }
     map.push_str("</urlset>\n");
     let summary = llms(&index);
-    let files: [(&str, &[u8]); 8] = [
+    let apps_badge = apps_badge(&index);
+    let files: [(&str, &[u8]); 9] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         ("404.html", not_found.as_bytes()),
@@ -228,6 +229,7 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
             b"User-agent: *\nAllow: /\nSitemap: https://rustyard.store/sitemap.xml\n",
         ),
         ("style.css", stylesheet().as_bytes()),
+        (APPS_BADGE, apps_badge.as_bytes()),
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         ("fonts/OFL.txt", include_bytes!("../../../../site/fonts/OFL.txt")),
@@ -244,6 +246,13 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
 }
 
 const STYLE: &str = include_str!("../../../../site/style.css");
+/// "Listed on Rustyard", for app makers' READMEs. They link to the plain
+/// address, which never changes; the site's own pages use [`asset`].
+const BADGE: &str = "badge.svg";
+const LISTED_BADGE: &[u8] = include_bytes!("../../../../site/badge.svg");
+/// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge),
+/// so Rustyard's own README shows the live number.
+const APPS_BADGE: &str = "badge/apps.json";
 /// A pixel moon, shown in the light theme, and a pixel sun, shown in the dark.
 const THEME_ICONS: &str = r#"<svg class="moon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h4v1h-4zM2 1h3v1h-3zM1 2h3v1h-3zM1 3h2v1h-2zM0 4h3v1h-3zM0 5h3v1h-3zM0 6h3v1h-3zM0 7h3v1h-3zM1 8h3v1h-3zM10 8h1v1h-1zM1 9h4v1h-4zM8 9h3v1h-3zM2 10h8v1h-8zM4 11h4v1h-4z"/></svg><svg class="sun" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h2v1h-2zM1 1h1v1h-1zM5 1h2v1h-2zM10 1h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM4 3h4v1h-4zM3 4h6v1h-6zM0 5h2v1h-2zM3 5h6v1h-6zM10 5h2v1h-2zM0 6h2v1h-2zM3 6h6v1h-6zM10 6h2v1h-2zM3 7h6v1h-6zM4 8h4v1h-4zM2 9h1v1h-1zM9 9h1v1h-1zM1 10h1v1h-1zM5 10h2v1h-2zM10 10h1v1h-1zM5 11h2v1h-2z"/></svg>"#;
 /// `irm https://rustyard.store/install.ps1 | iex` installs Rustyard on Windows.
@@ -254,9 +263,10 @@ const INSTALL_SH: &[u8] = include_bytes!("../../../../site/install.sh");
 
 /// Fonts and pictures the pages and the stylesheet load, each served at a
 /// versioned address (see [`asset`]).
-const FILES: [(&str, &[u8]); 15] = [
+const FILES: [(&str, &[u8]); 16] = [
     ("install.ps1", INSTALL_PS1),
     ("install.sh", INSTALL_SH),
+    (BADGE, LISTED_BADGE),
     (
         "fonts/Geist-Regular.woff2",
         include_bytes!("../../../../site/fonts/Geist-Regular.woff2"),
@@ -826,7 +836,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on Rustyard\" badge for its README: `[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
         index.apps.len(),
         about = about_rustyard(index),
         people = credits::summary()
@@ -904,6 +914,10 @@ fn api_files(index: &Index, raw: &[u8]) -> rustyard_core::Result<Vec<(String, Ve
     Ok(out)
 }
 
+fn apps_badge(index: &Index) -> String {
+    json!({ "schemaVersion": 1, "label": "apps", "message": index.apps.len().to_string() }).to_string()
+}
+
 fn json<T: serde::Serialize>(value: &T) -> rustyard_core::Result<Vec<u8>> {
     let mut v = serde_json::to_vec(value)?;
     v.push(b'\n');
@@ -942,10 +956,25 @@ GET {api}/v1/apps/ripgrep</code></pre>
 <li><a href="{SITE}/api/v1/openapi.json">/api/v1/openapi.json</a>: OpenAPI description of all of the above</li>
 </ul>
 <p>Records carry <code>"schema": 1</code>. Within a schema version fields are only added, never renamed or removed. In a terminal, <code>rustyard search</code>, <code>info</code> and <code>list</code> print the same records with <code>--json</code>.</p>
+<h2 id="build">Build on Rustyard</h2>
+<p>The search API, the MCP servers and the data files are not only for agents. Some things they make possible:</p>
+<ul>
+<li>A browser extension that suggests a Rust alternative on the website of the program you are looking at.</li>
+<li>A page that compares the Rust apps for one job, kept current from <code>apps.json</code>.</li>
+<li>An agent that notices an old tool in a project, finds what replaces it and offers to install it with <code>rustyard mcp</code>.</li>
+<li>A Linux distribution or launcher that offers Rust software from the same catalog.</li>
+</ul>
+<p>Built something? <a {TO_REPO} href="{REPO}/issues/new">Tell us in an issue</a> and we will link to it.</p>
+<h2 id="badge">For app makers</h2>
+<p>Every app's page here has a <strong>Listed on Rustyard</strong> badge to copy into its README, linking to that page:</p>
+<p><img src="{badge}" width="116" height="20" alt="Listed on Rustyard"></p>
+<pre><code>[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/&lt;id&gt;/)</code></pre>
+<p>Not listed yet? Adding an app takes a four-line file and a pull request: <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#add-an-app">Add an app</a>.</p>
 </div>
 "#,
         n = index.apps.len(),
         api = API,
+        badge = asset(BADGE),
     );
     layout(
         "Rustyard MCP server and API: Rust apps for AI agents",
@@ -1361,7 +1390,11 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <meta property="og:description" content="{description}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{SITE}/{path}">
-<meta property="og:image" content="{SITE}/logo.png">
+<meta property="og:image" content="{SITE}/art/hero.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The Rustyard logo. There's a Rust alternative for that.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.png">
 <link rel="preload" href="{regular}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{semibold}" as="font" type="font/woff2" crossorigin>
@@ -2387,6 +2420,28 @@ fn sources(index: &Index, app: &App) -> String {
     )
 }
 
+/// The badge snippet, for the people who make the app.
+fn listed_on(app: &App) -> String {
+    if app.manifest.repository.trim_end_matches('/').eq_ignore_ascii_case(REPO) {
+        return String::new();
+    }
+    let name = esc(&app.manifest.name);
+    let why = if app.manifest.kind == Kind::Application {
+        format!("It tells your users they can install and update {name} with Rustyard, and links to this page.")
+    } else {
+        format!("It links to this page, where people find {name} next to the other Rust software listed here.")
+    };
+    format!(
+        "<section class=\"panel listed\"><h2>Made {name}?</h2><p>Add this badge to its README. {why}</p><p><img src=\"{}\" width=\"116\" height=\"20\" alt=\"Listed on Rustyard\"></p><pre><code>{}</code></pre></section>\n",
+        asset(BADGE),
+        esc(&listed_markdown(app))
+    )
+}
+
+fn listed_markdown(app: &App) -> String {
+    format!("[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/{}/)", app.id())
+}
+
 fn app_page(index: &Index, app: &App) -> String {
     let m = &app.manifest;
     let name = esc(&m.name);
@@ -2519,7 +2574,9 @@ fn app_page(index: &Index, app: &App) -> String {
     for (q, a) in &qa {
         let _ = writeln!(body, "<h2>{}</h2>\n<p>{}</p>", esc(q), esc(a));
     }
-    body.push_str("</section>\n</div>\n");
+    body.push_str("</section>\n");
+    body.push_str(&listed_on(app));
+    body.push_str("</div>\n");
     body.push_str(&aside);
     body.push_str("</div>\n");
 
@@ -3501,6 +3558,78 @@ mod tests {
         assert!(html.contains(&ours));
         assert!(html.contains("</svg>Star Rustyard"));
         assert!(html.contains("Found ripgrep here?"));
+    }
+
+    #[test]
+    fn app_pages_give_their_makers_a_badge_that_links_back() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let html = app_page(&index, index.app("ripgrep").unwrap());
+        assert!(html.contains("Made ripgrep?"));
+        let img = format!(
+            r#"<img src="{}" width="116" height="20" alt="Listed on Rustyard">"#,
+            asset(BADGE)
+        );
+        assert!(html.contains(&img));
+        assert!(html.contains(
+            "[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/ripgrep/)"
+        ));
+        let mut ours = index.app("ripgrep").unwrap().clone();
+        for repository in [REPO.to_string(), format!("{REPO}/")] {
+            ours.manifest.repository = repository;
+            assert_eq!(listed_on(&ours), "");
+        }
+    }
+
+    #[test]
+    fn the_badge_promises_installs_only_for_apps_rustyard_installs() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let mut library = index.app("ripgrep").unwrap().clone();
+        assert!(listed_on(&library).contains("install and update ripgrep"));
+        library.manifest.kind = Kind::Library;
+        let panel = listed_on(&library);
+        assert!(panel.contains("Made ripgrep?"));
+        assert!(!panel.contains("install"));
+    }
+
+    #[test]
+    fn the_listed_badge_matches_the_size_pages_give_it() {
+        let svg = std::str::from_utf8(LISTED_BADGE).unwrap();
+        assert!(svg.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" width="116" height="20""#));
+        assert!(svg.contains("<title>Listed on Rustyard</title>"));
+    }
+
+    #[test]
+    fn the_apps_badge_counts_every_app_for_shields() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let badge: Value = serde_json::from_str(&apps_badge(&index)).unwrap();
+        assert_eq!(badge["schemaVersion"], 1);
+        assert_eq!(badge["label"], "apps");
+        assert_eq!(badge["message"], index.apps.len().to_string());
+    }
+
+    #[test]
+    fn agents_page_invites_builders_and_app_makers() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let html = agents_page(&index);
+        assert!(html.contains(r#"<h2 id="build">Build on Rustyard</h2>"#));
+        assert!(html.contains(r#"<h2 id="badge">For app makers</h2>"#));
+        assert!(llms(&index).contains("## For app makers"));
+    }
+
+    #[test]
+    fn link_previews_show_the_wide_picture_the_site_serves() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        assert!(FILES.iter().any(|(n, _)| *n == "art/hero.png"));
+        for (path, html) in pages(&index) {
+            assert!(
+                html.contains(r#"<meta property="og:image" content="https://rustyard.store/art/hero.png">"#),
+                "{path}"
+            );
+            assert!(
+                html.contains(r#"<meta name="twitter:card" content="summary_large_image">"#),
+                "{path}"
+            );
+        }
     }
 
     #[test]

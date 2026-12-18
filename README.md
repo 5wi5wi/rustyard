@@ -21,7 +21,7 @@
 <p align="center">
   <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=release" alt="Latest release"></a>
   <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=stars" alt="GitHub stars"></a>
-  <a href="registry/apps"><img src="https://img.shields.io/badge/apps-250%2B-FD5501?style=flat&labelColor=1C1411" alt="Applications in the registry"></a>
+  <a href="https://rustyard.store/#apps"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustyard.store%2Fbadge%2Fapps.json&style=flat&labelColor=1C1411&color=FD5501" alt="Applications in the registry"></a>
   <a href="docs/MCP.md"><img src="https://img.shields.io/badge/MCP-local%20%2B%20remote-FD5501?style=flat&labelColor=1C1411" alt="MCP server, local and remote"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FD5501?style=flat&labelColor=1C1411" alt="MIT license"></a>
 </p>
@@ -47,7 +47,7 @@
   </tr>
 </table>
 
-<p align="center"><a href="https://rustyard.store/alternatives/">See all 200+ programs with a Rust alternative →</a></p>
+<p align="center"><a href="https://rustyard.store/alternatives/">See every program with a Rust alternative →</a></p>
 
 ## Why Rustyard
 
@@ -94,6 +94,29 @@ rustyard uninstall zed
 ```
 
 `rustyard --help` lists every command.
+
+## Build on Rustyard
+
+The catalog is open data. The [REST API](docs/API.md) and the JSON files on rustyard.store need no key or account and allow any origin, and the API ranks results with the same search code as the app. Agents can use the read-only [MCP server](docs/MCP.md) on the web, or `rustyard mcp` on your computer to install apps with your approval. Some things they make possible:
+
+- A browser extension that suggests a Rust alternative on the website of the program you are looking at.
+- A page that compares the Rust apps for one job, kept current from [`apps.json`](https://rustyard.store/api/v1/apps.json).
+- An agent that notices an old tool in a project, finds what replaces it and offers to install it with `rustyard mcp`.
+- A Linux distribution or launcher that offers Rust software from the same catalog.
+
+Built something? [Tell us in an issue](https://github.com/rustyardorg/rustyard/issues/new) and we will link to it.
+
+### Listed on Rustyard
+
+If your app is in the registry, add the badge to its README. It links to the app's page on rustyard.store, where people can install and update it:
+
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store)
+
+```markdown
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/<id>/)
+```
+
+`<id>` is the manifest's file name in [`registry/apps`](registry/apps). Each app's page on rustyard.store shows the line with its id filled in.
 
 ## Documentation
 
