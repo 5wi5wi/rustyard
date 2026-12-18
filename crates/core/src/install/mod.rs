@@ -42,7 +42,7 @@ use crate::platform::{Os, Platform};
 use crate::policy::Block;
 use crate::receipts::{self, Method, Receipt, Verification};
 use crate::registry::{App, Index};
-use crate::{Error, Result, bail, github, net, start_menu, version};
+use crate::{Error, Result, bail, github, io_at, net, start_menu, version};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -269,7 +269,7 @@ pub fn execute(
             let stage = paths
                 .staging
                 .join(format!("{}-{}-{}", plan.id, std::process::id(), receipts::now()));
-            fs::create_dir_all(&stage)?;
+            fs::create_dir_all(&stage).map_err(io_at("create", &stage))?;
             let _cleanup = Cleanup(stage.clone());
             let dl = stage.join("dl").join(sanitize_file_name(file_name));
             let sums = ChecksumFetch::start(check);
@@ -310,9 +310,10 @@ pub fn execute(
                         let stem = app.manifest.binaries.first().map(String::as_str).unwrap_or(&plan.id);
                         format!("{stem}{}", host.platform.exe_suffix())
                     };
-                    fs::create_dir_all(&content)?;
-                    fs::rename(&dl, content.join(&name))?;
-                    make_executable(&content.join(&name))?;
+                    fs::create_dir_all(&content).map_err(io_at("create", &content))?;
+                    let exe = content.join(&name);
+                    fs::rename(&dl, &exe).map_err(io_at("move the download to", &exe))?;
+                    make_executable(&exe)?;
                     let files = [Extracted {
                         path: PathBuf::from(name),
                         executable: true,
@@ -351,7 +352,7 @@ pub fn execute(
                 Format::Msi | Format::Installer | Format::Pkg | Format::Deb | Format::Rpm => {
                     let dir = paths.downloads.join(&plan.id);
                     let _ = fs::remove_dir_all(&dir);
-                    fs::create_dir_all(&dir)?;
+                    fs::create_dir_all(&dir).map_err(io_at("create", &dir))?;
                     let dest = dir.join(sanitize_file_name(file_name));
                     move_path(&dl, &dest)?;
                     progress(Progress::Run(format!("Opening {}", format.label())));

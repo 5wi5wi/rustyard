@@ -9,7 +9,7 @@
 //! - Total size and entry count are capped against decompression bombs.
 
 use crate::assets::Format;
-use crate::{Error, Result, bail};
+use crate::{Error, Result, bail, io_at};
 use std::fs::{self, File};
 use std::io::{self, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
@@ -113,11 +113,11 @@ impl Budget {
 
 fn write_file(reader: &mut dyn Read, dest: &Path, mode: Option<u32>, budget: &mut Budget) -> Result<()> {
     if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent).map_err(io_at("create", parent))?;
     }
-    let mut out = File::create(dest)?;
+    let mut out = File::create(dest).map_err(io_at("create", dest))?;
     let limit = MAX_TOTAL - budget.total;
-    let n = io::copy(&mut reader.take(limit + 1), &mut out)?;
+    let n = io::copy(&mut reader.take(limit + 1), &mut out).map_err(io_at("extract", dest))?;
     if n > limit {
         bail!("archive expands to more than {} GiB", MAX_TOTAL >> 30);
     }
@@ -494,5 +494,25 @@ pub(crate) mod tests {
         assert!(!symlink_target_ok(Path::new("link"), Path::new("../outside")));
         assert!(!symlink_target_ok(Path::new("a/link"), Path::new("/etc/passwd")));
         assert!(!symlink_target_ok(Path::new("a/link"), Path::new("../../x")));
+    }
+
+    #[test]
+    fn a_corrupt_archive_is_not_a_write_failure() {
+        let dir = temp_dir("corrupt");
+        let mut w = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        w.start_file("app/tool.exe", opts).unwrap();
+        w.write_all(b"GOODDATA").unwrap();
+        let mut bytes = w.finish().unwrap().into_inner();
+        // Flip stored bytes so the CRC no longer matches.
+        let at = bytes.windows(8).position(|x| x == b"GOODDATA").unwrap();
+        bytes[at] = b'B';
+        fs::write(dir.join("bad.zip"), bytes).unwrap();
+        let err = extract(&dir.join("bad.zip"), Format::Zip, &dir.join("x")).unwrap_err();
+        fs::remove_dir_all(&dir).ok();
+        assert!(
+            err.0.starts_with("could not extract"),
+            "corrupt archive reported as: {err}"
+        );
     }
 }

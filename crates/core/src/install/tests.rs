@@ -852,3 +852,30 @@ fn tidies_what_interrupted_installs_left() {
     assert!(running.exists() && other.exists() && recent.exists());
     fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn an_install_error_names_the_path() {
+    let mut a = app(&[]);
+    a.meta.latest_version = Some("v1.2.0".into());
+    a.meta.assets = vec![Asset {
+        name: "tool-x86_64-unknown-linux-musl.tar.gz".into(),
+        url: "https://example.invalid/tool-x86_64-unknown-linux-musl.tar.gz".into(),
+        size: 10,
+        digest: Some(format!("sha256:{}", "c".repeat(64))),
+    }];
+    let host = host(Os::Linux, &[]);
+    let p = plan(&a, &host, &Config::default(), &[]).unwrap();
+    assert!(matches!(p.action, Action::Download { .. }));
+    // Staging is a file, so its folder cannot be made.
+    let dir = crate::archive::tests::temp_dir("error-path");
+    let mut paths = Paths::under(dir.clone());
+    paths.staging = dir.join("staging-is-a-file");
+    fs::write(&paths.staging, "not a folder").unwrap();
+    let err = execute(&p, &a, &host, &paths, false, &mut |_| {}).unwrap_err();
+    assert!(
+        err.0.contains(&paths.staging.display().to_string()),
+        "the error does not name {}: {}",
+        paths.staging.display(),
+        err.0
+    );
+}

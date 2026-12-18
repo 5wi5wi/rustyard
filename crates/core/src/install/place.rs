@@ -427,12 +427,16 @@ pub(super) fn place(
     };
     begin(paths, &planned, old.as_ref(), &stale, (target.join(&main), main_sha))?;
 
-    fs::create_dir_all(&paths.apps)?;
+    fs::create_dir_all(&paths.apps).map_err(io_at("create", &paths.apps))?;
     swap_into(content, &target)?;
-    fs::create_dir_all(&paths.bin)?;
+    fs::create_dir_all(&paths.bin).map_err(io_at("create", &paths.bin))?;
     for (exe, link) in &links {
         expose(&target.join(exe), link)?;
-        if !fs::symlink_metadata(link)?.file_type().is_symlink() {
+        if !fs::symlink_metadata(link)
+            .map_err(io_at("read", link))?
+            .file_type()
+            .is_symlink()
+        {
             let name = link.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let sha = match copies.remove(&name) {
                 Some(sha) => sha,
