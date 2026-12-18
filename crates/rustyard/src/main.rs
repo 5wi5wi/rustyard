@@ -70,7 +70,9 @@ fn run_gui() -> ExitCode {
                 // SAFETY: as above.
                 unsafe { std::env::set_var("ICED_BACKEND", "tiny-skia") };
                 if last_start_died {
-                    renderer::log("the last start on DX12 ended before its first frame; using the software renderer");
+                    renderer::log(
+                        "the last start on DX12 ended before its first frame (a driver crash, or Rustyard was closed); using the software renderer until an update",
+                    );
                 }
             }
         }
