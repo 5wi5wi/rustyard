@@ -17,7 +17,6 @@ const LOG_HEIGHT: f32 = 260.0;
 /// How long the activity bar takes to cross the track.
 const SWEEP: f32 = 1.6;
 
-/// One update of Rustyard: what it printed and how it ended.
 #[derive(Debug, Clone)]
 pub(super) struct OwnRun {
     started: Instant,
@@ -222,7 +221,6 @@ impl OwnRun {
     }
 }
 
-/// `1:05`.
 fn clock(d: Duration) -> String {
     let s = d.as_secs();
     format!("{}:{:02}", s / 60, s % 60)
@@ -297,7 +295,6 @@ mod tests {
             "$ brew upgrade --cask rustyardorg/tap/rustyard\n==> Upgrading rustyard"
         );
         run.end(Err("`brew upgrade` failed with exit code 1.".into()));
-        // A tick after the end changes nothing.
         let now = run.now;
         run.take(None);
         assert_eq!(run.now, now);

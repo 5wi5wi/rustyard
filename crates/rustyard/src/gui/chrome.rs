@@ -61,7 +61,6 @@ pub fn settings() -> window::Settings {
 #[cfg(target_os = "linux")]
 const APP_ID: &str = "io.github.rustyardorg.rustyard";
 
-/// The Rustyard mark as window and taskbar icon.
 fn icon() -> Option<window::Icon> {
     let img = image::load_from_memory(include_bytes!("../../assets/logo-64.png"))
         .ok()?

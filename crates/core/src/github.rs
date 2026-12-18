@@ -108,13 +108,13 @@ fn rate_limit_message(token_var: Option<&str>) -> String {
     }
 }
 
-/// GET a GitHub API path. `Ok(None)` for 404.
+/// `Ok(None)` for 404.
 #[cfg(not(feature = "net"))]
 fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     net::get_text(&format!("{API}{path}")).map(|_| None)
 }
 
-/// GET a GitHub API path. `Ok(None)` for 404.
+/// `Ok(None)` for 404.
 #[cfg(feature = "net")]
 fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     let mut req = net::client()?
@@ -179,7 +179,7 @@ pub fn languages(owner: &str, name: &str) -> Result<BTreeMap<String, u64>> {
     Ok(api(&format!("/repos/{owner}/{name}/languages"))?.unwrap_or_default())
 }
 
-/// A file from the default branch, or `None` if it does not exist.
+/// `None` if the file does not exist.
 #[cfg(not(feature = "net"))]
 pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Option<String>> {
     net::get_text(&format!(
@@ -188,7 +188,7 @@ pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Opt
     .map(Some)
 }
 
-/// A file from the default branch, or `None` if it does not exist.
+/// `None` if the file does not exist.
 #[cfg(feature = "net")]
 pub fn raw_file(owner: &str, name: &str, branch: &str, path: &str) -> Result<Option<String>> {
     let url = format!("https://raw.githubusercontent.com/{owner}/{name}/{branch}/{path}");

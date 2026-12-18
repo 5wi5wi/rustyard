@@ -31,10 +31,9 @@ trap 'rm -rf "$work"' EXIT
 app=$work/Rustyard.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
-# One binary for both architectures.
 lipo -create -output "$app/Contents/MacOS/rustyard" "$arm" "$intel"
 
-# Icon: the logo is 256 px, so larger slots reuse the largest image.
+# The logo is 256 px, so larger slots reuse the largest image.
 iconset=$work/Rustyard.iconset
 mkdir "$iconset"
 logo=$root/crates/rustyard/assets/logo-256.png

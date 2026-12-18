@@ -85,8 +85,6 @@ jobs:
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/*.${{ matrix.archive }}
-      # .deb and .rpm of the program just built, for Debian, Ubuntu, Fedora
-      # and openSUSE.
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |

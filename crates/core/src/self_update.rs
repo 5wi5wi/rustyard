@@ -1,6 +1,3 @@
-//! Rustyard updating itself: the registry index names the newest release, and
-//! the program replaces its own file with the one from that release.
-//!
 //! Stricter than installing an application: the files must come from
 //! Rustyard's own releases whatever the index says, must match a published
 //! checksum, and the new program must start before it takes over.
@@ -22,14 +19,12 @@ pub const REPO: &str = "rustyard";
 pub const ID: &str = "rustyard";
 const DOWNLOADS: &str = "https://github.com/rustyardorg/rustyard/releases/download/";
 
-/// Rustyard's newest release, as recorded in the index.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Release {
     pub version: String,
     pub assets: Vec<Asset>,
 }
 
-/// The release in the index, when it is newer than `current`.
 pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
     index
         .rustyard
@@ -37,9 +32,8 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
         .filter(|r| version::is_newer(&r.version, current))
 }
 
-/// This program's file. Homebrew starts it through a link, which an update
-/// must not replace. Ask once, at start: after an update Linux answers with
-/// the old file's new name.
+/// Homebrew starts it through a link, which an update must not replace. Ask
+/// once, at start: after an update Linux answers with the old file's new name.
 pub fn this_program() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     if cfg!(windows) {
@@ -95,7 +89,6 @@ impl Managed {
         }
     }
 
-    /// One line for the terminal or an error message.
     pub fn sentence(&self) -> String {
         match &self.command {
             Some(c) => format!("{} Update it with `{c}`.", self.advice),
@@ -185,8 +178,6 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     })
 }
 
-/// Ask the package manager that installed this copy for the new version, and
-/// check that it came.
 fn update_through(
     manager: Manager,
     package: &str,
@@ -215,7 +206,6 @@ fn update_through(
     Ok(())
 }
 
-/// The version the program at `exe` says it is.
 fn running_version(exe: &Path) -> Option<String> {
     said_version(&quiet(exe).arg("--version").output().ok()?)
 }
@@ -249,7 +239,7 @@ pub fn clean_up(exe: &Path) {
     }
 }
 
-/// Put `new` where `exe` is. `exe` is always either fully old or fully new.
+/// `exe` is always either fully old or fully new.
 fn swap(new: &Path, exe: &Path) -> Result<()> {
     let denied = |e: std::io::Error| Error::new(format!("Rustyard cannot change {}: {e}", exe.display()));
     let stamp = format!("{}-{}", std::process::id(), receipts::now());
@@ -274,7 +264,6 @@ fn swap(new: &Path, exe: &Path) -> Result<()> {
     Ok(())
 }
 
-/// A command for `program` that opens no console window on Windows.
 fn quiet(program: &Path) -> std::process::Command {
     let mut cmd = std::process::Command::new(program);
     cmd.stdin(std::process::Stdio::null());
@@ -287,7 +276,6 @@ fn quiet(program: &Path) -> std::process::Command {
     cmd
 }
 
-/// Start the program and check that it is the version it should be.
 fn check_runs(program: &Path, expected: &str) -> Result<()> {
     let out = quiet(program)
         .arg("--version")
@@ -310,11 +298,9 @@ fn programs(release: &Release) -> Vec<Asset> {
         .collect()
 }
 
-/// Download `release`, check it and put it where `exe` is, or have the
-/// package manager that put it there update it. The running program carries
-/// on as the old version until it is started again. `interactive`: a package
-/// manager shares the terminal; otherwise what it prints comes as
-/// [`Progress::Output`].
+/// The running program carries on as the old version until it is started
+/// again. `interactive`: a package manager shares the terminal; otherwise what
+/// it prints comes as [`Progress::Output`].
 pub fn update(
     release: &Release,
     platform: Platform,
@@ -472,7 +458,6 @@ mod tests {
         assert!(managed_elsewhere(Path::new("/home/a/.cargo/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/opt/homebrew/Cellar/rustyard/1/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/Applications/Rustyard.app/Contents/MacOS/rustyard")).is_some());
-        // Nix, and the .deb, .rpm and AUR packages.
         assert!(managed_elsewhere(Path::new("/nix/store/abc-rustyard-1.0.0/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/usr/bin/rustyard")).is_some());
         assert!(managed_elsewhere(Path::new("/home/a/Downloads/rustyard")).is_none());
@@ -532,7 +517,6 @@ mod tests {
         assert!(!dir.join(".rustyard.old-1-2").exists());
         assert!(dir.join("rustyard.old-mine").exists());
 
-        // A failed swap leaves the program as it was.
         assert!(swap(&dir.join("missing"), &exe).is_err());
         assert_eq!(fs::read_to_string(&exe).unwrap(), "new");
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 3);

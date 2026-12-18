@@ -1,5 +1,3 @@
-//! Rust alternatives to what is on this computer, and how to port a program.
-
 use super::*;
 use iced::widget::column;
 
@@ -124,7 +122,6 @@ impl Rustyard {
                 let installed = self.receipt(id).is_some();
                 let available = app.supports(os) && app.manifest.kind == Kind::Application;
                 let picked = self.picked.contains(id);
-                // Left: the pick. Right: state for what cannot be picked.
                 let pick: Element<'_, Message> = if available && !installed {
                     let id2 = id.clone();
                     checkbox(picked)
@@ -166,7 +163,6 @@ impl Rustyard {
                 let line = row![pick, self.tile(id, &app.manifest.name, 36.0), info, trailing]
                     .spacing(14)
                     .align_y(Alignment::Center);
-                // Clicking a row ticks it; one already installed opens its page.
                 let press = if installed || !available {
                     Message::Open(id.clone())
                 } else {
@@ -221,7 +217,6 @@ impl Rustyard {
         col.push(Space::new().height(72)).into()
     }
 
-    /// Picked alternatives on Oxidize that are not installed yet.
     pub(super) fn picked_ids(&self) -> Vec<String> {
         self.picked
             .iter()

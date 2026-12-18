@@ -1,5 +1,3 @@
-//! Release-asset classification and selection.
-//!
 //! Every asset name is classified into OS, architecture, libc and file
 //! format using common naming conventions (Rust target triples, `amd64`,
 //! `arm64`, `darwin`, `win64`, ...). Selection is deterministic: it either

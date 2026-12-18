@@ -1,5 +1,3 @@
-//! Case-insensitive `*` / `?` wildcard matching for manifest asset patterns.
-
 pub fn matches(pattern: &str, text: &str) -> bool {
     let p: Vec<char> = pattern.to_lowercase().chars().collect();
     let t: Vec<char> = text.to_lowercase().chars().collect();

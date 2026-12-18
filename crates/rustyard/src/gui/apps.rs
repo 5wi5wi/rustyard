@@ -1,5 +1,3 @@
-//! Finding apps: cards, the front page and the page for one app.
-
 use super::*;
 use iced::widget::column;
 
@@ -92,8 +90,7 @@ impl Rustyard {
         if desc.chars().count() > 140 {
             desc = desc.chars().take(139).collect::<String>() + "…";
         }
-        // A quiet list row: name, what it replaces, one line of description
-        // and the star count. Platforms and versions live on the app's page.
+        // Platforms and versions are left to the app's page.
         let info = row![
             self.tile(app.id(), &app.manifest.name, 40.0),
             column![title, muted(desc).size(13)].spacing(3).width(FILL)
@@ -114,7 +111,6 @@ impl Rustyard {
         .into()
     }
 
-    /// GitHub stars: an orange star, the count in muted ink.
     pub(super) fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
         let theme = self.theme();
         rich_text![
@@ -280,7 +276,6 @@ impl Rustyard {
             ]
             .spacing(10)
             .align_y(Alignment::Center);
-            // The relation runs under the logo, across the card's full width.
             let body = column![head, relation(*rel)].spacing(12);
             button(body)
                 .padding(14)
@@ -712,7 +707,6 @@ impl Rustyard {
     }
 }
 
-/// "development" as "Development".
 fn capitalized(s: &str) -> String {
     let mut c = s.chars();
     c.next()

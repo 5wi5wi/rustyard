@@ -62,8 +62,6 @@ struct Server<R, W> {
     next_id: u64,
 }
 
-/// A tool's answer: text for the model, the same data as JSON when there
-/// is any, and whether it failed.
 struct Answer {
     text: String,
     data: Option<Value>,
@@ -127,9 +125,6 @@ impl<R: BufRead, W: Write> Server<R, W> {
         }
     }
 
-    /// The next message, or `None` at the end of input. Lines that are not
-    /// one JSON object get an error and are skipped, as are lines over
-    /// [`MAX_LINE`] bytes.
     fn read(&mut self) -> Result<Option<Value>> {
         loop {
             let Some((line, whole)) = self.read_line()? else {
@@ -551,7 +546,6 @@ impl<R: BufRead, W: Write> Server<R, W> {
     }
 }
 
-/// What the user answered.
 #[derive(Debug, PartialEq)]
 enum Asked {
     Yes,
@@ -589,7 +583,6 @@ fn manager_refusal(manager: Manager, package: &str, task: Task) -> Option<String
     }
 }
 
-/// Why an agent may not run this plan, if it may not.
 fn refusal(plan: &Plan) -> Option<String> {
     if let Action::Package {
         manager,
@@ -710,7 +703,6 @@ mod tests {
         }
     }
 
-    /// Runs the server over `input` lines in an empty home; returns what it wrote.
     fn session(name: &str, input: &[Value]) -> Vec<Value> {
         let dir = std::env::temp_dir().join(format!("rustyard-mcp-{name}-{}", std::process::id()));
         let _home = Home(dir.clone());
@@ -718,7 +710,6 @@ mod tests {
         let text: String = input.iter().map(|v| format!("{v}\n")).collect();
         let mut out = Vec::new();
         let mut server = Server::new(ctx, std::io::Cursor::new(text), &mut out);
-        // No network in tests.
         server.offline = true;
         server.run().unwrap();
         String::from_utf8(out)
@@ -930,7 +921,6 @@ mod tests {
         receipts::save(&Paths::under(dir.to_path_buf()), &r).unwrap();
     }
 
-    /// Like `session`, with bore installed in the home first.
     fn session_with_bore(name: &str, input: &[Value]) -> (Vec<Value>, bool) {
         let dir = std::env::temp_dir().join(format!("rustyard-mcp-{name}-{}", std::process::id()));
         let _home = Home(dir.clone());

@@ -1,5 +1,3 @@
-//! Replacing a program with its Rust alternative, by name.
-//!
 //! The old program is never touched. Its *name* changes meaning in terminals
 //! people type in: either it opens the new app, or it is retired and says
 //! what to use instead. Programs and scripts that start on their own keep
@@ -31,7 +29,6 @@ pub enum Mode {
     Retire,
 }
 
-/// One old command name an installed app has taken over.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Takeover {
     pub command: String,
@@ -41,7 +38,6 @@ pub struct Takeover {
 }
 
 impl Takeover {
-    /// The name people type to start the new app.
     fn new_name(&self) -> String {
         Path::new(&self.program)
             .file_stem()
@@ -59,7 +55,6 @@ enum Family {
     PowerShell,
 }
 
-/// A shell profile that loads the generated file.
 struct Profile {
     family: Family,
     file: PathBuf,
@@ -179,7 +174,6 @@ pub fn apply(paths: &Paths, app: &App, commands: &[String], mode: Mode) -> Resul
     })
 }
 
-/// Give every old name `id` took over back to the original program.
 pub fn restore(paths: &Paths, id: &str) -> Result<String> {
     let Some(mut r) = receipts::load(paths, id) else {
         bail!("`{id}` is not installed");
@@ -568,7 +562,6 @@ mod tests {
         assert_eq!(fish_quote(r"a'\"), r"'a\'\\'");
     }
 
-    /// Run the generated file in the real shell of this system.
     #[cfg(windows)]
     #[test]
     fn powershell_opens_the_new_app_or_retires_the_name() {

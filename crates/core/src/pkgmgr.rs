@@ -23,7 +23,6 @@ pub enum Manager {
     Cargo,
 }
 
-/// What a manager is asked to do with a package.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Task {
     Install,
@@ -153,7 +152,6 @@ impl Manager {
         out
     }
 
-    /// Installed package managers on this machine.
     pub fn detect(os: Os) -> Vec<Manager> {
         Manager::ALL
             .into_iter()
@@ -252,7 +250,6 @@ impl Manager {
         words.join(" ")
     }
 
-    /// The exact command line, for display and execution.
     pub fn command(self, task: Task, pkg: &str) -> Result<CommandLine> {
         if !crate::manifest::is_valid_package(pkg) {
             bail!("invalid package name `{pkg}`");
@@ -318,11 +315,9 @@ impl Manager {
         self.parse_installed(pkg, &String::from_utf8_lossy(&out.stdout))
     }
 
-    /// Read the version out of what [`Manager::installed_version`] runs.
     fn parse_installed(self, pkg: &str, out: &str) -> Option<String> {
         // `tap/name` and `bucket/name` are listed by the name alone.
         let name = pkg.rsplit('/').next().unwrap_or(pkg);
-        // The words after the name, on the line that starts with it.
         fn after<'a>(line: &'a str, name: &str) -> Option<std::str::SplitWhitespace<'a>> {
             let mut words = line.split_whitespace();
             words

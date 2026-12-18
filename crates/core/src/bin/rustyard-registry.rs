@@ -106,7 +106,6 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<S
         }
     }
 
-    // Duplicates: same repository, or names that normalise the same.
     let mut repos: BTreeMap<String, &str> = BTreeMap::new();
     let mut names: BTreeMap<String, &str> = BTreeMap::new();
     for m in &manifests {
@@ -187,7 +186,6 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<S
     }
 }
 
-/// Fetch everything the index needs for one application.
 fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
     let (owner, repo) = m.github().ok_or("not a GitHub repository")?;
     let at = |e: rustyard_core::Error| format!("{}: {e}", m.id);
@@ -309,7 +307,6 @@ fn files(m: &Manifest, release: Option<&github::Release>) -> Result<Files, Strin
     let mut lines = Vec::new();
     let all_assets = release.map(|r| r.assets()).unwrap_or_default();
 
-    // Keep installable assets and the checksum/signature files that cover them.
     let mut assets_kept: Vec<_> = all_assets
         .iter()
         .filter(|a| {
@@ -403,7 +400,6 @@ fn files(m: &Manifest, release: Option<&github::Release>) -> Result<Files, Strin
     })
 }
 
-/// What applies to every application in one run.
 struct Rules<'a> {
     policy: &'a Policy,
     /// Releases published after this RFC 3339 time are still in their cooldown.
@@ -419,7 +415,6 @@ impl<'a> Rules<'a> {
     }
 }
 
-/// One application looked up on GitHub.
 struct Resolved {
     app: App,
     /// What installs on each platform, for the log.
@@ -434,7 +429,6 @@ struct Resolved {
 struct Picked {
     release: Option<github::Release>,
     young: bool,
-    /// Every recent release is blocked.
     all_blocked: bool,
     /// When an older release was picked for the cooldown: the newest
     /// unblocked one, to use if the older one has nothing to install.
@@ -591,7 +585,6 @@ fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manifest>, Vec<S
     Ok(manifests.into_iter().filter(|m| ids.contains(&m.id.as_str())).collect())
 }
 
-/// Validate the whole registry, then resolve only the applications in `ids`.
 fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     let (manifests, incumbents, policy) = validate(dir)?;
     let total = manifests.len();
@@ -799,7 +792,6 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<
 
 /// Fetch and check every application, printing what each installs per platform.
 fn resolve(manifests: Vec<Manifest>, rules: &Rules) -> Result<Vec<Resolved>, Vec<String>> {
-    // A few requests per application, eight applications at a time.
     let mut results: Vec<Result<Option<Resolved>, String>> = Vec::new();
     for chunk in manifests.chunks(8) {
         let batch: Vec<_> = std::thread::scope(|s| {
@@ -896,7 +888,6 @@ mod tests {
         assert_eq!(changed.len(), 2);
     }
 
-    /// A throwaway registry with the given manifests and one incumbent.
     fn registry(name: &str, apps: &[(&str, &str)]) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("rustyard-registry-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -951,7 +942,7 @@ mod tests {
 
     #[test]
     fn check_still_validates_the_whole_registry() {
-        // `two` duplicates `one`'s repository; checking only `three` must still fail.
+        // `two` duplicates `one`'s repository, so checking no application at all must still fail.
         let dir = registry("whole", &[("one", "a/one"), ("two", "a/one"), ("three", "a/three")]);
         let errors = check(&dir, &[]).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();

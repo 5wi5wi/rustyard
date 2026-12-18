@@ -1,7 +1,5 @@
 name: Site
 
-# Builds rustyard.store from the published registry index and puts it on
-# GitHub Pages: after every registry update, and when the site itself changes.
 on:
   workflow_run:
     workflows: [Registry]

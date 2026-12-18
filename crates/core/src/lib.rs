@@ -28,7 +28,6 @@ pub mod wildcard;
 
 use std::fmt;
 
-/// One error type for the whole crate: a human-readable message.
 /// Rustyard reports errors to people, not to other programs, so a
 /// message is all callers need.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,7 +80,6 @@ impl From<toml::ser::Error> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Shorthand for `Err(Error::new(format!(...)))`.
 #[macro_export]
 macro_rules! bail {
     ($($arg:tt)*) => { return Err($crate::Error::new(format!($($arg)*))) };

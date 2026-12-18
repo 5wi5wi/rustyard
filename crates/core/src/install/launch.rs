@@ -1,5 +1,3 @@
-//! Starting installers and installed applications.
-
 use super::*;
 
 pub(super) fn open_installer(file: &Path, format: Format) -> Result<()> {

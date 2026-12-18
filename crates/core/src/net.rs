@@ -72,7 +72,6 @@ pub fn get_text(url: &str) -> Result<String> {
     Ok(body)
 }
 
-/// GET a small binary resource such as a logo, capped at `max` bytes.
 #[cfg(feature = "net")]
 pub fn get_bytes(url: &str, max: u64) -> Result<Vec<u8>> {
     check_https(url)?;
@@ -93,7 +92,6 @@ pub enum Fetched {
     Body { bytes: Vec<u8>, etag: Option<String> },
 }
 
-/// GET with `If-None-Match`, for incremental registry synchronisation.
 #[cfg(feature = "net")]
 pub fn get_if_changed(url: &str, etag: Option<&str>) -> Result<Fetched> {
     check_https(url)?;
@@ -175,7 +173,6 @@ fn download_with(
 
 #[cfg(feature = "net")]
 enum Failure {
-    /// Trying again may help: the connection or the server failed.
     Retry(Error),
     Final(Error),
 }

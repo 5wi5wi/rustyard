@@ -13,7 +13,7 @@ path = "src/bin/rustyard-registry.rs"
 
 [features]
 default = ["net"]
-# HTTPS through reqwest. Off for the Cloudflare Worker (WebAssembly).
+# Off for the Cloudflare Worker (WebAssembly).
 net = ["dep:reqwest"]
 
 [dependencies]

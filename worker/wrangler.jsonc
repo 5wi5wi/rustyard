@@ -1,5 +1,3 @@
-// api.rustyard.store: the search API and the read-only remote MCP server,
-// written in Rust (src/lib.rs over crates/api) and compiled to WebAssembly.
 // Deploy: `npx wrangler deploy` (runs the build below). CI deploys on main.
 {
   "name": "rustyard-api",

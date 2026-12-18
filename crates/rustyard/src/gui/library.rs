@@ -1,5 +1,3 @@
-//! What is installed and what can be updated.
-
 use super::*;
 use iced::widget::column;
 
@@ -268,7 +266,6 @@ impl Rustyard {
         let mut rows = Vec::new();
         for u in updates {
             let Some(app) = self.index.app(&u.id) else { continue };
-            // Updated by the package manager that installed it.
             let through = match self.receipt(&u.id).map(|r| &r.method) {
                 Some(Method::Package { manager, .. }) => format!(" · through {}", manager.label()),
                 _ => String::new(),

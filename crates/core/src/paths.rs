@@ -24,7 +24,6 @@ pub struct Paths {
     pub receipts: PathBuf,
     pub staging: PathBuf,
     pub downloads: PathBuf,
-    /// macOS `.app` bundles.
     pub mac_apps: PathBuf,
     /// Launcher entries: Linux `.desktop` files, Windows Start menu shortcuts.
     pub desktop_entries: PathBuf,
@@ -95,7 +94,6 @@ impl Paths {
         ]
     }
 
-    /// `path` is strictly inside a managed root and has no `..` components.
     pub fn is_managed(&self, path: &Path) -> bool {
         if path.components().any(|c| matches!(c, Component::ParentDir)) {
             return false;

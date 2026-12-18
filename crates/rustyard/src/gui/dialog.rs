@@ -1,5 +1,3 @@
-//! Questions that need an answer before anything happens.
-
 use super::*;
 use iced::widget::column;
 

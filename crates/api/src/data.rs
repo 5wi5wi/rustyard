@@ -1,9 +1,6 @@
-//! Whether a newly fetched `index.json` may replace the copy in use.
-//!
-//! The Worker keeps the last good index. A new one is refused when it is too
-//! large, fails the checks the CLI applies to a downloaded index, is older
-//! than the copy in use, or lost more than half of its apps or programs: a
-//! registry does not shrink like that, a broken build does.
+//! The Worker keeps the last good index. A new one that lost more than half of
+//! its apps or programs is refused: a registry does not shrink like that, a
+//! broken build does.
 
 use rustyard_core::registry::Index;
 

@@ -1,10 +1,6 @@
 name: Worker
 
-# The search API and remote MCP server on api.rustyard.store: worker/ is a
-# thin Rust shell compiled to WebAssembly around crates/api, which answers
-# with the same search and records as the CLI (crates/core). Changes to any
-# of them are tested here and, on main, deployed when the CLOUDFLARE_API_TOKEN
-# secret is set. Registry data needs no deploy: the Worker fetches index.json
+# Registry data needs no deploy: the Worker fetches index.json
 # from rustyard.store at run time.
 on:
   push:

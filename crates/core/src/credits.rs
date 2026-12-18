@@ -1,7 +1,6 @@
 //! Who makes Rustyard: one list for the website's About page and the app's
 //! Settings, so the names and links are the same everywhere.
 
-/// A person behind Rustyard and the profiles that are theirs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Person {
     pub name: &'static str,
@@ -37,7 +36,6 @@ pub const PEOPLE: [Person; 3] = [
 /// Where all three work, and its website.
 pub const EMPLOYER: (&str, &str) = ("Wybe Robotics", "https://wybe.me");
 
-/// What all three do there.
 pub const ROLE: &str = "AI engineer";
 
 /// The credit in one sentence, the same on the website and in the app.

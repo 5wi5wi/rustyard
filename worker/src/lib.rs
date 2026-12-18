@@ -1,5 +1,3 @@
-//! api.rustyard.store on Cloudflare Workers.
-//!
 //! A thin shell: it keeps the registry index in memory, reads the request
 //! and writes the response. What the API and the MCP server answer is
 //! `rustyard_api` (`crates/api`), plain Rust over the same core the CLI uses.
@@ -16,7 +14,6 @@ use worker::{
     AbortController, Context, Date, Delay, Env, Fetch, Headers, Method, Request, RequestInit, Response, Result, event,
 };
 
-/// How often the index is revalidated (with its ETag).
 const REFRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
 /// After a failed first fetch, wait this long before trying again.
 const RETRY_MS: f64 = 60.0 * 1000.0;

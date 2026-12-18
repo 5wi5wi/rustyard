@@ -69,15 +69,10 @@ impl Method {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Verification {
-    /// Matched a checksum file published by the project.
     PublisherChecksum,
-    /// Matched a SHA-256 pinned in the reviewed registry manifest.
     RegistryPin,
-    /// Matched the SHA-256 GitHub recorded when the asset was uploaded.
     GithubDigest,
-    /// Delegated to a package manager, which does its own verification.
     PackageManager,
-    /// No checksum was available.
     Unverified,
 }
 

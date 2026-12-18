@@ -14,7 +14,6 @@ use serde::{Deserialize, Serialize};
 /// Days a release must have been published before the registry offers it.
 pub const COOLDOWN_DAYS: u64 = 3;
 
-/// Applications or releases that must not be installed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
     pub app: String,
@@ -44,7 +43,6 @@ impl Block {
                 || sha256.is_some_and(|s| self.sha256.iter().any(|b| b.eq_ignore_ascii_case(s))))
     }
 
-    /// Whether this block covers the release `version` of `id`.
     pub fn covers_version(&self, id: &str, version: &str) -> bool {
         self.app == id && (self.whole_app() || self.versions.iter().any(|b| same_version(b, version)))
     }
@@ -280,7 +278,6 @@ repo_id = 42
         assert!(!p.allows("foo", "1.4.2"));
         assert!(p.accepts_repo("foo", 42));
         assert!(!p.accepts_owner("foo", 42));
-        // Digests are stored lowercase and compared without case.
         assert_eq!(
             p.block[2].sha256[0],
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"

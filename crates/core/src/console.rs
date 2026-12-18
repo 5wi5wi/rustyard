@@ -1,6 +1,3 @@
-//! What a package manager prints while Rustyard runs it for the window: the
-//! lines a terminal would show, and the progress and questions in them.
-//!
 //! Package managers draw their progress bars only for a terminal, so on macOS
 //! and Linux the command gets a pseudo-terminal of its own. That terminal
 //! controls nothing: `sudo` stops with an error instead of waiting for a
@@ -16,8 +13,8 @@ use std::time::{Duration, Instant};
 
 /// Lines kept from one command; older ones drop off the top.
 const KEEP: usize = 2000;
-/// The size the command is told its terminal has. Homebrew draws a download
-/// line for at most as many downloads as the terminal has rows.
+/// Homebrew draws a download line for at most as many downloads as the
+/// terminal has rows.
 #[cfg(unix)]
 const ROWS: u16 = 24;
 #[cfg(unix)]
@@ -31,15 +28,12 @@ const GRACE: Duration = Duration::from_millis(500);
 /// Something the command waits for that Rustyard cannot give it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
-    /// Administrator rights, as `sudo` asks a password for.
     Admin,
-    /// An answer to a question, as a `[y/N]` prompt.
     Answer,
 }
 
 impl Need {
-    /// What to do about it. `asked`: a dialog asked for the password, so it
-    /// was cancelled or wrong.
+    /// `asked`: a dialog asked for the password, so it was cancelled or wrong.
     pub fn sentence(self, asked: bool) -> &'static str {
         match self {
             Need::Admin if asked => {
@@ -53,10 +47,9 @@ impl Need {
     }
 }
 
-/// What the command has printed so far.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Output {
-    /// Every line, as the terminal shows it now, oldest first.
+    /// As the terminal shows them now, oldest first.
     pub lines: Vec<String>,
     /// How far along it says it is, from 0 to 1, when it says.
     pub fraction: Option<f32>,
@@ -66,7 +59,6 @@ pub struct Output {
 }
 
 impl Output {
-    /// What to show before the command has printed anything.
     fn starting(cmd: &CommandLine) -> Self {
         let step = if cmd.asks_in_dialog() {
             "Waiting for your approval in the system's password dialog".to_string()
@@ -84,7 +76,6 @@ impl Output {
 enum Escape {
     #[default]
     None,
-    /// After ESC.
     Esc,
     /// In a control sequence, `ESC [`.
     Csi,
@@ -195,7 +186,6 @@ impl Screen {
         }
     }
 
-    /// The line under the cursor, made if it is not there yet.
     fn line(&mut self) -> &mut Vec<char> {
         if self.lines.len() <= self.row {
             self.lines.resize_with(self.row + 1, Vec::new);
@@ -300,7 +290,6 @@ impl Screen {
     }
 }
 
-/// How much of something is done, as one line says it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Amount {
     done: f64,
@@ -380,14 +369,12 @@ fn number_at(s: &str, i: usize) -> Option<(f64, usize)> {
     Some((digits.parse().ok()?, i + len))
 }
 
-/// The numbers in `s`, with where each ends.
 fn numbers(s: &str) -> impl Iterator<Item = (f64, usize)> + '_ {
     s.char_indices()
         .filter(|(_, c)| c.is_ascii_digit())
         .filter_map(move |(i, _)| number_at(s, i))
 }
 
-/// The last percentage on the line.
 fn percent(s: &str) -> Option<Amount> {
     numbers(s)
         .filter(|&(n, end)| n <= 100.0 && s[end..].trim_start().starts_with('%'))
@@ -473,7 +460,6 @@ fn bar(w: &str) -> bool {
         || (w.chars().count() >= 3 && w.chars().all(|c| "#=>-*[]|.".contains(c)))
 }
 
-/// A line as a step: no spinner, no bar, no runs of spaces, no `==>`.
 fn step(line: &str) -> String {
     let words: Vec<&str> = line
         .split_whitespace()
@@ -492,7 +478,6 @@ const ROOT: [&str; 6] = [
     "unless you are root",
     "superuser privileges",
 ];
-/// Questions that wait for an answer.
 const QUESTION: [&str; 6] = [
     "[y/n]",
     "(y/n)",
@@ -502,7 +487,6 @@ const QUESTION: [&str; 6] = [
     "press any key",
 ];
 
-/// Whether a line waits for something only a person can give.
 pub fn needs(line: &str) -> Option<Need> {
     let l = line.trim().to_lowercase();
     let sudo = l.starts_with("sudo:") && (l.contains("passw") || l.contains("terminal"));
@@ -516,14 +500,12 @@ pub fn needs(line: &str) -> Option<Need> {
 }
 
 impl CommandLine {
-    /// Whether the system asks for permission in a window of its own first.
     pub fn asks_in_dialog(&self) -> bool {
         self.program.file_stem().is_some_and(|p| p == "pkexec")
     }
 
-    /// Run to completion for the window, telling `report` what it prints as
-    /// it goes, a few times a second at most and once more at the end.
-    /// `askpass`: a program that asks for the administrator password in a
+    /// `report` hears what it prints a few times a second at most and once
+    /// more at the end. `askpass`: a program that asks for the administrator password in a
     /// dialog, for `sudo -A` (Homebrew passes `-A` when it is set).
     pub fn run_watched(&self, askpass: Option<&Path>, report: &mut dyn FnMut(Output)) -> Result<()> {
         report(Output::starting(self));
@@ -625,7 +607,6 @@ pub fn askpass(_dir: &Path) -> Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// Start the command on a pseudo-terminal of its own.
 #[cfg(unix)]
 fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -743,7 +724,6 @@ mod tests {
 
     #[test]
     fn brew_progress_is_one_line_that_fills() {
-        // Before the first frame with sizes, there is nothing to measure.
         let start = screen(&BREW[..at(BREW, "##   ")]).output();
         assert_eq!(start.fraction, None);
         assert_eq!(start.step, "Cask visual-studio-code (1.151.0)");
@@ -828,14 +808,12 @@ mod tests {
     #[test]
     fn reads_percentages_counts_and_sizes() {
         let f = |l: &str| fraction(l).map(|f| (f * 1000.0).round() / 1000.0);
-        // APT and pacman.
         assert_eq!(f("Progress: [ 45%] [#########.................]"), Some(0.45));
         assert_eq!(
             f("(1/1) upgrading helix          [######################] 100%"),
             Some(1.0)
         );
         assert_eq!(f("Unpacking foo (2 of 4)"), Some(0.5));
-        // Cargo.
         assert_eq!(f("    Building [=======>    ] 45/120: serde"), Some(0.375));
         assert_eq!(f("Downloading  512.0KB/356.4MB"), Some(0.001));
         assert_eq!(f("rustyardorg/tap/rustyard 0.6.1 -> 0.8.1"), None);

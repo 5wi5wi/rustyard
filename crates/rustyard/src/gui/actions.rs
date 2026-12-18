@@ -1,9 +1,6 @@
-//! What happens when the user does something, and the work behind it.
-
 use super::*;
 
 impl Rustyard {
-    /// Install or update approved plans in the background.
     pub(super) fn run_plans(
         &mut self,
         plans: Vec<Plan>,
@@ -121,8 +118,6 @@ impl Rustyard {
         self.notice = Some((msg.into(), error));
     }
 
-    /// Work out how to install `id`, for its page.
-    /// The receipt decides how an installed app is updated.
     fn plan(&self, id: String) -> Task<Message> {
         let Some(app) = self.index.app(&id).cloned().filter(|_| !self.plans.contains_key(&id)) else {
             return Task::none();
@@ -142,7 +137,6 @@ impl Rustyard {
         }
     }
 
-    /// Download the registry if it changed.
     fn sync(&mut self) -> Task<Message> {
         if self.syncing {
             return Task::none();

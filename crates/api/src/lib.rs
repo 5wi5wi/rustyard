@@ -1,6 +1,3 @@
-//! What api.rustyard.store answers: the search API and the read-only remote
-//! MCP server.
-//!
 //! Everything here is plain Rust over `rustyard_core`: the Worker in
 //! `worker/` only fetches `index.json`, reads the request and writes the
 //! response. Search, records and ranking are the same code the CLI, the app
@@ -25,7 +22,7 @@ pub const SITE: &str = "https://rustyard.store";
 pub const DOCS: &str = "https://rustyard.store/agents/";
 pub const OPENAPI: &str = "https://rustyard.store/api/v1/openapi.json";
 
-/// Queries, categories and program names, in characters.
+/// In characters, not bytes.
 pub const MAX_QUERY: usize = 200;
 pub const DEFAULT_LIMIT: usize = 20;
 pub const MAX_LIMIT: usize = 100;
@@ -48,16 +45,13 @@ const CORS: [(&str, &str); 5] = [
     ("access-control-max-age", "86400"),
 ];
 
-/// Responses from registry data may be cached for a few minutes.
 const CACHE: &str = "public, max-age=300";
 
-/// What the Worker read from the request.
 pub struct Request<'a> {
     pub method: &'a str,
     pub url: &'a str,
     /// The body of a POST; `None` when it was larger than [`MAX_BODY`].
     pub body: Option<&'a [u8]>,
-    /// The `Mcp-Protocol-Version` header.
     pub protocol_version: Option<&'a str>,
 }
 
@@ -99,18 +93,15 @@ impl Response {
         self.headers.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str())
     }
 
-    /// The body as JSON (tests and callers that inspect answers).
     pub fn value(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap_or(Value::Null)
     }
 }
 
-/// A JSON error the caller can read: `{"error": "..."}`, never cached.
 pub fn error(status: u16, message: &str) -> Response {
     Response::json(status, &json!({ "error": message })).header("cache-control", "no-store")
 }
 
-/// The answer once a client used up its requests for the minute.
 pub fn too_many_requests() -> Response {
     with_cors(
         error(
@@ -146,8 +137,7 @@ pub fn limit_key(ip: Option<&str>) -> String {
     }
 }
 
-/// Answer one request. `data` is the registry index, or `None` while there
-/// is no good copy.
+/// `data` is `None` while there is no good registry copy.
 pub fn handle(req: &Request, data: Option<&Index>) -> Response {
     if req.method == "OPTIONS" {
         return with_cors(Response::empty(204));
@@ -258,7 +248,6 @@ pub fn parse_os(os: Option<&str>) -> Result<Option<Os>, String> {
     }
 }
 
-/// A `limit` query parameter: a whole number from 1 to [`MAX_LIMIT`].
 pub fn parse_limit(limit: Option<&str>) -> Result<usize, String> {
     match limit {
         None | Some("") => Ok(DEFAULT_LIMIT),
@@ -274,7 +263,6 @@ fn limit_error() -> String {
     format!("limit must be a whole number from 1 to {MAX_LIMIT}")
 }
 
-/// Refuses text longer than [`MAX_QUERY`] characters.
 pub fn capped<'a>(value: &'a str, what: &str) -> Result<&'a str, String> {
     if value.chars().count() > MAX_QUERY {
         return Err(format!("{what} is longer than {MAX_QUERY} characters"));
@@ -289,7 +277,6 @@ pub struct SearchParams<'a> {
     pub limit: usize,
 }
 
-/// The same ranking as `rustyard search`, as public records.
 pub fn search_apps(index: &Index, p: &SearchParams) -> Result<Value, String> {
     capped(p.query, "the query")?;
     let category = match p.category {
@@ -314,12 +301,10 @@ pub fn search_apps(index: &Index, p: &SearchParams) -> Result<Value, String> {
     }))
 }
 
-/// One app with its files, by its Rustyard id.
 pub fn get_app(index: &Index, id: &str) -> Option<api::AppDetail> {
     index.app(id).map(|app| api::detail(index, app))
 }
 
-/// The program and its alternatives, by its id, name or one of its aliases.
 pub fn find_alternatives(index: &Index, program: &str) -> Result<Option<api::IncumbentRecord>, String> {
     capped(program, "the program name")?;
     Ok(index.incumbent(program).map(|inc| api::incumbent(index, inc)))

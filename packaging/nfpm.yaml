@@ -1,7 +1,6 @@
-# The .deb and .rpm packages, made from the release binary with nFPM
-# (https://nfpm.goreleaser.com). Run packaging/linux/packages.sh rather than
-# nfpm itself: it puts the program and a changelog in target/nfpm and sets
-# RUSTYARD_VERSION and RUSTYARD_ARCH (amd64 or arm64).
+# Run packaging/linux/packages.sh rather than nfpm itself: it puts the
+# program and a changelog in target/nfpm and sets RUSTYARD_VERSION and
+# RUSTYARD_ARCH (amd64 or arm64).
 name: rustyard
 arch: ${RUSTYARD_ARCH}
 platform: linux

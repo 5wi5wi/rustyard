@@ -1,5 +1,5 @@
 //! Version comparison for release tags such as `v1.2.3`, `14.1.1`,
-//! `jj-v0.24.0` or `2.0.0-rc.1`. Deterministic and dependency-free.
+//! `jj-v0.24.0` or `2.0.0-rc.1`.
 
 use std::cmp::Ordering;
 
@@ -35,7 +35,6 @@ fn parse(tag: &str) -> Option<Parsed> {
     Some(Parsed { nums, pre })
 }
 
-/// Normalised display form: tag without a leading `v`.
 pub fn display(tag: &str) -> &str {
     tag.strip_prefix('v').unwrap_or(tag)
 }
@@ -63,7 +62,6 @@ pub fn compare(a: &str, b: &str) -> Ordering {
     }
 }
 
-/// True when `latest` is a strictly newer version than `installed`.
 pub fn is_newer(latest: &str, installed: &str) -> bool {
     compare(latest, installed) == Ordering::Greater
 }

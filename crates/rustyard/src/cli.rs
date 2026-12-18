@@ -1,5 +1,3 @@
-//! The optional command-line interface. Same engine as the GUI.
-
 use clap::{Parser, Subcommand};
 use rustyard_core::config::Config;
 use rustyard_core::install::{self, Host, Progress};
@@ -153,7 +151,6 @@ impl Ctx {
         self.warn_pulled();
     }
 
-    /// Tell the user about installed copies that maintainers pulled.
     fn warn_pulled(&self) {
         let installed = receipts::load_all(&self.paths);
         for (r, b) in self.index.blocked_installs(&installed) {
@@ -179,7 +176,6 @@ impl Ctx {
     }
 }
 
-/// Find an application by id, display name or binary name.
 fn resolve<'a>(index: &'a Index, name: &str, os: Os) -> Result<&'a registry::App> {
     if let Some(a) = index.app(name) {
         return Ok(a);
@@ -226,7 +222,6 @@ fn progress(p: Progress) {
     static LAST: AtomicU64 = AtomicU64::new(0);
     match p {
         Progress::Download { done, total } => {
-            // Redraw at most every 512 KiB, and at the end.
             let last = LAST.load(Ordering::Relaxed);
             if done < last {
                 LAST.store(0, Ordering::Relaxed);
@@ -253,7 +248,6 @@ fn progress(p: Progress) {
     }
 }
 
-/// Update Rustyard itself.
 fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
     let Some(release) = self_update::available(&ctx.index, VERSION) else {
         println!("Rustyard {VERSION} is the newest version.");
@@ -749,7 +743,6 @@ fn print_json<T: serde::Serialize>(value: &T) -> Result<()> {
     Ok(())
 }
 
-/// An application's public record plus what installing it would do here.
 pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
     let installed = receipts::load(&ctx.paths, a.id());
     let plan = install::plan_for(a, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked);
@@ -787,7 +780,6 @@ mod tests {
         // `rustyard install rg` installs ripgrep, so `uninstall rg` must find it.
         assert_eq!(id("rg"), "ripgrep");
         assert_eq!(id("ripgrep"), "ripgrep");
-        // Apps that left the registry keep the name as typed.
         assert_eq!(id("gone-from-registry"), "gone-from-registry");
 
         // An installed app called `rg` is not ripgrep.

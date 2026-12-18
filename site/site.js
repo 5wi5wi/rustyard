@@ -1,4 +1,3 @@
-// Search and category filter on the front page, and the one Download button.
 // Nothing typed here leaves the browser.
 "use strict";
 
@@ -111,7 +110,6 @@ const pickDownload = async () => {
 };
 pickDownload();
 
-// Once a download has started, say thanks and mention the star.
 const thanks = document.getElementById("thanks");
 if (thanks) {
   document.querySelector("main").addEventListener("click", (e) => {

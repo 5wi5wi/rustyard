@@ -292,7 +292,6 @@ pub(super) fn is_standalone_exe(exe: &Path) -> bool {
     })
 }
 
-/// Move extracted content into its final place and expose its programs.
 pub(super) fn place(
     app: &App,
     host: &Host,
@@ -421,7 +420,6 @@ pub(super) fn place(
     Ok(r)
 }
 
-/// Remove files the previous version created that the new one did not.
 pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     for p in old {
         if !new.files.contains(p) && !new.executables.contains(p) {

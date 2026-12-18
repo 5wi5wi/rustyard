@@ -6,7 +6,6 @@ use crate::Result;
 use crate::paths::Paths;
 use std::path::{Path, PathBuf};
 
-/// Where the shortcut for an app called `name` goes.
 pub fn entry(paths: &Paths, name: &str) -> PathBuf {
     let clean: String = name
         .chars()
@@ -17,7 +16,6 @@ pub fn entry(paths: &Paths, name: &str) -> PathBuf {
     paths.desktop_entries.join(format!("{clean}.lnk"))
 }
 
-/// Rustyard's own entry sits next to the folder with the apps it installed.
 pub fn own_entry(paths: &Paths) -> PathBuf {
     paths.desktop_entries.with_file_name("Rustyard.lnk")
 }
@@ -52,7 +50,6 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Make Rustyard's entry open the running copy.
 pub fn add_own(paths: &Paths) -> Result<()> {
     let exe = lasting_target(&std::env::current_exe()?);
     create(&own_entry(paths), &exe, "The Rust app store")

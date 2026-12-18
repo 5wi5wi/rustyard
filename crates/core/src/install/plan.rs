@@ -1,8 +1,5 @@
-//! Deciding how to install an application on this machine.
-
 use super::*;
 
-/// What Rustyard knows about the machine it runs on.
 #[derive(Debug, Clone)]
 pub struct Host {
     pub platform: Platform,
@@ -322,7 +319,6 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
     refuse_pulled(app, p, blocked)
 }
 
-/// The plan, unless it would install a release or download that was pulled.
 fn refuse_pulled(app: &App, p: Plan, blocked: &[Block]) -> Result<Plan> {
     let digest = match &p.action {
         Action::Download { check, .. } => check.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")),

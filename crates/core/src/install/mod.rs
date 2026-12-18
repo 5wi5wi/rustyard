@@ -130,7 +130,7 @@ fn keeps_promise(planned: Verification, actual: Verification, file_name: &str) -
     Ok(())
 }
 
-/// Run the plan. `interactive` is true when a terminal is attached (CLI).
+/// `interactive` is true when a terminal is attached (CLI).
 pub fn execute(
     plan: &Plan,
     app: &App,
@@ -302,7 +302,6 @@ pub fn execute(
     Ok(receipt)
 }
 
-/// What uninstalling did, for the user.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Removal {
     pub removed: Vec<PathBuf>,

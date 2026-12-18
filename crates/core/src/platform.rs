@@ -1,5 +1,3 @@
-//! Operating system and CPU architecture of the machine Rustyard runs on.
-
 use serde::{Deserialize, Serialize};
 use std::fmt;
 

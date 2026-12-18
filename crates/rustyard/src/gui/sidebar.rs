@@ -1,5 +1,3 @@
-//! The menu on the left.
-
 use super::*;
 use iced::widget::column;
 

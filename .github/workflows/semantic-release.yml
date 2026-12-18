@@ -1,12 +1,5 @@
 name: Semantic Release
 
-# Every push to main: semantic-release reads the commits since the last tag.
-# feat gives a minor release, fix and perf a patch, a BREAKING CHANGE footer a
-# major. feat(registry) (a new application) gives a patch, and the site scope
-# (rustyard.store) gives none, as do other types. It writes the version into Cargo.toml and Cargo.lock, commits that as
-# chore(release), tags it, and opens a draft release with the notes. Then
-# release.yml builds, signs and uploads the binaries and publishes the release.
-#
 # A tag pushed with GITHUB_TOKEN starts no other workflow, so release.yml is
 # called from here rather than by its tag trigger.
 #

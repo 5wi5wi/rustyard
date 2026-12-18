@@ -25,7 +25,6 @@ pub struct Extracted {
     pub executable: bool,
 }
 
-/// Relative, normal-components-only version of an entry path.
 pub fn safe_relative(path: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in path.components() {

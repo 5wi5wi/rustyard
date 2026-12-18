@@ -15,23 +15,17 @@ use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
-/// The website; every app and replaced program has a page there.
 pub const SITE: &str = "https://rustyard.store";
 
-/// One application, as listed in `apps.json` and in search results.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AppRecord {
     pub id: String,
     pub name: String,
-    /// `application`, `library` or `framework`.
     pub kind: Kind,
-    /// Has a window, rather than running in a terminal.
     pub gui: bool,
     pub description: String,
     pub category: Option<String>,
-    /// Well-known programs it can replace.
     pub replaces: Vec<Replaces>,
-    /// Systems Rustyard can install it on.
     pub platforms: Vec<Os>,
     pub latest_version: Option<String>,
     pub released_at: Option<String>,
@@ -49,15 +43,12 @@ pub struct AppRecord {
     /// Package names in other package managers, by manager key
     /// (`apt`, `homebrew-cask`, `winget`, ...).
     pub packages: BTreeMap<String, String>,
-    /// The page on rustyard.store.
     pub page: String,
-    /// The command that installs it with Rustyard.
     pub install: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Replaces {
-    /// Display name of the program, such as "VS Code".
     pub name: String,
     /// Id of the program in `incumbents.json`, when Rustyard knows it.
     pub id: Option<String>,
@@ -68,12 +59,10 @@ pub struct Replaces {
     pub notes: Option<String>,
 }
 
-/// One application with its release files, as in `apps/<id>.json`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct AppDetail {
     #[serde(flatten)]
     pub app: AppRecord,
-    /// Programs it puts on PATH.
     pub binaries: Vec<String>,
     /// Files of the release Rustyard offers, with GitHub's SHA-256 when known.
     pub files: Vec<File>,
@@ -87,8 +76,6 @@ pub struct File {
     pub sha256: Option<String>,
 }
 
-/// A search result: the app, and why it matched when it replaces what was
-/// searched for.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SearchResult {
     #[serde(flatten)]
@@ -129,7 +116,6 @@ pub struct Category {
     pub apps: usize,
 }
 
-/// Wraps a list with the schema version and when the registry was built.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct List<T> {
     pub schema: u32,
@@ -166,7 +152,6 @@ pub fn clean(text: &str, max: usize) -> String {
     cut
 }
 
-/// Longest description in a record.
 pub const DESCRIPTION_MAX: usize = 400;
 
 pub fn app_page(id: &str) -> String {
@@ -281,7 +266,6 @@ pub fn categories(index: &Index) -> Vec<Category> {
         .collect()
 }
 
-/// An application Rustyard installed on this computer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Installed {
     pub id: String,
@@ -294,7 +278,6 @@ pub struct Installed {
     /// Rustyard checked the download against a checksum. False for package
     /// managers, which do their own checks.
     pub verified: bool,
-    /// Programs it put on PATH.
     pub programs: Vec<String>,
     /// A newer version in the registry.
     pub update: Option<String>,
@@ -332,7 +315,6 @@ pub fn installed(index: &Index, receipts: &[Receipt]) -> Vec<Installed> {
         .collect()
 }
 
-/// What installing or updating would do on this computer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct PlanRecord {
     pub version: String,
@@ -344,7 +326,6 @@ pub struct PlanRecord {
     /// Rustyard will check the download against a checksum. False for
     /// package managers, which do their own checks.
     pub verified: bool,
-    /// The system will ask for an administrator password.
     pub needs_admin: bool,
     /// Rustyard finishes the installation itself; otherwise a system
     /// installer opens.
@@ -368,7 +349,6 @@ pub fn plan(plan: &Plan) -> PlanRecord {
     }
 }
 
-/// An application's details plus its state on this computer (`rustyard info`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct LocalDetail {
     #[serde(flatten)]
@@ -422,7 +402,6 @@ mod tests {
                 .all(|s| s.len() == 64 && !s.contains(':'))
         );
         let v = serde_json::to_value(&d).unwrap();
-        // Flattened: the app's fields sit at the top.
         assert_eq!(v["id"], "alacritty");
     }
 

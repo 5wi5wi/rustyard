@@ -151,14 +151,11 @@ pub struct InstallOverride {
     pub package: Option<String>,
 }
 
-/// What an install override resolves to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Source {
     /// Pick an asset from the latest GitHub release, optionally of one format.
     Release(Option<Format>),
-    /// Download a fixed URL.
     Url(Format),
-    /// Delegate to a package manager.
     Package(Manager),
 }
 
@@ -216,7 +213,6 @@ pub fn is_valid_package(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || "._+-@/".contains(c))
 }
 
-/// An executable name: a plain file name, no path separators.
 pub fn is_valid_icon(url: &str) -> bool {
     let lower = url.to_ascii_lowercase();
     lower.starts_with("https://raw.githubusercontent.com/")
@@ -264,7 +260,6 @@ impl Manifest {
         github_repo(&self.repository)
     }
 
-    /// The application's name in a package manager.
     pub fn package(&self, m: Manager) -> Option<&str> {
         let listed = |m| {
             self.packages

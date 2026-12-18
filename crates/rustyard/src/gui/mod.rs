@@ -1,5 +1,4 @@
-//! The native interface (iced, software-rendered). All work that touches
-//! the network or disk runs on a short-lived thread; the UI never blocks.
+//! All work that touches the network or disk runs on a short-lived thread; the UI never blocks.
 
 mod actions;
 mod alternatives;
@@ -35,7 +34,6 @@ use std::path::PathBuf;
 use style::Tone;
 
 const FILL: Length = Length::Fill;
-/// Width of the navigation sidebar.
 const SIDEBAR: f32 = 232.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -66,7 +64,6 @@ enum Page {
     Port,
 }
 
-/// Why software is being installed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Intent {
     /// Next to whatever is already here.
@@ -97,7 +94,6 @@ enum Dialog {
     Uninstall(Box<Receipt>),
 }
 
-/// Where an update of Rustyard itself stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OwnUpdate {
     Idle,
@@ -119,7 +115,6 @@ struct Found {
 #[derive(Debug, Clone)]
 enum Message {
     More,
-    /// The window's new width, for laying out card grids.
     Resized(f32),
     AutoUpdate(String, bool),
     AutoPlans(Vec<Result<Plan, String>>),
@@ -170,7 +165,6 @@ enum Message {
     /// What the update of Rustyard is doing; `None` as time passes.
     OwnProgress(Option<install::Progress>),
     SelfUpdated(Result<(), String>),
-    /// Open or close the whole log of that update.
     ToggleOwnLog,
     Restart,
     StartMenuDone(Result<Own, String>),
@@ -217,7 +211,6 @@ struct Rustyard {
     own_update: OwnUpdate,
     /// The latest update of Rustyard by itself, while it runs and after.
     own_run: Option<own::OwnRun>,
-    /// This program's file, for updating and restarting it.
     exe: Option<PathBuf>,
     /// What updates this copy when something else put it here. Looked up
     /// once: it reads the disk.
@@ -232,14 +225,12 @@ struct Rustyard {
     width: f32,
 }
 
-/// How long an open window waits before it looks for updates again.
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// Discover results laid out at first. Keeps every frame (typing, scrolling,
 /// resizing, restoring the window) cheap however large the registry grows.
 const PAGE: usize = 20;
 
-/// Run `f` on its own thread and deliver its result as a message.
 fn work<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
     to: impl Fn(T) -> Message + Send + 'static,
@@ -336,7 +327,6 @@ fn open_url(url: &str) -> bool {
     }
 }
 
-/// "up to date" → "Up to date".
 fn capitalize(s: &str) -> String {
     let mut c = s.chars();
     c.next()
@@ -398,8 +388,6 @@ fn checked(v: Verification) -> Tone {
     }
 }
 
-/// How closely an alternative matches what it replaces: a mark and the name.
-/// What it means shows while the mouse is over it.
 fn relation<'a>(rel: Relation) -> Element<'a, Message> {
     let direct = rel == Relation::Direct;
     let (name, meaning) = if direct {
@@ -644,7 +632,6 @@ impl Rustyard {
         work(move || icons::load(&paths, &index), Message::Icons)
     }
 
-    /// An application's logo, or its monogram when it has none.
     fn tile<'a>(&self, id: &str, name: &str, size: f32) -> Element<'a, Message> {
         match self.icons.get(id) {
             Some(h) => img(h.clone())
@@ -677,7 +664,6 @@ impl Rustyard {
         replace::names(found)
     }
 
-    /// Whether to offer Replace for an app, installed or not.
     fn replaceable(&self, app: &App) -> bool {
         !self.old_names(app.id()).is_empty()
             && self
@@ -690,7 +676,6 @@ impl Rustyard {
         self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)
     }
 
-    /// What updates this copy of Rustyard, when it does not replace itself.
     fn own_managed(&self) -> Option<&self_update::Managed> {
         self.managed.as_ref()
     }
@@ -780,7 +765,7 @@ impl Rustyard {
 mod tests {
     use super::*;
 
-    /// An open Rustyard that has nothing installed. Its start tasks do not run.
+    /// Nothing installed; its start tasks do not run.
     fn opened() -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-test-{}", std::process::id()));
         Rustyard::boot_in(Paths::under(dir)).0
