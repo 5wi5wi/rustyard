@@ -15,7 +15,7 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen(start)]
 pub fn start() {
-    // Node has no window: scripts/site-parity.mjs loads the search there.
+    // Node has no window: crates/site-web/tests/parity.mjs loads the search there.
     let Some(window) = web_sys::window() else {
         return;
     };

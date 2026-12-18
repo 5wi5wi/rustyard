@@ -3,7 +3,7 @@
 // the data the built front page carries, against the CLI. That catches front
 // page data that leaves out something search reads, and a build that differs.
 //
-//   node scripts/site-parity.mjs <rustyard binary> <built site dir> <site-web package dir>
+//   node crates/site-web/tests/parity.mjs <rustyard binary> <built site dir> <site-web package dir>
 //
 // The package dir is what `cargo xtask site-web` wrote: rustyard-site serves
 // the same module, with a call that starts it in a browser added to its loader.
@@ -54,11 +54,11 @@ const QUERIES = [
 
 const [bin, site, web] = process.argv.slice(2);
 if (!bin || !site || !web) {
-  console.error("usage: node scripts/site-parity.mjs <rustyard binary> <built site dir> <site-web package dir>");
+  console.error("usage: node crates/site-web/tests/parity.mjs <rustyard binary> <built site dir> <site-web package dir>");
   process.exit(2);
 }
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const os = { darwin: "macos", linux: "linux", win32: "windows" }[process.platform];
 if (!os) throw new Error(`unsupported platform ${process.platform}`);
 

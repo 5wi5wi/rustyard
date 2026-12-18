@@ -16,7 +16,6 @@ on:
       - "crates/site-web/**"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
-      - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
   pull_request:
     paths:
@@ -27,7 +26,6 @@ on:
       - "crates/site-web/**"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
-      - "scripts/site-parity.mjs"
       - ".github/workflows/site-search.yml"
 
 permissions:
@@ -57,4 +55,4 @@ jobs:
           cargo xtask site-web
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-web
       - name: Website search ranks like rustyard search
-        run: node scripts/site-parity.mjs target/debug/rustyard "$RUNNER_TEMP/site" target/site-web
+        run: node crates/site-web/tests/parity.mjs target/debug/rustyard "$RUNNER_TEMP/site" target/site-web

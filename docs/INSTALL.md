@@ -1,0 +1,83 @@
+# Install and update Rustyard
+
+The quick commands for each system are in the [README](../README.md#install). This page covers the rest: which file to download, notes for Windows, macOS and NixOS, building from source, letting an AI assistant install it, and updates.
+
+- [Download](#download)
+- [From source](#from-source)
+- [Windows, macOS and NixOS](#windows-macos-and-nixos)
+- [Let an AI assistant install it](#let-an-ai-assistant-install-it)
+- [Updates](#updates)
+
+## Download
+
+No package manager? Download Rustyard from [rustyard.store](https://rustyard.store/get/), unpack it and run it. On Windows the zip is the portable option: run `rustyard` from it to try Rustyard, or `rustyard self install` to install that copy as the [script](#windows) does.
+
+Or take the file for your system from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest):
+
+| System | x64 | ARM64 |
+|---|---|---|
+| Windows | `rustyard-v<version>-x86_64-pc-windows-msvc.zip` | `rustyard-v<version>-aarch64-pc-windows-msvc.zip` |
+| macOS | `Rustyard-v<version>-macos-universal.zip` | same file |
+| Linux | `rustyard-v<version>-x86_64-unknown-linux-gnu.tar.gz` | `rustyard-v<version>-aarch64-unknown-linux-gnu.tar.gz` |
+| Debian, Ubuntu | `rustyard_<version>-1_amd64.deb` | `rustyard_<version>-1_arm64.deb` |
+| Fedora, openSUSE | `rustyard-<version>-1.x86_64.rpm` | `rustyard-<version>-1.aarch64.rpm` |
+
+Install a `.deb` with `sudo apt install ./rustyard_*.deb` and an `.rpm` with `sudo dnf install ./rustyard-*.rpm`. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.
+
+Linux needs glibc 2.35 or later and X11 or Wayland. Every file has a `.sha256` next to it, and `gh attestation verify <file> --repo rustyardorg/rustyard` checks where it was built. The `.deb` and `.rpm` are not signed with a package key, and there is no APT or DNF repository yet.
+
+## From source
+
+Rust 1.88 or later:
+
+```bash
+cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard
+```
+
+On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
+
+## Windows, macOS and NixOS
+
+### Windows
+
+`irm https://rustyard.store/install.ps1 | iex` in PowerShell runs [a script](../site/install.ps1) that downloads the newest release, checks its SHA-256 and runs `rustyard self install`: Rustyard goes to `%LOCALAPPDATA%\Programs\Rustyard`, the Start menu, Installed apps and your PATH, with no administrator rights. `rustyard self uninstall` or Installed apps removes it.
+
+### macOS
+
+Since 0.8.1 the app is signed with a Developer ID and notarized by Apple, so it opens like any other app, from Homebrew or from the downloaded zip.
+
+### NixOS
+
+Add `inputs.rustyard.url = "github:rustyardorg/rustyard";` to your flake and `inputs.rustyard.packages.${pkgs.stdenv.hostPlatform.system}.default` to `environment.systemPackages`. Most applications Rustyard installs are built for other Linux systems and need [`programs.nix-ld.enable = true;`](https://github.com/nix-community/nix-ld) to run.
+
+## Let an AI assistant install it
+
+Paste this into an assistant that can run commands on your computer, such as Claude Code or another coding agent:
+
+```text
+Install Rustyard (https://github.com/rustyardorg/rustyard) on this computer.
+1. Find the operating system, its version and the CPU (x64 or ARM64).
+2. Use the first method that fits:
+   - Windows 10 or 11, in PowerShell: irm https://rustyard.store/install.ps1 | iex
+     (or winget install Rustyard.Rustyard once WinGet lists it)
+   - macOS 11 or later with Homebrew: brew install --cask rustyardorg/tap/rustyard
+   - Arch Linux: yay -S rustyard-bin (or paru -S rustyard-bin)
+   - Debian 12+ or Ubuntu 22.04+: the .deb for this CPU, then sudo apt install ./<file>.deb
+   - Fedora or RHEL 10: the .rpm for this CPU, then sudo dnf install ./<file>.rpm
+   - openSUSE: the .rpm, then sudo zypper install --allow-unsigned-rpm ./<file>.rpm
+   - Nix: nix profile install github:rustyardorg/rustyard
+   - Anything else, or if a method fails or finds no Rustyard package: unpack the zip
+     or tar.gz for this system and put the rustyard program (rustyard.exe on Windows)
+     in a folder on PATH. On macOS, move Rustyard.app from the macos-universal zip to
+     /Applications.
+3. Take files from https://github.com/rustyardorg/rustyard/releases/latest and check
+   each against its .sha256 file before using it.
+4. Run rustyard --version to confirm it works, then tell me how to open it.
+Ask me before running anything with sudo or administrator rights.
+```
+
+## Updates
+
+Rustyard tells you when a new version is out. A downloaded copy [updates itself](HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you and shows its progress.
+
+Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.

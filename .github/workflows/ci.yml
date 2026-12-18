@@ -14,7 +14,6 @@ on:
       - "**.md"
       - .github/workflows/release.yml
       - .github/workflows/semantic-release.yml
-      - scripts/macos-app.sh
   pull_request:
     paths-ignore:
       - registry/apps/**
@@ -23,7 +22,6 @@ on:
       - "**.md"
       - .github/workflows/release.yml
       - .github/workflows/semantic-release.yml
-      - scripts/macos-app.sh
 
 permissions:
   contents: read

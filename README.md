@@ -7,143 +7,76 @@
 
 <h1 align="center">Rustyard</h1>
 
-<p align="center"><b>The app store for software written in Rust.</b><br>
-Desktop app, CLI, MCP server and public API for finding and installing Rust alternatives to the programs you use.</p>
-
 <p align="center">
-<a href="https://rustyard.store/get/"><b>Download</b></a> ·
-<a href="https://rustyard.store">Browse the apps</a> ·
-<a href="#mcp-server-for-ai-agents">MCP server</a> ·
-<a href="#rest-api">API</a> ·
-<a href="#the-registry">Registry</a> ·
-<a href="CONTRIBUTING.md">Add an app</a>
+  <b>The app store for software written in Rust.</b><br>
+  Find, install and update Rust alternatives to the programs you already use.
 </p>
 
 <p align="center">
-<a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=111111&colorB=2ea44f&label=release" alt="Latest release"></a>
-<a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=111111&colorB=dfb317&label=stars" alt="GitHub stars"></a>
-<a href="registry/apps"><img src="https://img.shields.io/badge/apps-200%2B-111111?style=flat&colorA=111111&colorB=2ea44f" alt="Applications in the registry"></a>
-<a href="#mcp-server-for-ai-agents"><img src="https://img.shields.io/badge/MCP-local%20%2B%20remote-111111?style=flat&colorA=111111&colorB=8a63d2" alt="MCP server, local and remote"></a>
-<a href="https://rustyard.store/api/v1/openapi.json"><img src="https://img.shields.io/badge/OpenAPI-3.1-111111?style=flat&colorA=111111&colorB=6ba539" alt="OpenAPI 3.1"></a>
-<a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=007ec6" alt="MIT license"></a>
+  <a href="https://rustyard.store/get/"><img src="https://img.shields.io/badge/Download-FD5501?style=for-the-badge&logo=rust&logoColor=white" alt="Download Rustyard" height="32"></a>&nbsp;
+  <a href="https://rustyard.store"><img src="https://img.shields.io/badge/Browse_the_apps-1C1411?style=for-the-badge" alt="Browse the apps" height="32"></a>&nbsp;
+  <a href="CONTRIBUTING.md#add-an-app"><img src="https://img.shields.io/badge/Add_an_app-1C1411?style=for-the-badge" alt="Add an app" height="32"></a>
 </p>
 
----
+<p align="center">
+  <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=release" alt="Latest release"></a>
+  <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=stars" alt="GitHub stars"></a>
+  <a href="registry/apps"><img src="https://img.shields.io/badge/apps-250%2B-FD5501?style=flat&labelColor=1C1411" alt="Applications in the registry"></a>
+  <a href="docs/MCP.md"><img src="https://img.shields.io/badge/MCP-local%20%2B%20remote-FD5501?style=flat&labelColor=1C1411" alt="MCP server, local and remote"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FD5501?style=flat&labelColor=1C1411" alt="MIT license"></a>
+</p>
+
+<br>
 
 **Rustyard** is a free, open-source app store and package manager for applications written in Rust. Type the name of a program you already use, such as VS Code, grep or TeamViewer, and Rustyard shows the Rust alternatives (Zed, ripgrep, RustDesk), how closely each one replaces it, and what it can't do yet. One click installs it on Windows, macOS or Linux, checked against its published checksum. Think of it as an open-source alternative to the Mac App Store, Microsoft Store or Setapp, for software written in Rust.
 
-The same catalog is open to scripts and AI agents: a built-in **MCP server** for Claude Code, Codex and Cursor, a remote MCP server for claude.ai and ChatGPT, a **REST API** with an OpenAPI 3.1 description, and the full **registry** as JSON.
+<h3 align="center">There's a Rust alternative for that</h3>
 
-| | |
-|---|---|
-| **Catalog** | 200+ Rust applications, mapped to 200+ programs they replace |
-| **Platforms** | Windows 10/11, macOS 11+, Linux (x86-64 and ARM64) |
-| **Interfaces** | Desktop app · CLI · local MCP server · remote MCP server · REST API · JSON data files |
-| **Privacy** | No account, no telemetry, no background service. Works offline. API queries are not logged. |
-| **Built with** | Rust, [iced](https://github.com/iced-rs/iced) (GPU via wgpu), Cloudflare Workers (Rust compiled to WebAssembly) |
-| **License** | MIT |
+<table align="center">
+  <tr>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/zed/"><img src="https://avatars.githubusercontent.com/u/79345384?s=128&v=4" width="48" height="48" alt=""><br><b>Zed</b></a><br><sub>for VS Code</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/rustdesk/"><img src="https://github.com/rustdesk.png?size=128" width="48" height="48" alt=""><br><b>RustDesk</b></a><br><sub>for TeamViewer</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/uv/"><img src="https://avatars.githubusercontent.com/u/115962839?s=128&v=4" width="48" height="48" alt=""><br><b>uv</b></a><br><sub>for pip</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/typst/"><img src="https://avatars.githubusercontent.com/u/67595261?s=128&v=4" width="48" height="48" alt=""><br><b>Typst</b></a><br><sub>for LaTeX</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/zellij/"><img src="https://avatars.githubusercontent.com/u/73778475?s=128&v=4" width="48" height="48" alt=""><br><b>Zellij</b></a><br><sub>for tmux</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/helix/"><img src="https://avatars.githubusercontent.com/u/66235900?s=128&v=4" width="48" height="48" alt=""><br><b>Helix</b></a><br><sub>for Vim</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/alacritty/"><img src="https://avatars.githubusercontent.com/u/29714349?s=128&v=4" width="48" height="48" alt=""><br><b>Alacritty</b></a><br><sub>for iTerm2</sub></td>
+    <td align="center" width="140"><a href="https://rustyard.store/apps/eza/"><img src="https://avatars.githubusercontent.com/u/141388427?s=128&v=4" width="48" height="48" alt=""><br><b>eza</b></a><br><sub>for ls</sub></td>
+  </tr>
+</table>
 
-## Contents
+<p align="center"><a href="https://rustyard.store/alternatives/">See all 200+ programs with a Rust alternative →</a></p>
 
-- [Features](#features)
-- [Install](#install)
-- [Usage](#usage)
-- [MCP server for AI agents](#mcp-server-for-ai-agents)
-- [REST API](#rest-api)
-- [The registry](#the-registry)
-- [Security](#security)
-- [Rewrite your own app in Rust](#rewrite-your-own-app-in-rust)
-- [FAQ](#faq)
-- [Contributing](#contributing)
-- [Team](#team) · [License](#license)
+## Why Rustyard
 
-## Features
-
-- **Search by the program you use.** Searching for `vscode`, `grep` or `postman` finds what replaces it. Each match says whether it is a direct or partial replacement.
-- **Oxidize.** Scans your computer for installed programs that have a Rust alternative in the registry.
-- **Replace.** Makes an old command open its Rust alternative (`ls` opens eza), and `rustyard restore` undoes it.
-- **One native program.** No Electron, no browser engine. The GUI draws with the GPU and falls back to software rendering.
-- **Installs into your user account.** No administrator rights for most apps. Every file Rustyard creates is recorded, and uninstall removes only those.
-- **Verified downloads.** Each download is checked against the project's checksum, a SHA-256 pinned in the registry, or GitHub's upload digest. Rustyard tells you when there is none.
-- **Updates.** One command or one click updates every app, including Rustyard itself.
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Search by what you use</b><br>Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a direct or partial replacement, and what it can't do yet.</td>
+    <td width="33%" valign="top"><b>Verified installs</b><br>Every download is checked against a checksum, installed into your user account and removed cleanly.</td>
+    <td width="33%" valign="top"><b>Oxidize your computer</b><br>Finds programs you already have that a Rust app can replace, and can make <code>ls</code> open eza.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>One native program</b><br>No Electron, no browser engine. The GUI draws with the GPU, and the CLI does everything the app does.</td>
+    <td width="33%" valign="top"><b>Private by default</b><br>No account, no telemetry, no background service. Works offline.</td>
+    <td width="33%" valign="top"><b>Open to agents</b><br>Local and remote <a href="docs/MCP.md">MCP servers</a>, a <a href="docs/API.md">REST API</a> and the whole registry as JSON.</td>
+  </tr>
+</table>
 
 ## Install
 
 | System | Runs on | Command |
 |---|---|---|
-| **Windows** | 10 and 11 · x64, Arm64 | `irm https://rustyard.store/install.ps1 \| iex` in PowerShell. The [script](site/install.ps1) downloads the newest release, checks its SHA-256 and runs `rustyard self install`: Rustyard goes to `%LOCALAPPDATA%\Programs\Rustyard`, the Start menu, Installed apps and your PATH, with no administrator rights. `rustyard self uninstall` or Installed apps removes it. Not in WinGet yet: `winget install Rustyard.Rustyard` works once it is accepted. |
+| **Windows** | 10 and 11 · x64, Arm64 | `irm https://rustyard.store/install.ps1 \| iex` in PowerShell, [no administrator rights](docs/INSTALL.md#windows). Not in WinGet yet: `winget install Rustyard.Rustyard` works once it is accepted. |
 | **macOS** | 11 or later · Apple silicon, Intel | `brew install --cask rustyardorg/tap/rustyard` |
-| **Arch Linux** | x86-64, ARM64 | [Download the tar.gz](#download). Not in the AUR yet: `yay -S rustyard-bin` works once it is published. |
-| **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` ¹ |
-| **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` ¹ |
+| **Arch Linux** | x86-64, ARM64 | [Download the tar.gz](docs/INSTALL.md#download). Not in the AUR yet: `yay -S rustyard-bin` works once it is published. |
+| **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
+| **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
 | **Nix** | Linux x86-64 and ARM64, Apple silicon | `nix profile install github:rustyardorg/rustyard` |
-| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard` ² |
+| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard` |
 
-¹ Download the `.deb` or `.rpm` for your CPU from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) first. On openSUSE: `sudo zypper install --allow-unsigned-rpm ./rustyard-*.rpm`.<br>
-² On Linux, install `libxkbcommon-dev` and `libwayland-dev` first.
-
-### Download
-
-No package manager? Download Rustyard from [rustyard.store](https://rustyard.store/get/), unpack it and run it. On Windows the zip is the portable option: run `rustyard` from it to try Rustyard, or `rustyard self install` to install that copy as the script does.
-
-<details>
-<summary>Which file to download</summary>
-
-From the [latest release](https://github.com/rustyardorg/rustyard/releases/latest):
-
-| System | x64 | ARM64 |
-|---|---|---|
-| Windows | `rustyard-v<version>-x86_64-pc-windows-msvc.zip` | `rustyard-v<version>-aarch64-pc-windows-msvc.zip` |
-| macOS | `Rustyard-v<version>-macos-universal.zip` | same file |
-| Linux | `rustyard-v<version>-x86_64-unknown-linux-gnu.tar.gz` | `rustyard-v<version>-aarch64-unknown-linux-gnu.tar.gz` |
-| Debian, Ubuntu | `rustyard_<version>-1_amd64.deb` | `rustyard_<version>-1_arm64.deb` |
-| Fedora, openSUSE | `rustyard-<version>-1.x86_64.rpm` | `rustyard-<version>-1.aarch64.rpm` |
-
-Linux needs glibc 2.35 or later and X11 or Wayland. Every file has a `.sha256` next to it, and `gh attestation verify <file> --repo rustyardorg/rustyard` checks where it was built. The `.deb` and `.rpm` are not signed with a package key, and there is no APT or DNF repository yet.
-
-</details>
-
-<details>
-<summary>Notes for macOS and NixOS</summary>
-
-**macOS.** Since 0.8.1 the app is signed with a Developer ID and notarized by Apple, so it opens like any other app, from Homebrew or from the downloaded zip.
-
-**NixOS.** Add `inputs.rustyard.url = "github:rustyardorg/rustyard";` to your flake and `inputs.rustyard.packages.${pkgs.stdenv.hostPlatform.system}.default` to `environment.systemPackages`. Most applications Rustyard installs are built for other Linux systems and need [`programs.nix-ld.enable = true;`](https://github.com/nix-community/nix-ld) to run.
-
-</details>
-
-<details>
-<summary>Let an AI assistant install it</summary>
-
-Paste this into an assistant that can run commands on your computer, such as Claude Code or another coding agent:
-
-```text
-Install Rustyard (https://github.com/rustyardorg/rustyard) on this computer.
-1. Find the operating system, its version and the CPU (x64 or ARM64).
-2. Use the first method that fits:
-   - Windows 10 or 11, in PowerShell: irm https://rustyard.store/install.ps1 | iex
-     (or winget install Rustyard.Rustyard once WinGet lists it)
-   - macOS 11 or later with Homebrew: brew install --cask rustyardorg/tap/rustyard
-   - Arch Linux: yay -S rustyard-bin (or paru -S rustyard-bin)
-   - Debian 12+ or Ubuntu 22.04+: the .deb for this CPU, then sudo apt install ./<file>.deb
-   - Fedora or RHEL 10: the .rpm for this CPU, then sudo dnf install ./<file>.rpm
-   - openSUSE: the .rpm, then sudo zypper install --allow-unsigned-rpm ./<file>.rpm
-   - Nix: nix profile install github:rustyardorg/rustyard
-   - Anything else, or if a method fails or finds no Rustyard package: unpack the zip
-     or tar.gz for this system and put the rustyard program (rustyard.exe on Windows)
-     in a folder on PATH. On macOS, move Rustyard.app from the macos-universal zip to
-     /Applications.
-3. Take files from https://github.com/rustyardorg/rustyard/releases/latest and check
-   each against its .sha256 file before using it.
-4. Run rustyard --version to confirm it works, then tell me how to open it.
-Ask me before running anything with sudo or administrator rights.
-```
-
-</details>
-
-### Updates
-
-Rustyard tells you when a new version is out. A downloaded copy [updates itself](docs/HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you and shows its progress. Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.
+Every download, Windows and NixOS notes, updates and a prompt that lets an AI assistant install it: [Install and update](docs/INSTALL.md).
 
 ## Usage
 
@@ -158,201 +91,26 @@ rustyard replace eza       # `ls` opens eza; `rustyard restore eza` undoes it
 rustyard uninstall zed
 ```
 
-`rustyard --help` lists every command, and [How Rustyard works](docs/HOW-IT-WORKS.md#command-line) covers them in detail. Add `--json` to `search`, `info` or `list` for the same records the API returns.
+`rustyard --help` lists every command.
 
-## MCP server for AI agents
+## Documentation
 
-Rustyard speaks the [Model Context Protocol](https://modelcontextprotocol.io), so Claude, ChatGPT, Codex, Cursor and other agents can search the registry, recommend Rust alternatives and install apps for you. There are two servers.
-
-| | Local: `rustyard mcp` | Remote: `https://api.rustyard.store/mcp` |
-|---|---|---|
-| **For** | Agents that run on your computer: Claude Code, Codex, Cursor | Agents that can't run programs: claude.ai, ChatGPT |
-| **Transport** | stdio | Streamable HTTP |
-| **Can install apps** | Yes, with your approval | No, read-only |
-| **Needs** | Rustyard installed | Nothing. No key, no account |
-
-### Local MCP server
-
-Comes with Rustyard. Add it to Claude Code:
-
-```bash
-claude mcp add rustyard -- rustyard mcp
-```
-
-For Codex, add this to `~/.codex/config.toml`:
-
-```toml
-[mcp_servers.rustyard]
-command = "rustyard"
-args = ["mcp"]
-```
-
-Any other client: run `rustyard mcp` as a stdio MCP server.
-
-| Tool | What it does | Changes your computer |
-|---|---|---|
-| `search` | Search the registry. A program name (`vscode`, `grep`) finds what replaces it. | No |
-| `info` | One app: what it replaces, platforms, license, release files with SHA-256, and what installing would do here. | No |
-| `list_installed` | Apps Rustyard installed, with available updates. | No |
-| `oxidize` | Programs on this computer that have a Rust alternative. | No |
-| `install` | Install an app the user asked for. | Yes |
-| `update` | Update an app Rustyard installed. | Yes |
-| `uninstall` | Remove an app Rustyard installed. | Yes |
-
-Each change needs your approval. The server refuses downloads without a checksum, system installers, anything that needs administrator rights and package managers other than Homebrew, and returns the command for you to run yourself instead. [Details](docs/HOW-IT-WORKS.md#for-ai-agents).
-
-### Remote MCP server
-
-A read-only server at `https://api.rustyard.store/mcp`, listed in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.rustyardorg/rustyard`. In claude.ai or ChatGPT, add it as a custom connector with that URL. In Claude Code:
-
-```bash
-claude mcp add --transport http rustyard-web https://api.rustyard.store/mcp
-```
-
-| Tool | What it does |
-|---|---|
-| `search_apps` | Search the registry. A program name finds what replaces it. Takes `os` and `category`. |
-| `get_app` | One app with its release files. |
-| `find_alternatives` | A program by name or alias, with its Rust alternatives. |
-| `list_categories` | The categories and how many apps each has. |
-
-## REST API
-
-A public, read-only JSON API at `https://api.rustyard.store`. No key, no account, CORS open to any origin, and queries are not logged. It runs the same search code as the `rustyard` CLI, so results rank the same.
-
-| Endpoint | Returns |
-|---|---|
-| `GET /v1/search?q=&os=&category=&limit=` | Apps ranked by relevance. `os` (`windows`, `macos`, `linux`) ranks apps for that system first, `category` filters, `limit` is 1–100. |
-| `GET /v1/apps/{id}` | One app with its release files and SHA-256 digests. |
-| `GET /v1/alternatives/{program}` | A program, by id, name or alias, with its Rust alternatives. |
-| `POST /mcp` | The [remote MCP server](#remote-mcp-server). |
-
-```console
-$ curl -s 'https://api.rustyard.store/v1/search?q=vscode&limit=2'
-{"items":[{"id":"zed","name":"Zed","alternative_to":{"name":"VS Code","relation":"partial"},
-  "latest_version":"v1.33.0","install":"rustyard install zed", ...},
-  {"id":"lapce","name":"Lapce","alternative_to":{"name":"VS Code","relation":"partial"}, ...}]}
-```
-
-The contract is [`openapi.json`](https://rustyard.store/api/v1/openapi.json) (OpenAPI 3.1). Errors are JSON (`{"error": "..."}`). The limit is 60 requests a minute per IP address. The API is a Cloudflare Worker written in Rust and compiled to WebAssembly; [`worker/README.md`](worker/README.md) covers how it is built, run and deployed.
-
-## The registry
-
-The registry is the database behind Rustyard: every listed application, the programs each one replaces, and how to install it on each platform. It is open data, maintained in this repository through pull requests.
-
-```
-registry/apps/*.toml ──▶ Registry workflow ──▶ index.json ──▶ Rustyard app and CLI
-  one file per app        validates, resolves    attested       rustyard.store/api/v1/*.json
-                          releases and assets                   api.rustyard.store
-```
-
-Each application is a short TOML manifest in [`registry/apps`](registry/apps):
-
-```toml
-name = "ripgrep"
-repository = "https://github.com/BurntSushi/ripgrep"
-alternatives_to = ["grep", "ag", "ack"]
-category = "terminal"
-binaries = ["rg"]
-
-[packages]
-winget = "BurntSushi.ripgrep.MSVC"
-homebrew = "ripgrep"
-apt = "ripgrep"
-cargo = "ripgrep"
-```
-
-Manifests are data only: unknown fields are rejected and there is no field for scripts or commands. For every app, CI checks that the repository exists, is open source and that Rust is its largest or second-largest language, picks the newest release, and confirms that each of the six target platforms resolves to exactly one release file. When a new app is submitted from a smaller or younger repository, CI scans every file Rustyard would download on VirusTotal; such apps are labelled New project, with what is known about the file shown before installing. The result is one compact `index.json` with a GitHub build-provenance attestation. [What CI rejects](CONTRIBUTING.md#what-ci-rejects).
-
-### Download the registry
-
-The whole registry is published as JSON on rustyard.store, rebuilt after every change. No key, no rate limit, any origin.
-
-| File | Contents |
-|---|---|
-| [`/api/v1/apps.json`](https://rustyard.store/api/v1/apps.json) | Every application |
-| `/api/v1/apps/{id}.json` | One application with its release files and SHA-256 digests |
-| [`/api/v1/incumbents.json`](https://rustyard.store/api/v1/incumbents.json) | Programs that have a Rust alternative, such as VS Code, grep and Postman |
-| [`/api/v1/categories.json`](https://rustyard.store/api/v1/categories.json) | Categories and app counts |
-| [`/api/v1/index.json`](https://rustyard.store/api/v1/index.json) | The registry index Rustyard itself reads |
-| [`/api/v1/openapi.json`](https://rustyard.store/api/v1/openapi.json) | OpenAPI description of the files and the API |
-
-Records carry `"schema": 1`. Within a schema version, fields are only added, never renamed or removed. More at [rustyard.store/agents](https://rustyard.store/agents/).
-
-## Security
-
-Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.
-
-- Downloads only over HTTPS, from sources in the reviewed registry.
-- Each download is checked against a publisher checksum, a SHA-256 pinned in the registry, or GitHub's upload digest, and Rustyard shows which one before you approve. A mismatch deletes the download and installs nothing.
-- Archives are unpacked with protection against path traversal and symlink tricks.
-- Nothing is installed without your confirmation, and Rustyard never changes or removes a program it did not install.
-- The registry index is validated on download and older copies are refused.
-
-The full model is in [How Rustyard works](docs/HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](SECURITY.md).
-
-## Rewrite your own app in Rust
-
-No Rust alternative for a program you use? You can write one. [Rust Anything](https://github.com/erkamyaman/rust-anything) by [Erkam Yaman](https://github.com/erkamyaman) records what a program does, replays the same inputs against your Rust port and shows where the two differ. It works on TypeScript, JavaScript, Python, Go, C, Ruby, Java, Kotlin, PHP, C#, PowerShell and Swift, from one slow function up to a whole app. We use it for every Rust rewrite in this repository.
-
-```bash
-cargo install rust-anything
-rust-anything analyze .     # which parts to move first
-```
-
-Start with its [README](https://github.com/erkamyaman/rust-anything#readme) and [porting guide](https://github.com/erkamyaman/rust-anything/blob/main/docs/porting-guide.md). It also ships a skill and an MCP server for Claude Code, Codex and other agents.
-
-## FAQ
-
-<details>
-<summary><b>What is Rustyard?</b></summary>
-
-A free, open-source app store for applications written in Rust. It runs on Windows, macOS and Linux as a desktop app and a command-line tool, and helps you find Rust alternatives to programs you already use, such as Zed for VS Code, ripgrep for grep and RustDesk for TeamViewer.
-
-</details>
-
-<details>
-<summary><b>How is it different from <code>cargo install</code>?</b></summary>
-
-`cargo install` compiles a crate from source and needs a Rust toolchain. Rustyard installs the prebuilt release files that projects publish, checks them against a checksum, and handles GUI apps, `.app` bundles, AppImages and Start menu entries. It uses Cargo only as a last resort when no prebuilt file fits. It also finds apps by the program they replace, which crates.io search does not.
-
-</details>
-
-<details>
-<summary><b>Can AI agents use Rustyard?</b></summary>
-
-Yes. Claude Code, Codex and Cursor can use the local MCP server (`rustyard mcp`) to search and install apps with your approval. claude.ai, ChatGPT and other web agents can use the read-only remote MCP server at `https://api.rustyard.store/mcp`. Scripts can use the REST API or the JSON data files. See [MCP server for AI agents](#mcp-server-for-ai-agents).
-
-</details>
-
-<details>
-<summary><b>Does Rustyard collect any data?</b></summary>
-
-No. There is no account, no telemetry and no background service. Rustyard fetches the registry index, checks for new versions, and downloads the files you choose to install. The API at api.rustyard.store does not log queries.
-
-</details>
-
-<details>
-<summary><b>How do I get my app listed?</b></summary>
-
-Add a four-line file to `registry/apps` and open a pull request: [Add an app](CONTRIBUTING.md#add-an-app). Every app page on rustyard.store links to your repository with a ★ Star on GitHub button.
-
-</details>
+<table>
+  <tr>
+    <td valign="top" width="33%"><b>Using Rustyard</b><br><a href="docs/INSTALL.md">Install and update</a><br><a href="docs/HOW-IT-WORKS.md">How it works</a><br><a href="docs/HOW-IT-WORKS.md#security">Security model</a><br><a href="docs/FAQ.md">FAQ</a></td>
+    <td valign="top" width="33%"><b>Agents and scripts</b><br><a href="docs/MCP.md">MCP server</a><br><a href="docs/API.md">REST API and data files</a><br><a href="https://rustyard.store/api/v1/openapi.json">OpenAPI 3.1</a></td>
+    <td valign="top" width="33%"><b>The registry</b><br><a href="docs/REGISTRY.md">How the registry works</a><br><a href="CONTRIBUTING.md#add-an-app">Add an app</a><br><a href="CONTRIBUTING.md#manifest-reference">Manifest reference</a></td>
+  </tr>
+  <tr>
+    <td valign="top" width="33%"><b>Developing Rustyard</b><br><a href="CONTRIBUTING.md#work-on-rustyard">Contributing</a><br><a href="docs/DEVELOPMENT.md">Development notes</a><br><a href="docs/PERFORMANCE.md">Performance</a></td>
+    <td valign="top" width="33%"><b>Shipping</b><br><a href="packaging/README.md">Packaging</a><br><a href="worker/README.md">API Worker</a></td>
+    <td valign="top" width="33%"><b>Project</b><br><a href=".github/SECURITY.md">Security policy</a><br><a href=".github/CODE_OF_CONDUCT.md">Code of conduct</a><br><a href="LICENSE">License</a></td>
+  </tr>
+</table>
 
 ## Contributing
 
-Rustyard grows through the people who add apps to it. Adding one takes a four-line file and a pull request:
-
-```toml
-name = "ripgrep"
-repository = "https://github.com/BurntSushi/ripgrep"
-alternatives_to = ["grep", "ag", "ack"]
-category = "terminal"
-```
-
-- [Add an app](CONTRIBUTING.md#add-an-app), or [suggest one in an issue](https://github.com/rustyardorg/rustyard/issues/new?template=app-suggestion.yml)
-- [Work on Rustyard's code](CONTRIBUTING.md#work-on-rustyard) and its [development notes](docs/DEVELOPMENT.md)
-- [How Rustyard works](docs/HOW-IT-WORKS.md) · [Packaging](packaging/README.md) · [API and Worker](worker/README.md) · [Performance](docs/PERFORMANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+Rustyard grows through the people who add apps to it. Adding one takes a four-line file in [`registry/apps`](registry/apps) and a pull request: [Add an app](CONTRIBUTING.md#add-an-app), or [suggest one in an issue](https://github.com/rustyardorg/rustyard/issues/new?template=app-suggestion.yml).
 
 ## Team
 
@@ -368,18 +126,29 @@ The Rust logo in `crates/rustyard/assets/` is © the Rust Foundation, from [rust
 
 ## Star history
 
-<a href="https://www.star-history.com/?repos=rustyardorg%2Frustyard&type=date&legend=top-left">
+<p align="center"><a href="https://www.star-history.com/?repos=rustyardorg%2Frustyard&type=date&legend=top-left">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&theme=dark&legend=top-left" />
    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" width="700" />
  </picture>
-</a>
+</a></p>
 
 ## Contributors
 
-Thank you to everyone who has added an app, fixed a bug or improved Rustyard.
+<p align="center">Thank you to everyone who has added an app, fixed a bug or improved Rustyard.</p>
 
-<a href="https://github.com/rustyardorg/rustyard/graphs/contributors">
+<p align="center"><a href="https://github.com/rustyardorg/rustyard/graphs/contributors">
   <img alt="Rustyard's contributors" src="https://contrib.rocks/image?repo=rustyardorg/rustyard" />
-</a>
+</a></p>
+
+<br>
+
+<p align="center">
+  <a href="https://rustyard.store"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://rustyard.store/art/footer-night.svg">
+    <img src="site/art/footer.svg" width="100%" alt="A yard of shipping containers at sunset.">
+  </picture></a>
+</p>
+
+<p align="center"><sub><a href="https://rustyard.store">rustyard.store</a> · <a href="https://rustyard.store/get/">Download</a> · <a href="CONTRIBUTING.md#add-an-app">Add an app</a> · <a href="docs/FAQ.md">FAQ</a></sub></p>
