@@ -64,10 +64,12 @@ jobs:
       # allows per hour. The daily run does that (or run this by hand with
       # `full`); others look up the manifests that differ from the published index.
       # Both read the published index: to reuse entries, and to compare against.
+      # Without the VirusTotal key the build keeps the previous index's results.
       - name: Resolve repositories and release assets
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
           gh release download registry -p index.json -O previous.json || rm -f previous.json

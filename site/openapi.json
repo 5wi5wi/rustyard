@@ -114,7 +114,7 @@
       },
       "App": {
         "type": "object",
-        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rust_percent", "partly_rust", "archived", "repository", "packages", "page", "install"],
+        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rust_percent", "partly_rust", "virustotal_checked", "virustotal_reports", "archived", "repository", "packages", "page", "install"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -131,6 +131,8 @@
           "rust_percent": { "type": "integer", "minimum": 0, "maximum": 100 },
           "partly_rust": { "type": "boolean", "description": "Rust is the second largest language, not the largest." },
           "unofficial": { "type": ["string", "null"], "description": "The service this is an unofficial client for." },
+          "virustotal_checked": { "type": "boolean", "description": "Every file of the offered release was scanned on VirusTotal and Microsoft Defender does not flag it. Established repositories (100+ stars, 6+ months old) are not scanned." },
+          "virustotal_reports": { "type": "array", "items": { "type": "string", "format": "uri" }, "description": "The VirusTotal reports behind virustotal_checked; empty when it is false." },
           "archived": { "type": "boolean" },
           "repository": { "type": "string", "format": "uri" },
           "homepage": { "type": ["string", "null"] },

@@ -28,7 +28,7 @@ Rustyard has no telemetry, so it doesn't count those clicks. You see them as sta
    ```
 
    `check` validates the whole registry and then resolves only the applications you name. It prints, for every platform, which release asset will be installed. Read it: that is what users will get. (`build registry /tmp/index.json` does the same for every application and writes the index.)
-4. Scan every file that `check` prints on [VirusTotal](https://www.virustotal.com) (see "VirusTotal scan" below).
+4. Unless your repository is established (see below), scan every file that `check` prints on [VirusTotal](https://www.virustotal.com).
 5. Open a pull request, with a link to each VirusTotal report in its description.
 
 Everything else (description, license, stars, latest release, assets, checksums, supported platforms) is derived from GitHub.
@@ -43,6 +43,15 @@ CI rejects a manifest when:
 - release-asset matching is ambiguous on any platform;
 - no platform has any installation method.
 
+### Established repositories
+
+A repository with at least 100 stars that GitHub created at least 6 months ago is established. Enough people use it to notice a bad release, so:
+
+- its new releases are offered as soon as they are published, with no three-day wait (see "Releases");
+- its first submission needs no VirusTotal reports, and the registry does not scan its files.
+
+`check` prints `established` for one. Everything below about scans applies to the others.
+
 ### VirusTotal scan
 
 An application's first submission, as a pull request or as an issue suggesting it, must link a [VirusTotal](https://www.virustotal.com) report for every file Rustyard would download: each release asset that `check` prints, and each fixed `url`. Upload the files yourself and paste the report links (`https://www.virustotal.com/gui/file/<sha256>`). A platform installed only through a package manager needs no report.
@@ -51,9 +60,11 @@ Rustyard installs in one click, so people do not get the warnings they would see
 
 A submission without the reports is not reviewed until they are added.
 
+After that, the registry checks every release itself. It looks up each installable release file by its SHA-256 on VirusTotal, and uploads the files VirusTotal does not know. When every file has been scanned, Microsoft Defender flags none of them and no more than two other engines do, the application gets a **✓ VirusTotal** label in Rustyard, the CLI's JSON and on rustyard.store, with links to the reports, and a search for "virustotal" or "scanned" finds it. A new release gets the label once its own files pass, usually within its three-day wait. Without the label the release is still offered. If Defender flags a file, the label goes and a maintainer gets a `Registry alert` issue. An application that installs from a fixed `url`, or whose release files have no SHA-256 on GitHub, cannot get the label.
+
 ### Releases
 
-Rustyard offers a new release only once it has been out for three days. Until then it offers your previous stable release, and it looks for that release among your 20 newest releases on GitHub, pre-releases included. If more than 19 pre-releases sit above your latest stable release, Rustyard cannot find the previous one and offers the new release as soon as it is published, with no wait.
+Rustyard offers a new release only once it has been out for three days, unless your repository is established. Until then it offers your previous stable release, and it looks for that release among your 20 newest releases on GitHub, pre-releases included. If more than 19 pre-releases sit above your latest stable release, Rustyard cannot find the previous one and offers the new release as soon as it is published, with no wait.
 
 So keep your stable releases within your 20 newest. If you publish a nightly on every push, publish it as one rolling pre-release whose files you replace, or delete old nightlies so fewer than 20 sit above your latest stable release. `check` shows which release Rustyard offers: if it prints `no older release qualifies` while you have older stable releases, they are out of reach.
 

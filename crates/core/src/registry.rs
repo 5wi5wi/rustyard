@@ -9,6 +9,7 @@ use crate::manifest::{Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
 use crate::policy::Block;
+use crate::virustotal::Scan;
 use crate::{Error, Result, bail, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -87,6 +88,17 @@ pub struct Meta {
     /// as replacements. Derived from GitHub, never set in a manifest.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub partial_rust: bool,
+    /// When GitHub created the repository (RFC 3339).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    /// VirusTotal results for the offered files, kept so later builds need
+    /// not look them up again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub virustotal: Vec<Scan>,
+    /// Every file of the offered release was scanned on VirusTotal and
+    /// Microsoft Defender does not flag it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub virustotal_checked: bool,
 }
 
 pub const MIN_RUST_PERCENT: u8 = 30;
@@ -171,6 +183,17 @@ impl App {
     }
     pub fn partial_rust(&self) -> bool {
         self.meta.partial_rust
+    }
+    pub fn virustotal_checked(&self) -> bool {
+        self.meta.virustotal_checked
+    }
+    pub fn virustotal_note(&self) -> Option<String> {
+        self.virustotal_checked().then(|| {
+            format!(
+                "Scanned on VirusTotal: every download of {} was checked, and Microsoft Defender does not flag it.",
+                self.meta.latest_version.as_deref().unwrap_or("this release")
+            )
+        })
     }
     pub fn partial_rust_note(&self) -> Option<String> {
         self.partial_rust().then(|| {

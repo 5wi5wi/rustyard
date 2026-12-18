@@ -12,7 +12,20 @@ use crate::version;
 use serde::{Deserialize, Serialize};
 
 /// Days a release must have been published before the registry offers it.
+/// Established repositories skip the wait: enough people use them to notice
+/// a bad release.
 pub const COOLDOWN_DAYS: u64 = 3;
+
+/// Stars and age that make a repository established: no cooldown, and no
+/// VirusTotal scan.
+pub const ESTABLISHED_STARS: u64 = 100;
+pub const ESTABLISHED_DAYS: u64 = 183;
+
+/// `created_at` is GitHub's RFC 3339 creation time of the repository.
+pub fn established(stars: u64, created_at: Option<&str>, now: u64) -> bool {
+    let cutoff = rfc3339(now.saturating_sub(ESTABLISHED_DAYS * 86_400));
+    stars >= ESTABLISHED_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
@@ -354,5 +367,16 @@ app = "foo"
     fn timestamps() {
         assert_eq!(rfc3339(0), "1970-01-01T00:00:00Z");
         assert_eq!(rfc3339(1_797_500_000), "2026-12-17T09:33:20Z");
+    }
+
+    #[test]
+    fn established_needs_both_stars_and_age() {
+        let now = 1_797_500_000;
+        let old = Some("2025-01-01T00:00:00Z");
+        let new = Some("2026-11-20T18:22:30Z");
+        assert!(established(100, old, now));
+        assert!(!established(99, old, now));
+        assert!(!established(66_000, new, now));
+        assert!(!established(66_000, None, now));
     }
 }

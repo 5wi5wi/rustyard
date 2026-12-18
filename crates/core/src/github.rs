@@ -69,6 +69,8 @@ pub struct Repo {
     #[serde(default)]
     pub pushed_at: Option<String>,
     #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
     pub language: Option<String>,
     pub default_branch: String,
     #[serde(default)]

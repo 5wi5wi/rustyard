@@ -90,6 +90,9 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                         if (w == "partial" || w == "partly") && app.partial_rust() {
                             score += 150;
                         }
+                        if (w == "virustotal" || w == "scanned") && app.virustotal_checked() {
+                            score += 150;
+                        }
                         if desc.contains(w) {
                             score += 100;
                         }
@@ -160,6 +163,16 @@ mod tests {
         let id = index.apps[0].id().to_string();
         index.apps[0].meta.unofficial = Some("Instagram".into());
         let hits: Vec<&str> = search(&index, "unofficial", None).iter().map(|h| h.app.id()).collect();
+        assert_eq!(hits, [id.as_str()]);
+    }
+
+    #[test]
+    fn finds_virustotal_checked_apps() {
+        let mut index = index();
+        assert!(search(&index, "virustotal", None).is_empty());
+        let id = index.apps[0].id().to_string();
+        index.apps[0].meta.virustotal_checked = true;
+        let hits: Vec<&str> = search(&index, "scanned", None).iter().map(|h| h.app.id()).collect();
         assert_eq!(hits, [id.as_str()]);
     }
 

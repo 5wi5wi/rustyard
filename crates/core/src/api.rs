@@ -37,6 +37,11 @@ pub struct AppRecord {
     pub partly_rust: bool,
     /// The service this is an unofficial client for.
     pub unofficial: Option<String>,
+    /// Every file of the offered release was scanned on VirusTotal and
+    /// Microsoft Defender does not flag it.
+    pub virustotal_checked: bool,
+    /// The VirusTotal reports behind `virustotal_checked`.
+    pub virustotal_reports: Vec<String>,
     pub archived: bool,
     pub repository: String,
     pub homepage: Option<String>,
@@ -189,6 +194,12 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
         rust_percent: meta.rust_percent,
         partly_rust: app.partial_rust(),
         unofficial: app.unofficial().map(|u| clean(u, 64)),
+        virustotal_checked: app.virustotal_checked(),
+        virustotal_reports: if app.virustotal_checked() {
+            meta.virustotal.iter().map(|s| s.report_url()).collect()
+        } else {
+            Vec::new()
+        },
         archived: meta.archived,
         repository: m.repository.clone(),
         homepage: meta.homepage.clone().filter(|h| !h.is_empty()),

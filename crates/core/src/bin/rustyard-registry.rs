@@ -16,6 +16,10 @@
 //!       `previous.json`: one whose repository was re-created or changed owner,
 //!       or whose release files were replaced, stays at its previous entry.
 //!       Those holds and other warnings go to `alerts.md` next to `out.json`.
+//!       With VIRUSTOTAL_API_KEY set, the release files of applications that
+//!       are not established (see `policy::established`) are looked up on
+//!       VirusTotal, and uploaded when it does not know them; a later build
+//!       reads the result. Up to VIRUSTOTAL_REQUESTS requests per build.
 //!
 //!   rustyard-registry check <registry-dir> [<id>...]
 //!       Everything `validate` does, plus the online checks of `build` for the
@@ -28,8 +32,9 @@ use rustyard_core::assets::{self, Filter, Resolution};
 use rustyard_core::manifest::{Kind, Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
-use rustyard_core::policy::{COOLDOWN_DAYS, Policy, now_secs, rfc3339};
+use rustyard_core::policy::{COOLDOWN_DAYS, Policy, established, now_secs, rfc3339};
 use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHEMA, normalize};
+use rustyard_core::virustotal::{self, Lookup, Scan};
 use rustyard_core::{github, net, self_update, version};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -228,9 +233,13 @@ fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
             .filter(|c| on_crates_io(c, owner, repo)),
     };
 
+    let settled = established(info.stargazers_count, info.created_at.as_deref(), now_secs());
+    if settled {
+        report.push("established: no cooldown and no VirusTotal scan".into());
+    }
     let latest = github::latest_release(owner, repo).map_err(at)?;
     let recent = || github::recent_releases(owner, repo).map_err(at);
-    let picked = pick_release(&m.id, latest, recent, rules, &mut report)?;
+    let picked = pick_release(&m.id, latest, recent, rules, !settled, &mut report)?;
     if picked.all_blocked {
         println!("{}: left out: every recent release is blocked", m.id);
         return Ok(None);
@@ -284,6 +293,9 @@ fn enrich(m: Manifest, rules: &Rules) -> Result<Option<Resolved>, String> {
             partial_rust: share == RustShare::Partial,
             repo_id: (info.id != 0).then_some(info.id),
             owner_id: Some(info.owner.id),
+            created_at: info.created_at,
+            virustotal: Vec::new(),
+            virustotal_checked: false,
         },
         manifest: m,
     };
@@ -438,13 +450,15 @@ struct Picked {
 /// The release to offer: `latest`, unless it is blocked or still in its
 /// cooldown (and not allowed early). Then the newest recent release that is
 /// neither. A project with no such release keeps its newest unblocked one,
-/// marked `young`, so a new application still installs.
+/// marked `young`, so a new application still installs. Without `cooldown`
+/// (an established repository) no release is too young.
 /// `recent` is called only when `latest` does not qualify.
 fn pick_release(
     id: &str,
     latest: Option<github::Release>,
     recent: impl FnOnce() -> Result<Vec<github::Release>, String>,
     rules: &Rules,
+    cooldown: bool,
     report: &mut Vec<String>,
 ) -> Result<Picked, String> {
     let Some(latest) = latest else {
@@ -452,7 +466,9 @@ fn pick_release(
     };
     let blocked = |r: &github::Release| rules.policy.blocks_version(id, &r.tag_name).is_some();
     let young = |r: &github::Release| {
-        !rules.policy.allows(id, &r.tag_name) && r.published_at.as_deref().is_some_and(|p| p > rules.cutoff.as_str())
+        cooldown
+            && !rules.policy.allows(id, &r.tag_name)
+            && r.published_at.as_deref().is_some_and(|p| p > rules.cutoff.as_str())
     };
     if !blocked(&latest) && !young(&latest) {
         return Ok(Picked {
@@ -757,6 +773,19 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<
     if let Some(a) = apps.iter().find(|a| release_blocked(a, &policy)) {
         return Err(vec![format!("{}: the index would offer a blocked release", a.id())]);
     }
+    let budget = std::env::var("VIRUSTOTAL_REQUESTS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(VT_REQUESTS);
+    let mut vt = std::env::var("VIRUSTOTAL_API_KEY")
+        .ok()
+        .filter(|k| !k.is_empty())
+        .map(|key| VirusTotal { key, last: None });
+    if vt.is_none() {
+        println!("VIRUSTOTAL_API_KEY is not set: keeping earlier VirusTotal results only");
+    }
+    let scanner = vt.as_mut().map(|v| v as &mut dyn Scanner);
+    scan_files(&mut apps, &before, now_secs(), scanner, budget, &mut alerts);
     let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
         .map(|r| self_update::Release {
@@ -788,6 +817,129 @@ fn build(dir: &Path, out: &Path, previous: Option<&Path>, full: bool) -> Result<
         );
     }
     Ok(())
+}
+
+/// VirusTotal requests per build. The free API allows 4 a minute and 500 a day.
+const VT_REQUESTS: u32 = 40;
+const VT_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
+
+trait Scanner {
+    fn lookup(&mut self, sha256: &str) -> Result<Lookup, String>;
+    fn upload(&mut self, asset: &assets::Asset) -> Result<(), String>;
+}
+
+struct VirusTotal {
+    key: String,
+    last: Option<std::time::Instant>,
+}
+
+impl VirusTotal {
+    fn pace(&mut self) {
+        if let Some(wait) = self.last.and_then(|t| VT_INTERVAL.checked_sub(t.elapsed())) {
+            std::thread::sleep(wait);
+        }
+        self.last = Some(std::time::Instant::now());
+    }
+}
+
+impl Scanner for VirusTotal {
+    fn lookup(&mut self, sha256: &str) -> Result<Lookup, String> {
+        self.pace();
+        virustotal::lookup(&self.key, sha256).map_err(|e| e.to_string())
+    }
+    fn upload(&mut self, asset: &assets::Asset) -> Result<(), String> {
+        if asset.size > virustotal::MAX_UPLOAD {
+            return Err(format!("{} is larger than VirusTotal accepts", asset.name));
+        }
+        self.pace();
+        virustotal::upload(&self.key, &asset.name, &asset.url).map_err(|e| e.to_string())
+    }
+}
+
+/// The files of an application to scan, with their SHA-256: every
+/// installable release file. `None` when one has no digest or a manifest
+/// installs from a fixed URL, so the scan could not cover what users get.
+fn scannable(app: &App) -> Option<Vec<(assets::Asset, String)>> {
+    if app.manifest.install.values().any(|i| i.url.is_some()) {
+        return None;
+    }
+    let files: Option<Vec<_>> = app
+        .meta
+        .assets
+        .iter()
+        .filter(|a| installable(&a.name))
+        .map(|a| {
+            let sha = a.digest.as_deref().and_then(virustotal::sha256_of)?;
+            Some((a.clone(), sha.to_ascii_lowercase()))
+        })
+        .collect();
+    files.filter(|f| !f.is_empty())
+}
+
+/// Set each application's VirusTotal results and badge. Results already in
+/// `before` or `apps` are reused by SHA-256; `scanner` looks up the rest,
+/// and uploads files VirusTotal does not know, within `budget` requests.
+/// Established repositories are not scanned.
+fn scan_files(
+    apps: &mut [App],
+    before: &BTreeMap<String, App>,
+    now: u64,
+    mut scanner: Option<&mut dyn Scanner>,
+    mut budget: u32,
+    alerts: &mut Alerts,
+) {
+    let mut known: BTreeMap<String, Scan> = before
+        .values()
+        .chain(apps.iter())
+        .flat_map(|a| a.meta.virustotal.iter().map(|s| (s.sha256.clone(), s.clone())))
+        .collect();
+    for app in apps.iter_mut() {
+        let meta = &app.meta;
+        let files = match meta.created_at.as_deref() {
+            Some(created) if !established(meta.stars, Some(created), now) => scannable(app),
+            _ => None,
+        };
+        let Some(files) = files else {
+            app.meta.virustotal.clear();
+            app.meta.virustotal_checked = false;
+            continue;
+        };
+        for (asset, sha) in &files {
+            if known.contains_key(sha) || budget == 0 {
+                continue;
+            }
+            let Some(s) = scanner.as_deref_mut() else { break };
+            budget -= 1;
+            match s.lookup(sha) {
+                Ok(Lookup::Done(scan)) => {
+                    known.insert(sha.clone(), scan);
+                }
+                Ok(Lookup::Pending) => println!("{}: {} is still being analysed", app.id(), asset.name),
+                Ok(Lookup::Unknown) if budget > 0 => {
+                    budget -= 1;
+                    match s.upload(asset) {
+                        Ok(()) => println!("{}: uploaded {} to VirusTotal", app.id(), asset.name),
+                        Err(e) => println!("{}: {e}", app.id()),
+                    }
+                }
+                Ok(Lookup::Unknown) => {}
+                Err(e) => println!("{}: {e}", app.id()),
+            }
+        }
+        let scans: Vec<Scan> = files.iter().filter_map(|(_, sha)| known.get(sha).cloned()).collect();
+        for scan in scans.iter().filter(|s| s.defender) {
+            let name = files
+                .iter()
+                .find(|(_, sha)| *sha == scan.sha256)
+                .map_or("a file", |(a, _)| a.name.as_str());
+            alerts.add(
+                app.id(),
+                format!("Warning: Microsoft Defender flags {name}: {}", scan.report_url()),
+            );
+        }
+        app.meta.virustotal_checked = virustotal::all_clean(files.iter().map(|(_, sha)| sha.as_str()), &scans);
+        app.meta.virustotal = scans;
+    }
 }
 
 /// Fetch and check every application, printing what each installs per platform.
@@ -1024,6 +1176,7 @@ mod tests {
                 Ok(recent)
             },
             &rules,
+            true,
             &mut Vec::new(),
         )
         .unwrap();
@@ -1213,6 +1366,144 @@ mod tests {
         assert!(apps.is_empty());
         assert!(alerts.markdown().contains("Left out"));
     }
+
+    #[test]
+    fn an_established_repository_skips_the_cooldown() {
+        let policy = Policy::default();
+        let rules = Rules {
+            policy: &policy,
+            cutoff: CUTOFF.into(),
+        };
+        let picked = pick_release(
+            "tool",
+            Some(release("v2", NEW)),
+            || panic!("no older release is needed"),
+            &rules,
+            false,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(picked.release.unwrap().tag_name, "v2");
+        assert!(!picked.young);
+    }
+
+    const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const NOW: u64 = 1_797_500_000;
+
+    #[derive(Default)]
+    struct FakeVt {
+        answer: Option<Lookup>,
+        lookups: u32,
+        uploads: u32,
+    }
+
+    impl Scanner for FakeVt {
+        fn lookup(&mut self, _sha256: &str) -> Result<Lookup, String> {
+            self.lookups += 1;
+            Ok(self.answer.clone().unwrap_or(Lookup::Unknown))
+        }
+        fn upload(&mut self, _asset: &assets::Asset) -> Result<(), String> {
+            self.uploads += 1;
+            Ok(())
+        }
+    }
+
+    fn small(stars: u64, created: &str) -> App {
+        let mut a = app("v1", None, None, &[(TAR, &format!("sha256:{SHA}"))]);
+        a.meta.stars = stars;
+        a.meta.created_at = Some(created.into());
+        a
+    }
+
+    fn scan(defender: bool) -> Scan {
+        Scan {
+            sha256: SHA.into(),
+            flagged: u32::from(defender),
+            engines: 60,
+            defender,
+        }
+    }
+
+    fn run(apps: &mut [App], before: &BTreeMap<String, App>, vt: Option<&mut FakeVt>, budget: u32) -> Alerts {
+        let mut alerts = Alerts::default();
+        scan_files(
+            apps,
+            before,
+            NOW,
+            vt.map(|v| v as &mut dyn Scanner),
+            budget,
+            &mut alerts,
+        );
+        alerts
+    }
+
+    #[test]
+    fn a_clean_scan_earns_the_badge_and_is_reused() {
+        let mut vt = FakeVt {
+            answer: Some(Lookup::Done(scan(false))),
+            ..FakeVt::default()
+        };
+        let mut apps = [small(3, NEW)];
+        run(&mut apps, &BTreeMap::new(), Some(&mut vt), 10);
+        assert!(apps[0].meta.virustotal_checked);
+        assert_eq!(vt.lookups, 1);
+
+        let before = BTreeMap::from([("tool".to_string(), apps[0].clone())]);
+        let mut again = [small(3, NEW)];
+        run(&mut again, &before, None, 10);
+        assert!(again[0].meta.virustotal_checked);
+    }
+
+    #[test]
+    fn an_unknown_file_is_uploaded_and_waits_for_a_later_build() {
+        let mut vt = FakeVt::default();
+        let mut apps = [small(3, NEW)];
+        run(&mut apps, &BTreeMap::new(), Some(&mut vt), 10);
+        assert_eq!((vt.lookups, vt.uploads), (1, 1));
+        assert!(!apps[0].meta.virustotal_checked);
+        assert!(apps[0].meta.virustotal.is_empty());
+    }
+
+    #[test]
+    fn defender_withholds_the_badge_and_raises_an_alert() {
+        let mut vt = FakeVt {
+            answer: Some(Lookup::Done(scan(true))),
+            ..FakeVt::default()
+        };
+        let mut apps = [small(3, NEW)];
+        let alerts = run(&mut apps, &BTreeMap::new(), Some(&mut vt), 10);
+        assert!(!apps[0].meta.virustotal_checked);
+        assert!(
+            alerts.markdown().contains("Microsoft Defender flags"),
+            "{}",
+            alerts.markdown()
+        );
+    }
+
+    #[test]
+    fn established_repositories_are_not_scanned() {
+        let mut vt = FakeVt::default();
+        let mut apps = [small(500, OLD_REPO)];
+        apps[0].meta.virustotal = vec![scan(false)];
+        apps[0].meta.virustotal_checked = true;
+        run(&mut apps, &BTreeMap::new(), Some(&mut vt), 10);
+        assert_eq!(vt.lookups, 0);
+        assert!(!apps[0].meta.virustotal_checked);
+        assert!(apps[0].meta.virustotal.is_empty());
+    }
+
+    #[test]
+    fn scanning_stops_when_the_budget_is_spent() {
+        let mut vt = FakeVt::default();
+        let mut apps = [small(3, NEW)];
+        run(&mut apps, &BTreeMap::new(), Some(&mut vt), 0);
+        assert_eq!(vt.lookups, 0);
+        let mut apps = [small(3, NEW)];
+        run(&mut apps, &BTreeMap::new(), Some(&mut vt), 1);
+        assert_eq!((vt.lookups, vt.uploads), (1, 0));
+    }
+
+    const OLD_REPO: &str = "2024-01-01T00:00:00Z";
 
     #[test]
     fn a_young_release_waits_when_a_previous_one_is_known() {

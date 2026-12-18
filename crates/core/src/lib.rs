@@ -24,6 +24,7 @@ pub mod search;
 pub mod self_update;
 pub mod start_menu;
 pub mod version;
+pub mod virustotal;
 pub mod wildcard;
 
 use std::fmt;
