@@ -55,3 +55,7 @@ curl 'http://localhost:8787/v1/search?q=vscode'
 - variable (or secret) `CLOUDFLARE_ACCOUNT_ID`
 
 By hand: `CLOUDFLARE_ACCOUNT_ID=... npx wrangler deploy` (builds first). The Worker answers only on the custom domain `api.rustyard.store`; `workers.dev` and preview URLs are off.
+
+## MCP Registry
+
+`server.json` at the repository root lists the remote MCP server in the [official MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.rustyardorg/rustyard`. Publishing under the organization's name needs an owner of `rustyardorg` and a personal access token (`ghp_…`) with `read:org`; the `gh` CLI's token and the device login are refused. To publish a new version, raise `version` in `server.json`, then run `mcp-publisher login github --token <token>` and `mcp-publisher publish` from the repository root.

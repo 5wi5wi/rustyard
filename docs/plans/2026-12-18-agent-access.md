@@ -156,7 +156,7 @@ MCP Inspector against `rustyard mcp` and `api.rustyard.store/mcp`. Real runs in 
 
 ## Out of scope
 
-- Listing in the official MCP Registry and other directories. A follow-up once the endpoint is live.
+- Other MCP directories. The official MCP Registry lists the remote server as `io.github.rustyardorg/rustyard` (`server.json`).
 - `replace`/`restore` through MCP.
 - Write access to the registry through the API (adding apps stays a pull request).
 - A database server. The data is 185 records; static JSON and an in-memory Worker cover it.
