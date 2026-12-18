@@ -352,7 +352,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
         index.apps.len(),
         people = credits::summary()
     );
@@ -471,8 +471,8 @@ GET {api}/v1/apps/ripgrep</code></pre>
         api = API,
     );
     layout(
-        "Use Rustyard from AI agents: MCP server and API",
-        "Let Claude, Codex and other AI agents search Rust applications and install them through Rustyard, with an MCP server and a public JSON API.",
+        "Rustyard MCP server and API: Rust apps for AI agents",
+        "Connect Claude, ChatGPT, Codex or Cursor to Rustyard’s registry of Rust apps: a local and a remote MCP server, a REST API and open JSON data. No key needed.",
         "agents/",
         &body,
     )
@@ -514,7 +514,7 @@ fn rustyard_ld() -> Vec<Value> {
             "@type": "SoftwareApplication",
             "@id": format!("{SITE}/#app"),
             "name": "Rustyard",
-            "description": "A free, open source app store for programs written in Rust.",
+            "description": "A free, open-source app store and package manager for applications written in Rust. It finds Rust alternatives to programs you use and installs them on Windows, macOS and Linux, with an MCP server and a public API for AI agents.",
             "url": format!("{SITE}/"),
             "applicationCategory": "UtilitiesApplication",
             "operatingSystem": "Windows, macOS, Linux",
@@ -824,8 +824,8 @@ fn home(index: &Index) -> String {
     graph.extend(PEOPLE.iter().map(person_ld));
     body.push_str(&json_ld(graph));
     layout(
-        "Rustyard: there’s a Rust alternative for that",
-        "Search for a program you use and find the alternative written in Rust. Free, open source, no accounts.",
+        "Rustyard: find and install Rust alternatives to the apps you use",
+        "Free, open-source app store for apps written in Rust. Find Rust alternatives to VS Code, grep or Postman and install them on Windows, macOS and Linux.",
         "",
         &body,
     )
@@ -1369,8 +1369,8 @@ fn get_page(index: &Index) -> String {
         esc(&releases),
     );
     layout(
-        "Get Rustyard for Windows, Mac and Linux",
-        "Download Rustyard, the free and open source app store for programs written in Rust.",
+        "Download Rustyard for Windows, Mac and Linux",
+        "Download Rustyard, the free, open-source app store for apps written in Rust, for Windows 10 and 11, macOS 11 or later and Linux, on x64 and ARM64.",
         "get/",
         &body,
     )
