@@ -1,7 +1,7 @@
 //! Quiet neutral surfaces in one plane, and the logo orange (#FD5501) kept for primary actions
 //! and where you are.
 
-use iced::widget::{button, container, text_input};
+use iced::widget::{button, container, progress_bar, text_input};
 use iced::{Border, Color, Font, Shadow, Theme, color, font, theme::Palette};
 
 // iced's text engine asks for "Open Sans" and "Noto Sans Mono", which macOS
@@ -487,6 +487,18 @@ pub fn bar(theme: &Theme) -> container::Style {
             blur_radius: 28.0,
         },
         ..container::Style::default()
+    }
+}
+
+/// A progress bar: an orange fill on a quiet track.
+pub fn gauge(theme: &Theme) -> progress_bar::Style {
+    progress_bar::Style {
+        background: forge(theme).raised.into(),
+        bar: theme.palette().primary.into(),
+        border: Border {
+            radius: 3.0.into(),
+            ..Border::default()
+        },
     }
 }
 

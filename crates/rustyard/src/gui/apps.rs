@@ -170,6 +170,12 @@ impl Rustyard {
             .map(|(_, a, ..)| a.id().to_string())
             .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()))
             .collect();
+        // eza and lsd both stand in for ls: the first keeps it, and the other
+        // is left for the user to replace or install on its own.
+        let todo = takeover::one_owner(todo.into_iter().map(|id| {
+            let names = self.old_names(&id);
+            (id, names)
+        }));
         let n = todo.len();
         // Say exactly what the button takes over, in the names typed today.
         let mut swaps: Vec<String> = todo

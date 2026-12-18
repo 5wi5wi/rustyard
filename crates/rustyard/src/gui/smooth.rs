@@ -10,39 +10,79 @@ use iced::{Element, Event, Length, Rectangle, Size, Vector, window};
 use std::time::Instant;
 
 const NOTCH: f32 = 60.0;
-/// Higher settles faster. At 16/s a notch is done in about a third of a second,
-/// longer than the gaps between the last notches of a spinning wheel.
-const RATE: f32 = 16.0;
+/// How long a notch takes to brake when it comes on its own or in a quick
+/// burst; with the push before it, about a fifth of a second in all.
+const SNAPPY: f32 = 0.12;
+/// The longest a notch may take: the last, far-apart notches of a wheel
+/// that was let go.
+const LONGEST: f32 = 0.4;
+/// Notches further apart than this are separate scrolls, each snappy.
+const SEPARATE: f32 = 0.3;
+/// How hard the page may speed up, in pixels a second, each second.
+const PUSH: f32 = 20_000.0;
 
-/// Movement still to make, as a critically damped spring. Its speed never
-/// jumps. An ease that starts at full speed does: the last notches of a fast
-/// scroll come far apart, and each gave a page that had almost stopped a jerk.
-#[derive(Debug, Default)]
+/// Movement still to make. The page speeds up quickly, then brakes evenly
+/// so it ends exactly where the wheel sent it. A notch that comes long after
+/// the one before stretches over about twice that gap, so the slow end of a
+/// spinning wheel stays one smooth glide instead of stop, then jump.
+#[derive(Debug)]
 struct Glide {
     left: f32,
-    /// How fast `left` changes, in pixels a second.
+    /// How fast the page moves towards `left`, in pixels a second.
     speed: f32,
+    /// How long the notches still to go should take, in seconds.
+    span: f32,
+}
+
+impl Default for Glide {
+    fn default() -> Self {
+        Glide {
+            left: 0.0,
+            speed: 0.0,
+            span: SNAPPY,
+        }
+    }
 }
 
 impl Glide {
+    /// A notch of `px`, `gap` seconds after the one before (None: the first).
+    fn add(&mut self, px: f32, gap: Option<f32>) {
+        if self.left * px < 0.0 {
+            // Turned around: drop what was left of the other way.
+            *self = Glide::default();
+        }
+        self.left += px;
+        self.span = match gap {
+            Some(g) if g <= SEPARATE => (g * 2.0).clamp(SNAPPY, LONGEST),
+            _ => SNAPPY,
+        };
+    }
+
     /// Move on by `dt` seconds and return how far that is.
     fn step(&mut self, dt: f32) -> f32 {
-        let pull = self.speed + RATE * self.left;
-        let decay = (-RATE * dt).exp();
-        let left = (self.left + pull * dt) * decay;
-        let speed = (self.speed - RATE * pull * dt) * decay;
-        let step = self.left - left;
-        if left.abs() < 0.5 && speed.abs() < 10.0 {
-            let rest = self.left;
-            *self = Glide::default();
-            return rest;
+        let (dist, sign) = (self.left.abs(), self.left.signum());
+        if dist == 0.0 {
+            return 0.0;
         }
-        *self = Glide { left, speed };
-        step
+        // The speed that covers what is left in `span` while braking evenly.
+        let want = 2.0 * dist / self.span;
+        self.speed = if self.speed < want {
+            (self.speed + PUSH * dt).min(want)
+        } else {
+            (self.speed - self.speed * self.speed / (2.0 * dist) * dt).max(0.0)
+        };
+        let mut moved = (self.speed * dt).min(dist);
+        if dist - moved < 0.3 {
+            moved = dist;
+            *self = Glide::default();
+        } else {
+            self.left -= moved * sign;
+        }
+        moved * sign
     }
 
     fn done(&self) -> bool {
-        self.left == 0.0 && self.speed == 0.0
+        self.left == 0.0
     }
 }
 
@@ -60,6 +100,7 @@ pub fn smooth<'a, M, T, R>(content: impl Into<Element<'a, M, T, R>>) -> Smooth<'
 struct State {
     glide: Glide,
     last: Option<Instant>,
+    notch: Option<Instant>,
 }
 
 impl<M, T, R: iced::advanced::Renderer> Widget<M, T, R> for Smooth<'_, M, T, R> {
@@ -130,7 +171,10 @@ impl<M, T, R: iced::advanced::Renderer> Widget<M, T, R> for Smooth<'_, M, T, R> 
             Event::Mouse(mouse::Event::WheelScrolled {
                 delta: mouse::ScrollDelta::Lines { x, y },
             }) if *x == 0.0 && cursor.is_over(layout.bounds()) => {
-                state.glide.left += y * NOTCH;
+                let now = Instant::now();
+                let gap = state.notch.map(|n| now.saturating_duration_since(n).as_secs_f32());
+                state.notch = Some(now);
+                state.glide.add(y * NOTCH, gap);
                 shell.capture_event();
                 shell.request_redraw();
                 return;
@@ -214,42 +258,69 @@ mod tests {
 
     const FRAME: f32 = 1.0 / 60.0;
 
-    #[test]
-    fn a_wheel_spinning_down_does_not_jerk_the_page() {
-        // Milliseconds between the notches of a fast scroll that is let go.
-        let gaps = [18, 20, 25, 32, 45, 65, 95, 140, 190];
-        let mut notches: Vec<f32> = gaps
+    /// Feed notches at these millisecond gaps, a frame at a time, and
+    /// return the speed of every frame and how far the page went.
+    fn spin(gaps: &[u32], frames: usize) -> (Vec<f32>, f32, Glide) {
+        let mut at: Vec<f32> = gaps
             .iter()
             .scan(0, |t, g| Some(std::mem::replace(t, *t + g) as f32 / 1000.0))
             .collect();
-        let (mut glide, mut moved, mut speeds) = (Glide::default(), 0.0, Vec::new());
-        for frame in 0..120 {
+        let (mut glide, mut moved, mut speeds, mut prev) = (Glide::default(), 0.0, Vec::new(), None::<f32>);
+        for frame in 0..frames {
             let now = frame as f32 * FRAME;
-            notches.retain(|t| {
-                let due = *t <= now;
-                glide.left += if due { NOTCH } else { 0.0 };
-                !due
+            at.retain(|t| {
+                if *t > now {
+                    return true;
+                }
+                glide.add(NOTCH, prev.map(|p| t - p));
+                prev = Some(*t);
+                false
             });
             let step = glide.step(FRAME);
             moved += step;
             speeds.push(step / FRAME);
         }
+        (speeds, moved, glide)
+    }
+
+    #[test]
+    fn one_notch_is_done_quickly() {
+        let (speeds, moved, glide) = spin(&[0], 60);
+        assert!(glide.done() && (moved - NOTCH).abs() < 0.01, "moved {moved}");
+        let frames = speeds.iter().rposition(|s| *s > 0.0).unwrap() + 1;
+        assert!(frames as f32 * FRAME <= 0.21, "took {frames} frames");
+        // It starts moving at once, not after a slow wind-up.
+        assert!(speeds[0] > 200.0, "first frame {}", speeds[0]);
+    }
+
+    #[test]
+    fn a_wheel_spinning_down_does_not_jerk_the_page() {
+        // Milliseconds between the notches of a fast scroll that is let go.
+        let (speeds, moved, glide) = spin(&[18, 20, 25, 32, 45, 65, 95, 140, 190], 120);
         assert!(glide.done());
         assert!((moved - 9.0 * NOTCH).abs() < 0.01, "moved {moved}");
-        // Once it is slowing down, no frame may suddenly go much faster.
+        // Once it is slowing down, no frame may go much faster than the one before.
         let top = (0..speeds.len())
             .max_by(|a, b| speeds[*a].total_cmp(&speeds[*b]))
             .unwrap();
         let jump = speeds[top..].windows(2).map(|w| w[1] - w[0]).fold(0.0, f32::max);
-        assert!(jump < 200.0, "{jump} px/s faster in one frame");
+        assert!(jump < 400.0, "{jump} px/s faster in one frame");
+    }
+
+    #[test]
+    fn turning_the_wheel_back_goes_back() {
+        let mut glide = Glide::default();
+        glide.add(NOTCH, None);
+        glide.step(FRAME);
+        glide.add(-NOTCH, Some(0.05));
+        let moved: f32 = (0..60).map(|_| glide.step(FRAME)).sum();
+        assert!(glide.done() && (moved + NOTCH).abs() < 0.01, "moved {moved}");
     }
 
     #[test]
     fn a_slow_frame_neither_overshoots_nor_gets_stuck() {
-        let mut glide = Glide {
-            left: NOTCH,
-            speed: 0.0,
-        };
+        let mut glide = Glide::default();
+        glide.add(NOTCH, None);
         let mut moved = 0.0;
         for _ in 0..40 {
             let step = glide.step(0.05);

@@ -8,16 +8,19 @@ mod dialog;
 mod icons;
 mod library;
 mod own;
+mod progress;
 mod settings;
 mod sidebar;
 mod smooth;
 mod style;
+mod takeover;
 
 use iced::widget::{
-    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, radio, rich_text, row,
-    scrollable, span, stack, text, text_input, tooltip,
+    Column, Space, button, checkbox, column, container, image as img, mouse_area, opaque, rich_text, row, scrollable,
+    span, stack, text, text_input, tooltip,
 };
 use iced::{Alignment, Element, Length, Task, Theme, mouse, theme::Mode};
+use progress::{Run, Step};
 use rustyard_core::config::{Config, ThemeChoice};
 use rustyard_core::install::{self, Action, Host, Plan, Progress};
 use rustyard_core::manifest::{Kind, Relation};
@@ -34,6 +37,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use style::Tone;
+use takeover::{Choice, Choices};
 
 const FILL: Length = Length::Fill;
 const SIDEBAR: f32 = 232.0;
@@ -46,17 +50,7 @@ pub fn run() -> Result<(), String> {
         .title(|_: &Rustyard| "Rustyard".to_string())
         .default_font(style::UI)
         .theme(Rustyard::theme)
-        .subscription(|state: &Rustyard| {
-            iced::Subscription::batch([
-                iced::system::theme_changes().map(Message::SystemTheme),
-                iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
-                if state.frames < 2 {
-                    iced::window::frames().map(|_| Message::Frame)
-                } else {
-                    iced::Subscription::none()
-                },
-            ])
-        })
+        .subscription(Rustyard::subscription)
         .window(chrome::settings())
         .run()
         .map_err(|e| e.to_string())
@@ -89,15 +83,14 @@ enum Dialog {
         update: bool,
         /// Put Rustyard's program folder on PATH after installing.
         add_path: bool,
-        /// How the old names change; `None` leaves them alone.
-        replace: Option<NameMode>,
+        /// What each app does with the old names; `None` leaves them alone.
+        choices: Option<Choices>,
         /// What stops replaced names from working in some terminals.
         blocked: Option<String>,
     },
-    /// An installed app takes over old names.
+    /// An installed app takes over old names: one row.
     Replace {
-        id: String,
-        mode: NameMode,
+        choices: Choices,
         blocked: Option<String>,
     },
     Uninstall(Box<Receipt>),
@@ -136,15 +129,25 @@ enum Message {
     Install(Vec<String>, Intent),
     PlansReady(Vec<Result<Plan, String>>, Intent, Option<String>),
     ReplaceReady(String, Option<String>),
-    SetMode(NameMode),
-    /// From the replace dialog: install, but leave the old names alone.
-    ConfirmCopy,
+    /// What one app in the Replace dialog does with the old names.
+    Choose(usize, Choice),
     Confirm,
     Cancel,
+    /// How far one app of a run has got: the run, the app's place in it.
+    Step(u64, usize, Step),
+    /// A frame, for the bars that only say something is happening.
+    Tick(std::time::Instant),
+    /// Close the progress window; the work goes on.
+    HideRun,
+    /// Close the progress window once everything is done.
+    CloseRun,
+    /// A run has finished: whether it updated, each install, and what went
+    /// wrong besides (the PATH, old names).
     Done {
+        run: u64,
+        update: bool,
         installs: Vec<(String, Result<Receipt, String>)>,
-        path_change: Option<Result<String, String>>,
-        old_names: Vec<Result<String, String>>,
+        notes: Vec<String>,
     },
     Restore(String),
     Renamed(String, Result<String, String>),
@@ -188,8 +191,6 @@ enum Message {
     /// How far an install (or, for [`self_update::ID`], Rustyard's own
     /// update) has come.
     Progress(String, Progress),
-    /// Sent as a frame is drawn, before it is presented.
-    Frame,
 }
 
 impl From<chrome::Op> for Message {
@@ -244,6 +245,12 @@ struct Rustyard {
     shown: usize,
     /// Window width, so card grids drop columns instead of squashing.
     width: f32,
+    /// The installs in progress, or just finished, that the user started.
+    run: Option<Run>,
+    /// Numbers runs, so a late message from an earlier one is not misread.
+    runs: u64,
+    /// The latest frame while a bar is moving.
+    now: std::time::Instant,
     /// The first app Rustyard installed, while the ask to star Rustyard is open.
     star_offer: Option<String>,
     /// Frames counted until the second, which means the first was presented.
@@ -267,22 +274,6 @@ fn work<T: Send + 'static>(
     Task::perform(async move { rx.await.ok() }, move |r| {
         r.map(&to).unwrap_or(Message::Dismiss)
     })
-}
-
-/// Like [`work`], but `f` can also send messages while it runs.
-fn work_reporting<T: Send + 'static>(
-    f: impl FnOnce(&dyn Fn(Message)) -> T + Send + 'static,
-    to: impl Fn(T) -> Message + Send + 'static,
-) -> Task<Message> {
-    let (tx, rx) = iced::futures::channel::mpsc::unbounded();
-    std::thread::spawn(move || {
-        let send = |m| {
-            let _ = tx.unbounded_send(m);
-        };
-        let out = f(&send);
-        send(to(out));
-    });
-    Task::run(rx, |m| m)
 }
 
 /// Passes progress of `id` on as messages: a new phase at once, download
@@ -688,6 +679,9 @@ impl Rustyard {
             pending,
             shown: PAGE,
             width: 1180.0,
+            run: None,
+            runs: 0,
+            now: std::time::Instant::now(),
             star_offer: None,
             frames: 0,
         };
@@ -709,6 +703,21 @@ impl Rustyard {
             state.load_icons(),
         ]);
         (state, tasks)
+    }
+
+    fn subscription(&self) -> iced::Subscription<Message> {
+        // Frames run while a bar moves, and for the first two frames, which
+        // tell the renderer the window was presented.
+        let moving = self.run.as_ref().is_some_and(|r| !r.hidden && r.moving()) || self.frames < 2;
+        iced::Subscription::batch([
+            iced::system::theme_changes().map(Message::SystemTheme),
+            iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
+            if moving {
+                iced::window::frames().map(Message::Tick)
+            } else {
+                iced::Subscription::none()
+            },
+        ])
     }
 
     fn theme(&self) -> Theme {
@@ -773,6 +782,34 @@ impl Rustyard {
             Some((*rel, f.commands.as_slice()))
         });
         replace::names(found)
+    }
+
+    /// How `id` relates to the programs found here whose names it can take
+    /// over, and the note on them, if any. Direct counts first, as in
+    /// [`Rustyard::old_names`].
+    fn standing(&self, id: &str) -> (Relation, Option<String>) {
+        let mine: Vec<(Relation, Option<&String>)> = self
+            .found
+            .iter()
+            .flatten()
+            .filter_map(|f| {
+                let (_, rel, note) = f.alternatives.iter().find(|(a, ..)| a == id)?;
+                Some((*rel, note.as_ref()))
+            })
+            .collect();
+        let rel = if mine.iter().any(|(r, _)| *r == Relation::Direct) {
+            Relation::Direct
+        } else {
+            Relation::Partial
+        };
+        let note = mine.iter().filter(|(r, _)| *r == rel).find_map(|(_, n)| n.cloned());
+        (rel, note)
+    }
+
+    /// The Replace dialog's row for `id`.
+    fn takeover_row(&self, id: &str, name: &str, installed: bool) -> takeover::Row {
+        let (rel, note) = self.standing(id);
+        takeover::Row::new(id, name, self.old_names(id), rel, note, installed)
     }
 
     fn replaceable(&self, app: &App) -> bool {
@@ -881,11 +918,13 @@ impl Rustyard {
                 .padding(24);
             layers = layers.push(toast);
         }
-        if let Some(d) = &self.dialog {
-            let dialog = container(self.dialog_view(d))
-                .padding(24)
-                .max_width(560)
-                .style(style::panel);
+        let modal = match (&self.dialog, &self.run) {
+            (Some(d), _) => Some(self.dialog_view(d)),
+            (None, Some(r)) if !r.hidden => Some(self.run_view(r)),
+            _ => None,
+        };
+        if let Some(modal) = modal {
+            let dialog = container(modal).padding(24).max_width(580).style(style::panel);
             layers = layers.push(opaque(
                 container(dialog)
                     .width(FILL)
@@ -978,9 +1017,10 @@ mod tests {
 
     fn installed(id: &str) -> Message {
         Message::Done {
+            run: 0,
+            update: false,
             installs: vec![(id.into(), Ok(receipt(id)))],
-            path_change: None,
-            old_names: Vec::new(),
+            notes: Vec::new(),
         }
     }
 

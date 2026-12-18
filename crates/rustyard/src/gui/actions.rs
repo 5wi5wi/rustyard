@@ -6,54 +6,90 @@ impl Rustyard {
         plans: Vec<Plan>,
         update: bool,
         add_path: bool,
-        replace: Option<NameMode>,
+        takeovers: Vec<(String, Vec<String>, NameMode)>,
+        watch: bool,
     ) -> Task<Message> {
         let label = if update { "Updating…" } else { "Installing…" };
-        let jobs: Vec<(Plan, App)> = plans
+        let jobs: Vec<(Plan, App, Option<takeover::Names>)> = plans
             .into_iter()
-            .filter_map(|p| self.index.app(&p.id).cloned().map(|a| (p, a)))
+            .filter_map(|p| {
+                let app = self.index.app(&p.id).cloned()?;
+                let names = takeovers
+                    .iter()
+                    .find(|(id, ..)| *id == p.id)
+                    .filter(|_| p.is_automatic())
+                    .map(|(_, names, mode)| (names.clone(), *mode));
+                Some((p, app, names))
+            })
             .collect();
-        let names: Vec<Vec<String>> = jobs.iter().map(|(p, _)| self.old_names(&p.id)).collect();
-        for (p, _) in &jobs {
+        if jobs.is_empty() {
+            return Task::none();
+        }
+        for (p, ..) in &jobs {
             self.busy.insert(p.id.clone(), label);
             self.progress.remove(&p.id);
         }
+        self.runs += 1;
+        let run = self.runs;
+        if watch {
+            let apps: Vec<(String, String)> = jobs.iter().map(|(p, ..)| (p.id.clone(), p.name.clone())).collect();
+            let replacing = jobs.iter().any(|(.., t)| t.is_some());
+            self.run = Some(Run::new(run, update, replacing, &apps));
+        }
         let (host, paths) = (self.host.clone(), self.paths.clone());
-        work_reporting(
-            move |send| {
-                let results: Vec<_> = jobs
-                    .iter()
-                    .map(|(plan, app)| {
-                        let mut progress = throttled(&plan.id, send);
-                        let r = install::execute(plan, app, &host, &paths, false, &mut progress);
-                        (plan.id.clone(), r.map_err(|e| e.to_string()))
-                    })
-                    .collect();
-                let wants_path = add_path
-                    && results
-                        .iter()
-                        .any(|(_, r)| r.as_ref().is_ok_and(|r| !r.executables.is_empty()));
-                let path = wants_path.then(|| pathenv::add_bin_to_path(&paths).map_err(|e| e.to_string()));
-                let mut renamed = Vec::new();
-                if let Some(mode) = replace {
-                    for (((plan, app), names), (_, result)) in jobs.iter().zip(&names).zip(&results) {
-                        if result.is_ok() && plan.is_automatic() && !names.is_empty() {
-                            let r = replace::apply(&paths, app, names, mode).map_err(|e| e.to_string());
-                            // Several apps can hit the same obstacle; say it once.
-                            if !renamed.contains(&r) {
-                                renamed.push(r);
-                            }
-                        }
+        let (tx, rx) = iced::futures::channel::mpsc::unbounded();
+        std::thread::spawn(move || {
+            let step = |i: usize, s: Step| drop(tx.unbounded_send(Message::Step(run, i, s)));
+            let mut results = Vec::new();
+            // What went wrong with old names, said once each.
+            let mut notes: Vec<String> = Vec::new();
+            let blocked = jobs.iter().any(|(.., t)| t.is_some()).then(replace::blocked).flatten();
+            for (i, (plan, app, takeover)) in jobs.iter().enumerate() {
+                let mut last = None;
+                // The card shows bytes too, not only the progress window.
+                let mut card = throttled(&plan.id, |m| drop(tx.unbounded_send(m)));
+                let r = install::execute(plan, app, &host, &paths, false, &mut |p| {
+                    card(p.clone());
+                    if let Some(s) = Step::from_progress(p, &mut last) {
+                        step(i, s);
+                    }
+                });
+                if let (Ok(_), Some((names, mode))) = (&r, takeover) {
+                    step(i, Step::Rename);
+                    let note = match replace::apply(&paths, app, names, *mode) {
+                        Err(e) => Some(e.to_string()),
+                        // Done, but a shell will not see it yet.
+                        Ok(m) if blocked.as_ref() == Some(&m) => Some(short_blocked()),
+                        Ok(_) => None,
+                    };
+                    if let Some(n) = note.filter(|n| !notes.contains(n)) {
+                        notes.push(n);
                     }
                 }
-                (results, path, renamed)
-            },
-            |(installs, path_change, old_names)| Message::Done {
-                installs,
-                path_change,
-                old_names,
-            },
-        )
+                step(
+                    i,
+                    match &r {
+                        Ok(receipt) => Step::Done(after(receipt, app)),
+                        Err(e) => Step::Failed(e.to_string()),
+                    },
+                );
+                results.push((plan.id.clone(), r.map_err(|e| e.to_string())));
+            }
+            let wants_path = add_path
+                && results
+                    .iter()
+                    .any(|(_, r)| r.as_ref().is_ok_and(|r| !r.executables.is_empty()));
+            if let Some(Err(e)) = wants_path.then(|| pathenv::add_bin_to_path(&paths)) {
+                notes.insert(0, format!("Could not add Rustyard to your PATH: {e}"));
+            }
+            let _ = tx.unbounded_send(Message::Done {
+                run,
+                update,
+                installs: results,
+                notes,
+            });
+        });
+        Task::run(rx, |m| m)
     }
 
     /// Start updates for apps with auto-update on. Plans that cannot run
@@ -176,12 +212,6 @@ impl Rustyard {
             }
             Message::More => self.shown = usize::MAX,
             Message::Resized(w) => self.width = w,
-            Message::Frame => {
-                self.frames = self.frames.saturating_add(1);
-                if self.frames == 2 {
-                    crate::renderer::confirm_started();
-                }
-            }
             Message::AutoUpdate(id, on) => {
                 if on {
                     self.config.auto_update.insert(id);
@@ -210,7 +240,7 @@ impl Rustyard {
                     );
                 }
                 if !ready.is_empty() {
-                    return self.run_plans(ready, true, false, None);
+                    return self.run_plans(ready, true, false, Vec::new(), false);
                 }
             }
             Message::Query(q) => {
@@ -261,23 +291,42 @@ impl Rustyard {
                 );
             }
             Message::ReplaceReady(id, blocked) => {
+                let name = self.receipt(&id).map_or(id.clone(), |r| r.name.clone());
+                let row = self.takeover_row(&id, &name, true);
                 self.dialog = Some(Dialog::Replace {
-                    id,
-                    mode: NameMode::default(),
+                    choices: Choices::new(vec![row]),
                     blocked,
                 });
             }
-            Message::SetMode(m) => match &mut self.dialog {
-                Some(Dialog::Install { replace, .. }) => *replace = Some(m),
-                Some(Dialog::Replace { mode, .. }) => *mode = m,
+            Message::Choose(i, choice) => match &mut self.dialog {
+                Some(Dialog::Install {
+                    choices: Some(choices), ..
+                })
+                | Some(Dialog::Replace { choices, .. }) => choices.set(i, choice),
                 _ => {}
             },
-            Message::ConfirmCopy => {
-                if let Some(Dialog::Install { replace, .. }) = &mut self.dialog {
-                    *replace = None;
+            Message::Step(run, i, step) => {
+                if let Some(r) = self.run.as_mut().filter(|r| r.id == run)
+                    && let Some(row) = r.rows.get_mut(i)
+                {
+                    row.step = step;
                 }
-                return self.update(Message::Confirm);
             }
+            Message::Tick(at) => {
+                self.now = at;
+                if self.frames < 2 {
+                    self.frames += 1;
+                    if self.frames == 2 {
+                        crate::renderer::confirm_started();
+                    }
+                }
+            }
+            Message::HideRun => {
+                if let Some(r) = &mut self.run {
+                    r.hidden = true;
+                }
+            }
+            Message::CloseRun => self.run = None,
             Message::Restore(id) => {
                 let paths = self.paths.clone();
                 self.busy.insert(id.clone(), "Restoring…");
@@ -315,13 +364,22 @@ impl Rustyard {
                     // An app with its own installer finishes outside Rustyard,
                     // so there is nothing yet for the old name to open.
                     // Nor does an app found only in the app menu have an old name.
-                    let replace = intent == Intent::Replace
-                        && ok.iter().any(|p| p.is_automatic() && !self.old_names(&p.id).is_empty());
+                    let rows: Vec<takeover::Row> = ok
+                        .iter()
+                        .map(|p| {
+                            if p.is_automatic() {
+                                self.takeover_row(&p.id, &p.name, false)
+                            } else {
+                                takeover::Row::fixed(&p.id, &p.name)
+                            }
+                        })
+                        .collect();
+                    let replace = intent == Intent::Replace && rows.iter().any(takeover::Row::open);
                     self.dialog = Some(Dialog::Install {
                         plans: ok,
                         update: intent == Intent::Update,
                         add_path: !pathenv::bin_on_path(&self.paths),
-                        replace: replace.then(NameMode::default),
+                        choices: replace.then(|| Choices::new(rows)),
                         blocked,
                     });
                 }
@@ -337,17 +395,21 @@ impl Rustyard {
                     plans,
                     update,
                     add_path,
-                    replace,
+                    choices,
                     ..
                 }) => {
-                    return self.run_plans(plans, update, add_path, replace);
+                    let takeovers = choices.map(|c| c.takeovers()).unwrap_or_default();
+                    return self.run_plans(plans, update, add_path, takeovers, true);
                 }
-                Some(Dialog::Replace { id, mode, .. }) => {
+                Some(Dialog::Replace { choices, .. }) => {
+                    let Some((id, names, mode)) = choices.takeovers().into_iter().next() else {
+                        return Task::none();
+                    };
                     let Some(app) = self.index.app(&id).cloned() else {
                         return Task::none();
                     };
                     self.busy.insert(id.clone(), "Replacing…");
-                    let (paths, names) = (self.paths.clone(), self.old_names(&id));
+                    let paths = self.paths.clone();
                     return work(
                         move || replace::apply(&paths, &app, &names, mode).map_err(|e| e.to_string()),
                         move |r| Message::Renamed(id.clone(), r),
@@ -381,13 +443,13 @@ impl Rustyard {
                 None => {}
             },
             Message::Done {
-                installs,
-                path_change,
-                old_names,
+                run,
+                update,
+                installs: results,
+                notes,
             } => {
-                let mut lines = Vec::new();
-                let mut failed = false;
-                let first_new = installs.iter().find_map(|(id, r)| {
+                let total = results.len();
+                let first_new = results.iter().find_map(|(id, r)| {
                     let r = r.as_ref().ok()?;
                     let finished = !matches!(r.method, Method::Assisted { .. });
                     (finished && self.receipt(id).is_none()).then(|| r.name.clone())
@@ -395,60 +457,38 @@ impl Rustyard {
                 if !self.config.star_asked && self.star_offer.is_none() {
                     self.star_offer = first_new;
                 }
-                for (id, r) in installs {
+                let mut installed = Vec::new();
+                let mut failed = Vec::new();
+                for (id, r) in results {
                     self.busy.remove(&id);
                     self.plans.remove(&id);
                     match r {
-                        Ok(r) => lines.push(match &r.method {
-                            Method::Package { manager, .. } => {
-                                format!("{} is installed and up to date in {}.", r.name, manager.label())
-                            }
-                            Method::Assisted { .. } => {
-                                format!("{}: finish the installation in the installer window.", r.name)
-                            }
-                            _ => {
-                                let mut line = format!(
-                                    "{} {} is installed. {}.",
-                                    r.name,
-                                    version::display(&r.version),
-                                    r.verification.label()
-                                );
-                                let cmd = r
-                                    .executables
-                                    .first()
-                                    .and_then(|e| e.file_stem())
-                                    .map(|s| s.to_string_lossy().into_owned());
-                                if let (false, Some(cmd)) = (r.gui, cmd) {
-                                    line.push_str(&format!(" Open a new terminal and run `{cmd}`."));
-                                }
-                                let latest = self.index.app(&r.id).and_then(|a| a.meta.latest_version.as_deref());
-                                if let Some(behind) = latest.and_then(|l| install::behind(&r, l)) {
-                                    line = behind;
-                                }
-                                line
-                            }
-                        }),
+                        Ok(r) => installed.push(r),
                         Err(e) => {
-                            failed = true;
-                            lines.push(e);
+                            let name = self.index.app(&id).map_or(id, |a| a.manifest.name.clone());
+                            failed.push((name, e));
                         }
                     }
                 }
-                match path_change {
-                    Some(Ok(_)) => lines.push("Terminal programs are now on your PATH.".into()),
-                    Some(Err(e)) => {
-                        failed = true;
-                        lines.push(format!("Could not add Rustyard to your PATH: {e}"));
-                    }
-                    None => {}
-                }
-                for r in old_names {
-                    failed |= r.is_err();
-                    lines.push(r.unwrap_or_else(|e| e));
-                }
+                let (line, hint) = summary(&installed, &failed, total, update);
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
-                self.notify(lines.join("\n"), failed);
+                let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);
+                if let Some(r) = self.run.as_mut().filter(|r| r.id == run) {
+                    // The rows already say what failed.
+                    r.summary = Some((hint.clone(), notes.clone()));
+                }
+                if !watching {
+                    if self.run.as_ref().is_some_and(|r| r.id == run) {
+                        self.run = None;
+                    }
+                    let mut toast = format!("{line}{hint}");
+                    if let Some(n) = notes.first() {
+                        toast = format!("{toast} {n}");
+                    }
+                    let error = !failed.is_empty() || !notes.is_empty();
+                    self.notify(toast, error);
+                }
                 return self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
             }
             Message::AskUninstall(id) => {
@@ -646,4 +686,57 @@ impl Rustyard {
         }
         Task::none()
     }
+}
+
+/// What to know about an app once it is installed, if anything.
+fn after(r: &Receipt, app: &App) -> Option<String> {
+    let latest = app.meta.latest_version.as_deref();
+    if let Some(behind) = latest.and_then(|l| install::behind(r, l)) {
+        return Some(behind);
+    }
+    match &r.method {
+        Method::Assisted { .. } => Some("Finish the installation in the installer window.".into()),
+        Method::Package { manager, .. } => Some(format!("Installed with {}.", manager.label())),
+        Method::Managed { .. } => None,
+    }
+}
+
+/// How a run went, in one line: what happened, and what to do now (with a
+/// leading space, or empty). The toast shows both; the progress window,
+/// whose rows say what happened, only the second.
+fn summary(installed: &[Receipt], failed: &[(String, String)], total: usize, update: bool) -> (String, String) {
+    let done = if update { "updated" } else { "installed" };
+    let terminal = installed.iter().any(|r| !r.gui && !r.executables.is_empty());
+    let assisted: Vec<&str> = installed
+        .iter()
+        .filter(|r| matches!(r.method, Method::Assisted { .. }))
+        .map(|r| r.name.as_str())
+        .collect();
+    let line = match (installed, failed) {
+        ([r], []) => format!("{} is {done}.", r.name),
+        (_, []) => format!("{} apps {done}.", installed.len()),
+        ([], [(id, e)]) if total == 1 => format!("{id} was not {done}: {e}"),
+        _ => format!(
+            "{} of {total} {done}; {} failed.",
+            installed.len(),
+            failed.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>().join(", ")
+        ),
+    };
+    let mut hint = String::new();
+    if terminal && !update {
+        hint.push_str(if installed.len() == 1 {
+            " Open a new terminal to use it."
+        } else {
+            " Open a new terminal to use them."
+        });
+    }
+    if !assisted.is_empty() {
+        hint.push_str(&format!(" Finish {} in its installer window.", assisted.join(", ")));
+    }
+    (line, hint)
+}
+
+/// The PowerShell warning, short enough to sit under a list.
+pub(super) fn short_blocked() -> String {
+    "PowerShell blocks profile scripts here, so the old names still open the old programs there.".into()
 }
