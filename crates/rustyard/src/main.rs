@@ -117,8 +117,9 @@ fn run_gui() -> ExitCode {
 }
 
 /// Rustyard is one console-subsystem binary, so the CLI behaves normally in
-/// terminals. When the GUI is started from Explorer, Windows creates a
-/// console just for this process; release it so no empty window lingers.
+/// terminals. From Windows 11 24H2 the manifest's `consoleAllocationPolicy`
+/// stops Explorer from giving it a console at all. Older Windows still
+/// creates one just for this process; release it so no empty window lingers.
 #[cfg(all(windows, feature = "gui"))]
 fn detach_own_console() {
     use windows::Win32::Foundation::HANDLE;
