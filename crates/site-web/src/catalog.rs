@@ -48,6 +48,8 @@ struct Catalog {
     sort: Option<HtmlSelectElement>,
     more: Option<HtmlElement>,
     input: Option<HtmlInputElement>,
+    /// The search in the catalog's own bar. It always shows what `input` shows.
+    filter: Option<HtmlInputElement>,
     suggest: Option<HtmlElement>,
     /// The cards in the page's own order.
     all: Vec<HtmlElement>,
@@ -69,7 +71,8 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
     let (Some(count), Some(none)) = (by_id("count"), html("none")) else {
         return;
     };
-    let input = by_id("q").and_then(|el| el.dyn_into::<HtmlInputElement>().ok());
+    let field = |id: &str| by_id(id).and_then(|el| el.dyn_into::<HtmlInputElement>().ok());
+    let (input, filter) = (field("q"), field("filter"));
     let children = grid.children();
     let all: Vec<HtmlElement> = (0..children.length())
         .filter_map(|i| children.item(i)?.dyn_into().ok())
@@ -91,7 +94,12 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         .ok()
         .map(|url| url.search_params());
     let param = |key: &str| params.as_ref().and_then(|p| p.get(key)).unwrap_or_default();
-    let search = input.as_ref().and_then(|input| load_search(document, input));
+    let fields: Vec<&HtmlInputElement> = [&input, &filter].into_iter().flatten().collect();
+    let search = if fields.is_empty() {
+        None
+    } else {
+        load_search(document, &fields)
+    };
     let catalog = Rc::new(Catalog {
         window: window.clone(),
         document: document.clone(),
@@ -105,6 +113,7 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         count,
         none,
         input,
+        filter,
         all,
         cards,
         system,
@@ -125,26 +134,31 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
     }
     catalog.press_categories();
     // Keep what the visitor typed while the page loaded.
-    if let Some(input) = catalog
-        .input
-        .as_ref()
-        .filter(|i| catalog.search.is_some() && i.value().is_empty())
-    {
-        input.set_value(&param("q"));
+    if catalog.search.is_some() {
+        match catalog.fields().find(|f| !f.value().is_empty()) {
+            Some(typed) => catalog.mirror(typed),
+            None => {
+                for field in catalog.fields() {
+                    field.set_value(&param("q"));
+                }
+            }
+        }
     }
     // Also with nothing typed: apps for this system come first, as in the app.
     catalog.show();
 }
 
-fn load_search(document: &Document, input: &HtmlInputElement) -> Option<Search> {
+fn load_search(document: &Document, fields: &[&HtmlInputElement]) -> Option<Search> {
     let data = document.get_element_by_id("search-data")?.text_content()?;
     match Search::new(&data) {
         Ok(search) => Some(search),
         Err(_) => {
             web_sys::console::error_1(&"search did not load".into());
-            input.set_disabled(true);
-            input.set_value("");
-            input.set_placeholder("Search did not load");
+            for field in fields {
+                field.set_disabled(true);
+                field.set_value("");
+                field.set_placeholder("Search did not load");
+            }
             None
         }
     }
@@ -188,6 +202,22 @@ fn total(n: usize, query: &str, limit: usize) -> String {
 }
 
 impl Catalog {
+    fn fields(&self) -> impl Iterator<Item = &HtmlInputElement> {
+        [&self.input, &self.filter].into_iter().flatten()
+    }
+
+    fn query(&self) -> String {
+        self.fields().next().map(|f| f.value()).unwrap_or_default()
+    }
+
+    /// Shows what was typed in `from` in the other search too.
+    fn mirror(&self, from: &HtmlInputElement) {
+        let value = from.value();
+        for field in self.fields().filter(|f| !f.is_same_node(Some(from))) {
+            field.set_value(&value);
+        }
+    }
+
     fn hits(&self, query: &str) -> Vec<Hit> {
         let Some(search) = &self.search else {
             return self
@@ -212,7 +242,7 @@ impl Catalog {
     }
 
     fn show(self: &Rc<Self>) {
-        let query = self.input.as_ref().map(|i| i.value()).unwrap_or_default();
+        let query = self.query();
         let (category, os) = (self.category.borrow().clone(), self.os.borrow().clone());
         let mut shown = Vec::new();
         for hit in self.hits(&query) {
@@ -388,7 +418,7 @@ impl Catalog {
         let Ok(url) = Url::new(&self.window.location().href().unwrap_or_default()) else {
             return;
         };
-        let q = self.input.as_ref().map(|i| i.value()).unwrap_or_default();
+        let q = self.query();
         let category = self.category.borrow().clone();
         for (key, value) in [("q", q), ("category", category)] {
             if value.is_empty() {
@@ -453,12 +483,22 @@ impl Catalog {
                 }
             });
         }
-        if let Some(input) = &self.input {
-            let c = self.clone();
-            on(input, "input", move |_| {
+        for field in self.fields() {
+            let (c, from) = (self.clone(), field.clone());
+            on(field, "input", move |_| {
+                c.mirror(&from);
                 c.remember();
                 c.fresh();
             });
+            if let Some(form) = field.form() {
+                let c = self.clone();
+                on(&form, "submit", move |e| {
+                    e.prevent_default();
+                    c.scroll_to_apps();
+                });
+            }
+        }
+        if let Some(input) = &self.input {
             let c = self.clone();
             on(input, "focus", move |_| c.show());
             let c = self.clone();
@@ -493,13 +533,6 @@ impl Catalog {
                     _ => {}
                 }
             });
-            if let Some(form) = input.form() {
-                let c = self.clone();
-                on(&form, "submit", move |e| {
-                    e.prevent_default();
-                    c.scroll_to_apps();
-                });
-            }
         }
         if let Some(suggest) = &self.suggest {
             // Pressing a match must not blur the search first, or the list

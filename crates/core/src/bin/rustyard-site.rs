@@ -1322,7 +1322,6 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (nav_apps, nav_alt, nav_agents, nav_about) =
         (here("apps"), here("alternatives"), here("agents"), here("about"));
     let home_class = if path.is_empty() { r#" class="home""# } else { "" };
-    let search_icon = icon("search");
     let (gh, links) = (github_mark(), project_links());
     format!(
         r##"<!doctype html>
@@ -1352,7 +1351,6 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <div class="top-in">
 <a class="brand" href="/"><img src="/favicon.png" width="36" height="36" alt=""><span>rustyard</span></a>
 <nav aria-label="Main"><a href="/#apps"{nav_apps}>Apps</a><a href="/alternatives/"{nav_alt}>Alternatives</a><a href="/agents/"{nav_agents}>For agents</a><a href="/about/"{nav_about}>About</a></nav>
-<form class="find" role="search" action="/" method="get"><label class="sr" for="find">Search apps</label>{search_icon}<input id="find" name="q" type="search" placeholder="Search apps" autocomplete="off"></form>
 <div class="actions"><button class="theme-toggle" type="button" aria-label="Switch to dark mode" hidden>{THEME_ICONS}</button><a class="star-split" {TO_REPO} href="{REPO}" aria-label="Star Rustyard on GitHub{count}"><span class="s">{gh}Star</span>{nav_count}</a><a class="button" href="/get/">Get<span class="long"> Rustyard</span></a></div>
 </div>
 </header>
@@ -1932,7 +1930,12 @@ fn home(index: &Index) -> String {
 <h2 id="apps-title">The catalog,<br><span>filtered your way.</span></h2>
 <p class="safe">{SAFETY}</p>
 <div class="filters">
-<div class="chips" role="group" aria-label="Category"><button type="button" data-category="" aria-pressed="true">All<span class="n">{n}</span></button>"##,
+<div class="bar">
+<form class="filter" role="search" action="/#apps" method="get"><label class="sr" for="filter">Search the catalog</label>{search}<input id="filter" name="q" type="search" placeholder="Search apps, or a program you use" autocomplete="off"></form>
+<div class="chips os" role="group" aria-label="Works on"><button type="button" data-os="" aria-pressed="true">Any system</button><button type="button" data-os="windows" aria-pressed="false">Windows</button><button type="button" data-os="macos" aria-pressed="false">Mac</button><button type="button" data-os="linux" aria-pressed="false">Linux</button></div>
+<label class="sort">Sort <select id="sort"><option value="">Best match</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
+</div>
+<div class="chips cats" role="group" aria-label="Category"><button type="button" data-category="" aria-pressed="true">All<span class="n">{n}</span></button>"##,
         rust_r = asset("art/rust-r.svg"),
         search = icon("search"),
         arrow = icon("arrow"),
@@ -1953,8 +1956,6 @@ fn home(index: &Index) -> String {
     let _ = write!(
         body,
         r#"</div>
-<div class="tools"><div class="chips os" role="group" aria-label="Works on"><button type="button" data-os="" aria-pressed="true">Any system</button><button type="button" data-os="windows" aria-pressed="false">Windows</button><button type="button" data-os="macos" aria-pressed="false">Mac</button><button type="button" data-os="linux" aria-pressed="false">Linux</button></div>
-<label class="sort">Sort <select id="sort"><option value="">Best match</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label></div>
 </div>
 <p id="count" class="shown" aria-live="polite">{n} applications</p>
 <div class="grid" id="grid">
@@ -2941,6 +2942,15 @@ mod tests {
         )));
         assert!(html.contains(r#"loading="lazy" decoding="async" alt="Containers labelled"#));
         assert!(html.contains("<h2 id=\"apps-title\">The catalog,<br><span>filtered your way.</span></h2>"));
+        let bar = &html[html.find(r#"<div class="bar">"#).unwrap()..html.find(r#"id="count""#).unwrap()];
+        assert!(
+            bar.contains(r#"<input id="filter" name="q" type="search""#),
+            "the catalog has a search of its own"
+        );
+        assert!(
+            !html.contains(r#"class="find""#),
+            "the header is the same on every page, with no search"
+        );
         assert!(
             html.contains(r#"<button id="more" class="button big quiet" type="button" hidden>Show more</button>"#),
             "the catalog shows a page of apps at a time"
