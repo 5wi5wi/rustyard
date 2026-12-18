@@ -15,7 +15,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "scripts/set-version.sh ${nextRelease.version}",
+        "prepareCmd": "cargo xtask set-version ${nextRelease.version}",
         "successCmd": "echo \"version=${nextRelease.version}\" >> \"$GITHUB_OUTPUT\""
       }
     ],
