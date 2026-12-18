@@ -153,8 +153,12 @@ Start with its [README](https://github.com/erkamyaman/rust-anything#readme) and 
 ## Learn more
 
 - [How Rustyard works](docs/HOW-IT-WORKS.md): the registry, install methods, security, Replace and Oxidize, where files go, known limitations
-- [Add an application](CONTRIBUTING.md#add-an-application) or [work on Rustyard](CONTRIBUTING.md#work-on-rustyard-itself)
+- [Add an application](CONTRIBUTING.md#add-an-application) or [work on Rustyard](CONTRIBUTING.md#work-on-rustyard-itself). Every app page has a ★ Star on GitHub button, so people who find your app here go straight to your repository to star it. [Why list your app](CONTRIBUTING.md#why-list-your-app)
 - [Performance targets](docs/PERFORMANCE.md) · [Packaging](packaging/README.md) · [Report a vulnerability](SECURITY.md)
+
+## Who makes Rustyard
+
+Rustyard is made by Einar Holt ([LinkedIn](https://www.linkedin.com/in/einarholt), [GitHub](https://github.com/byggmesterPRO)), Oscar Westbye ([LinkedIn](https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/), [GitHub](https://github.com/Oscar-west)) and Mikkel Skretteberg ([LinkedIn](https://www.linkedin.com/in/mikkelskretteberg/), [GitHub](https://github.com/mskre)). Einar Holt started it and wrote most of the code. [More about us](https://rustyard.store/about/).
 
 ## License
 

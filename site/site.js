@@ -2,44 +2,50 @@
 // Nothing typed here leaves the browser.
 "use strict";
 
-const normalize = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const input = document.getElementById("q");
+// The visitor's system, as Rustyard names it; "" on phones and tablets.
+const ua = navigator.userAgent;
+const system = /Android|iPhone|iPad/.test(ua) ? "" : /Windows/.test(ua) ? "windows" : /Mac/.test(ua) ? "macos" : "linux";
 
-if (input) {
+const input = document.getElementById("q");
+const data = document.getElementById("search-data");
+
+if (input && data && globalThis.RustyardSearch) {
+  // The same search and order as the app: search.js is its port.
+  const index = JSON.parse(data.textContent);
   const grid = document.getElementById("grid");
   const count = document.getElementById("count");
   const none = document.getElementById("none");
+  const swaps = document.getElementById("swaps");
   const chips = [...document.querySelectorAll(".chips button")];
-  const cards = [...grid.children].map((el, i) => ({
-    el,
-    i,
-    names: el.dataset.names.split(" "),
-    old: el.dataset.old.split(" "),
-    category: el.dataset.category,
-    about: el.querySelector(".about").textContent.toLowerCase(),
+  const cards = new Map([...grid.children].map((el) => {
+    const old = el.querySelector(".what s");
+    return [el.dataset.id, { el, old, names: old.textContent }];
   }));
   let category = "";
 
-  // Lower is better; -1 does not match.
-  const rank = (c, q, words) => {
-    if (!q) return 0;
-    if (c.old.includes(q) || c.names.includes(q)) return 1;
-    if (c.old.some((w) => w.startsWith(q)) || c.names.some((w) => w.startsWith(q))) return 2;
-    if (q.length > 2 && (c.old.some((w) => w.includes(q)) || c.names.some((w) => w.includes(q)))) return 3;
-    return words.every((w) => c.about.includes(w)) && q.length > 2 ? 4 : -1;
-  };
-
   const show = () => {
-    const q = normalize(input.value);
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = cards
-      .filter((c) => !category || c.category === category)
-      .map((c) => ({ c, r: rank(c, q, words) }))
-      .filter((h) => h.r >= 0)
-      .sort((a, b) => a.r - b.r || a.c.i - b.c.i);
-    grid.replaceChildren(...hits.map((h) => h.c.el));
-    count.textContent = hits.length === 1 ? "1 application" : `${hits.length} applications`;
-    none.hidden = hits.length > 0;
+    const query = input.value;
+    const hits = RustyardSearch.search(index, query, system || undefined).filter(
+      (h) => !category || h.app.manifest.category === category,
+    );
+    const shown = [];
+    for (const h of hits) {
+      const card = cards.get(h.app.manifest.id);
+      if (!card) continue;
+      // Like the app: name what the search matched, and how closely.
+      card.old.textContent = h.replaces ? h.replaces.name : card.names;
+      card.old.classList.toggle("partial", h.replaces?.relation === "partial");
+      card.old.title = h.replaces?.relation === "partial" ? "Partial alternative: overlaps, but works differently." : "";
+      shown.push(card.el);
+    }
+    grid.replaceChildren(...shown);
+    const n = shown.length;
+    const typed = query.trim() !== "";
+    count.textContent = typed
+      ? `${n === 1 ? "1 result" : `${n} results`} for “${query.trim()}”`
+      : n === 1 ? "1 application" : `${n} applications`;
+    none.hidden = n > 0;
+    if (swaps) swaps.hidden = typed;
   };
 
   input.addEventListener("input", () => {
@@ -58,7 +64,8 @@ if (input) {
     });
   }
   input.value = new URL(location.href).searchParams.get("q") ?? "";
-  if (input.value) show();
+  // Also with nothing typed: apps for this system come first, as in the app.
+  show();
 }
 
 // One big button for this computer; the other systems become small links.
@@ -66,8 +73,6 @@ const pickDownload = async () => {
   const box = document.querySelector(".downloads");
   const all = [...document.querySelectorAll(".downloads [data-os]")];
   if (!all.length) return;
-  const ua = navigator.userAgent;
-  const system = /Android|iPhone|iPad/.test(ua) ? "" : /Windows/.test(ua) ? "windows" : /Mac/.test(ua) ? "macos" : "linux";
   // Macs do not say which kind they are, and most sold since 2020 are ARM.
   let arch = system === "macos" ? "arm" : "x86";
   try {

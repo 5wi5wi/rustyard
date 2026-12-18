@@ -1,5 +1,13 @@
 # Contributing
 
+## Why list your app
+
+- People find it by the program they already use. Someone who types `vscode` or `grep` sees your app next to the one they want to leave.
+- They install it with one click on Windows, macOS and Linux, from your own GitHub releases.
+- Every app page, on [rustyard.store](https://rustyard.store) and in the desktop app, has a **★ Star on GitHub** button that opens your repository. People who installed your app also see a line asking them to star it.
+
+Rustyard has no telemetry, so it doesn't count those clicks. You see them as stars on your repository.
+
 ## Add an application
 
 1. Create `registry/apps/<id>.toml`. The file name is the application's id: lowercase letters, digits, `-`, `_`, `.`, starting with a letter or digit.

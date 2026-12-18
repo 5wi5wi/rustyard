@@ -21,6 +21,10 @@ pub const DEFAULT_URL: &str = "https://github.com/rustyardorg/rustyard/releases/
 /// Snapshot of `registry/index.json` at build time.
 pub const BUNDLED: &str = include_str!("../../../registry/index.json");
 
+/// Popular swaps the app and the website show first, by incumbent id. Each
+/// shows only if the registry still lists an alternative for it.
+pub const FEATURED: [&str; 4] = ["vscode", "grep", "tmux", "bash"];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Index {
     pub schema: u32,

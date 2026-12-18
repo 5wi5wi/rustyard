@@ -2,6 +2,7 @@
 
 use super::*;
 use iced::widget::column;
+use rustyard_core::credits;
 
 impl Rustyard {
     pub(super) fn settings(&self) -> Element<'_, Message> {
@@ -190,12 +191,35 @@ impl Rustyard {
                     )
                     .size(11),
                 ],
-                None,
+                Some(star("★ Star Rustyard", REPO).into()),
             ),
+                self.credits(),
                 auto_update,
             ]),
         ]
         .spacing(12)
         .into()
+    }
+
+    /// Who makes Rustyard: a name per line with links to their profiles.
+    fn credits(&self) -> Element<'static, Message> {
+        let link = |label: &'static str, url: &'static str| {
+            button(text(label).size(12))
+                .padding(0)
+                .style(style::link)
+                .on_press(Message::Url(url.into()))
+        };
+        let mut people = column![text("Made by").size(14)].spacing(6);
+        for p in credits::PEOPLE {
+            let mut r = row![text(p.name).size(13).width(180)]
+                .spacing(12)
+                .align_y(Alignment::Center);
+            if let Some(l) = p.linkedin {
+                r = r.push(link("LinkedIn", l));
+            }
+            r = r.push(link("GitHub", p.github));
+            people = people.push(r);
+        }
+        people.into()
     }
 }

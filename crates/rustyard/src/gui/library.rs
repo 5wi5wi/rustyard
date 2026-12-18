@@ -151,6 +151,9 @@ impl Rustyard {
                                 .on_toggle(move |on| Message::AutoUpdate(id.clone(), on)),
                         );
                     }
+                    if let Some(app) = self.index.app(&r.id) {
+                        actions = actions.push(star("★ Star", &app.manifest.repository));
+                    }
                     actions = actions
                         .push(
                             button(text("Open").size(13))

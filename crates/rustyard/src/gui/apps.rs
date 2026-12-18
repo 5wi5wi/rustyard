@@ -488,12 +488,7 @@ impl Rustyard {
                 );
             }
         }
-        actions = actions.push(
-            button(text("Repository").size(13))
-                .padding([6, 14])
-                .style(style::secondary)
-                .on_press(Message::Url(app.manifest.repository.clone())),
-        );
+        actions = actions.push(star("★ Star on GitHub", &app.manifest.repository));
         if let Some(h) = &app.meta.homepage {
             actions = actions.push(
                 button(text("Website").size(13))
@@ -530,6 +525,25 @@ impl Rustyard {
         if let Some(note) = app.partial_rust_note() {
             about = about.push(faint(note).size(12));
         }
+        // Someone who has it is the most likely to star it.
+        if receipt.is_some() {
+            about = about.push(
+                row![
+                    faint(format!(
+                        "Using {}? A star on GitHub tells its developers it helped.",
+                        app.manifest.name
+                    ))
+                    .size(12),
+                    button(text("Star it").size(12))
+                        .padding(0)
+                        .style(style::link)
+                        .on_press(Message::Url(app.manifest.repository.clone())),
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center)
+                .wrap(),
+            );
+        }
         let header = row![self.tile(app.id(), &app.manifest.name, 72.0), about,]
             .spacing(18)
             .align_y(Alignment::Center);
@@ -554,6 +568,14 @@ impl Rustyard {
                     })
                     .unwrap_or_else(|| "No".into())
             ),
+            row![
+                faint("Source code").size(12).width(120),
+                button(text(app.manifest.repository.trim_start_matches("https://").to_string()).size(13))
+                    .padding(0)
+                    .style(style::link)
+                    .on_press(Message::Url(app.manifest.repository.clone())),
+            ]
+            .spacing(8),
             fact("License", app.meta.license.clone().unwrap_or_else(|| "–".into())),
             fact("GitHub stars", short_number(app.meta.stars)),
             fact("Rust share", format!("{}% of the code", app.meta.rust_percent)),

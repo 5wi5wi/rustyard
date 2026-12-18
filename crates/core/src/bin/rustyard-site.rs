@@ -8,9 +8,10 @@
 
 use rustyard_core::api;
 use rustyard_core::assets::{self, Filter, Format, Resolution};
+use rustyard_core::credits::{self, PEOPLE, Person};
 use rustyard_core::manifest::{Kind, Relation, Source};
 use rustyard_core::platform::{Arch, Os, Platform};
-use rustyard_core::registry::{App, Incumbent, Index, normalize};
+use rustyard_core::registry::{App, FEATURED, Incumbent, Index};
 use rustyard_core::version;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -65,7 +66,7 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
     }
     map.push_str("</urlset>\n");
     let summary = llms(&index);
-    let files: [(&str, &[u8]); 9] = [
+    let files: [(&str, &[u8]); 10] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         (
@@ -75,6 +76,7 @@ fn build(index: &Path, out: &Path) -> rustyard_core::Result<usize> {
         ("404.html", NOT_FOUND.as_bytes()),
         ("style.css", include_bytes!("../../../../site/style.css")),
         ("site.js", include_bytes!("../../../../site/site.js")),
+        ("search.js", include_bytes!("../../../../site/search.js")),
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         // The "R" of the headline, as the official vector so it stays sharp
@@ -112,7 +114,7 @@ fn esc(s: &str) -> String {
 
 fn stars(n: u64) -> String {
     if n >= 1000 {
-        format!("{:.1}k", n as f64 / 1000.0)
+        format!("{:.1}k", n as f64 / 1000.0).replace(".0k", "k")
     } else {
         n.to_string()
     }
@@ -292,8 +294,9 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
-        index.apps.len()
+        "# Rustyard\n\n> A free, open source app store for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n## Who makes it\n\nRustyard is made by {people}. About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## Applications\n\n",
+        index.apps.len(),
+        people = credits::names()
     );
     for app in &index.apps {
         let old: Vec<String> = app
@@ -418,6 +421,99 @@ GET {api}/v1/apps/ripgrep</code></pre>
     )
 }
 
+/// A person as schema.org sees them, with an id the other pages point to.
+fn person_ld(p: &Person) -> Value {
+    let mut same: Vec<&str> = p.linkedin.into_iter().collect();
+    same.push(p.github);
+    json!({
+        "@type": "Person",
+        "@id": person_id(p),
+        "name": p.name,
+        "url": p.linkedin.unwrap_or(p.github),
+        "sameAs": same,
+        "memberOf": { "@id": format!("{SITE}/#organization") },
+    })
+}
+
+fn person_id(p: &Person) -> String {
+    format!("{SITE}/about/#{}", p.login.to_lowercase())
+}
+
+/// Rustyard itself, made by the people in [`PEOPLE`].
+fn rustyard_ld() -> Vec<Value> {
+    let people: Vec<Value> = PEOPLE.iter().map(|p| json!({ "@id": person_id(p) })).collect();
+    vec![
+        json!({
+            "@type": "Organization",
+            "@id": format!("{SITE}/#organization"),
+            "name": "Rustyard",
+            "url": format!("{SITE}/"),
+            "logo": format!("{SITE}/logo.png"),
+            "sameAs": [REPO],
+            "member": people,
+        }),
+        json!({
+            "@type": "SoftwareApplication",
+            "@id": format!("{SITE}/#app"),
+            "name": "Rustyard",
+            "description": "A free, open source app store for programs written in Rust.",
+            "url": format!("{SITE}/"),
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Windows, macOS, Linux",
+            "license": "https://opensource.org/licenses/MIT",
+            "codeRepository": REPO,
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "author": people,
+            "publisher": { "@id": format!("{SITE}/#organization") },
+        }),
+    ]
+}
+
+fn about_page() -> String {
+    let names = esc(&credits::names());
+    let mut body = format!(
+        r#"<h1>Who makes Rustyard</h1>
+<p class="intro">Rustyard is made by {names}. Einar Holt started it in December 2026 and wrote most of the code. It is free and open source under the MIT license, and <a href="{REPO}/graphs/contributors">people outside the team</a> add apps and fixes too.</p>
+<ul class="people">
+"#
+    );
+    for p in &PEOPLE {
+        let mut links = Vec::new();
+        if let Some(l) = p.linkedin {
+            links.push(format!(r#"<a href="{}">LinkedIn</a>"#, esc(l)));
+        }
+        links.push(format!(r#"<a href="{}">GitHub ({})</a>"#, esc(p.github), esc(p.login)));
+        let _ = writeln!(
+            body,
+            r#"<li id="{}"><h2>{}</h2><p>{}</p></li>"#,
+            esc(&p.login.to_lowercase()),
+            esc(p.name),
+            links.join(" · ")
+        );
+    }
+    body.push_str("</ul>\n");
+    let mut graph = vec![json!({
+        "@type": "AboutPage",
+        "url": format!("{SITE}/about/"),
+        "name": format!("Who makes Rustyard: {}", credits::names()),
+        "about": { "@id": format!("{SITE}/#app") },
+        "mainEntity": PEOPLE.iter().map(|p| json!({ "@id": person_id(p) })).collect::<Vec<_>>(),
+    })];
+    graph.extend(PEOPLE.iter().map(person_ld));
+    graph.extend(rustyard_ld());
+    graph.push(breadcrumbs(&[("Rustyard", ""), ("About", "about/")]));
+    body.push_str(&json_ld(graph));
+    layout(
+        &format!("About Rustyard: made by {}", credits::names()),
+        &format!(
+            "Rustyard, the free app store for apps written in Rust, is made by {}. Einar Holt started it and wrote most of the code.",
+            credits::names()
+        ),
+        "about/",
+        &body,
+    )
+}
+
 /// Rustyard's own stars, counted by the Site workflow when it builds the pages.
 /// The visitor's browser never asks GitHub.
 fn own_stars() -> Option<u64> {
@@ -427,6 +523,14 @@ fn own_stars() -> Option<u64> {
 fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
     let count = own_stars().map(|n| format!(" ({})", stars(n))).unwrap_or_default();
+    let nav_count = own_stars().map(|n| format!(" {}", stars(n))).unwrap_or_default();
+    let authors = credits::names();
+    // Only the front page searches.
+    let search = if path.is_empty() {
+        "<script src=\"/search.js\" defer></script>\n"
+    } else {
+        ""
+    };
     format!(
         r##"<!doctype html>
 <html lang="en">
@@ -437,6 +541,7 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <meta name="referrer" content="no-referrer">
 <title>{title}</title>
 <meta name="description" content="{description}">
+<meta name="author" content="{authors}">
 <link rel="canonical" href="{SITE}/{path}">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
@@ -445,18 +550,18 @@ fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
 <meta property="og:image" content="{SITE}/logo.png">
 <link rel="icon" href="/favicon.png">
 <link rel="stylesheet" href="/style.css">
-<script src="/site.js" defer></script>
+{search}<script src="/site.js" defer></script>
 </head>
 <body>
 <header>
 <a class="brand" href="/"><img src="/favicon.png" width="34" height="34" alt=""><span>rustyard</span></a>
-<nav><a href="/#apps">Apps</a><a href="/alternatives/">Replace</a><a href="{REPO}">GitHub</a><a class="button" href="/get/">Get Rustyard</a></nav>
+<nav><a href="/#apps">Apps</a><a href="/alternatives/">Replace</a><a href="/about/">About</a><a href="{REPO}" aria-label="Star Rustyard on GitHub">★ Star{nav_count}</a><a class="button" href="/get/">Get Rustyard</a></nav>
 </header>
 <main>
 {body}</main>
 <footer>
 <p>{SAFETY}</p>
-<p>Rustyard is free and open source. <a href="{REPO}">★ Star it on GitHub{count}</a></p>
+<p>Rustyard is free and open source, made by <a href="/about/">{authors}</a>. <a href="{REPO}">★ Star it on GitHub{count}</a></p>
 <p>No accounts, cookies or tracking. <a href="{REPO}/blob/main/CONTRIBUTING.md">Add an application</a> · <a href="/agents/">For AI agents</a></p>
 <p class="credit">Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 </footer>
@@ -496,23 +601,6 @@ fn replaces(index: &Index, app: &App) -> Vec<String> {
 
 fn card(index: &Index, app: &App) -> String {
     let old = replaces(index, app);
-    // Everything someone might type: the name, and what it replaces.
-    let mut words: BTreeSet<String> = BTreeSet::from([normalize(&app.manifest.name), normalize(app.id())]);
-    let mut olds: BTreeSet<String> = BTreeSet::new();
-    for alt in &app.manifest.alternatives_to {
-        olds.insert(normalize(alt.name()));
-        if let Some(i) = index.incumbent(alt.name()) {
-            olds.insert(normalize(&i.name));
-            olds.extend(i.aliases.iter().map(|a| normalize(a)));
-        }
-    }
-    words.extend(app.manifest.binaries.iter().map(|b| normalize(b)));
-    if app.unofficial().is_some() {
-        words.insert("unofficial".into());
-    }
-    if app.partial_rust() {
-        words.extend(["partial".into(), "partly".into()]);
-    }
     let mut flag = String::new();
     if app.unofficial().is_some() {
         flag.push_str(r#" <span class="flag">Unofficial</span>"#);
@@ -520,29 +608,95 @@ fn card(index: &Index, app: &App) -> String {
     if app.partial_rust() {
         flag.push_str(r#" <span class="flag part">Partly Rust</span>"#);
     }
-    let join = |s: BTreeSet<String>| s.into_iter().collect::<Vec<_>>().join(" ");
+    // site.js swaps the struck names for the one a search matched.
     format!(
-        r#"<a class="card" href="/apps/{id}/" data-names="{names}" data-old="{olds}" data-category="{category}">{tile}<span class="what">{old}<strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
+        r#"<a class="card" href="/apps/{id}/" data-id="{id}">{tile}<span class="what"><s>{old}</s><strong>{name}{flag}</strong><span class="about">{about}</span></span><span class="stars" title="GitHub stars"><span aria-hidden="true">★</span> {stars}<span class="sr"> GitHub stars</span></span></a>
 "#,
         id = esc(app.id()),
-        names = esc(&join(words)),
-        olds = esc(&join(olds)),
-        category = esc(app.manifest.category.as_deref().unwrap_or("")),
         tile = tile(app),
-        old = if old.is_empty() {
-            String::new()
-        } else {
-            format!("<s>{}</s>", esc(&old.join(", ")))
-        },
+        old = esc(&old.join(", ")),
         name = esc(&app.manifest.name),
         about = esc(app.description()),
         stars = stars(app.meta.stars),
     )
 }
 
+/// What the front page's search reads (site/search.js): registry/index.json
+/// cut down to the fields `search::search` uses, in the index's order. `<` is
+/// escaped so that no text can end the script element.
+fn search_data(index: &Index) -> String {
+    let apps: Vec<Value> = index
+        .apps
+        .iter()
+        .map(|a| {
+            let m = &a.manifest;
+            json!({
+                "manifest": {
+                    "id": m.id,
+                    "name": m.name,
+                    "binaries": m.binaries,
+                    "alternatives_to": m.alternatives_to,
+                    "category": m.category,
+                    "description": m.description,
+                    "unofficial": m.unofficial,
+                },
+                "meta": {
+                    "description": a.meta.description,
+                    "stars": a.meta.stars,
+                    "platforms": a.meta.platforms,
+                    "unofficial": a.meta.unofficial,
+                    "partial_rust": a.meta.partial_rust,
+                },
+            })
+        })
+        .collect();
+    let incumbents: Vec<Value> = index
+        .incumbents
+        .iter()
+        .map(|i| json!({ "id": i.id, "name": i.name, "aliases": i.aliases }))
+        .collect();
+    json!({ "apps": apps, "incumbents": incumbents })
+        .to_string()
+        .replace('<', "\\u003c")
+}
+
+/// Popular swaps, as on the app's Discover page: the first alternative that
+/// is all Rust for each of [`FEATURED`].
+fn swaps(index: &Index) -> String {
+    let mut out = String::new();
+    for id in FEATURED {
+        let Some(inc) = index.incumbent(id) else { continue };
+        let Some((app, rel, _)) = index
+            .alternatives_for(inc)
+            .into_iter()
+            .find(|(a, ..)| !a.partial_rust())
+        else {
+            continue;
+        };
+        let _ = writeln!(
+            out,
+            r#"<a class="swap" href="/apps/{}/"><s>{}</s><strong>{}</strong>{}</a>"#,
+            esc(app.id()),
+            esc(&inc.name),
+            esc(&app.manifest.name),
+            relation_tag(rel)
+        );
+    }
+    if out.is_empty() {
+        return out;
+    }
+    format!("<section id=\"swaps\">\n<h2>Popular swaps</h2>\n<div class=\"swaps\">\n{out}</div>\n</section>\n")
+}
+
 fn home(index: &Index) -> String {
+    // The app's order with nothing typed: all-Rust apps first, then by stars.
     let mut apps: Vec<&App> = index.apps.iter().collect();
-    apps.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
+    apps.sort_by(|a, b| {
+        a.partial_rust()
+            .cmp(&b.partial_rust())
+            .then(b.meta.stars.cmp(&a.meta.stars))
+            .then(a.manifest.name.cmp(&b.manifest.name))
+    });
     let categories: BTreeSet<&str> = apps.iter().filter_map(|a| a.manifest.category.as_deref()).collect();
     let mut body = format!(
         r#"<section class="hero">
@@ -552,8 +706,9 @@ fn home(index: &Index) -> String {
 <input id="q" name="q" type="search" placeholder="VS Code, grep, tmux, Elasticsearch…" autocomplete="off" autofocus>
 </form>
 </section>
-<section id="apps">
+{swaps}<section id="apps">
 <div class="bar"><h2 id="count" aria-live="polite">{n} applications</h2><div class="chips"><button type="button" data-category="" aria-pressed="true">All</button>"#,
+        swaps = swaps(index),
         n = apps.len()
     );
     for c in categories {
@@ -570,15 +725,41 @@ fn home(index: &Index) -> String {
     let _ = write!(
         body,
         r#"</div>
-<p id="none" hidden>Nothing found. Try what the software does or <a href="{REPO}/issues/new">suggest an application</a>.</p>
+<p id="none" hidden>Nothing found. Try what the software does, like “search” or “terminal”, or <a href="{REPO}/issues/new">suggest an application</a>.</p>
 </section>
-"#
+<script type="application/json" id="search-data">{}</script>
+"#,
+        search_data(index)
     );
+    // Who makes Rustyard, so search engines connect the names to it.
+    let mut graph = vec![json!({
+        "@type": "WebSite",
+        "@id": format!("{SITE}/#website"),
+        "name": "Rustyard",
+        "url": format!("{SITE}/"),
+        "publisher": { "@id": format!("{SITE}/#organization") },
+    })];
+    graph.extend(rustyard_ld());
+    graph.extend(PEOPLE.iter().map(person_ld));
+    body.push_str(&json_ld(graph));
     layout(
         "Rustyard: there’s a Rust alternative for that",
         "Search for a program you use and find the alternative written in Rust. Free, open source, no accounts.",
         "",
         &body,
+    )
+}
+
+/// The relation as a short tag: the dot or ring and its name, with what it
+/// means on hover, like the app's tag.
+fn relation_tag(r: Relation) -> String {
+    let (class, meaning) = match r {
+        Relation::Direct => ("direct", "Same job, same way of working."),
+        Relation::Partial => ("partial", "Overlaps, but works differently."),
+    };
+    format!(
+        r#"<span class="rel {class}" title="{meaning}"><span class="mark" aria-hidden="true"></span><strong>{}</strong></span>"#,
+        esc(r.label())
     )
 }
 
@@ -693,6 +874,15 @@ fn buttons(app: &App) -> String {
     out
 }
 
+/// A link to the repository, where the visitor stars it. Outside
+/// `.downloads`, which site.js empties down to one button.
+fn star(app: &App) -> String {
+    format!(
+        "<p class=\"star\"><a class=\"button quiet\" href=\"{}\" rel=\"noopener\">★ Star on GitHub</a> <span>Like it? A star tells its developers it helped.</span></p>\n",
+        esc(&app.manifest.repository)
+    )
+}
+
 fn app_page(index: &Index, app: &App) -> String {
     let m = &app.manifest;
     let name = esc(&m.name);
@@ -704,6 +894,7 @@ fn app_page(index: &Index, app: &App) -> String {
         esc(app.description())
     );
     body.push_str(&buttons(app));
+    body.push_str(&star(app));
     body.push_str("<dl>");
     let mut fact = |k: &str, v: String| {
         let _ = write!(body, "<div><dt>{k}</dt><dd>{v}</dd></div>");
@@ -727,6 +918,9 @@ fn app_page(index: &Index, app: &App) -> String {
     }
     fact("GitHub stars", stars(app.meta.stars));
     fact("Rust", format!("{}% of the code", app.meta.rust_percent));
+    if let Some(d) = app.meta.pushed_at.as_deref() {
+        fact("Last activity", esc(d.get(..10).unwrap_or(d)));
+    }
     if m.kind == Kind::Application {
         let systems: Vec<&str> = Os::ALL
             .iter()
@@ -1080,6 +1274,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
         ("get/".into(), get_page(index)),
         ("alternatives/".into(), alternatives_index(index)),
         ("agents/".into(), agents_page(index)),
+        ("about/".into(), about_page()),
     ];
     for app in &index.apps {
         out.push((format!("apps/{}/", app.id()), app_page(index, app)));
@@ -1154,6 +1349,89 @@ mod tests {
                 !path.starts_with("apps/") || html.contains("class=\"downloads\""),
                 "{path}"
             );
+        }
+    }
+
+    #[test]
+    fn front_page_carries_the_search_data_and_the_popular_swaps() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let html = home(&index);
+        let start = html
+            .find(r#"<script type="application/json" id="search-data">"#)
+            .unwrap();
+        let json = &html[start..];
+        let json = &json[json.find('>').unwrap() + 1..json.find("</script>").unwrap()];
+        let data: Value = serde_json::from_str(json).unwrap();
+        let ids: Vec<&str> = data["apps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|a| a["manifest"]["id"].as_str().unwrap())
+            .collect();
+        let want: Vec<&str> = index.apps.iter().map(|a| a.id()).collect();
+        assert_eq!(ids, want, "the index's order, which search breaks ties with");
+        assert_eq!(data["incumbents"].as_array().unwrap().len(), index.incumbents.len());
+        for app in &index.apps {
+            assert!(
+                html.contains(&format!(r#"data-id="{}""#, esc(app.id()))),
+                "{}",
+                app.id()
+            );
+        }
+        assert!(html.contains(r#"<section id="swaps">"#));
+        assert!(html.contains(r#"href="/apps/zed/"><s>VS Code</s><strong>Zed</strong>"#));
+    }
+
+    #[test]
+    fn every_page_credits_the_people_who_make_rustyard() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let names = credits::names();
+        for (path, html) in pages(&index) {
+            assert!(
+                html.contains(&format!(r#"<meta name="author" content="{names}">"#)),
+                "{path}"
+            );
+            assert!(
+                html.contains(&format!(r#"made by <a href="/about/">{names}</a>"#)),
+                "{path}"
+            );
+        }
+        let about = about_page();
+        for p in &PEOPLE {
+            assert!(about.contains(&format!("<h2>{}</h2>", p.name)), "{}", p.name);
+            assert!(about.contains(&format!(r#"href="{}""#, p.github)), "{}", p.name);
+            if let Some(l) = p.linkedin {
+                assert!(about.contains(&format!(r#"href="{l}">LinkedIn</a>"#)), "{}", p.name);
+                // In the structured data too, so search engines link the profiles.
+                assert!(about.contains(&format!(r#""{l}""#)), "{}", p.name);
+            }
+        }
+        let home = home(&index);
+        for p in &PEOPLE {
+            assert!(home.contains(&format!(r#""name":"{}""#, p.name)), "{}", p.name);
+        }
+        assert!(llms(&index).contains(&format!("Rustyard is made by {names}.")));
+    }
+
+    #[test]
+    fn star_counts_read_like_the_app() {
+        assert_eq!(stars(999), "999");
+        assert_eq!(stars(136_000), "136k");
+        assert_eq!(stars(136_400), "136.4k");
+    }
+
+    #[test]
+    fn app_pages_link_to_starring_their_own_repository() {
+        let index = Index::parse(BUNDLED.as_bytes()).unwrap();
+        let pages = pages(&index);
+        for app in &index.apps {
+            let path = format!("apps/{}/", app.id());
+            let (_, html) = pages.iter().find(|(p, _)| *p == path).expect(&path);
+            let link = format!(
+                r#"<p class="star"><a class="button quiet" href="{}""#,
+                esc(&app.manifest.repository)
+            );
+            assert!(html.contains(&link), "{path}");
         }
     }
 
