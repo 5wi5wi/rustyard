@@ -1,0 +1,15 @@
+body:
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: Where people can see or try it.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What it does
+      description: What you built, and which part of Rustyard it uses (the API, an MCP server or the data files).
+    validations:
+      required: true

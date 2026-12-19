@@ -971,7 +971,7 @@ GET {api}/v1/apps/ripgrep</code></pre>
 <li>An agent that notices an old tool in a project, finds what replaces it and offers to install it with <code>rustyard mcp</code>.</li>
 <li>A Linux distribution or launcher that offers Rust software from the same catalog.</li>
 </ul>
-<p>Built something? <a {TO_REPO} href="{REPO}/issues/new">Tell us in an issue</a> and we will link to it.</p>
+<p>Built something? <a {TO_REPO} href="{REPO}/discussions/categories/show-and-tell">Share it in Show and tell</a> and we will link to it.</p>
 <h2 id="badge">For app makers</h2>
 <p>Every app's page here has a <strong>Listed on Rustyard</strong> badge to copy into its README, linking to that page:</p>
 <p><img src="{badge}" width="116" height="20" alt="Listed on Rustyard"></p>

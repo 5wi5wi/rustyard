@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/rustyardorg/rustyard/discussions
+    about: Ask in Discussions, where others can find the answer later.
+  - name: Built something on Rustyard?
+    url: https://github.com/rustyardorg/rustyard/discussions/categories/show-and-tell
+    about: Share it in Show and tell and we will link to it.
+  - name: Security problem
+    url: https://github.com/rustyardorg/rustyard/security/advisories/new
+    about: Report vulnerabilities and malicious apps privately, not in a public issue.
