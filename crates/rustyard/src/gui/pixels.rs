@@ -585,6 +585,12 @@ pub fn sparks(t: f32, fall: Fall) -> Sparks {
     }
 }
 
+/// The area drifting sparks fall through before they start over: the window as
+/// it opens, and 20 px out of view above and below it. It stays the same when
+/// the window is resized, or every spark would move with the edge.
+const FIELD: Size = Size::new(1180.0, 780.0 + 2.0 * ABOVE);
+const ABOVE: f32 = 20.0;
+
 /// A number from 0 to 1 for spark `i`, a different one for each `salt`.
 fn spark(i: u32, salt: u32) -> f32 {
     let h = (i.wrapping_mul(2_654_435_761) ^ salt.wrapping_mul(40_503)).wrapping_mul(2_246_822_519);
@@ -594,13 +600,12 @@ fn spark(i: u32, salt: u32) -> f32 {
 impl Sparks {
     /// Where spark `i` is and how strongly it shows, in an area of `size`.
     fn place(&self, i: u32, size: Size) -> Option<(f32, f32, f32, f32)> {
-        let x = spark(i, 1) * size.width;
         let cell = if spark(i, 2) > 0.6 { 8.0 } else { 5.0 };
         match self.fall {
             Fall::Drift => {
+                let x = ((i / self.count) as f32 + spark(i, 1)) * FIELD.width;
                 let speed = 18.0 + spark(i, 3) * 34.0;
-                let span = size.height + 40.0;
-                let y = (spark(i, 4) * span + self.t * speed) % span - 20.0;
+                let y = (spark(i, 4) * FIELD.height + self.t * speed) % FIELD.height - ABOVE;
                 Some((x, y, cell, 0.12 + spark(i, 5) * 0.3))
             }
             Fall::Burst => {
@@ -608,6 +613,7 @@ impl Sparks {
                 if t < 0.0 {
                     return None;
                 }
+                let x = spark(i, 1) * size.width;
                 let up = 260.0 + spark(i, 3) * 340.0;
                 let side = (spark(i, 7) - 0.5) * 220.0;
                 let y = size.height * 0.42 - up * t + 520.0 * t * t;
@@ -615,6 +621,40 @@ impl Sparks {
                 (y < size.height && fade > 0.0).then_some((x + side * t, y, cell, fade))
             }
         }
+    }
+
+    /// Every square to draw in an area of `size`.
+    fn squares(&self, size: Size) -> Vec<(Rectangle, Color)> {
+        let inks = [Ink::Orange, Ink::Rust, Ink::Orange];
+        // A wider window adds sparks on the right, a taller one the same sparks
+        // again below, so what leaves one field enters the next.
+        let (columns, rows) = match self.fall {
+            Fall::Drift => (
+                (size.width / FIELD.width).ceil() as u32,
+                ((size.height + ABOVE) / FIELD.height).ceil() as u32,
+            ),
+            Fall::Burst => (1, 1),
+        };
+        let mut squares = Vec::new();
+        for i in 0..self.count * columns {
+            let Some((x, y, cell, alpha)) = self.place(i, size) else {
+                continue;
+            };
+            let ink = inks[(i % 3) as usize].colors()[(i / 3 % 3) as usize];
+            for row in 0..rows {
+                let y = y + row as f32 * FIELD.height;
+                if x < size.width && y < size.height {
+                    let square = Rectangle {
+                        x,
+                        y,
+                        width: cell,
+                        height: cell,
+                    };
+                    squares.push((square, Color { a: alpha, ..ink }));
+                }
+            }
+        }
+        squares
     }
 }
 
@@ -638,23 +678,13 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Sparks {
         _viewport: &Rectangle,
     ) {
         let b = layout.bounds();
-        let inks = [Ink::Orange, Ink::Rust, Ink::Orange];
-        for i in 0..self.count {
-            let Some((x, y, cell, alpha)) = self.place(i, b.size()) else {
-                continue;
-            };
-            let ink = inks[(i % 3) as usize].colors()[(i / 3 % 3) as usize];
+        for (square, color) in self.squares(b.size()) {
             renderer.fill_quad(
                 renderer::Quad {
-                    bounds: Rectangle {
-                        x: b.x + x,
-                        y: b.y + y,
-                        width: cell,
-                        height: cell,
-                    },
+                    bounds: square + iced::Vector::new(b.x, b.y),
                     ..renderer::Quad::default()
                 },
-                Color { a: alpha, ..ink },
+                color,
             );
         }
     }
@@ -734,12 +764,103 @@ mod tests {
     }
 
     #[test]
+    fn confetti_is_thrown_once_in_a_huge_window() {
+        let thrown = sparks(0.4, Fall::Burst).squares(Size::new(4000.0, 3000.0)).len();
+        assert!((1..=90).contains(&thrown), "{thrown}");
+    }
+
+    #[test]
     fn drifting_sparks_stay_in_the_area() {
         let size = Size::new(800.0, 600.0);
         for t in [0.0, 3.5, 120.0] {
-            for i in 0..34 {
-                let (_, y, ..) = sparks(t, Fall::Drift).place(i, size).unwrap();
-                assert!((-20.0..=size.height + 20.0).contains(&y));
+            let squares = sparks(t, Fall::Drift).squares(size);
+            assert!(!squares.is_empty());
+            for (s, _) in squares {
+                assert!((0.0..=size.width).contains(&s.x), "{s:?}");
+                assert!((-20.0..=size.height + 20.0).contains(&s.y), "{s:?}");
+            }
+        }
+    }
+
+    /// Where the window opens; see `chrome::settings`.
+    const OPENED: Size = Size::new(1180.0, 780.0);
+
+    #[test]
+    fn resizing_the_window_moves_no_drifting_spark() {
+        for t in [2.0, 10.0, 120.0, 600.0] {
+            // 39 px taller, the next field down has only begun to show.
+            for step in [0.0, 1.0, 20.0, 39.0, 120.0, -1.0, -20.0, -120.0] {
+                for size in [
+                    Size::new(OPENED.width, OPENED.height + step),
+                    Size::new(OPENED.width + step, OPENED.height),
+                ] {
+                    // The clock stands still, so if every window shows its part
+                    // of one huge window, nothing moves from one to another.
+                    let seen = |window| {
+                        let mut squares = sparks(t, Fall::Drift).squares(window);
+                        squares.retain(|(s, _)| s.intersects(&Rectangle::with_size(size)));
+                        squares
+                    };
+                    let shown = seen(size);
+                    assert!(shown.len() > 20);
+                    assert_eq!(shown, seen(Size::new(4000.0, 3000.0)), "{step} px at {t} s");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn drifting_sparks_cover_any_window_as_densely() {
+        // Per spark in a window as it opens, 40 px of fall are out of view.
+        let each = OPENED.width * (OPENED.height + 40.0) / 34.0;
+        for size in [
+            Size::new(860.0, 560.0),
+            OPENED,
+            Size::new(1920.0, 1080.0),
+            Size::new(3840.0, 2160.0),
+        ] {
+            for t in [0.0, 10.0, 600.0] {
+                let squares = sparks(t, Fall::Drift).squares(size);
+                let expected = size.width * size.height / each;
+                let seen = squares
+                    .iter()
+                    .filter(|(s, _)| s.intersects(&Rectangle::with_size(size)))
+                    .count() as f32;
+                assert!(
+                    (seen / expected - 1.0).abs() < 0.35,
+                    "{seen} sparks, not about {expected}, in {size:?} at {t} s"
+                );
+                for (x, y) in [(0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)] {
+                    let quarter = Rectangle {
+                        x: x * size.width,
+                        y: y * size.height,
+                        width: size.width / 2.0,
+                        height: size.height / 2.0,
+                    };
+                    let there = squares.iter().filter(|(s, _)| s.intersects(&quarter)).count();
+                    assert!(there >= 2, "{there} sparks in {quarter:?} of {size:?} at {t} s");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn drifting_sparks_fall_at_a_steady_pace_in_any_window() {
+        for size in [Size::new(860.0, 560.0), OPENED, Size::new(1920.0, 1400.0)] {
+            for t in [2.0, 600.0] {
+                let drift = |t| sparks(t, Fall::Drift).squares(size);
+                let (from, to) = (drift(t), drift(t + 1.0));
+                for i in 0..34 {
+                    let speed = 18.0 + spark(i, 3) * 34.0;
+                    // Each spark in view that does not leave it in this second.
+                    for (a, _) in from.iter().filter(|(s, _)| s.x == spark(i, 1) * OPENED.width) {
+                        let fallen = a.y + speed;
+                        assert!(
+                            fallen >= size.height || to.iter().any(|(b, _)| b.x == a.x && (b.y - fallen).abs() < 0.1),
+                            "spark {i} from {a:?} at {speed} px/s in {size:?}"
+                        );
+                    }
+                }
             }
         }
     }
