@@ -1,0 +1,26 @@
+name = "Rusty Teams"
+repository = "https://github.com/danieldaeschle/rusty-teams"
+category = "social"
+alternatives_to = [
+  { name = "microsoft-teams", relation = "partial",
+    notes = "Unofficial: it signs in with your own work account and uses the same web APIs as the Teams web app, which Microsoft can change at any time. Chats, channels, the activity feed, the Outlook calendar and guest tenants work, with offline search and scheduled send. Calls and meetings, with video, screen sharing and captions, are marked still unstable by the project, so keep Teams web or the official app for an important call. The macOS build is Apple silicon only and not notarized yet. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-19" },
+]
+unofficial = "Microsoft Teams"
+icon = "https://raw.githubusercontent.com/danieldaeschle/rusty-teams/HEAD/crates/app/assets/icon/teams-fast-256.png"
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "rusty-teams-*-windows-*.exe"
+
+[install.macos]
+type = "zip"
+asset_pattern = "rusty-teams-*-macos-arm64.zip"
+arches = ["aarch64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "rusty-teams-*-linux-x86_64.AppImage"
+arches = ["x86_64"]

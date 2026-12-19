@@ -1237,6 +1237,13 @@ name = "Discord"
 apps = ["Discord"]
 
 [[incumbent]]
+id = "microsoft-teams"
+name = "Microsoft Teams"
+maker = "Microsoft"
+aliases = ["Teams", "MS Teams"]
+apps = ["Microsoft Teams", "Microsoft Teams (work or school)", "Microsoft Teams classic"]
+
+[[incumbent]]
 id = "whatsapp"
 name = "WhatsApp"
 maker = "Meta"
