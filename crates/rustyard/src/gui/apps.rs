@@ -1,5 +1,5 @@
 use super::*;
-use iced::widget::column;
+use iced::widget::{Row, column, responsive};
 use pixels::Ink;
 use rustyard_core::compat::Outcome;
 
@@ -76,6 +76,57 @@ fn fit_line(s: &str, room: f32) -> String {
     clip(s, n)
 }
 
+/// `s` on as many whole lines as `room` holds, cut with an ellipsis where it
+/// needs more. Line breaks in it count as spaces.
+fn fit_lines(s: &str, size: f32, line_height: text::LineHeight, room: iced::Size) -> String {
+    use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
+    let shape = |s: &str| {
+        <iced::Renderer as Renderer>::Paragraph::with_text(Text {
+            content: s,
+            bounds: iced::Size::new(room.width, f32::INFINITY),
+            size: size.into(),
+            line_height,
+            font: style::UI,
+            align_x: Alignment::Default,
+            align_y: iced::alignment::Vertical::Top,
+            shaping: text::Shaping::default(),
+            wrapping: text::Wrapping::WordOrGlyph,
+        })
+    };
+    let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    // A line that only rounding makes higher than the room still fits.
+    let most = (room.height / line_height.to_absolute(size.into()).0 + 0.01) as usize;
+    let Some(last) = most.checked_sub(1) else {
+        return String::new();
+    };
+    let whole = shape(&s);
+    let mut lines = whole.buffer().layout_runs().skip(last);
+    let (Some(line), Some(_)) = (lines.next(), lines.next()) else {
+        return s;
+    };
+    // Where its letters end, from the last back: a letter made of
+    // several characters is never split. A line read from the right has them
+    // in the order they are drawn, so they are sorted.
+    let mut ends: Vec<usize> = line.glyphs.iter().map(|g| g.end).collect();
+    ends.sort_unstable_by(|a, b| b.cmp(a));
+    ends.into_iter()
+        .filter_map(|end| Some(format!("{}…", s.get(..end)?.trim_end())))
+        .find(|cut| shape(cut).buffer().layout_runs().count() <= most)
+        .unwrap_or_else(|| "…".to_string())
+}
+
+/// What an app is, on as many whole lines as there is room for.
+fn description<'a>(s: &'a str, size: f32, line_height: text::LineHeight) -> Element<'a, Message> {
+    responsive(move |room| {
+        muted(fit_lines(s, size, line_height, room))
+            .size(size)
+            .line_height(line_height)
+            .wrapping(text::Wrapping::WordOrGlyph)
+            .into()
+    })
+    .into()
+}
+
 /// The smallest a card's "for X." line gets. A name as wide as the whole line
 /// then still fits beside its [`fit_box`].
 const FOR_SIZE_MIN: f32 = 14.0;
@@ -99,6 +150,12 @@ fn for_line(old: &str, room: f32) -> (String, f32) {
         whole
     };
     (fit_line(&line, room), size)
+}
+
+/// How many cards fit across a page `page` wide, and how wide each is.
+fn columns(page: f32) -> (usize, f32) {
+    let cols = (((page + GAP) / (CARD_MIN + GAP)) as usize).clamp(1, 3);
+    (cols, (page - GAP * (cols - 1) as f32) / cols as f32)
 }
 
 /// How strongly a card's pixel top shows: five steps by how much of the
@@ -139,6 +196,82 @@ fn fit_box<'a>(rel: Relation) -> Element<'a, Message> {
         .padding([0, 9])
         .center_y(26)
         .style(style::fit)
+        .into()
+}
+
+/// A heading of a card, on one line.
+fn card_heading<'a>(s: String, faint: bool) -> text::Text<'a> {
+    text(s)
+        .size(HEADING_SIZE)
+        .font(style::SEMIBOLD)
+        .line_height(HEADING_LINE)
+        .wrapping(text::Wrapping::None)
+        .style(move |t: &Theme| text::Style {
+            color: Some(if faint { style::faint(t) } else { style::heading(t) }),
+        })
+}
+
+/// The programs `old` a card is for and how closely it replaces them, on a
+/// `line` of that width.
+fn for_row<'a>(old: &str, rel: Relation, line: f32) -> Element<'a, Message> {
+    let (what_for, size) = for_line(old, line - FIT_WIDTH);
+    row![card_heading(what_for, true).size(size), fit_box(rel)]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// What a card `width` wide says: its `logo` and the marks on the app, the
+/// name, what it is for, the description and the `meta` row.
+fn card_body<'a>(
+    app: &'a App,
+    old: &str,
+    rel: Relation,
+    width: f32,
+    logo: Element<'a, Message>,
+    meta: Row<'a, Message>,
+) -> Element<'a, Message> {
+    let line = width - 44.0;
+    // About how many characters of the name fit.
+    let big = (line / 12.2) as usize;
+
+    let mut marks = column![].spacing(6).align_x(Alignment::End);
+    if app.unofficial().is_some() {
+        marks = marks.push(pill("Unofficial", Tone::Warn));
+    }
+    if app.partial_rust() {
+        marks = marks.push(partly_rust(app));
+    }
+    if app.new_project() {
+        marks = marks.push(pill("New project", Tone::Warn));
+    }
+    let mut what = column![card_heading(clip(&app.manifest.name, big), false)];
+    if !old.is_empty() {
+        what = what.push(for_row(old, rel, line));
+    }
+    let body = column![
+        row![logo, Space::new().width(FILL), marks].align_y(Alignment::Start),
+        what,
+        description(app.description(), 14.5, text::LineHeight::default()),
+        soft_line(),
+        meta.height(30),
+    ]
+    .spacing(12);
+    container(body)
+        .padding(iced::Padding {
+            top: 34.0,
+            right: 22.0,
+            bottom: 18.0,
+            left: 22.0,
+        })
+        .height(FILL)
+        .into()
+}
+
+/// Two lines on what an app is, for a compact card.
+fn shop_about(app: &App) -> Element<'_, Message> {
+    container(description(app.description(), 13.0, text::LineHeight::Relative(1.35)))
+        .height(36)
         .into()
 }
 
@@ -210,9 +343,7 @@ impl Rustyard {
 
     /// How many cards fit across the page, and how wide each is.
     pub(super) fn columns(&self) -> (usize, f32) {
-        let page = self.page_width();
-        let cols = (((page + GAP) / (CARD_MIN + GAP)) as usize).clamp(1, 3);
-        (cols, (page - GAP * (cols - 1) as f32) / cols as f32)
+        columns(self.page_width())
     }
 
     /// An app on Discover, as a card of the website's catalog: the pixel
@@ -230,40 +361,6 @@ impl Rustyard {
             let names: Vec<&str> = alts.iter().map(|a| self.index.incumbent_name(a.name())).collect();
             (names.join(", "), app.manifest.overall_relation())
         });
-        let line = width - 44.0;
-        // About how many characters of the name fit.
-        let big = (line / 12.2) as usize;
-        let about = (3.0 * line / 8.2) as usize;
-
-        let mut marks = column![].spacing(6).align_x(Alignment::End);
-        if app.unofficial().is_some() {
-            marks = marks.push(pill("Unofficial", Tone::Warn));
-        }
-        if app.partial_rust() {
-            marks = marks.push(partly_rust(app));
-        }
-        if app.new_project() {
-            marks = marks.push(pill("New project", Tone::Warn));
-        }
-        let heading = |s: String, faint: bool| {
-            text(s)
-                .size(HEADING_SIZE)
-                .font(style::SEMIBOLD)
-                .line_height(HEADING_LINE)
-                .wrapping(text::Wrapping::None)
-                .style(move |t: &Theme| text::Style {
-                    color: Some(if faint { style::faint(t) } else { style::heading(t) }),
-                })
-        };
-        let mut what = column![heading(clip(&app.manifest.name, big), false)];
-        if !old.is_empty() {
-            let (what_for, size) = for_line(&old, line - FIT_WIDTH);
-            what = what.push(
-                row![heading(what_for, true).size(size), fit_box(rel)]
-                    .spacing(8)
-                    .align_y(Alignment::Center),
-            );
-        }
         let theme = self.theme();
         let mut meta = row![
             rich_text![
@@ -278,46 +375,20 @@ impl Rustyard {
             meta = meta.push(muted(format!("{}% Rust", app.meta.rust_percent)).size(13.5));
         }
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
-        let body = column![
-            row![
-                self.framed(app.id(), &app.manifest.name, 46.0),
-                Space::new().width(FILL),
-                marks
-            ]
-            .align_y(Alignment::Start),
-            what,
-            container(muted(clip(app.description(), about)).size(14.5))
-                .height(FILL)
-                .clip(true),
-            soft_line(),
-            meta.height(30),
-        ]
-        .spacing(12);
+        let logo = self.framed(app.id(), &app.manifest.name, 46.0);
+        let body = card_body(app, &old, rel, width, logo, meta);
         let art = pixels::dissolve(Ink::Orange, seed(app.id()))
             .cell(6.0)
             .corner(style::CARD_RADIUS)
             .on_paper()
             .strength(rust_shade(app.meta.rust_percent));
-        button(
-            container(stack![
-                container(body)
-                    .padding(iced::Padding {
-                        top: 34.0,
-                        right: 22.0,
-                        bottom: 18.0,
-                        left: 22.0,
-                    })
-                    .height(FILL),
-                art,
-            ])
-            .clip(true),
-        )
-        .width(FILL)
-        .height(CARD_HEIGHT)
-        .padding(0)
-        .style(style::swap)
-        .on_press(Message::Open(app.id().to_string()))
-        .into()
+        button(container(stack![body, art]).clip(true))
+            .width(FILL)
+            .height(CARD_HEIGHT)
+            .padding(0)
+            .style(style::swap)
+            .on_press(Message::Open(app.id().to_string()))
+            .into()
     }
 
     pub(super) fn stars<'a>(&self, n: u64) -> Element<'a, Message> {
@@ -779,9 +850,7 @@ impl Rustyard {
             ]
             .spacing(8)
             .align_y(Alignment::Center),
-            container(muted(clip(app.description(), 72)).size(13).line_height(1.35))
-                .height(36)
-                .clip(true),
+            shop_about(app),
             meta,
         ]
         .spacing(6)
@@ -1768,6 +1837,8 @@ fn donate(app: &App) -> Option<Element<'_, Message>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use iced::advanced::{Layout, layout, renderer::Headless, widget};
+    use iced::{Rectangle, Size};
 
     #[test]
     fn star_counts_on_an_app_page_are_grouped_by_thousands() {
@@ -1812,10 +1883,43 @@ mod tests {
 
     /// A card's line at the size the window opens with.
     fn default_line() -> f32 {
-        let dir = std::env::temp_dir().join(format!("rustyard-gui-cards-{}", std::process::id()));
-        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
-        app.width = chrome::settings().size.width;
-        app.columns().1 - 44.0
+        columns(page_width(chrome::settings().size.width)).1 - 44.0
+    }
+
+    /// Draws without a window, in the app's own fonts.
+    fn software_renderer() -> iced::Renderer {
+        load_fonts();
+        let renderer = <iced::Renderer as Headless>::new(style::UI, 16.0.into(), Some("tiny-skia"));
+        iced::futures::executor::block_on(renderer).expect("a software renderer")
+    }
+
+    /// Collects the texts of a widget and where each is drawn.
+    struct Texts(Vec<(String, Rectangle)>);
+
+    impl widget::Operation for Texts {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn widget::Operation)) {
+            operate(self);
+        }
+
+        fn text(&mut self, _: Option<&widget::Id>, bounds: Rectangle, text: &str) {
+            self.0.push((text.to_string(), bounds));
+        }
+    }
+
+    /// Lays `element` out in at most `room`: its boxes and its texts.
+    fn lay_out(
+        mut element: Element<'_, Message>,
+        room: Size,
+        renderer: &iced::Renderer,
+    ) -> (layout::Node, Vec<(String, Rectangle)>) {
+        let mut tree = widget::Tree::new(&element);
+        let limits = layout::Limits::new(Size::ZERO, room);
+        let node = element.as_widget_mut().layout(&mut tree, renderer, &limits);
+        let mut texts = Texts(Vec::new());
+        element
+            .as_widget_mut()
+            .operate(&mut tree, Layout::new(&node), renderer, &mut texts);
+        (node, texts.0)
     }
 
     #[test]
@@ -1868,27 +1972,22 @@ mod tests {
         assert_eq!(size, 14.0);
     }
 
-    /// Lays a card's line out as it is drawn: nothing may leave the card.
+    /// Lays a card's line out as it is drawn: the first program is whole when
+    /// the line holds it, and nothing may leave the card.
     #[test]
     fn a_for_line_and_its_box_stay_on_the_card() {
-        use iced::advanced::{layout, renderer::Headless, widget::Tree};
-        load_fonts();
-        let renderer = <iced::Renderer as Headless>::new(style::UI, 16.0.into(), Some("tiny-skia"));
-        let renderer = iced::futures::executor::block_on(renderer).expect("a software renderer");
+        let renderer = software_renderer();
         let line = default_line();
         let index = Index::parse(registry::bundled().as_bytes()).unwrap();
         for name in index.incumbents.iter().map(|i| i.name.as_str()) {
             for rel in [Relation::Direct, Relation::Partial] {
-                let (shown, size) = for_line(name, line - FIT_WIDTH);
-                let drawn = text(shown.clone())
-                    .size(size)
-                    .font(style::SEMIBOLD)
-                    .wrapping(text::Wrapping::None);
-                let mut row: Element<'_, Message> = row![drawn, fit_box(rel)].spacing(8).into();
-                let mut tree = Tree::new(&row);
-                let limits = layout::Limits::new(iced::Size::ZERO, iced::Size::new(1000.0, 100.0));
-                let width = row.as_widget_mut().layout(&mut tree, &renderer, &limits).size().width;
-                assert!(width <= line, "{shown} at {size} is {width} wide on {line}");
+                let (row, texts) = lay_out(for_row(name, rel, line), Size::new(1000.0, 100.0), &renderer);
+                let (shown, width) = (&texts[0].0, row.size().width);
+                assert!(width <= line, "{shown} is {width} wide on {line}");
+                let lead = format!("for {name}");
+                if heading_width(&lead) <= line {
+                    assert!(shown.starts_with(&lead), "{name} is cut to {shown}");
+                }
             }
         }
     }
@@ -1915,6 +2014,301 @@ mod tests {
             assert_eq!(fit_line("for Vim.", room), "…");
         }
         assert_eq!(fit_line("", 0.0), "");
+    }
+
+    /// Descriptions of every kind: short, long, in other writing systems,
+    /// with letters made of several characters, and not made of words.
+    const DESCRIPTIONS: [&str; 10] = [
+        "",
+        "A fast grep.",
+        "A fast, GPU-based terminal emulator with tabs, splits and images that follows the theme of your system, \
+         keeps every session alive and lets you script each part of it.",
+        "First line.\nSecond line.\r\n\r\n  The third one\tis long enough that it must be cut on a card, \
+         wherever the lines before it end and however wide the window is.",
+        "一个快速、可靠、跨平台的终端模拟器，支持标签页、分屏和图像显示，可以用脚本完全自定义您的工作流程，\
+         让每一天的工作都更加轻松愉快，并且完全开源，欢迎大家参与改进。",
+        "محاكي طرفية سريع وموثوق يعمل على جميع الأنظمة ويدعم علامات التبويب وتقسيم الشاشة وعرض الصور، \
+         ويمكنك تخصيص كل جزء منه بالبرمجة النصية ليناسب طريقة عملك اليومية.",
+        "एक तेज़ और भरोसेमंद टर्मिनल एमुलेटर जो सभी प्लेटफ़ॉर्म पर चलता है, टैब, विभाजन और चित्रों का समर्थन करता है \
+         और जिसे आप स्क्रिप्ट से पूरी तरह अपने काम के अनुसार बदल सकते हैं।",
+        "Re\u{301}sume\u{301}s a\u{300} la carte, pre\u{301}pare\u{301}s a\u{300} l'e\u{301}cran : cre\u{301}ez, \
+         triez et pre\u{301}sentez vos donne\u{301}es pre\u{301}fe\u{301}re\u{301}es a\u{300} toute l'e\u{301}quipe \
+         de\u{301}veloppement, me\u{302}me de\u{301}connecte\u{301}.",
+        "👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴\
+         👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴👩‍👩‍👧‍👦👨🏽‍💻🏳️‍🌈🇳🇴",
+        "Pneumonoultramicroscopicsilicovolcanoconiosispneumonoultramicroscopicsilicovolcanoconiosis\
+         pneumonoultramicroscopicsilicovolcanoconiosis",
+    ];
+
+    /// How many lines `s` takes when drawn `width` wide, and how wide the
+    /// widest is.
+    fn lines(s: &str, size: f32, line_height: text::LineHeight, width: f32) -> (f32, f32) {
+        use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
+        let drawn = <iced::Renderer as Renderer>::Paragraph::with_text(Text {
+            content: s,
+            bounds: Size::new(width, f32::INFINITY),
+            size: size.into(),
+            line_height,
+            font: style::UI,
+            align_x: Alignment::Default,
+            align_y: iced::alignment::Vertical::Top,
+            shaping: text::Shaping::default(),
+            wrapping: text::Wrapping::WordOrGlyph,
+        });
+        let all = drawn.min_bounds();
+        ((all.height / line_height.to_absolute(size.into()).0).round(), all.width)
+    }
+
+    /// Whether `at` is between two letters of `s`, not inside one that is
+    /// made of several characters.
+    fn between_letters(s: &str, at: usize) -> bool {
+        let (before, after) = s.split_at(at);
+        let joins = |c: char| {
+            matches!(c, '\u{300}'..='\u{36f}' | '\u{64b}'..='\u{65f}' | '\u{93a}'..='\u{93c}' | '\u{93e}'..='\u{94f}'
+                | '\u{200d}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}')
+        };
+        // Two of these make a flag.
+        let flag = |c: &char| matches!(c, '\u{1f1e6}'..='\u{1f1ff}');
+        let half_a_flag = before.chars().rev().take_while(flag).count() % 2 == 1;
+        !after.starts_with(joins) && !before.ends_with('\u{200d}') && !half_a_flag
+    }
+
+    /// Checks that `shown` is all of `s` if `room` holds it, and otherwise a
+    /// start of it and an ellipsis, on as many whole lines as there are.
+    fn assert_whole_lines(s: &str, shown: &str, size: f32, line_height: text::LineHeight, room: Size) {
+        let s = s.split_whitespace().collect::<Vec<_>>().join(" ");
+        let fit = (room.height / line_height.to_absolute(size.into()).0 + 0.01).floor();
+        if lines(&s, size, line_height, room.width).0 <= fit {
+            assert_eq!(shown, s, "cut in {room:?}, which holds it");
+            return;
+        }
+        if fit < 1.0 {
+            assert_eq!(shown, "", "no line fits in {room:?}");
+            return;
+        }
+        let (used, widest) = lines(shown, size, line_height, room.width);
+        assert!(used <= fit, "{used} lines in {room:?}, which holds {fit}: {shown}");
+        assert!(widest <= room.width, "{shown} is {widest} wide in {room:?}");
+        let start = shown.strip_suffix('…');
+        let start = start.unwrap_or_else(|| panic!("cut without an ellipsis in {room:?}: {shown}"));
+        assert!(s.starts_with(start) && start.len() < s.len(), "{shown}");
+        assert!(
+            !start.ends_with(char::is_whitespace),
+            "a space before the ellipsis: {shown}"
+        );
+        assert!(between_letters(&s, start.len()), "cut inside a letter: {shown}");
+        assert_eq!(used, fit, "more fits in {room:?}: {shown}");
+    }
+
+    /// The registry's apps, and one with each of [`DESCRIPTIONS`].
+    fn described() -> Index {
+        let mut index = Index::parse(registry::bundled().as_bytes()).unwrap();
+        for s in DESCRIPTIONS {
+            let mut app = index.apps[0].clone();
+            app.manifest.description = Some(s.to_string());
+            index.apps.push(app);
+        }
+        index
+    }
+
+    /// A card's width in the smallest window, the one Rustyard opens and a
+    /// wide one.
+    fn card_widths() -> [f32; 3] {
+        let window = chrome::settings();
+        [window.min_size.unwrap().width, window.size.width, 1920.0].map(|w| columns(page_width(w)).1)
+    }
+
+    /// The rows of `app`'s card, with a blank logo and nothing in the last.
+    fn body_of<'a>(index: &Index, app: &'a App, width: f32) -> Element<'a, Message> {
+        let alts = &app.manifest.alternatives_to;
+        let old: Vec<&str> = alts.iter().map(|a| index.incumbent_name(a.name())).collect();
+        let logo = Space::new().width(46).height(46).into();
+        let meta = row![Space::new().width(FILL)];
+        card_body(app, &old.join(", "), app.manifest.overall_relation(), width, logo, meta)
+    }
+
+    #[test]
+    fn a_card_shows_whole_lines_of_its_description() {
+        let renderer = software_renderer();
+        let index = described();
+        let (size, line_height) = (14.5, text::LineHeight::default());
+        for width in card_widths() {
+            for app in &index.apps {
+                let body = body_of(&index, app, width);
+                let (card, texts) = lay_out(body, Size::new(width, CARD_HEIGHT), &renderer);
+                let column = &card.children()[0];
+                let [_, _, about, _, meta] = column.children() else {
+                    panic!("a card has five rows");
+                };
+                let bottom = column.bounds().y + meta.bounds().y + meta.bounds().height;
+                assert!((bottom - (CARD_HEIGHT - 18.0)).abs() < 0.01, "{}: {bottom}", app.id());
+                assert_eq!(meta.size().height, 30.0);
+
+                let room = Size::new(width - 44.0, about.size().height);
+                let (shown, drawn) = texts.last().unwrap();
+                let high = lines(shown, size, line_height, room.width).0 * 14.5 * 1.3;
+                assert!(
+                    drawn.height <= room.height && (drawn.height - high).abs() < 0.01,
+                    "{}: {high} of text is drawn {} high in {}: {shown}",
+                    app.id(),
+                    drawn.height,
+                    room.height
+                );
+                assert_whole_lines(app.description(), shown, size, line_height, room);
+            }
+        }
+    }
+
+    #[test]
+    fn as_many_cards_as_fit_fill_the_page() {
+        for window in 560..2000 {
+            let page = page_width(window as f32);
+            let (cols, width) = columns(page);
+            let used = width * cols as f32 + GAP * (cols - 1) as f32;
+            assert!((used - page).abs() < 0.01, "{cols} cards take {used} of {page}");
+            assert!(cols == 1 || width >= CARD_MIN, "{cols} cards are {width} wide");
+            let one_more = CARD_MIN * (cols + 1) as f32 + GAP * cols as f32;
+            assert!(cols == 3 || one_more > page, "{} cards fit in {page}", cols + 1);
+        }
+    }
+
+    #[test]
+    fn a_card_names_the_first_program_whole_and_how_closely_it_replaces_it() {
+        let renderer = software_renderer();
+        let index = described();
+        let width = columns(page_width(chrome::settings().size.width)).1;
+        let mut checked = 0;
+        for app in &index.apps {
+            let alts = &app.manifest.alternatives_to;
+            let Some(first) = alts.first().map(|a| index.incumbent_name(a.name())) else {
+                continue;
+            };
+            let lead = format!("for {first}");
+            let more = if alts.len() > 1 { "…" } else { "" };
+            if heading_width(&format!("{lead}{more}")) > width - 44.0 {
+                continue;
+            }
+            checked += 1;
+            let (_, texts) = lay_out(body_of(&index, app, width), Size::new(width, CARD_HEIGHT), &renderer);
+            let says = |what: &dyn Fn(&str) -> bool| texts.iter().any(|(t, _)| what(t));
+            assert!(says(&|t| t.starts_with(&lead)), "{first} is cut: {texts:?}");
+            let fit = match app.manifest.overall_relation() {
+                Relation::Direct => "Direct",
+                Relation::Partial => "Partial",
+            };
+            assert!(says(&|t| t == fit), "no {fit}: {texts:?}");
+        }
+        assert!(checked > 100, "{checked}");
+    }
+
+    #[test]
+    fn a_compact_card_shows_two_whole_lines_of_its_description() {
+        let renderer = software_renderer();
+        let index = described();
+        let (size, line_height) = (13.0, text::LineHeight::Relative(1.35));
+        for width in card_widths() {
+            // Less its padding, the logo and the space after that.
+            let room = Size::new(width - 32.0 - 56.0 - 14.0, 36.0);
+            for app in &index.apps {
+                let (about, texts) = lay_out(shop_about(app), Size::new(room.width, 1000.0), &renderer);
+                assert_eq!(about.size().height, room.height);
+                let (shown, drawn) = &texts[0];
+                let high = lines(shown, size, line_height, room.width).0 * 13.0 * 1.35;
+                assert!(
+                    (drawn.height - high).abs() < 0.01,
+                    "{}: {high} of text is drawn {} high: {shown}",
+                    app.id(),
+                    drawn.height
+                );
+                assert_whole_lines(app.description(), shown, size, line_height, room);
+            }
+        }
+    }
+
+    #[test]
+    fn a_description_fills_a_box_of_any_height_with_whole_lines() {
+        load_fonts();
+        let line_height = text::LineHeight::default();
+        for s in DESCRIPTIONS {
+            for width in [120.0, 219.0, 271.0, 335.0] {
+                for height in [0.0, 10.0, 18.8, 18.9, 37.6, 37.8, 43.8, 56.5, 70.0, 95.0] {
+                    let room = Size::new(width, height);
+                    assert_whole_lines(s, &fit_lines(s, 14.5, line_height, room), 14.5, line_height, room);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_description_that_just_fits_has_no_ellipsis() {
+        load_fonts();
+        let line_height = text::LineHeight::default();
+        let line = 14.5 * 1.3;
+        for s in ["A fast grep.", "Überschriften für alle."] {
+            let (_, width) = lines(s, 14.5, line_height, f32::INFINITY);
+            let fit = |width: f32, height: f32| fit_lines(s, 14.5, line_height, Size::new(width, height));
+            assert_eq!(fit(width, line), s);
+            assert!(fit(width - 1.0, line).ends_with('…'));
+            assert_eq!(fit(width - 1.0, 2.0 * line), s);
+            assert_eq!(fit(width, line - 1.0), "");
+        }
+    }
+
+    #[test]
+    fn a_description_is_cut_however_little_room_there_is() {
+        load_fonts();
+        let line_height = text::LineHeight::default();
+        for s in DESCRIPTIONS {
+            for width in [-5.0, 0.0, 1.0] {
+                let shown = fit_lines(s, 14.5, line_height, Size::new(width, 40.0));
+                assert!(lines(&shown, 14.5, line_height, width).0 <= 2.0, "{shown}");
+                assert_eq!(shown.ends_with('…'), !s.is_empty(), "{shown}");
+            }
+            for height in [-5.0, 0.0, 1.0] {
+                assert_eq!(fit_lines(s, 14.5, line_height, Size::new(271.0, height)), "");
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_on_the_description_presses_the_card() {
+        use iced::advanced::{Shell, clipboard};
+        use iced::mouse::{Button, Cursor, Event::*};
+        let renderer = software_renderer();
+        let index = described();
+        let app = &index.apps[0];
+        let width = card_widths()[1];
+        let mut card: Element<'_, Message> = button(body_of(&index, app, width))
+            .width(width)
+            .height(CARD_HEIGHT)
+            .padding(0)
+            .on_press(Message::Dismiss)
+            .into();
+        let room = Size::new(width, CARD_HEIGHT);
+        let (_, texts) = lay_out(
+            container(body_of(&index, app, width)).height(CARD_HEIGHT).into(),
+            room,
+            &renderer,
+        );
+        let cursor = Cursor::Available(texts.last().unwrap().1.center());
+
+        let mut tree = widget::Tree::new(&card);
+        let limits = layout::Limits::new(Size::ZERO, room);
+        let node = card.as_widget_mut().layout(&mut tree, &renderer, &limits);
+        let mut messages = Vec::new();
+        for event in [ButtonPressed(Button::Left), ButtonReleased(Button::Left)] {
+            card.as_widget_mut().update(
+                &mut tree,
+                &iced::Event::Mouse(event),
+                Layout::new(&node),
+                cursor,
+                &renderer,
+                &mut clipboard::Null,
+                &mut Shell::new(&mut messages),
+                &Rectangle::with_size(room),
+            );
+        }
+        assert!(matches!(messages[..], [Message::Dismiss]), "{messages:?}");
     }
 
     #[test]

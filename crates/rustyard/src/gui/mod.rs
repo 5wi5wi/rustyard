@@ -50,6 +50,11 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SEARCH: &str = "search";
 const PAGE_SCROLL: &str = "page";
 
+/// How wide the content column is in a window `width` wide.
+fn page_width(width: f32) -> f32 {
+    (width - (SIDEBAR + 1.0) - 2.0 * PAGE_MARGIN).min(PAGE_WIDTH)
+}
+
 /// Back to the top of the page, as a new page opens.
 fn to_top() -> Task<Message> {
     iced::widget::operation::snap_to(
@@ -976,7 +981,7 @@ impl Rustyard {
 
     /// How wide the content column is in this window.
     fn page_width(&self) -> f32 {
-        (self.width - (SIDEBAR + 1.0) - 2.0 * PAGE_MARGIN).min(PAGE_WIDTH)
+        page_width(self.width)
     }
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {
