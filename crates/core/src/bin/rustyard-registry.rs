@@ -1649,6 +1649,7 @@ mod tests {
                     browser_download_url: format!("https://example.com/{n}"),
                     size: 1,
                     digest: None,
+                    uploader: None,
                 })
                 .collect(),
         };
