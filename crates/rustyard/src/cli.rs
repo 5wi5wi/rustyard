@@ -151,16 +151,23 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
         }
         SelfCommand::Uninstall { apps } => {
             let mut failed = 0;
+            let mut names_left = false;
             if apps {
+                // Printed last: a closed output ends Rustyard, which must not
+                // be before the names are given back.
+                let (mut lines, mut notes, mut again) = (Vec::new(), Vec::new(), Vec::new());
                 for r in receipts::load_all(&paths) {
-                    match install::uninstall(&r, &paths, true) {
+                    match install::remove(&r, &paths, true) {
                         Ok(out) => {
-                            println!("{} uninstalled ({} items removed).", r.name, out.removed.len());
+                            lines.push(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
                             for k in out.kept {
-                                println!("  left in place, because it is not Rustyard's: {}", k.display());
+                                let k = k.display();
+                                lines.push(format!("  left in place, because it is not Rustyard's: {k}"));
                             }
-                            if let Some(m) = out.message {
-                                println!("  {m}");
+                            lines.extend(out.message.map(|m| format!("  {m}")));
+                            match install::give_back_names(&r, &paths, false) {
+                                (true, _) => again.push(r),
+                                (false, note) => notes.extend(note),
                             }
                         }
                         Err(e) => {
@@ -169,12 +176,32 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                         }
                     }
                 }
+                // Once more, as no later start of Rustyard repairs what is left.
+                for r in again {
+                    let (left, note) = install::give_back_names(&r, &paths, false);
+                    names_left |= left;
+                    notes.extend(note);
+                }
+                for (i, note) in notes.iter().enumerate() {
+                    if !notes[..i].contains(note) {
+                        lines.push(note.clone());
+                    }
+                }
+                for line in lines {
+                    println!("{line}");
+                }
             }
             for s in self_install::uninstall(&paths)? {
                 println!("{s}");
             }
-            if failed > 0 {
-                bail!("{failed} app(s) could not be uninstalled; see above.");
+            let apps = (failed > 0).then(|| format!("{failed} app(s) could not be uninstalled"));
+            let names = names_left.then(|| "some old names may be left".to_string());
+            if let Some(why) = [apps, names]
+                .into_iter()
+                .flatten()
+                .reduce(|a, b| format!("{a}, and {b}"))
+            {
+                bail!("{why}; see above.");
             }
         }
     }

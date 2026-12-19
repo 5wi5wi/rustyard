@@ -227,6 +227,73 @@ pub(crate) fn uninstall_note(paths: &Paths, app_name: &str) -> Option<String> {
     unreadable_names(paths).map(|what| format!("{what}, so only the old names of {app_name} were given back."))
 }
 
+/// What uninstalling `r` says when a script or a profile could not be changed.
+/// Rustyard itself `stays` or not: its next start tries again, but only when it
+/// sees a difference. With whether an old name may be left.
+pub(crate) fn left_note(paths: &Paths, r: &Receipt, why: &Error, stays: bool) -> (bool, String) {
+    let unreadable = unreadable_names(paths);
+    let (gone, others) = (gone(paths, r), takeovers(paths));
+    let (mut with_names, mut unknown) = (Vec::new(), Vec::new());
+    let mut scripts = 0;
+    for family in [Family::Sh, Family::Fish, Family::PowerShell] {
+        let file = generated(paths, family);
+        match fs::read_to_string(&file) {
+            Ok(s) => {
+                let without = edited(family, &s, |name, text| {
+                    (!goes(&gone, &others, family, name, text)).then(|| text.to_string())
+                });
+                if without != s {
+                    with_names.push(file);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => unknown.push(file),
+        }
+        scripts += 1;
+    }
+    // A script that does not open now is out of date once it does.
+    let differs = behind(paths) || (unreadable.is_none() && unknown.iter().any(|f| f.is_file()));
+    let left = differs || !with_names.is_empty() || !unknown.is_empty();
+    let mut note = if left {
+        format!("An old name may be left in new terminals: {why}.")
+    } else {
+        format!(
+            "No old name of {} is left, but a shell profile could not be changed: {why}.",
+            r.name
+        )
+    };
+    let own = !r.replaces.is_empty() || !with_names.is_empty();
+    // Installed again over a receipt that did not read, it may have names that
+    // its receipt does not know.
+    if own || unreadable.is_some() {
+        with_names.append(&mut unknown);
+    }
+    let again = (stays && differs).then(|| "open Rustyard again".to_string());
+    let by_hand = if !with_names.is_empty() {
+        let files: Vec<String> = with_names.iter().map(|f| f.display().to_string()).collect();
+        let files = files.join(" and ");
+        Some(if own {
+            format!("remove Rustyard's lines for {} from {files} yourself", r.name)
+        } else {
+            format!("remove any line that opens {} from {files} yourself", r.name)
+        })
+    } else {
+        // While a script is left, the line in the profile loads it.
+        (scripts == 0).then(|| "remove Rustyard's line from it yourself".to_string())
+    };
+    if let Some(what) = unreadable {
+        note += &format!(" {what}.");
+    }
+    if let Some(todo) = [again, by_hand]
+        .into_iter()
+        .flatten()
+        .reduce(|a, b| format!("{a}, or {b}"))
+    {
+        note += &format!(" When nothing blocks that file, {todo}.");
+    }
+    (left, note)
+}
+
 /// The start of a sentence on which receipts could not be read, if any.
 fn unreadable_names(paths: &Paths) -> Option<String> {
     let files = receipts::unreadable(paths);
@@ -322,6 +389,11 @@ pub(crate) fn release(paths: &Paths, r: &Receipt) -> Result<bool> {
     } else {
         profiles_here().into_iter().map(|(p, _)| p).collect()
     };
+    release_in(paths, &gone(paths, r), &profiles)
+}
+
+/// The names that go with `r`.
+fn gone(paths: &Paths, r: &Receipt) -> Vec<Takeover> {
     // Installed again over a receipt that did not read, the app does not know
     // its names, so they also go by the program they open.
     let mut programs: Vec<String> = r.executables.iter().map(|p| p.to_string_lossy().into_owned()).collect();
@@ -334,24 +406,28 @@ pub(crate) fn release(paths: &Paths, r: &Receipt) -> Result<bool> {
         mode: Mode::Redirect,
         program,
     }));
-    release_in(paths, &gone, &profiles)
+    gone
 }
 
-/// One of `gone` without a command stands for every name of its program.
 fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<bool> {
-    // Two programs with one name retire a name in the same words.
     let others = takeovers(paths);
     edit_scripts(paths, profiles, |family, name, old| {
-        let others_too = || {
-            others
-                .iter()
-                .any(|t| t.command == name && opens(family, name, old, &t.program))
-        };
-        let goes = |t: &Takeover| match t.command.as_str() {
-            "" => opens(family, name, old, &t.program) && !others_too(),
-            command => command == name,
-        };
-        (!gone.iter().any(goes)).then(|| old.to_string())
+        (!goes(gone, &others, family, name, old)).then(|| old.to_string())
+    })
+}
+
+/// Whether the entry `text` for `name` goes with `gone`, where one without a
+/// command stands for every name of its program.
+fn goes(gone: &[Takeover], others: &[Takeover], family: Family, name: &str, text: &str) -> bool {
+    // Two programs with one name retire a name in the same words.
+    let others_too = || {
+        others
+            .iter()
+            .any(|t| t.command == name && opens(family, name, text, &t.program))
+    };
+    gone.iter().any(|t| match t.command.as_str() {
+        "" => opens(family, name, text, &t.program) && !others_too(),
+        command => command == name,
     })
 }
 
@@ -516,20 +592,28 @@ fn scripts_allowed(exe: &str) -> bool {
 }
 
 fn write(paths: &Paths, takeovers: &[Takeover], profiles: &[Profile]) -> Result<()> {
+    let mut done = Vec::new();
+    let mut failed = Vec::new();
     for family in [Family::Sh, Family::Fish, Family::PowerShell] {
         let file = generated(paths, family);
         let used = is_native(family) || profiles.iter().any(|p| p.family == family);
         if !takeovers.is_empty() && used {
-            receipts::write_atomic(&file, script(family, takeovers).as_bytes())?;
+            let written = receipts::write_atomic(&file, script(family, takeovers).as_bytes());
+            if written.is_err() {
+                failed.push(family);
+            }
+            done.push(written);
         } else if file.exists() {
-            fs::remove_file(&file)?;
+            done.push(fs::remove_file(&file).map_err(io_at("remove", &file)));
         }
     }
     let edit = |p: &Profile| {
         let line = (!takeovers.is_empty()).then(|| load_line(p.family, &generated(paths, p.family)));
         edit_profile(&p.file, line.as_deref())
     };
-    all(profiles.iter().map(edit).collect())
+    // No new line for a script that was not written: `apply` then fails.
+    done.extend(profiles.iter().filter(|p| !failed.contains(&p.family)).map(edit));
+    all(done)
 }
 
 /// Set or remove Rustyard's one line, leaving everything else as it is.
@@ -577,7 +661,7 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
         return Ok(());
     }
     if let Some(dir) = file.parent() {
-        fs::create_dir_all(dir)?;
+        fs::create_dir_all(dir).map_err(io_at("create", dir))?;
     }
     // Through a temp file next to the link's target, so a symlink into a
     // dotfiles folder stays a link and a failed write never empties it.

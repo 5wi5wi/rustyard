@@ -295,6 +295,138 @@ fn an_unattended_update_leaves_a_package_managers_app_to_the_user() {
     assert_eq!(home.read("receipts/eza.toml"), before);
 }
 
+/// The app and its receipt are gone, so an uninstall worked, and it says what
+/// it could not clean up. The next start does that once the script is free.
+#[test]
+fn an_uninstall_that_cannot_change_the_script_works_and_says_what_is_left() {
+    for args in [&["uninstall", "ripgrep", "--yes"][..], &["self", "uninstall", "--apps"]] {
+        let home = Home::new("uninstall-blocked", "cargo");
+        home.takeover("cargo");
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        let script = home.script_file();
+        std::fs::remove_file(&script).unwrap();
+        std::fs::create_dir(&script).unwrap();
+        std::fs::write(script.join("keep"), "").unwrap();
+
+        let out = home.run(args);
+
+        let case = format!("{args:?}: {}", said(&out));
+        let repaired_later = args[0] == "uninstall";
+        assert_eq!(out.status.code(), Some(if repaired_later { 0 } else { 1 }), "{case}");
+        assert!(home.calls().contains(&"uninstall ripgrep".to_string()), "{case}");
+        assert!(!home.0.join("receipts/ripgrep.toml").exists(), "{case}");
+        assert!(stdout(&out).contains("old name may be left"), "{case}");
+        assert!(stdout(&out).contains(&path(&script)), "{case}");
+
+        if repaired_later {
+            assert!(stdout(&out).contains("open Rustyard again"), "{case}");
+            std::fs::remove_dir_all(&script).unwrap();
+            assert!(home.run(&["list"]).status.success());
+            assert!(home.script().contains("eza-old-name"), "{}", home.script());
+        } else {
+            // Rustyard itself is gone, so nothing repairs it.
+            assert!(!stdout(&out).contains("open Rustyard again"), "{case}");
+            assert!(stdout(&out).contains("remove Rustyard's lines for eza"), "{case}");
+            assert!(stdout(&out).contains("Installed apps"), "Rustyard goes too: {case}");
+            let error = "error: some old names may be left; see above.";
+            assert_eq!(stderr(&out).trim(), error, "{case}");
+        }
+    }
+}
+
+/// No later start repairs what it leaves, so it tries again after the last app.
+/// Here the script is free only once that one, ripgrep, is uninstalled.
+#[test]
+fn uninstalling_rustyard_with_its_apps_clears_the_names_last() {
+    let home = Home::new("self-names-last", "cargo");
+    home.takeover("cargo");
+    home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+    let script = home.script_file();
+    std::fs::remove_file(&script).unwrap();
+    std::fs::create_dir(&script).unwrap();
+    std::fs::write(script.join("keep"), "").unwrap();
+    let stub = if cfg!(windows) {
+        "stubs/cargo.cmd"
+    } else {
+        "stubs/cargo"
+    };
+    let free = if cfg!(windows) {
+        "if \"%~2\"==\"ripgrep\" rmdir /s /q \"%~dp0..\\replace.ps1\"\r\nexit /b 0\r\n"
+    } else {
+        "if [ \"$2\" = ripgrep ]; then /bin/rm -r \"${0%/*}/../replace.sh\"; fi\nexit 0\n"
+    };
+    let rest = home.read(stub);
+    let rest = rest
+        .trim_end()
+        .strip_suffix("exit /b 0")
+        .or(rest.trim_end().strip_suffix("exit 0"));
+    home.write(stub, &format!("{}{free}", rest.unwrap()));
+
+    let out = home.run(&["self", "uninstall", "--apps"]);
+
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert_eq!(home.calls(), ["uninstall eza", "uninstall ripgrep"], "{}", said(&out));
+    for name in ["replace.sh", "replace.fish", "replace.ps1"] {
+        assert!(!home.0.join(name).exists(), "{name}: {}", said(&out));
+    }
+    assert!(!stdout(&out).contains("old name may be left"), "{}", said(&out));
+}
+
+/// `rustyard self uninstall --apps | head -1`: a closed output ends Rustyard at
+/// the next line it prints, which must not be between an app and its names.
+#[test]
+fn uninstalling_every_app_gives_the_names_back_before_it_prints() {
+    for damaged in [false, true] {
+        let home = Home::new("self-closed", "cargo");
+        home.takeover("cargo");
+        home.write("receipts/ripgrep.toml", &receipt("ripgrep", "cargo"));
+        if damaged {
+            home.write("receipts/other.toml", GARBAGE);
+        }
+        let mut child = home
+            .command(&["self", "uninstall", "--apps"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        child.wait().unwrap();
+
+        assert_eq!(
+            home.calls(),
+            ["uninstall eza", "uninstall ripgrep"],
+            "damaged: {damaged}"
+        );
+        assert!(!home.script_file().exists(), "damaged: {damaged}: {}", home.script());
+    }
+}
+
+/// Every app's uninstall finds the same script in use.
+#[cfg(windows)]
+#[test]
+fn uninstalling_every_app_says_the_same_only_once() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let home = Home::new("self-once", "cargo");
+    home.takeover("cargo");
+    for id in ["bat", "fd", "ripgrep"] {
+        home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+    }
+    // Others may read it, not change it.
+    let mut open = std::fs::OpenOptions::new();
+    let held = open.read(true).share_mode(1).open(home.script_file()).unwrap();
+
+    let out = home.run(&["self", "uninstall", "--apps"]);
+
+    drop(held);
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    let text = stdout(&out);
+    let notes: Vec<&str> = text.lines().filter(|l| l.contains("old name may be left")).collect();
+    let once: std::collections::BTreeSet<&str> = notes.iter().copied().collect();
+    assert!(notes.iter().any(|n| n.contains("lines for eza")), "{}", said(&out));
+    assert_eq!(notes.len(), once.len(), "{}", said(&out));
+}
+
 /// A script that still opens eza for `ls`, after eza's receipt went away.
 /// Another app is installed, which has taken over nothing.
 fn home_with_a_leftover_script(tag: &str) -> Home {

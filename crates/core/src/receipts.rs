@@ -122,18 +122,18 @@ pub fn now() -> u64 {
 
 /// Write via a temporary file and rename, so readers never see half a file.
 /// The temporary file is flushed to disk first, so a power cut does not
-/// leave an empty file in its place.
+/// leave an empty file in its place. Errors name `path`: nobody knows the other.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(io_at("create", parent))?;
     }
     let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-    let mut f = std::fs::File::create(&tmp).map_err(io_at("write", &tmp))?;
+    let mut f = std::fs::File::create(&tmp).map_err(io_at("write", path))?;
     let flushed = f.write_all(bytes).and_then(|()| f.sync_all());
     drop(f);
     flushed
-        .map_err(io_at("write", &tmp))
+        .map_err(io_at("write", path))
         .and_then(|()| std::fs::rename(&tmp, path).map_err(io_at("write", path)))
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&tmp);

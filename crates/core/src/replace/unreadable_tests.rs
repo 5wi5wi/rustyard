@@ -493,6 +493,193 @@ fn a_profile_that_is_not_utf8_keeps_no_family_from_losing_the_name() {
     }
 }
 
+/// Puts a folder with a file in it where the script of `family` goes.
+fn block(paths: &Paths, family: Family) -> PathBuf {
+    let file = generated(paths, family);
+    fs::remove_file(&file).ok();
+    fs::create_dir_all(&file).unwrap();
+    fs::write(file.join("keep"), "").unwrap();
+    file
+}
+
+#[test]
+fn a_script_that_cannot_be_changed_is_named_and_stops_no_other() {
+    let sets: [&[Family]; 4] = [
+        &[Family::Sh],
+        &[Family::Fish],
+        &[Family::PowerShell],
+        &[Family::Sh, Family::PowerShell],
+    ];
+    for blocked in sets {
+        for left in [Vec::new(), vec![takeover("cat", Mode::Retire)]] {
+            let case = format!("{blocked:?} blocked, {left:?} left");
+            let (dir, paths) = paths_in("write-goes-on");
+            let profiles = FAMILIES.map(|family| Profile {
+                family,
+                file: dir.join(format!("profile-{family:?}")),
+            });
+            for p in &profiles {
+                fs::write(&p.file, "# mine\n").unwrap();
+            }
+            write(&paths, &[takeover("ls", Mode::Redirect)], &profiles).unwrap();
+            for family in blocked {
+                block(&paths, *family);
+            }
+
+            let err = write(&paths, &left, &profiles).expect_err(&case).to_string();
+
+            for p in &profiles {
+                let file = generated(&paths, p.family);
+                let is_blocked = blocked.contains(&p.family);
+                assert_eq!(err.contains(&file.display().to_string()), is_blocked, "{case}: {err}");
+                if !is_blocked {
+                    let now = fs::read_to_string(&file).unwrap_or_default();
+                    let expected = if left.is_empty() {
+                        String::new()
+                    } else {
+                        script(p.family, &left)
+                    };
+                    assert_eq!(now, expected, "{case}: {:?}", p.family);
+                }
+                let loads = fs::read_to_string(&p.file).unwrap().contains(MARKER);
+                assert_eq!(loads, !left.is_empty(), "{case}: the profile of {:?}", p.family);
+            }
+            fs::remove_dir_all(dir).ok();
+        }
+    }
+}
+
+/// The one line in a profile loads the names of every app, so nobody may be
+/// told to remove it while a script is left.
+#[test]
+fn a_note_on_a_profile_alone_says_no_name_is_left() {
+    for others in [true, false] {
+        let (dir, paths) = paths_in("note-profile");
+        let eza = receipt("eza", "ls", Mode::Redirect);
+        let bat = receipt("bat", "cat", Mode::Retire);
+        if others {
+            receipts::save(&paths, &bat).unwrap();
+        }
+        let profile = dir.join(".bashrc");
+        let profiles = [Profile {
+            family: Family::Sh,
+            file: profile.clone(),
+        }];
+        let both = [eza.replaces.clone(), takeovers(&paths)].concat();
+        write(&paths, &both, &profiles).unwrap();
+        let mut latin1 = fs::read(&profile).unwrap();
+        latin1.extend_from_slice(b"# bl\xe5b\xe6r\n");
+        fs::write(&profile, &latin1).unwrap();
+        let why = write(&paths, &takeovers(&paths), &profiles).expect_err("the profile is not UTF-8");
+
+        let (left, note) = left_note(&paths, &eza, &why, true);
+
+        let case = format!("others: {others}: {note}");
+        assert!(!left, "{case}");
+        assert!(note.contains("No old name of eza is left"), "{case}");
+        assert!(note.contains(&profile.display().to_string()), "{case}");
+        assert!(!note.contains("An old name may be left"), "{case}");
+        assert!(!note.contains("lines for eza"), "{case}");
+        assert_eq!(note.contains("remove Rustyard's line from it"), !others, "{case}");
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// `self uninstall --apps` has no next start to promise.
+#[test]
+fn only_a_rustyard_that_stays_is_to_be_opened_again() {
+    let (dir, paths) = paths_in("note-stays");
+    let eza = receipt("eza", "ls", Mode::Redirect);
+    synced(&paths, &eza);
+    receipts::delete(&paths, "eza").unwrap();
+    let why = Error::new("in use");
+    // One script on Windows, two elsewhere.
+    let scripts: Vec<String> = FAMILIES
+        .iter()
+        .map(|f| generated(&paths, *f))
+        .filter(|f| f.exists())
+        .map(|f| f.display().to_string())
+        .collect();
+    let by_hand = format!(
+        "remove Rustyard's lines for eza from {} yourself",
+        scripts.join(" and ")
+    );
+
+    for stays in [true, false] {
+        let (left, note) = left_note(&paths, &eza, &why, stays);
+        assert!(left, "{note}");
+        assert_eq!(note.contains("open Rustyard again"), stays, "{note}");
+        assert!(note.contains(&by_hand), "{note}");
+    }
+    fs::remove_dir_all(dir).ok();
+}
+
+/// `apply` puts the receipts back and writes again, which must leave a
+/// profile that Rustyard was not in as it was, line endings and all.
+#[test]
+fn a_profile_gets_no_line_for_a_script_that_failed() {
+    for family in FAMILIES {
+        for own in ["", "# mine", "# mine\n", "# mine\r\n# more"] {
+            let (dir, paths) = paths_in("no-line");
+            block(&paths, family);
+            let file = dir.join("profile");
+            fs::write(&file, own).unwrap();
+            let profiles = [Profile {
+                family,
+                file: file.clone(),
+            }];
+            for names in [&[takeover("ls", Mode::Redirect)][..], &[]] {
+                write(&paths, names, &profiles).expect_err("the script is blocked");
+                let now = fs::read_to_string(&file).unwrap();
+                assert_eq!(now, own, "{family:?}, {} names", names.len());
+            }
+            fs::remove_dir_all(dir).ok();
+        }
+    }
+}
+
+/// The temp file is nothing the user knows or can free.
+#[test]
+fn a_script_whose_temp_file_fails_is_still_the_one_named() {
+    let (dir, paths) = paths_in("names-script");
+    let r = receipt("eza", "ls", Mode::Redirect);
+    synced(&paths, &r);
+    let script = native(&paths);
+    let tmp = script.with_extension(format!("tmp{}", std::process::id()));
+    fs::create_dir(&tmp).unwrap();
+
+    let err = sync(&paths).unwrap_err().to_string();
+
+    assert!(err.contains(&script.display().to_string()), "{err}");
+    fs::remove_dir_all(dir).ok();
+}
+
+/// Unlike after an uninstall, nothing is gone yet when these fail.
+#[test]
+fn apply_and_restore_still_fail_when_the_script_cannot_be_changed() {
+    let (dir, paths) = paths_in("failure-stays");
+    let mut r = receipt("eza", "ls", Mode::Redirect);
+    r.executables = vec![paths.bin.join("eza")];
+    synced(&paths, &r);
+    let file = block(&paths, if cfg!(windows) { Family::PowerShell } else { Family::Sh });
+    let file = file.display().to_string();
+    let manifest = "name = \"eza\"\nrepository = \"https://github.com/a/eza\"\nbinaries = [\"eza\"]";
+    let app = App {
+        manifest: crate::manifest::Manifest::parse(manifest, "eza").unwrap(),
+        meta: Default::default(),
+    };
+
+    let err = apply(&paths, &app, &["dir".to_string()], Mode::Redirect).unwrap_err();
+    assert!(err.to_string().contains(&file), "{err}");
+    let kept = receipts::load(&paths, "eza").unwrap().replaces;
+    assert_eq!(kept.len(), 1, "the old choice is put back: {kept:?}");
+    assert_eq!(kept[0].command, "ls");
+
+    let err = restore(&paths, "eza").unwrap_err();
+    assert!(err.to_string().contains(&file), "{err}");
+    fs::remove_dir_all(dir).ok();
+}
+
 /// Programs whose paths each shell must quote; in the last, the name itself.
 fn awkward_programs() -> Vec<String> {
     [

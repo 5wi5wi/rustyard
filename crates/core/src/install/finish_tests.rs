@@ -119,13 +119,79 @@ fn a_failed_sync_beside_an_unreadable_receipt_does_not_fail_a_finished_update() 
     assert_a_failed_sync_is_a_note(&paths);
 }
 
-fn assert_a_failed_sync_is_a_note(paths: &Paths) {
-    // A file cannot replace a directory with something in it, on any platform.
+/// A file cannot replace a directory with something in it, on any platform.
+fn block_script(paths: &Paths) -> PathBuf {
     let name = if cfg!(windows) { "replace.ps1" } else { "replace.sh" };
     let in_the_way = paths.data.join(name);
     fs::remove_file(&in_the_way).unwrap();
     fs::create_dir(&in_the_way).unwrap();
     fs::write(in_the_way.join("keep"), "").unwrap();
+    in_the_way
+}
+
+/// The app is gone, so a script that cannot be changed is only a note. Tool
+/// has `ls` itself, or the script in the way has it for another app.
+#[test]
+fn an_uninstall_that_leaves_an_old_name_works_and_says_so() {
+    for own in [true, false] {
+        for damaged in [false, true] {
+            let case = format!("own name: {own}, damaged receipt: {damaged}");
+            let (_home, paths) = paths_in("uninstall-left");
+            installed_before(&paths);
+            let mut r = receipt(&paths, "1.0.0", "old-tool");
+            if !own {
+                let other = Receipt {
+                    id: "other".into(),
+                    name: "Other".into(),
+                    replaces: std::mem::take(&mut r.replaces),
+                    ..r.clone()
+                };
+                receipts::save(&paths, &other).unwrap();
+                receipts::save(&paths, &r).unwrap();
+            }
+            if damaged {
+                fs::write(paths.receipts.join("bad.toml"), "id = [not toml").unwrap();
+            }
+            let in_the_way = block_script(&paths);
+
+            let out = uninstall(&r, &paths, false).unwrap_or_else(|e| panic!("{case}: the app is gone, yet: {e}"));
+
+            assert!(receipts::load(&paths, "tool").is_none(), "{case}");
+            let note = out.message.unwrap_or_else(|| panic!("{case}: nothing was said"));
+            assert!(note.contains("old name may be left"), "{case}: {note}");
+            assert!(note.contains(&in_the_way.display().to_string()), "{case}: {note}");
+            // Without names of its own, Tool may only have some nobody knows of.
+            assert_eq!(note.contains("remove Rustyard's lines for Tool"), own, "{case}: {note}");
+            let any = note.contains("remove any line that opens Tool");
+            assert_eq!(any, !own && damaged, "{case}: {note}");
+            assert!(!note.contains("given back"), "{case}: {note}");
+            assert_eq!(note.contains("bad.toml"), damaged, "{case}: {note}");
+            // Promised only when the next start does try again.
+            let again = note.contains("open Rustyard again");
+            assert_eq!(again, replace::behind(&paths), "{case}: {note}");
+            assert_eq!(again, !own && !damaged, "{case}: {note}");
+        }
+    }
+}
+
+#[test]
+fn a_left_old_name_is_said_after_what_uninstall_says_itself() {
+    let (_home, paths) = paths_in("uninstall-left-assisted");
+    installed_before(&paths);
+    let r = Receipt {
+        method: Method::Assisted { format: Format::Deb },
+        ..receipt(&paths, "1.0.0", "old-tool")
+    };
+    block_script(&paths);
+
+    let note = uninstall(&r, &paths, false).unwrap().message.unwrap();
+
+    assert!(note.contains("was installed by the system installer"), "note: {note}");
+    assert!(note.contains("old name may be left"), "note: {note}");
+}
+
+fn assert_a_failed_sync_is_a_note(paths: &Paths) {
+    block_script(paths);
     assert!(replace::sync(paths).is_err(), "sync itself must fail here");
 
     let done = finish(paths, receipt(paths, "2.0.0", "new-tool"), &app())
