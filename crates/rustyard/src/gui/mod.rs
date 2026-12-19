@@ -12,6 +12,8 @@ mod own;
 mod pixels;
 mod progress;
 mod settings;
+#[cfg(windows)]
+pub mod setup;
 mod sidebar;
 mod smooth;
 mod style;
@@ -697,7 +699,7 @@ fn rust_logo(tint: iced::Color) -> img::Handle {
 /// sharp instead of being shrunk from a large image.
 static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(style::ORANGE));
 
-fn logo<'a>(size: f32) -> Element<'a, Message> {
+fn logo<'a, M>(size: f32) -> Element<'a, M> {
     img::Image::new(LOGO.clone()).width(size).height(size).into()
 }
 

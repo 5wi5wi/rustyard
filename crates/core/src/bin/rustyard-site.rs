@@ -3992,7 +3992,7 @@ fn get_page(index: &Index) -> String {
     let step = |url: &str| {
         if is_setup(url) {
             format!(
-                "open the downloaded Rustyard setup. It installs Rustyard for your user without administrator rights, adds it to the Start menu and to Apps in Settings, then opens it. Or open PowerShell and run <code>{INSTALL_LINE}</code>. If you took the portable zip, unpack it and run <b>rustyard</b>."
+                "open the downloaded Rustyard setup. It installs Rustyard for your user without administrator rights and adds it to the Start menu and to Apps in Settings. Or open PowerShell and run <code>{INSTALL_LINE}</code>. If you took the portable zip, unpack it and run <b>rustyard</b>."
             )
         } else if url.ends_with(".zip") {
             "unpack the downloaded zip and run <b>rustyard</b>.".to_string()

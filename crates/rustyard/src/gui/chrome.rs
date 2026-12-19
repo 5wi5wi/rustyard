@@ -59,7 +59,7 @@ pub fn settings() -> window::Settings {
 #[cfg(target_os = "linux")]
 const APP_ID: &str = "io.github.rustyardorg.rustyard";
 
-fn icon() -> Option<window::Icon> {
+pub fn icon() -> Option<window::Icon> {
     let img = image::load_from_memory(include_bytes!("../../assets/logo-64.png"))
         .ok()?
         .to_rgba8();
@@ -70,7 +70,7 @@ fn icon() -> Option<window::Icon> {
 /// One of the three window buttons. Built from plain boxes and a character:
 /// a canvas would make the renderer smooth the whole window's edges, at the
 /// cost of two window-sized textures, for three small icons.
-fn window_button<'a, M: Clone + From<Op> + 'a>(op: Op) -> Element<'a, M> {
+pub fn window_button<'a, M: Clone + From<Op> + 'a>(op: Op) -> Element<'a, M> {
     let ink = |theme: &Theme| Color {
         a: 0.85,
         ..theme.palette().text

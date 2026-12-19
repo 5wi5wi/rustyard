@@ -46,6 +46,11 @@ pub enum Choice {
     },
 }
 
+/// Whether the user chose how Rustyard draws; `set` tells if a variable is set.
+pub fn user_chose(set: impl Fn(&str) -> bool) -> bool {
+    ["WGPU_BACKEND", "ICED_BACKEND"].into_iter().any(set)
+}
+
 impl Marks {
     pub fn new(dir: impl Into<PathBuf>) -> Marks {
         Marks::for_version(dir, env!("CARGO_PKG_VERSION"))

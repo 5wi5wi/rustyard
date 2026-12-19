@@ -13,7 +13,7 @@ The quick commands for each system are in the [README](../README.md#install). Th
 
 No package manager? Download Rustyard from [rustyard.store](https://rustyard.store/get/). On macOS and Linux, unpack it and run it.
 
-On Windows the download is the Rustyard setup: open it, choose OK, and it installs Rustyard as the [script](#windows) does, then opens it. If SmartScreen warns you, choose More info, then Run anyway. `rustyard-...-setup.exe --silent` installs with no questions, for scripts. The zip is the portable option: run `rustyard` from it to try Rustyard without installing.
+On Windows the download is the Rustyard setup: open it and choose Install. It installs Rustyard as the [script](#windows) does, and Open Rustyard then starts it. If SmartScreen warns you, choose More info, then Run anyway. `rustyard-...-setup.exe --silent` installs with no questions, for scripts. The zip is the portable option: run `rustyard` from it to try Rustyard without installing.
 
 Or take the file for your system from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest):
 

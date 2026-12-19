@@ -171,7 +171,7 @@ impl Run {
 
 /// A bar that sweeps across its track: something is happening, nobody
 /// knows how much is left.
-pub(super) fn sweep<'a>(phase: f32) -> Element<'a, Message> {
+pub(super) fn sweep<'a, M: 'a>(phase: f32) -> Element<'a, M> {
     // A third of the track slides in from the left and out at the right.
     let start = phase * 130.0 - 30.0;
     let (left, right) = (start.max(0.0), (start + 30.0).min(100.0));

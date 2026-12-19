@@ -63,9 +63,7 @@ fn run_gui() -> ExitCode {
         let data = rustyard_core::paths::Paths::detect()
             .map(|p| p.data)
             .unwrap_or_else(|_| std::env::temp_dir().join("rustyard"));
-        let user_chose = ["WGPU_BACKEND", "ICED_BACKEND"]
-            .iter()
-            .any(|v| std::env::var_os(v).is_some());
+        let user_chose = renderer::user_chose(|v| std::env::var_os(v).is_some());
         match renderer::install(data, user_chose) {
             renderer::Choice::User => {}
             // SAFETY: set before the GUI starts any other thread.
@@ -253,7 +251,7 @@ fn run_as_setup() -> Option<ExitCode> {
     };
     #[cfg(feature = "gui")]
     if !silent {
-        return Some(setup_with_dialogs());
+        return Some(setup_in_window());
     }
     // Without the GUI there are no dialogs: install and print.
     #[cfg(not(feature = "gui"))]
@@ -277,13 +275,91 @@ fn setup_silent() -> ExitCode {
     }
 }
 
-/// Ask, install, then open the installed Rustyard.
+/// Asks, installs and opens the installed Rustyard in the setup's own window,
+/// or with plain dialogs when that window cannot show or be read aloud.
 #[cfg(all(windows, feature = "gui"))]
-fn setup_with_dialogs() -> ExitCode {
+fn setup_in_window() -> ExitCode {
+    use gui::setup::{self, Answer, State};
     detach_own_console();
+    let paths = rustyard_core::paths::Paths::detect()
+        .ok()
+        .filter(|_| !screen_reader_runs());
+    // A window this small needs no GPU, whose driver may fail. The marks that
+    // `renderer::install` keeps about that are not the setup's to write.
+    let own_backend = paths.is_some() && !renderer::user_chose(|v| std::env::var_os(v).is_some());
+    if own_backend {
+        // SAFETY: set before the setup starts any other thread.
+        unsafe { std::env::set_var("ICED_BACKEND", "tiny-skia") };
+    }
+    let answer = std::sync::Arc::new(Answer::default());
+    let (report, shared) = (std::panic::take_hook(), answer.clone());
+    // iced panics when it cannot create a window or draw in it, and release
+    // builds abort right after this hook.
+    std::panic::set_hook(Box::new(move |info| {
+        report(info);
+        let code = after_setup_broke(&shared, own_backend, &info.to_string());
+        std::process::exit(code.into());
+    }));
+    let Some(paths) = paths else {
+        answer.hand_to_dialogs();
+        return setup_with_dialogs(&answer, own_backend).into();
+    };
+    let broke = match setup::run(paths, answer.clone(), own_backend) {
+        Ok(()) if answer.get() != State::Unanswered => return answer.get().exit_code().into(),
+        Ok(()) => "The setup window closed by itself.".to_string(),
+        Err(e) => e,
+    };
+    after_setup_broke(&answer, own_backend, &broke).into()
+}
+
+/// iced gave up or something panicked: asks with the plain dialogs if the
+/// user has not answered, else says how the install went. The exit code.
+#[cfg(all(windows, feature = "gui"))]
+fn after_setup_broke(answer: &std::sync::Arc<gui::setup::Answer>, own_backend: bool, error: &str) -> u8 {
+    use gui::setup::Next;
+    loop {
+        match answer.next() {
+            Next::Ask if answer.hand_to_dialogs() => {
+                // Not on this thread, which may be inside a panic: another one
+                // in the dialogs would then end Rustyard without a word.
+                let answer = answer.clone();
+                return std::thread::spawn(move || setup_with_dialogs(&answer, own_backend))
+                    .join()
+                    .unwrap_or(1);
+            }
+            Next::Ask => {}
+            Next::Wait => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Next::Tell => {
+                show_error(&answer.what_went_wrong(error));
+                break;
+            }
+            Next::End => break,
+        }
+    }
+    answer.get().exit_code()
+}
+
+/// Windows says that a screen reader runs. It can read a native dialog, but
+/// nothing in a window iced draws.
+#[cfg(all(windows, feature = "gui"))]
+fn screen_reader_runs() -> bool {
+    const SPI_GETSCREENREADER: u32 = 0x46;
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SystemParametersInfoW(action: u32, param: u32, out: *mut std::ffi::c_void, flags: u32) -> i32;
+    }
+    let mut on = 0i32;
+    // SAFETY: this action writes one BOOL, which `on` is.
+    unsafe { SystemParametersInfoW(SPI_GETSCREENREADER, 0, (&raw mut on).cast(), 0) != 0 && on != 0 }
+}
+
+/// Ask, install, then open the installed Rustyard. The exit code.
+#[cfg(all(windows, feature = "gui"))]
+fn setup_with_dialogs(answer: &gui::setup::Answer, own_backend: bool) -> u8 {
+    use gui::setup::{State, open_command};
     let failed = |e: &dyn std::fmt::Display| {
         show_error(&format!("Rustyard could not be installed.\n\n{e}"));
-        ExitCode::FAILURE
+        State::Failed.exit_code()
     };
     let paths = match rustyard_core::paths::Paths::detect() {
         Ok(p) => p,
@@ -294,25 +370,20 @@ fn setup_with_dialogs() -> ExitCode {
         paths.own_home.display()
     );
     if !ask(&question) {
-        return ExitCode::SUCCESS;
+        answer.cancel();
+        return answer.get().exit_code();
     }
-    let done = match cli::install_self(&paths) {
+    if !answer.begin(State::InDialogs) {
+        return answer.get().exit_code();
+    }
+    let done = match answer.install(|| cli::install_self(&paths).map_err(|e| e.to_string())) {
         Ok(done) => done,
         Err(e) => return failed(&e),
     };
-    use std::os::windows::process::CommandExt;
-    use std::process::{Command, Stdio};
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let started = Command::new(&done.exe)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
-    if let Err(e) = started {
+    if let Err(e) = open_command(&done.exe, own_backend).spawn() {
         show_error(&format!(
             "Rustyard is installed, but could not be opened. Open it from the Start menu.\n\n{e}"
         ));
     }
-    ExitCode::SUCCESS
+    answer.get().exit_code()
 }
