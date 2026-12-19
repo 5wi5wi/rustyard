@@ -64,9 +64,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD)
+          # Looking up every application costs over 500 of the token's 1,000
+          # requests an hour, so a few pushes would use them all up. A change
+          # to the lookup code is tried on a sample of real applications
+          # instead; the rest come from the published index.
           if grep '^crates/core/' <<<"$changed" | grep -qv '^crates/core/src/bin/rustyard-site\.rs$'; then
-            echo "crates/core changed: resolving every application."
-            cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json
+            echo "crates/core changed: looking up 40 applications and the changed manifests."
+            gh release download registry -p index.json -O previous.json || rm -f previous.json
+            cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
+              $(ls previous.json 2>/dev/null) --sample 40
             exit
           fi
           mapfile -t ids < <(sed -n 's#^registry/apps/\([^/]*\)\.toml$#\1#p' <<<"$changed")

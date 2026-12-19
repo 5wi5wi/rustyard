@@ -4,7 +4,7 @@
 //!       Offline checks: every manifest parses and validates, ids match file
 //!       names, no duplicate applications, incumbents are well-formed.
 //!
-//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--compat compat.json]
+//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json]
 //!       Everything `validate` does, plus for each application: confirm the
 //!       repository exists and is mainly Rust, fetch its metadata and newest
 //!       release that is not blocked, check that
@@ -12,7 +12,9 @@
 //!       write the compact index clients download.
 //!       Applications whose manifest is the same in `previous.json` are taken
 //!       from there, which saves GitHub's hourly request limit; `--full` looks
-//!       them all up. Every application looked up is compared with
+//!       them all up, and `--sample N` also looks up N applications spread
+//!       evenly over the registry, so a change to the lookup code meets real
+//!       releases without the cost of a full build. Every application looked up is compared with
 //!       `previous.json`: one whose repository was re-created or changed owner,
 //!       or whose release files were replaced, stays at its previous entry.
 //!       Those holds and other warnings go to `alerts.md` next to `out.json`.
@@ -47,7 +49,7 @@ use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHE
 use rustyard_core::virustotal;
 use rustyard_core::{compat, github, net, self_update, version};
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -66,16 +68,16 @@ fn main() -> ExitCode {
             );
         }),
         ["build", dir, out, rest @ ..] => match build_options(rest) {
-            Some(o) => build(Path::new(dir), Path::new(out), o.previous, o.full, o.compat),
+            Some(o) => build(Path::new(dir), Path::new(out), &o),
             None => Err(vec![
-                "usage: build <dir> <out.json> [previous.json] [--full] [--compat compat.json]".into(),
+                "usage: build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json]".into(),
             ]),
         },
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
         ["review", dir, out, files @ ..] => review_files(Path::new(dir), Path::new(out), files),
         ["partials", base, dir, ids @ ..] => partials(Path::new(base), Path::new(dir), ids, &rfc3339(now_secs())[..10]),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>... | partials <base-dir> <dir> [<id>...]"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.md> <manifest.toml>... | partials <base-dir> <dir> [<id>...]"
                 .into(),
         ]),
     };
@@ -93,6 +95,7 @@ fn main() -> ExitCode {
 struct BuildOptions<'a> {
     previous: Option<&'a Path>,
     full: bool,
+    sample: usize,
     compat: Option<&'a Path>,
 }
 
@@ -100,12 +103,14 @@ fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
     let mut o = BuildOptions {
         previous: None,
         full: false,
+        sample: 0,
         compat: None,
     };
     let mut args = args.iter().copied();
     while let Some(arg) = args.next() {
         match arg {
             "--full" => o.full = true,
+            "--sample" => o.sample = args.next()?.parse().ok()?,
             "--compat" => o.compat = Some(Path::new(args.next()?)),
             flag if flag.starts_with("--") => return None,
             previous if o.previous.is_none() => o.previous = Some(Path::new(previous)),
@@ -839,13 +844,25 @@ fn reconcile(
     apps
 }
 
-fn build(
-    dir: &Path,
-    out: &Path,
-    previous: Option<&Path>,
-    full: bool,
-    compat: Option<&Path>,
-) -> Result<(), Vec<String>> {
+/// `n` application ids spread evenly over the registry, the same ones for
+/// the same registry.
+fn sample(manifests: &[Manifest], n: usize) -> BTreeSet<String> {
+    let mut ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
+    ids.sort_unstable();
+    if n == 0 || ids.is_empty() {
+        return BTreeSet::new();
+    }
+    let step = (ids.len() / n).max(1);
+    ids.into_iter().step_by(step).take(n).map(str::to_string).collect()
+}
+
+fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<(), Vec<String>> {
+    let BuildOptions {
+        previous,
+        full,
+        sample: sample_size,
+        compat,
+    } = *options;
     let (manifests, incumbents, policy) = validate(dir)?;
     let compat = match compat {
         Some(p) => {
@@ -868,7 +885,11 @@ fn build(
     let (mut apps, changed) = if full {
         (Vec::new(), manifests)
     } else {
-        reuse(manifests, previous, &policy)
+        let sampled = sample(&manifests, sample_size);
+        let (fresh, rest): (Vec<_>, Vec<_>) = manifests.into_iter().partition(|m| sampled.contains(&m.id));
+        let (apps, mut changed) = reuse(rest, previous, &policy);
+        changed.extend(fresh);
+        (apps, changed)
     };
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
     let mut alerts = Alerts::default();
@@ -1719,11 +1740,34 @@ mod tests {
     }
 
     #[test]
-    fn build_takes_previous_full_and_compat_in_any_order() {
-        let o = build_options(&["prev.json", "--compat", "compat.json", "--full"]).unwrap();
+    fn a_sample_is_spread_over_the_registry_and_the_same_each_time() {
+        let manifests: Vec<Manifest> = Index::parse(bundled().as_bytes())
+            .unwrap()
+            .apps
+            .into_iter()
+            .map(|a| a.manifest)
+            .collect();
+        let picked = sample(&manifests, 10);
+        assert_eq!(picked.len(), 10);
+        assert_eq!(picked, sample(&manifests, 10));
+        let mut ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
+        ids.sort_unstable();
+        let last = ids.iter().rposition(|id| picked.contains(*id)).unwrap();
+        assert!(last >= ids.len() * 8 / 10, "the sample reaches the end of the alphabet");
+        assert!(sample(&manifests, 0).is_empty());
+        assert_eq!(sample(&manifests, 10_000).len(), manifests.len());
+    }
+
+    #[test]
+    fn build_takes_previous_full_sample_and_compat_in_any_order() {
+        let o = build_options(&["prev.json", "--compat", "compat.json", "--full", "--sample", "40"]).unwrap();
         assert_eq!(o.previous, Some(Path::new("prev.json")));
         assert_eq!(o.compat, Some(Path::new("compat.json")));
         assert!(o.full);
+        assert_eq!(o.sample, 40);
+        assert_eq!(build_options(&[]).unwrap().sample, 0);
+        assert!(build_options(&["--sample"]).is_none());
+        assert!(build_options(&["--sample", "many"]).is_none());
         assert!(build_options(&["--compat"]).is_none());
         assert!(build_options(&["a.json", "b.json"]).is_none());
         assert!(build_options(&["--fast"]).is_none());
