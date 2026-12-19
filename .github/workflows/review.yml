@@ -256,10 +256,13 @@ jobs:
             -f description="The New app check passed" > /dev/null 2>&1 || true
           gh api "repos/$GITHUB_REPOSITORY/labels" -f name="not ready" -f color=b60205 \
             -f description="The New app check found something to fix" > /dev/null 2>&1 || true
+          gh api "repos/$GITHUB_REPOSITORY/labels" -f name="needs maintainer" -f color=fbca04 \
+            -f description="The New app check could not decide: a maintainer has to look" > /dev/null 2>&1 || true
           case "$OUTCOME" in
-            pass) keep="ready for review" drop="not%20ready" ;;
-            wait) keep="" drop="ready%20for%20review not%20ready" ;;
-            *) keep="not ready" drop="ready%20for%20review" ;;
+            pass) keep="ready for review" drop="not%20ready needs%20maintainer" ;;
+            wait) keep="" drop="ready%20for%20review not%20ready needs%20maintainer" ;;
+            human) keep="needs maintainer" drop="ready%20for%20review not%20ready" ;;
+            *) keep="not ready" drop="ready%20for%20review needs%20maintainer" ;;
           esac
           if [ -n "$keep" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$keep" > /dev/null
