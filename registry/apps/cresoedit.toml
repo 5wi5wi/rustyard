@@ -5,7 +5,7 @@ icon = "https://raw.githubusercontent.com/cresohq/cresoedit/HEAD/assets/branding
 category = "development"
 binaries = ["cresoedit"]
 gui = true
-keywords = ["editor", "ide", "ai", "agents", "claude", "codex", "gpui"]
+keywords = ["editor", "ide", "ai", "agents", "claude", "codex", "opencode", "copilot", "qwen", "grok", "gpui"]
 alternatives_to = [
   { name = "vscode", relation = "partial",
     notes = "Native editor built around AI agent CLIs (Claude Code, Codex and others), with Git, a terminal and its own extension API. Missing: the VS Code extension marketplace, built-in language servers and a debugger, and a Windows build. Keep VS Code if you rely on its extensions or debugger.",
