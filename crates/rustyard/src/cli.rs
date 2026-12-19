@@ -124,7 +124,8 @@ pub enum SelfCommand {
     /// Remove Rustyard installed with `self install`. The apps it installed
     /// stay unless you pass --apps.
     Uninstall {
-        /// Also uninstall every app Rustyard installed.
+        /// Also uninstall the apps Rustyard installed, except those that came
+        /// with an installer of their own: remove these under Installed apps.
         #[arg(long)]
         apps: bool,
     },
@@ -956,6 +957,23 @@ fn truncate(s: &str, n: usize) -> String {
 mod tests {
     use super::*;
     use rustyard_core::registry::bundled;
+
+    /// `install::remove` runs no uninstaller for `Method::Assisted`.
+    #[test]
+    fn the_help_says_which_apps_self_uninstall_leaves() {
+        use clap::CommandFactory;
+        let cli = Cli::command();
+        let uninstall = cli
+            .find_subcommand("self")
+            .and_then(|s| s.find_subcommand("uninstall"))
+            .unwrap();
+        let apps = uninstall.get_arguments().find(|a| a.get_id() == "apps").unwrap();
+        let help = apps.get_help().unwrap().to_string();
+        assert!(
+            help.contains("except those that came with an installer of their own"),
+            "{help}"
+        );
+    }
 
     #[test]
     fn installed_id_accepts_what_install_accepts() {

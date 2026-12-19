@@ -1475,17 +1475,17 @@ fn signing_page() -> String {
 <p>Every release is built by GitHub Actions from the <a {TO_REPO} href="{REPO}">public repository</a>, never on our own computers. The <a {TO_REPO} href="{REPO}/blob/main/.github/workflows/release.yml">release workflow</a> checks out the tag of that version, builds it with the dependency versions in <code>Cargo.lock</code>, and publishes a SHA-256 checksum next to each download. GitHub also records where each download was built. To check one, run:</p>
 <pre><code>gh attestation verify &lt;file&gt; --repo rustyardorg/rustyard</code></pre>
 <h2>Privacy</h2>
-<p>Rustyard has no account, no telemetry and no background service. It does go online by itself, to GitHub:</p>
+<p>Rustyard has no account, no telemetry and no background service. It does go online by itself, nearly always to GitHub:</p>
 <ul>
 <li><strong>The list of apps</strong>, from github.com: when the window opens, and every hour while it is open. In a terminal, when you install, replace, update or sync. As an MCP server, when an agent uses it, and then at most once an hour, plus before each install or update. The list also says which version of Rustyard is the newest, so this is the check for updates too.</li>
 <li><strong>App logos</strong>, from avatars.githubusercontent.com and raw.githubusercontent.com: the window downloads the ones it does not have yet and keeps them on your computer.</li>
-<li><strong>Release details</strong>, from api.github.com: only when the list has none for an app you look at or install. If you have set <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code>, this request uses it.</li>
-<li><strong>Updates</strong>, only for the apps you chose to update automatically, or for Rustyard itself if you chose that.</li>
+<li><strong>Release details</strong>, from api.github.com: only when the list has none for an app you look at, install or update, also when the update is automatic. If you have set <code>GITHUB_TOKEN</code> or <code>GH_TOKEN</code>, this request uses it.</li>
+<li><strong>Updates</strong>, only for the apps you chose to update automatically, or for Rustyard itself if you chose that. They come from the address in the app’s listing, usually on GitHub; Rustyard’s own always come from GitHub.</li>
 </ul>
 <p>Everything else it downloads is something you asked for: an app comes from the address in its listing, usually on GitHub. If you let Rustyard use a package manager you already have, such as WinGet or Homebrew, that program makes its own requests.</p>
 <p>Like any download, a request shows the server your IP address and which file you want. Rustyard adds its own name and version, and for the list of apps a tag that says which copy you already have. It never sends your searches or the programs it finds on your computer. What GitHub does with requests is in <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
 <h2>Removing Rustyard</h2>
-<p>On Windows, remove it under Installed apps in Settings, or run <code>rustyard self uninstall</code>. If you installed it with a package manager, remove it there. Otherwise delete the app or the program file. The apps you installed with Rustyard stay; on Windows, <code>rustyard self uninstall --apps</code> removes them too.</p>
+<p>On Windows, remove it under Installed apps in Settings, or run <code>rustyard self uninstall</code>. If you installed it with a package manager, remove it there. Otherwise delete the app or the program file. The apps you installed with Rustyard stay. On Windows, <code>rustyard self uninstall --apps</code> removes them too, except those that came with an installer of their own: remove these under Installed apps.</p>
 </div>
 "#,
         people = listed(&people),
@@ -5730,6 +5730,25 @@ statement = "https://a.example/statement"
                 assert!(!seen.contains(claim), "/{path} says “{claim}”");
             }
         }
+    }
+
+    #[test]
+    fn the_code_signing_policy_names_the_exceptions() {
+        let policy = page_at("code-signing/");
+        let text = without_tags(main_of(&policy));
+        let missing: Vec<&str> = [
+            // pgrust's macOS file is on pgrust.com.
+            "nearly always to GitHub",
+            "They come from the address in the app’s listing",
+            // An automatic update asks for release details too.
+            "an app you look at, install or update",
+            // `install::remove` runs no uninstaller for `Method::Assisted`.
+            "except those that came with an installer of their own",
+        ]
+        .into_iter()
+        .filter(|exception| !text.contains(exception))
+        .collect();
+        assert!(missing.is_empty(), "not on the page: {missing:?}");
     }
 
     #[test]
