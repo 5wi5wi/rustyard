@@ -100,11 +100,40 @@ jobs:
               labels.delete("enhancement");
             }
 
+            const sizeLabels = [[10000, "10k+ stars"], [1000, "1k-10k stars"], [100, "100-1k stars"], [0, "0-100 stars"]];
+            const sizes = new Set();
+            for (const file of files) {
+              if (file.status !== "added" || !/^registry\/apps\/[^/]+\.toml$/.test(file.filename)) continue;
+              const { data } = await github.rest.repos.getContent({
+                owner: pr.head.repo.owner.login,
+                repo: pr.head.repo.name,
+                path: file.filename,
+                ref: pr.head.sha,
+              });
+              const manifest = Buffer.from(data.content, "base64").toString("utf8");
+              const repo = manifest.match(/^repository\s*=\s*"https:\/\/github\.com\/([^/"]+)\/([^/"]+?)(?:\.git)?\/?"/m);
+              if (!repo) continue;
+              try {
+                const { data: info } = await github.rest.repos.get({ owner: repo[1], repo: repo[2] });
+                sizes.add(sizeLabels.find(([min]) => info.stargazers_count >= min)[1]);
+              } catch (e) {
+                core.warning(`Stars of ${repo[1]}/${repo[2]}: ${e.message}`);
+              }
+            }
+            sizes.forEach((s) => labels.add(s));
+
             const existing = new Set(pr.labels.map((l) => l.name));
             const toAdd = [...labels].filter((l) => !existing.has(l));
             core.info(`Labels: ${[...labels].join(", ") || "none"}; adding: ${toAdd.join(", ") || "none"}`);
             if (toAdd.length > 0) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: pr.number, labels: toAdd });
+            }
+            if (sizes.size > 0) {
+              for (const [, stale] of sizeLabels) {
+                if (existing.has(stale) && !sizes.has(stale)) {
+                  await github.rest.issues.removeLabel({ ...context.repo, issue_number: pr.number, name: stale });
+                }
+              }
             }
 
       - name: Label issue
@@ -136,6 +165,18 @@ jobs:
               if (pattern.test(source)) labels.add(label);
             }
             if (labels.has("new app")) labels.delete("enhancement");
+
+            const repo = labels.has("new app") &&
+              (issue.body || "").match(/https:\/\/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?=[/)\]\s"#?]|$)/);
+            if (repo) {
+              const sizeLabels = [[10000, "10k+ stars"], [1000, "1k-10k stars"], [100, "100-1k stars"], [0, "0-100 stars"]];
+              try {
+                const { data: info } = await github.rest.repos.get({ owner: repo[1], repo: repo[2] });
+                labels.add(sizeLabels.find(([min]) => info.stargazers_count >= min)[1]);
+              } catch (e) {
+                core.warning(`Stars of ${repo[1]}/${repo[2]}: ${e.message}`);
+              }
+            }
             if (!labels.has("bug") && !labels.has("enhancement") && !labels.has("new app") &&
                 /\?\s*$|^(how|why|what|is|can|does|do)\b/.test(title)) {
               labels.add("question");
