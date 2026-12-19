@@ -1,0 +1,22 @@
+name = "SolidCraft"
+repository = "https://github.com/tangency-labs/solidcraft"
+category = "productivity"
+description = "Parametric 3D CAD for parts, surfaces, sheet metal, assemblies and drawings, with a built-in MCP server for AI agents."
+icon = "https://raw.githubusercontent.com/tangency-labs/solidcraft/HEAD/assets/icons/app/linux/exports/hicolor/256x256/apps/io.tangencylabs.solidcraft.png"
+keywords = ["mechanical design", "solid modeling", "step", "stl", "3d printing", "weldments"]
+alternatives_to = [
+  { name = "fusion-360", relation = "partial", notes = "Models parts, surfaces, sheet metal, weldments and assemblies with joints and motion studies, makes drawings and renders, and sends bodies to a slicer for 3D printing. Missing: CAM toolpaths for CNC machining (planned as a CamCraft workspace) and simulation. It cannot open Fusion's .f3d files, so bring designs over as STEP, which loses their timeline. Its command reference still lists drawing annotations such as GD&T, hatching and parts lists as planned. Keep Fusion if you machine parts from it, run simulations or need full drawing annotation.", compared_on = "macos", checked = "2026-12-19" },
+]
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "solidcraft-*-windows-*.msi"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "solidcraft-*-macos-*.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "solidcraft-*-linux-*.AppImage"

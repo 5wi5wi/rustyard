@@ -868,6 +868,13 @@ aliases = ["AutoCAD LT", "DWG"]
 apps = ["AutoCAD", "AutoCAD 2024", "AutoCAD 2025", "AutoCAD 2026", "AutoCAD 2027", "AutoCAD LT 2025", "AutoCAD LT 2026", "AutoCAD LT 2027"]
 
 [[incumbent]]
+id = "fusion-360"
+name = "Fusion 360"
+maker = "Autodesk"
+aliases = ["Autodesk Fusion", "Autodesk Fusion 360", "F3D"]
+apps = ["Autodesk Fusion", "Autodesk Fusion 360", "Fusion 360"]
+
+[[incumbent]]
 id = "daw"
 name = "Digital audio workstation"
 aliases = ["DAW", "Ableton Live", "Logic Pro", "Pro Tools", "FL Studio", "Cubase", "Reaper", "Bitwig"]
