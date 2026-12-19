@@ -21,7 +21,9 @@ name: New app check
 # the app's code get no key and no write access.
 #
 # A maintainer can check apps that are already listed again by adding the
-# `recheck` label to a pull request that changes their manifests.
+# `recheck` label to a pull request that changes their manifests. On a pull
+# request that only adds apps, the label runs the check once more and the
+# verdict takes it off, so it can be added again.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
@@ -304,6 +306,14 @@ jobs:
           for l in $drop; do
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$l" > /dev/null 2>&1 || true
           done
+      - name: Take off the recheck label
+        if: >-
+          always() && needs.review.outputs.only_new == 'true' &&
+          contains(github.event.pull_request.labels.*.name, 'recheck')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/recheck" > /dev/null 2>&1 || true
       - name: Fail when a check failed
         if: steps.verdict.outputs.outcome == 'fail' || steps.verdict.outputs.outcome == 'human'
         run: |
