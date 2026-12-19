@@ -129,6 +129,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           RUSTYARD_RECHECK: ${{ contains(github.event.pull_request.labels.*.name, 'recheck') }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           cargo build -q -p rustyard-core --bin rustyard-registry
           mkdir -p out

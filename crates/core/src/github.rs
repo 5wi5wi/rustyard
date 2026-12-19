@@ -54,6 +54,17 @@ pub struct Account {
     pub followers: Option<u64>,
 }
 
+/// An organisation an account shows publicly as a member of.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Org {
+    pub login: String,
+}
+
+/// The organisations `login` is a public member of.
+pub fn public_orgs(login: &str) -> Result<Vec<Org>> {
+    Ok(api(&format!("/users/{}/orgs?per_page=100", path_segment(login)))?.unwrap_or_default())
+}
+
 /// One of an account's own public repositories.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OwnedRepo {

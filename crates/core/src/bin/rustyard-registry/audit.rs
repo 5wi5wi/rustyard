@@ -92,6 +92,10 @@ pub struct AppReview {
     pub notes: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<Target>,
+    /// The login of whoever opened the pull request, when they make the app:
+    /// the comment tells them what would help it pass.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maker: Option<String>,
 }
 
 /// A check another job ran for one app.
@@ -179,6 +183,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
             body.push_str(&app.notes);
             body.push('\n');
         }
+        body.push_str(&maker_help(app));
     }
     let badges = if outcome == Outcome::Pass {
         badges(&apps)
@@ -199,6 +204,61 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
         comment,
         outcome,
         until,
+    })
+}
+
+/// For the person who opened the pull request, when they make the app and a
+/// check needs more than a maintainer's look: what they could change.
+fn maker_help(app: &AppReview) -> String {
+    let Some(login) = app.maker.as_deref().filter(|l| super::review::is_login(l)) else {
+        return String::new();
+    };
+    let tips: Vec<String> = app
+        .checks
+        .iter()
+        .filter(|c| matches!(c.outcome, Outcome::Human | Outcome::Fail))
+        .filter_map(|c| tip(&c.name, c.outcome).map(|t| format!("- **{}:** {t}\n", c.name)))
+        .collect();
+    if tips.is_empty() {
+        return String::new();
+    }
+    format!(
+        "#### @{login}, you make `{}`: what would help it pass\n\n{}\n\
+         A maintainer still decides. When you change something, make a new release: the check reads the release Rustyard installs.\n\n",
+        plain(&app.id),
+        tips.concat()
+    )
+}
+
+/// What the app's makers can do about a check that did not pass, or `None`
+/// when only time or a maintainer settles it.
+fn tip(check: &str, outcome: Outcome) -> Option<&'static str> {
+    use super::review::{PROVENANCE, VIRUSTOTAL};
+    Some(match check {
+        PROVENANCE => {
+            "build the release files in GitHub Actions and attest them with \
+             [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance), \
+             so anyone can check they were built from this source."
+        }
+        VIRUSTOTAL if outcome == Outcome::Fail => {
+            "if an engine flags a file by mistake, ask that vendor to review it \
+             (for Microsoft Defender, [submit the file](https://www.microsoft.com/en-us/wdsi/filesubmission))."
+        }
+        DEPENDENCIES => {
+            "update or replace the crates named above, or build from crates.io releases instead of \
+             copies Rustyard cannot compare with them."
+        }
+        FLAGS => "each one is a pattern malware uses. Remove it if you can; if the app needs it, say why here.",
+        SOURCE => "each finding names a file and line. Fix what you can, or reply here with why it is safe.",
+        SANDBOX => {
+            "make `--help` and `--version` print and exit, without using the network, starting other \
+             programs or writing outside the app's own folders."
+        }
+        BUILD => {
+            "build the release from the tagged source with its `Cargo.lock` (`cargo build --locked`), \
+             so every crate in the programs is in it."
+        }
+        _ => return None,
     })
 }
 
@@ -633,6 +693,7 @@ mod tests {
             checks: outcomes.iter().map(|o| Check::new("Provenance", *o, "x")).collect(),
             notes: String::new(),
             target: None,
+            maker: None,
         }
     }
 
@@ -826,5 +887,59 @@ write(1, "\0\1\0\0\0\1\0\0\0\0\0\0 not a lookup\n", 26) = 26
     fn a_program_that_never_started_is_not_a_pass() {
         let trace = r#"execve("/app/tool", ["/app/tool"], 0x7ffd) = -1 ENOEXEC (Exec format error)"#;
         assert!(!sandbox_started(trace, APP));
+    }
+
+    #[test]
+    fn the_maker_is_told_what_would_help() {
+        let mut a = app("tool", &[Outcome::Human]);
+        a.maker = Some("octo-cat".into());
+        let parts = vec![
+            part("tool", DEPENDENCIES, Outcome::Pass),
+            part("tool", FLAGS, Outcome::Pass),
+            part("tool", SOURCE, Outcome::Human),
+            part("tool", SANDBOX, Outcome::Pass),
+        ];
+        let v = verdict(vec![a], parts, false).unwrap();
+        assert!(
+            v.comment
+                .contains("#### @octo-cat, you make `tool`: what would help it pass"),
+            "{}",
+            v.comment
+        );
+        assert!(
+            v.comment
+                .contains("- **Provenance:** build the release files in GitHub Actions"),
+            "{}",
+            v.comment
+        );
+        assert!(
+            v.comment
+                .contains("- **Source review:** each finding names a file and line."),
+            "{}",
+            v.comment
+        );
+        assert!(!v.comment.contains("- **Sandbox run:**"), "{}", v.comment);
+    }
+
+    #[test]
+    fn nobody_is_tagged_when_they_do_not_make_it_or_nothing_needs_them() {
+        let parts = |o| {
+            vec![
+                part("tool", DEPENDENCIES, o),
+                part("tool", FLAGS, o),
+                part("tool", SOURCE, o),
+                part("tool", SANDBOX, o),
+            ]
+        };
+        let stranger = verdict(vec![app("tool", &[Outcome::Human])], parts(Outcome::Pass), false).unwrap();
+        assert!(!stranger.comment.contains('@'), "{}", stranger.comment);
+        let mut passed = app("tool", &[Outcome::Pass]);
+        passed.maker = Some("octo-cat".into());
+        let v = verdict(vec![passed], parts(Outcome::Pass), false).unwrap();
+        assert!(!v.comment.contains("@octo-cat"), "{}", v.comment);
+        let mut odd = app("tool", &[Outcome::Human]);
+        odd.maker = Some("x y".into());
+        let v = verdict(vec![odd], parts(Outcome::Pass), false).unwrap();
+        assert!(!v.comment.contains("what would help"), "{}", v.comment);
     }
 }

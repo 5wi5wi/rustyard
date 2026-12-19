@@ -142,6 +142,8 @@ pub trait Lookups {
     fn tag_on_default_branch(&mut self, owner: &str, repo: &str, tag: &str) -> Result<bool, String>;
     fn account(&mut self, login: &str) -> Result<Option<github::Account>, String>;
     fn owned_repos(&mut self, login: &str) -> Result<Vec<github::OwnedRepo>, String>;
+    /// The organisations `login` is a public member of.
+    fn public_orgs(&mut self, login: &str) -> Result<Vec<String>, String>;
 }
 
 pub struct GitHub;
@@ -166,6 +168,41 @@ impl Lookups for GitHub {
     fn owned_repos(&mut self, login: &str) -> Result<Vec<github::OwnedRepo>, String> {
         github::owned_repos(login).map_err(|e| e.to_string())
     }
+
+    fn public_orgs(&mut self, login: &str) -> Result<Vec<String>, String> {
+        Ok(github::public_orgs(login)
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|o| o.login)
+            .collect())
+    }
+}
+
+/// Whether `user` makes the app in `owner/repo`: they own the repository,
+/// are a public member of the organisation that does, or uploaded a file of
+/// the release Rustyard installs.
+pub fn made_by(user: &str, owner: &str, repo: &str, tag: Option<&str>, gh: &mut dyn Lookups) -> bool {
+    let same = |login: &str| login.eq_ignore_ascii_case(user);
+    if same(owner) {
+        return true;
+    }
+    if gh
+        .public_orgs(user)
+        .is_ok_and(|orgs| orgs.iter().any(|o| o.eq_ignore_ascii_case(owner)))
+    {
+        return true;
+    }
+    tag.and_then(|t| gh.release(owner, repo, t).ok().flatten())
+        .is_some_and(|r| {
+            r.assets
+                .iter()
+                .any(|a| a.uploader.as_ref().is_some_and(|u| same(&u.login)))
+        })
+}
+
+/// A GitHub login: what a mention may hold.
+pub fn is_login(s: &str) -> bool {
+    (1..=39).contains(&s.len()) && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
 /// A publisher's account younger than this needs a maintainer's look.
@@ -405,6 +442,15 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
     (check, table)
 }
 
+/// What the pull request that submits a manifest tells the review.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PullRequest<'a> {
+    /// A maintainer added the `recheck` label: review listed apps too.
+    pub recheck: bool,
+    /// The login of whoever opened it.
+    pub author: Option<&'a str>,
+}
+
 pub fn review_one(
     dir: &Path,
     submitted: &Path,
@@ -412,7 +458,7 @@ pub fn review_one(
     vt: Option<&mut dyn Scanner>,
     gh: &mut dyn Lookups,
     now: u64,
-    recheck: bool,
+    pr: PullRequest<'_>,
 ) -> Option<AppReview> {
     let stem = submitted.file_stem()?.to_str()?;
     let failed = |what: String| AppReview {
@@ -422,6 +468,7 @@ pub fn review_one(
         checks: vec![Check::new("Manifest", Outcome::Fail, plain(&what))],
         notes: String::new(),
         target: None,
+        maker: None,
     };
     let manifest = match std::fs::read_to_string(submitted).map_err(|e| e.to_string()) {
         Ok(text) => match Manifest::parse(&text, stem) {
@@ -433,7 +480,7 @@ pub fn review_one(
     let base = std::fs::read_to_string(dir.join("apps").join(format!("{stem}.toml")))
         .ok()
         .and_then(|t| Manifest::parse(&t, stem).ok());
-    let why = reason(&manifest, base.as_ref(), recheck)?;
+    let why = reason(&manifest, base.as_ref(), pr.recheck)?;
     let added = base.is_none();
     let title = format!("### `{}`\n\n", plain(&manifest.name));
     let resolved = match enrich(manifest, policy) {
@@ -490,12 +537,17 @@ pub fn review_one(
         name: a.name,
         url: a.url,
     });
+    let maker = pr
+        .author
+        .filter(|a| is_login(a) && made_by(a, owner, repo, tag, gh))
+        .map(str::to_string);
     Some(AppReview {
         id: app.manifest.id.clone(),
         added,
         markdown: md,
         checks,
         notes,
+        maker,
         target: Some(Target {
             owner: owner.to_string(),
             repo: repo.to_string(),
@@ -676,6 +728,7 @@ mod tests {
         on_default: bool,
         account_created: Option<&'static str>,
         followers: u64,
+        orgs: Vec<&'static str>,
         other_repo: Option<(&'static str, &'static str)>,
         releases: u32,
         compares: u32,
@@ -723,6 +776,10 @@ mod tests {
                 public_repos: Some(12),
                 followers: Some(self.followers),
             }))
+        }
+
+        fn public_orgs(&mut self, _: &str) -> Result<Vec<String>, String> {
+            Ok(self.orgs.iter().map(|o| o.to_string()).collect())
         }
 
         fn owned_repos(&mut self, _: &str) -> Result<Vec<github::OwnedRepo>, String> {
@@ -836,5 +893,26 @@ mod tests {
         assert!(c.detail.contains("may have been bought"));
         gh.followers = 25;
         assert_eq!(publisher("a", "tool", NOW, &mut gh).outcome, Outcome::Pass);
+    }
+
+    #[test]
+    fn the_owner_an_org_member_or_the_uploader_makes_the_app() {
+        let mut gh = FakeGitHub::default();
+        assert!(made_by("Acme", "acme", "tool", None, &mut gh));
+        assert!(!made_by("someone", "acme", "tool", Some("v1"), &mut gh));
+        gh.orgs = vec!["ACME"];
+        assert!(made_by("someone", "acme", "tool", None, &mut gh));
+        let mut gh = FakeGitHub {
+            uploader: Some(("someone", "User")),
+            ..FakeGitHub::default()
+        };
+        assert!(made_by("someone", "acme", "tool", Some("v1"), &mut gh));
+        assert!(!made_by("someone", "acme", "tool", None, &mut gh));
+    }
+
+    #[test]
+    fn only_a_github_login_can_be_mentioned() {
+        assert!(is_login("bw-front") && is_login("A1"));
+        assert!(!is_login("") && !is_login("-x") && !is_login("a b") && !is_login("a@b") && !is_login(&"a".repeat(40)));
     }
 }

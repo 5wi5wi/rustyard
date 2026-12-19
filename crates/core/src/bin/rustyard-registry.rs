@@ -797,7 +797,11 @@ fn partials(base: &Path, dir: &Path, ids: &[&str], today: &str) -> Result<(), Ve
 /// not ready to merge. With `RUSTYARD_RECHECK=true`, set by the workflow for
 /// a pull request with the `recheck` label, listed apps are reviewed too.
 fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(), Vec<String>> {
-    let recheck = std::env::var("RUSTYARD_RECHECK").is_ok_and(|v| v == "true");
+    let author = std::env::var("PR_AUTHOR").ok().filter(|a| !a.is_empty());
+    let pr = review::PullRequest {
+        recheck: std::env::var("RUSTYARD_RECHECK").is_ok_and(|v| v == "true"),
+        author: author.as_deref(),
+    };
     let policy = match std::fs::read_to_string(dir.join("security.toml")) {
         Ok(t) => Policy::parse(&t).map_err(|e| vec![format!("security.toml: {e}")])?,
         Err(_) => Policy::default(),
@@ -814,7 +818,7 @@ fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(), Vec<String
                 vt.as_mut().map(|v| v as &mut dyn review::Scanner),
                 &mut review::GitHub,
                 now,
-                recheck,
+                pr,
             )
         })
         .collect();
