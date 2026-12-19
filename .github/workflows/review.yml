@@ -5,9 +5,10 @@ name: New app check
 #
 # - review: where its files came from (provenance), who publishes it, how old
 #   the release is and, for a new project, VirusTotal's verdict.
-# - source: cargo-deny on its dependencies, and Claude reading its source at
-#   the release tag, only once the review job's checks passed and within
-#   daily limits.
+# - source: cargo-deny on its dependencies, each crate it builds from a copy
+#   in its repository compared with crates.io, and Claude reading its source
+#   and those copies' changes at the release tag, unless another check failed,
+#   within daily limits.
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
 # - verdict: one comment with every check. When every check passes and the

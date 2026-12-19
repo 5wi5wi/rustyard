@@ -1,10 +1,13 @@
 //! Which files of a repository Claude reads, within a budget.
 
+use crate::patches::Patches;
 use std::path::{Path, PathBuf};
 
 /// About 95,000 tokens of source: under the 100,000-token prompt above which
 /// Claude Haiku 5.5 costs five times as much.
 pub const BUDGET: usize = 380_000;
+/// The most prompts of [`BUDGET`] an app's files that matter are spread over.
+pub const MAX_PROMPTS: usize = 6;
 /// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
@@ -51,6 +54,8 @@ const RISKY: [&str; 34] = [
 pub enum Priority {
     /// Runs at build or install time, or says how releases are built.
     Build,
+    /// What a local copy of a crates.io crate changes in it.
+    Patch,
     /// A procedural macro: runs inside the compiler.
     Macro,
     /// Rust code with some of [`RISKY`].
@@ -58,7 +63,7 @@ pub enum Priority {
     Other,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct File {
     pub path: String,
     pub text: String,
@@ -66,20 +71,38 @@ pub struct File {
 }
 
 pub struct Collected {
-    pub files: Vec<File>,
+    /// The files for each prompt, each within [`BUDGET`].
+    pub prompts: Vec<Vec<File>>,
     /// Files that matter which did not fit or could not be read.
     pub missed: Vec<String>,
     /// Ordinary Rust files left out to stay in budget.
     pub left_out: usize,
 }
 
-pub fn collect(root: &Path) -> Collected {
+impl Collected {
+    pub fn files(&self) -> impl Iterator<Item = &File> {
+        self.prompts.iter().flatten()
+    }
+}
+
+/// The files of `root` worth reading, with the copies of crates.io crates in
+/// `patches` read as their diffs.
+pub fn collect(root: &Path, patches: &Patches) -> Collected {
     let mut paths = Vec::new();
     walk(root, root, &mut paths);
     let macro_dirs = macro_dirs(root, &paths);
-    let mut found = Vec::new();
+    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
+    let copies: Vec<&Path> = patches
+        .dirs
+        .iter()
+        .filter_map(|d| d.strip_prefix(&canonical).ok())
+        .collect();
+    let mut found = patches.diffs.clone();
     let mut missed = Vec::new();
     for rel in paths {
+        if copies.iter().any(|c| rel.starts_with(c)) {
+            continue;
+        }
         let name = rel.to_string_lossy().replace('\\', "/");
         let Some(priority) = priority(&rel, &macro_dirs) else {
             continue;
@@ -93,7 +116,7 @@ pub fn collect(root: &Path) -> Collected {
             Ok(bytes) => match String::from_utf8(bytes) {
                 Ok(text) => {
                     let priority = match priority {
-                        Priority::Other if name.ends_with(".rs") => {
+                        Priority::Other if name.ends_with(".rs") && !is_test(&rel) => {
                             let hits = RISKY.iter().filter(|r| text.contains(*r)).count();
                             if hits > 0 {
                                 Priority::Risky(std::cmp::Reverse(hits))
@@ -116,26 +139,41 @@ pub fn collect(root: &Path) -> Collected {
         }
     }
     found.sort_by(|a, b| a.priority.cmp(&b.priority).then_with(|| a.path.cmp(&b.path)));
-    let mut used = 0;
-    let mut files = Vec::new();
+    let mut prompts: Vec<(usize, Vec<File>)> = vec![(0, Vec::new())];
     let mut left_out = 0;
     for f in found {
-        if used + f.text.len() > BUDGET {
-            if f.priority == Priority::Other {
-                left_out += 1;
-            } else {
-                missed.push(format!("{} (over the budget)", f.path));
-            }
-            continue;
+        let size = f.text.len();
+        if let Some((used, files)) = prompts.iter_mut().find(|(used, _)| used + size <= BUDGET) {
+            *used += size;
+            files.push(f);
+        } else if f.priority == Priority::Other {
+            left_out += 1;
+        } else if prompts.len() < MAX_PROMPTS && size <= BUDGET {
+            prompts.push((size, vec![f]));
+        } else {
+            missed.push(format!("{} (over the budget)", f.path));
         }
-        used += f.text.len();
-        files.push(f);
     }
+    let prompts = prompts
+        .into_iter()
+        .map(|(_, files)| files)
+        .filter(|files| !files.is_empty())
+        .collect();
     Collected {
-        files,
+        prompts,
         missed,
         left_out,
     }
+}
+
+/// Test code, which is not in the programs people install: read when it
+/// fits, never at the cost of code that is.
+fn is_test(rel: &Path) -> bool {
+    let name = rel
+        .file_name()
+        .map(|n| n.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    name == "tests.rs" || name.ends_with("_tests.rs") || rel.components().any(|c| c.as_os_str() == "tests")
 }
 
 /// The folders of proc-macro crates among `paths`.
@@ -213,11 +251,9 @@ mod tests {
     use super::*;
 
     fn repo(files: &[(&str, &str)]) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "app-check-{}-{}",
-            std::process::id(),
-            files.len() * 31 + files.first().map_or(0, |f| f.0.len())
-        ));
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("app-check-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for (path, text) in files {
             let p = dir.join(path);
@@ -243,8 +279,8 @@ mod tests {
             (".git/config", "[core]"),
             ("target/debug/x.rs", "fn x() {}"),
         ]);
-        let c = collect(&dir);
-        let order: Vec<&str> = c.files.iter().map(|f| f.path.as_str()).collect();
+        let c = collect(&dir, &Patches::default());
+        let order: Vec<&str> = c.files().map(|f| f.path.as_str()).collect();
         assert_eq!(
             order,
             [
@@ -257,6 +293,87 @@ mod tests {
             ]
         );
         assert!(c.missed.is_empty() && c.left_out == 0);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn test_code_is_not_ranked_with_risky_code() {
+        let net = "use std::net::TcpStream;";
+        let dir = repo(&[
+            ("src/net.rs", net),
+            ("src/net/tests.rs", net),
+            ("src/net_tests.rs", net),
+            ("tests/live.rs", net),
+            ("src/a.rs", "fn a() {}"),
+        ]);
+        let c = collect(&dir, &Patches::default());
+        let risky: Vec<&str> = c
+            .files()
+            .filter(|f| matches!(f.priority, Priority::Risky(_)))
+            .map(|f| f.path.as_str())
+            .collect();
+        assert_eq!(risky, ["src/net.rs"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_copy_of_a_crate_is_read_as_its_diff() {
+        let dir = repo(&[
+            ("Cargo.toml", "[workspace]"),
+            ("src/main.rs", "fn main() {}"),
+            ("vendor/foo/src/lib.rs", "use std::net::TcpStream;"),
+            ("vendor/foo/build.rs", "fn main() {}"),
+        ]);
+        let patches = Patches {
+            dirs: vec![dir.canonicalize().unwrap().join("vendor/foo")],
+            diffs: vec![File {
+                path: "vendor/foo (changes from crates.io).diff".into(),
+                text: "+fn added() {}".into(),
+                priority: Priority::Patch,
+            }],
+            ..Patches::default()
+        };
+        let c = collect(&dir, &patches);
+        let order: Vec<&str> = c.files().map(|f| f.path.as_str()).collect();
+        assert_eq!(
+            order,
+            ["Cargo.toml", "vendor/foo (changes from crates.io).diff", "src/main.rs"]
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn files_that_matter_spread_over_more_prompts_and_ordinary_ones_do_not() {
+        let big = "x".repeat(250_000);
+        let dir = repo(&[
+            ("a/build.rs", big.as_str()),
+            ("b/build.rs", big.as_str()),
+            ("c/build.rs", big.as_str()),
+            ("d/build.rs", big.as_str()),
+            ("e/build.rs", big.as_str()),
+            ("f/build.rs", big.as_str()),
+            ("g/build.rs", big.as_str()),
+            ("src/main.rs", big.as_str()),
+        ]);
+        let c = collect(&dir, &Patches::default());
+        let prompts: Vec<Vec<&str>> = c
+            .prompts
+            .iter()
+            .map(|p| p.iter().map(|f| f.path.as_str()).collect())
+            .collect();
+        assert_eq!(
+            prompts,
+            [
+                ["a/build.rs"],
+                ["b/build.rs"],
+                ["c/build.rs"],
+                ["d/build.rs"],
+                ["e/build.rs"],
+                ["f/build.rs"]
+            ]
+        );
+        assert_eq!(c.missed, ["g/build.rs (over the budget)"]);
+        assert_eq!(c.left_out, 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

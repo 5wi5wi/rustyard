@@ -3493,10 +3493,14 @@ name = "rustyard-app-check"
 version = "0.0.0"
 dependencies = [
  "anthropic",
+ "flate2",
+ "reqwest",
  "schemars",
  "serde",
  "serde_json",
+ "tar",
  "tokio",
+ "toml",
 ]
 
 [[package]]

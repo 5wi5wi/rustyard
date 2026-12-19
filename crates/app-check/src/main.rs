@@ -12,6 +12,7 @@ mod build;
 mod collect;
 mod deny;
 mod flags;
+mod patches;
 mod review;
 
 use serde::{Deserialize, Serialize};
@@ -137,14 +138,17 @@ async fn run(paths: &Paths<'_>) -> Result<(), String> {
                 Check::new(SOURCE, Outcome::Human, why),
             ]
         } else {
-            let mut checks = vec![deny::check(&src, deny_toml), flags::check(&src)];
+            let patches = patches::check(&src).await;
+            let mut checks = vec![deny::check(&src, deny_toml, &patches), flags::check(&src)];
             if !target.files.is_empty() {
                 checks.push(build::check(&src, &crates.join(&app.id)));
             }
-            let free_ok = checks.iter().all(|c| c.outcome == Outcome::Pass);
-            let source = match (gate(&app.checks, free_ok, limit.as_deref()), &client) {
+            let free_failed = checks.iter().any(|c| c.outcome == Outcome::Fail);
+            let source = match (gate(&app.checks, free_failed, limit.as_deref()), &client) {
                 (Some(held), _) => held,
-                (None, Some(c)) => review::review(c, &format!("{}/{}", target.owner, target.repo), &src).await,
+                (None, Some(c)) => {
+                    review::review(c, &format!("{}/{}", target.owner, target.repo), &src, &patches).await
+                }
                 (None, None) => Check::new(SOURCE, Outcome::Human, "Not reviewed: `ANTHROPIC_API_KEY` is not set."),
             };
             checks.push(source);
@@ -163,17 +167,14 @@ async fn run(paths: &Paths<'_>) -> Result<(), String> {
 }
 
 /// Why Claude does not review an app now, if it does not. Claude is paid
-/// for, so it reads an app only once every check the `review` job ran and
-/// the free checks of its source (`free_ok`) have passed, and only within the
-/// workflow's limits (`limit`: why not).
-fn gate(prior: &[Prior], free_ok: bool, limit: Option<&str>) -> Option<Check> {
+/// for, so it does not read an app that a check the `review` job ran or a
+/// free check of its source (`free_failed`) already failed, and it reads only
+/// within the workflow's limits (`limit`: why not). A check that needs a
+/// maintainer does not hold it back: the maintainer decides with the review.
+fn gate(prior: &[Prior], free_failed: bool, limit: Option<&str>) -> Option<Check> {
     let any = |o: &str| prior.iter().any(|p| p.outcome == o);
-    if any("fail") || any("human") || !free_ok {
-        return Some(Check::new(
-            SOURCE,
-            Outcome::Human,
-            "Not run: a maintainer looks at the other checks first.",
-        ));
+    if any("fail") || free_failed {
+        return Some(Check::new(SOURCE, Outcome::Human, "Not run: another check failed."));
     }
     if any("wait") {
         return Some(Check::new(SOURCE, Outcome::Wait, "Runs once the other checks pass."));
@@ -220,23 +221,23 @@ mod tests {
     }
 
     #[test]
-    fn claude_reads_only_what_passed_the_other_checks() {
-        assert!(gate(&prior(&["pass", "pass"]), true, None).is_none());
+    fn claude_reads_what_no_other_check_failed() {
+        assert!(gate(&prior(&["pass", "pass"]), false, None).is_none());
+        assert!(gate(&prior(&["pass", "human"]), false, None).is_none());
         assert_eq!(
-            gate(&prior(&["pass", "wait"]), true, None).unwrap().outcome,
+            gate(&prior(&["pass", "wait"]), false, None).unwrap().outcome,
             Outcome::Wait
         );
         assert_eq!(
-            gate(&prior(&["wait", "human"]), true, None).unwrap().outcome,
+            gate(&prior(&["wait", "fail"]), false, None).unwrap().outcome,
             Outcome::Human
         );
-        assert_eq!(gate(&prior(&["fail"]), true, None).unwrap().outcome, Outcome::Human);
-        assert_eq!(gate(&prior(&["pass"]), false, None).unwrap().outcome, Outcome::Human);
+        assert_eq!(gate(&prior(&["pass"]), true, None).unwrap().outcome, Outcome::Human);
     }
 
     #[test]
     fn the_workflow_limit_stops_a_review() {
-        let held = gate(&prior(&["pass"]), true, Some("too many checks today.")).unwrap();
+        let held = gate(&prior(&["pass"]), false, Some("too many checks today.")).unwrap();
         assert_eq!(
             (held.outcome, held.detail.as_str()),
             (Outcome::Human, "Not run: too many checks today.")

@@ -1,6 +1,7 @@
 //! Claude reads the source for what an app store reviewer would worry about.
 
-use crate::collect::{self, Collected};
+use crate::collect::{self, Collected, Priority};
+use crate::patches::Patches;
 use crate::{Check, Outcome, SOURCE, plain};
 use anthropic::types::messages::{
     EffortLevel, JsonOutputFormat, MessageCreateParams, MessageParam, OutputConfig, StopReason,
@@ -22,6 +23,7 @@ Look for code that harms the person running the app or their computer, at build,
 - build.rs files or procedural macros that use the network, start programs or write outside OUT_DIR;
 - install scripts that pipe a download into a shell, or change the system beyond installing the app;
 - release workflows that upload files not built from this source;
+- changes a local copy of a crates.io crate makes to it (given as a `.diff` file) that add any of the above;
 - anything that does something different from what the app claims to do.
 
 Ordinary features are not concerns: a network client using the network for its purpose, a \
@@ -42,7 +44,7 @@ pub struct Review {
     pub findings: Vec<Finding>,
 }
 
-#[derive(Debug, PartialEq, serde::Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Verdict {
     Clean,
@@ -58,12 +60,22 @@ pub struct Finding {
     pub what: String,
 }
 
-pub async fn review(client: &anthropic::Client, repo: &str, src: &Path) -> Check {
-    let collected = collect::collect(src);
-    if collected.files.is_empty() {
+pub async fn review(client: &anthropic::Client, repo: &str, src: &Path, patches: &Patches) -> Check {
+    let collected = collect::collect(src, patches);
+    if collected.prompts.is_empty() {
         return Check::new(SOURCE, Outcome::Human, "No source files to read.");
     }
-    let prompt = prompt(repo, &collected);
+    let mut reviews = Vec::new();
+    for part in 0..collected.prompts.len() {
+        match ask(client, prompt(repo, &collected, part)).await {
+            Ok(r) => reviews.push(r),
+            Err(why) => return not_reviewed(&why),
+        }
+    }
+    judge(&merge(reviews), &collected)
+}
+
+async fn ask(client: &anthropic::Client, prompt: String) -> Result<Review, String> {
     let params = MessageCreateParams::new(MODEL, [MessageParam::user(prompt)], 16000)
         .system(SYSTEM)
         .output_config(
@@ -71,21 +83,36 @@ pub async fn review(client: &anthropic::Client, repo: &str, src: &Path) -> Check
                 .effort(EffortLevel::High)
                 .format(JsonOutputFormat::for_type::<Review>()),
         );
-    let message = match client.messages().create_stream(params).accumulate().await {
-        Ok(stream) => match stream.final_message().await {
-            Ok(m) => m,
-            Err(e) => return not_reviewed(&e.to_string()),
-        },
-        Err(e) => return not_reviewed(&e.to_string()),
-    };
+    let stream = client
+        .messages()
+        .create_stream(params)
+        .accumulate()
+        .await
+        .map_err(|e| e.to_string())?;
+    let message = stream.final_message().await.map_err(|e| e.to_string())?;
     match message.stop_reason {
-        Some(StopReason::Refusal) => return not_reviewed("Claude declined to review it"),
-        Some(StopReason::MaxTokens) => return not_reviewed("the answer was cut off"),
+        Some(StopReason::Refusal) => return Err("Claude declined to review it".into()),
+        Some(StopReason::MaxTokens) => return Err("the answer was cut off".into()),
         _ => {}
     }
-    match message.parse_output::<Review>() {
-        Ok(r) => judge(&r, &collected),
-        Err(e) => not_reviewed(&e.to_string()),
+    message.parse_output::<Review>().map_err(|e| e.to_string())
+}
+
+/// One review of every part: the worst verdict, with every part's findings.
+fn merge(reviews: Vec<Review>) -> Review {
+    let verdict = reviews.iter().map(|r| r.verdict).max().unwrap_or(Verdict::Clean);
+    let mut summaries: Vec<String> = Vec::new();
+    let mut findings = Vec::new();
+    for r in reviews {
+        if r.verdict == verdict && !summaries.contains(&r.summary) {
+            summaries.push(r.summary);
+        }
+        findings.extend(r.findings);
+    }
+    Review {
+        verdict,
+        summary: summaries.join(" "),
+        findings,
     }
 }
 
@@ -93,19 +120,34 @@ fn not_reviewed(why: &str) -> Check {
     Check::new(SOURCE, Outcome::Human, format!("Not reviewed: {}.", plain(why)))
 }
 
-fn prompt(repo: &str, c: &Collected) -> String {
+fn prompt(repo: &str, c: &Collected, part: usize) -> String {
+    let files = &c.prompts[part];
     let mut p = format!(
         "Repository: https://github.com/{repo}\nBelow are {} of its files, build and release files first.",
-        c.files.len()
+        files.len()
     );
+    if c.prompts.len() > 1 {
+        p.push_str(&format!(
+            " This is part {} of {}: the other parts are reviewed on their own.",
+            part + 1,
+            c.prompts.len()
+        ));
+    }
     if c.left_out > 0 {
         p.push_str(&format!(
             " {} ordinary Rust files with nothing risky in them were left out to fit.",
             c.left_out
         ));
     }
+    if files.iter().any(|f| f.priority == Priority::Patch) {
+        p.push_str(
+            " The app builds some crates from copies in its repository instead of from crates.io: \
+             each `.diff` file is what one copy changes in the crates.io release it is, and the rest \
+             of the copy is the same as that release.",
+        );
+    }
     p.push_str("\n\n");
-    for f in &c.files {
+    for f in files {
         p.push_str(&format!("<file path=\"{}\">\n{}\n</file>\n\n", f.path, f.text));
     }
     p
@@ -126,7 +168,7 @@ fn judge(r: &Review, c: &Collected) -> Check {
             format!("'{}': {}", plain(&at), plain(&f.what))
         })
         .collect();
-    let read = format!("Claude read {} files.", c.files.len());
+    let read = format!("Claude read {} files.", c.files().count());
     match r.verdict {
         Verdict::Malicious => Check::new(
             SOURCE,
@@ -157,15 +199,15 @@ fn judge(r: &Review, c: &Collected) -> Check {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::collect::{File, Priority};
+    use crate::collect::File;
 
     fn collected(missed: &[&str]) -> Collected {
         Collected {
-            files: vec![File {
+            prompts: vec![vec![File {
                 path: "src/main.rs".into(),
                 text: "fn main() {}".into(),
                 priority: Priority::Other,
-            }],
+            }]],
             missed: missed.iter().map(|m| m.to_string()).collect(),
             left_out: 0,
         }
@@ -216,7 +258,24 @@ mod tests {
 
     #[test]
     fn the_prompt_holds_every_file() {
-        let p = prompt("a/tool", &collected(&[]));
+        let p = prompt("a/tool", &collected(&[]), 0);
         assert!(p.contains("<file path=\"src/main.rs\">\nfn main() {}\n</file>"));
+    }
+
+    #[test]
+    fn the_worst_part_decides_and_every_finding_is_kept() {
+        let mut clean = review(Verdict::Clean);
+        clean.findings.clear();
+        let merged = merge(vec![clean, review(Verdict::Concerns)]);
+        assert_eq!(merged.verdict, Verdict::Concerns);
+        assert_eq!(merged.findings.len(), 1);
+        assert_eq!(merged.summary, "A file finder.");
+    }
+
+    #[test]
+    fn each_part_says_which_it_is() {
+        let mut c = collected(&[]);
+        c.prompts.push(c.prompts[0].clone());
+        assert!(prompt("a/tool", &c, 1).contains("This is part 2 of 2"));
     }
 }

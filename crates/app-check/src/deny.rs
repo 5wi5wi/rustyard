@@ -1,11 +1,16 @@
 //! cargo-deny on the app's dependencies: known vulnerabilities, yanked
 //! crates, and crates from outside crates.io.
 
+use crate::patches::Patches;
 use crate::{Check, DEPENDENCIES, Outcome, plain};
 use std::path::Path;
 use std::process::Command;
 
-pub fn check(src: &Path, config: &Path) -> Check {
+pub fn check(src: &Path, config: &Path, patches: &Patches) -> Check {
+    with_patches(deny(src, config), patches)
+}
+
+fn deny(src: &Path, config: &Path) -> Check {
     let manifest = src.join("Cargo.toml");
     if !manifest.exists() {
         return Check::new(
@@ -92,6 +97,48 @@ fn judge(stderr: &str, success: bool) -> Check {
     )
 }
 
+/// The cargo-deny check with what cargo-deny cannot see: crates the app
+/// builds from copies in its own repository.
+fn with_patches(check: Check, p: &Patches) -> Check {
+    if p.copies.is_empty() && p.unchecked.is_empty() {
+        return check;
+    }
+    let mut detail = if check.outcome == Outcome::Pass {
+        "cargo-deny: no known vulnerabilities or yanked crates.".to_string()
+    } else {
+        check.detail
+    };
+    if !p.copies.is_empty() {
+        detail.push_str(&format!(
+            " It builds {} from copies in its repository instead of from crates.io, and the source review reads what they change: {}.",
+            crates(p.copies.len()),
+            list(&p.copies)
+        ));
+    }
+    let mut outcome = check.outcome;
+    if !p.unchecked.is_empty() {
+        detail.push_str(&format!(" Not compared with crates.io: {}.", list(&p.unchecked)));
+        outcome = outcome.max(Outcome::Human);
+    }
+    Check::new(DEPENDENCIES, outcome, detail)
+}
+
+fn list(items: &[String]) -> String {
+    let shown = items.iter().take(6).cloned().collect::<Vec<_>>().join("; ");
+    match items.len().saturating_sub(6) {
+        0 => shown,
+        more => format!("{shown}; and {more} more"),
+    }
+}
+
+fn crates(n: usize) -> String {
+    if n == 1 {
+        "1 crate".into()
+    } else {
+        format!("{n} crates")
+    }
+}
+
 fn count(n: usize) -> String {
     if n == 1 {
         "1 problem".into()
@@ -128,5 +175,39 @@ mod tests {
         let c = judge("error: failed to load manifest", false);
         assert_eq!(c.outcome, Outcome::Human);
         assert!(c.detail.ends_with("error: failed to load manifest"), "{}", c.detail);
+    }
+
+    #[test]
+    fn copies_of_crates_are_named_instead_of_claiming_crates_io() {
+        let copied = Patches {
+            copies: vec!["gpui-base 1.0.0 in vendor/gpui-base, 30 files changed from crates.io".into()],
+            ..Patches::default()
+        };
+        let c = with_patches(judge(SUMMARY, true), &copied);
+        assert_eq!(c.outcome, Outcome::Pass);
+        assert!(!c.detail.contains("every crate is from crates.io"), "{}", c.detail);
+        assert!(
+            c.detail.ends_with(
+                "It builds 1 crate from copies in its repository instead of from crates.io, and the source review reads what they change: gpui-base 1.0.0 in vendor/gpui-base, 30 files changed from crates.io."
+            ),
+            "{}",
+            c.detail
+        );
+    }
+
+    #[test]
+    fn a_replacement_that_cannot_be_compared_needs_a_maintainer() {
+        let unchecked = Patches {
+            unchecked: vec!["Cargo.toml takes foo from https://example.com/foo".into()],
+            ..Patches::default()
+        };
+        let c = with_patches(judge(SUMMARY, true), &unchecked);
+        assert_eq!(c.outcome, Outcome::Human);
+        assert!(
+            c.detail
+                .ends_with("Not compared with crates.io: Cargo.toml takes foo from https://example.com/foo."),
+            "{}",
+            c.detail
+        );
     }
 }

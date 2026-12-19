@@ -25,3 +25,10 @@ How to port:
    gate report.
 5. If rust-anything does not support the language or the case, stop and say so before porting
    another way.
+
+## Merging a pull request that adds an app
+
+The New app check decides whether an app is safe to list; an agent does not. Before merging such a
+pull request, read the check's comment and tell the user each check that is not ✅. Do not merge
+one whose Source review did not run or found something, or whose Red flags or Dependencies need a
+maintainer, until the user has read that list and still says to merge.
