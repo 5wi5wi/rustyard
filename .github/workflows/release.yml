@@ -70,7 +70,7 @@ jobs:
           toolchain: stable
       - name: Linux GUI build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev musl-tools
       # Keeps the compiled dependencies between releases; Rustyard's own crates
       # are always rebuilt. One cache per target, since both Macs share a runner
       # type. Only releases from main save it (a hand-pushed tag only reads it).
@@ -111,13 +111,18 @@ jobs:
               checksum "$asset"
             done
             # The command-line edition for install.sh and the rustyard-cli
-            # formula: no GPU or display libraries. Its own target directory
-            # keeps the app's binary in place for the steps below.
+            # formula: no GPU or display libraries. On Linux it is a static
+            # musl build, so it runs on any distribution and glibc version.
+            # Its file says "static", not "musl": copies from before 0.26 rank
+            # musl above gnu and would update the app to it. Its own target
+            # directory keeps the app's binary in place for the steps below.
             if [ "${{ matrix.archive }}" = tar.gz ]; then
-              cargo build --release --locked -p rustyard --no-default-features --target "$target" --target-dir target/cli
-              cli=rustyard-cli-${TAG}-$target
+              cli_target=${target/%-linux-gnu/-linux-musl}
+              rustup target add "$cli_target"
+              cargo build --release --locked -p rustyard --no-default-features --target "$cli_target" --target-dir target/cli
+              cli=rustyard-cli-${TAG}-${target/%-linux-gnu/-linux-static}
               mkdir "$cli"
-              cp README.md LICENSE "target/cli/$target/release/rustyard" "$cli/"
+              cp README.md LICENSE "target/cli/$cli_target/release/rustyard" "$cli/"
               tar czf "dist/$cli.tar.gz" "$cli"
               checksum "$cli.tar.gz"
             fi

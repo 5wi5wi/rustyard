@@ -38,7 +38,7 @@ The `rustyard` command without the window, for terminals, servers and containers
 curl -fsSL https://rustyard.store/install.sh | sh
 ```
 
-[The script](../site/install.sh) downloads `rustyard-cli-v<version>-<target>.tar.gz` from the latest release, checks its SHA-256 and that it starts, puts `rustyard` in `~/.local/bin` (next to the programs Rustyard installs) and runs `rustyard path --add` if that folder is not on PATH. `RUSTYARD_VERSION=v1.2.3` picks a release and `RUSTYARD_NO_MODIFY_PATH=1` leaves your shell profiles alone. To remove it, delete `~/.local/bin/rustyard`. It needs glibc 2.35 or later on Linux.
+[The script](../site/install.sh) downloads `rustyard-cli-v<version>-<target>.tar.gz` from the latest release, checks its SHA-256 and that it starts, puts `rustyard` in `~/.local/bin` (next to the programs Rustyard installs) and runs `rustyard path --add` if that folder is not on PATH. `RUSTYARD_VERSION=v1.2.3` picks a release and `RUSTYARD_NO_MODIFY_PATH=1` leaves your shell profiles alone. To remove it, delete `~/.local/bin/rustyard`. On Linux it is a static build, so it runs on any distribution, including Alpine, RHEL and Rocky 8 or 9, Amazon Linux and older Debian and Ubuntu. It needs the system's CA certificates (the `ca-certificates` package) to download anything.
 
 With Homebrew, on macOS or Linux:
 

@@ -555,7 +555,10 @@ mod tests {
         ];
         r.assets = targets
             .iter()
-            .flat_map(|t| [format!("rustyard-v1.0.0-{t}"), format!("rustyard-cli-v1.0.0-{t}")])
+            .flat_map(|t| {
+                let cli = t.replace("-linux-gnu", "-linux-static");
+                [format!("rustyard-v1.0.0-{t}"), format!("rustyard-cli-v1.0.0-{cli}")]
+            })
             .chain(["Rustyard-v1.0.0-macos-universal.zip".to_string()])
             .chain(packages.iter().map(|p| p.to_string()))
             .flat_map(|n| [n.clone(), format!("{n}.sha256")])

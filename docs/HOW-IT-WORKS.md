@@ -128,7 +128,7 @@ rustyard search grep --json      # also info and list: records for scripts and a
 rustyard mcp                     # MCP server on stdin and stdout, for AI agents
 ```
 
-The app has every command. For a terminal, a server or a container there is also a command-line edition: the same `rustyard` built without the window, so it needs no GPU or display libraries. Each release has it as `rustyard-cli-v<version>-<target>.tar.gz` for macOS and Linux on x86-64 and ARM64. Install it with:
+The app has every command. For a terminal, a server or a container there is also a command-line edition: the same `rustyard` built without the window, so it needs no GPU or display libraries. Each release has it as `rustyard-cli-v<version>-<target>.tar.gz` for macOS and Linux on x86-64 and ARM64. The Linux build is static (built for musl, named `-unknown-linux-static`), so it needs no particular glibc and runs on Alpine too. Install it with:
 
 ```
 curl -fsSL https://rustyard.store/install.sh | sh     # macOS and Linux
