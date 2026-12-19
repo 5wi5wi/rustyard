@@ -7,6 +7,7 @@ mod chrome;
 mod dialog;
 mod icons;
 mod library;
+mod onboard;
 mod own;
 mod pixels;
 mod progress;
@@ -46,6 +47,28 @@ const SIDEBAR: f32 = 224.0;
 const PAGE_WIDTH: f32 = 1136.0;
 const PAGE_MARGIN: f32 = 36.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const SEARCH: &str = "search";
+const PAGE_SCROLL: &str = "page";
+
+/// Back to the top of the page, as a new page opens.
+fn to_top() -> Task<Message> {
+    iced::widget::operation::snap_to(
+        iced::widget::Id::new(PAGE_SCROLL),
+        iced::widget::operation::RelativeOffset::START,
+    )
+}
+
+fn shortcut(event: iced::keyboard::Event) -> Option<Message> {
+    use iced::keyboard::{Event, Key};
+    let Event::KeyPressed { key, modifiers, .. } = event else {
+        return None;
+    };
+    match key.as_ref() {
+        Key::Character("/") if !modifiers.command() => Some(Message::FocusSearch),
+        Key::Character("f" | "k") if modifiers.command() => Some(Message::FocusSearch),
+        _ => None,
+    }
+}
 
 pub fn run() -> Result<(), String> {
     style::FONTS
@@ -66,9 +89,11 @@ pub fn run() -> Result<(), String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Discover,
-    Installed,
-    Updates,
+    /// Every app, or those of the category picked.
+    Browse,
     Oxidize,
+    /// What Rustyard installed, with the updates waiting on top.
+    Apps,
     Settings,
     /// How to port your own tool to Rust and list it here.
     Port,
@@ -123,12 +148,20 @@ struct Found {
 
 #[derive(Debug, Clone)]
 enum Message {
+    Onboard(onboard::Act),
+    Sort(Sort),
+    DesktopOnly(bool),
+    ToggleCategories,
+    /// Show the featured app at this place, or the next one when `None`.
+    Feature(Option<usize>),
     More,
     Resized(f32),
     AutoUpdate(String, bool),
     AutoPlans(Vec<Result<Plan, String>>),
     Nav(Page),
     Query(String),
+    FocusSearch,
+    FilterInstalled(String),
     /// Show only one category on Discover, or all of them.
     Category(Option<String>),
     Open(String),
@@ -221,6 +254,7 @@ struct Rustyard {
     page: Page,
     detail: Option<String>,
     query: String,
+    installed_query: String,
     /// The category Discover shows, or all.
     category: Option<String>,
     /// Whether the system is in dark mode, once it has said.
@@ -273,6 +307,21 @@ struct Rustyard {
     star_offer: Option<String>,
     /// Frames counted until the second, which means the first was presented.
     frames: u8,
+    /// The Oxidize walkthrough, while it is open.
+    walk: Option<onboard::Walk>,
+    sort: Sort,
+    desktop_only: bool,
+    categories_open: bool,
+    featured: usize,
+}
+
+/// How a category page orders its apps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Sort {
+    #[default]
+    Popular,
+    Recent,
+    Name,
 }
 
 /// A program found here that lists an app, how the app relates to it, and
@@ -293,6 +342,13 @@ fn stands_in(mut listing: Vec<Listed<'_>>) -> (Relation, Vec<Listed<'_>>) {
     });
     listing.retain(|(f, r, _)| *r == rel && (named.is_none() || !f.commands.is_empty()));
     (rel, listing)
+}
+
+/// How long a featured app stays before the next one.
+const FEATURE_TIME: Duration = Duration::from_secs(6);
+
+fn rotate() -> Task<Message> {
+    work(|| std::thread::sleep(FEATURE_TIME), |()| Message::Feature(None))
 }
 
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
@@ -594,13 +650,16 @@ fn soft_line<'a>() -> Element<'a, Message> {
     container(Space::new()).width(FILL).height(1).style(style::rule).into()
 }
 
-/// Rows under a hairline, with quieter lines between them.
+/// Rows in a card with quieter lines between them, as the website's lists.
 fn list<'a>(rows: Vec<Element<'a, Message>>, pad: impl Into<iced::Padding> + Copy) -> Element<'a, Message> {
-    let mut col = column![hairline()];
-    for r in rows {
-        col = col.push(container(r).padding(pad).width(FILL)).push(soft_line());
+    let mut col = column![];
+    for (i, r) in rows.into_iter().enumerate() {
+        if i > 0 {
+            col = col.push(soft_line());
+        }
+        col = col.push(container(r).padding(pad).width(FILL));
     }
-    col.into()
+    container(col).padding([2, 10]).width(FILL).style(style::card).into()
 }
 
 fn decode(png: &[u8]) -> img::Handle {
@@ -654,28 +713,6 @@ fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widge
 /// Featured swaps on Discover, by incumbent id. Each shows only if the
 /// registry still lists an alternative for it.
 const FEATURED: [&str; 4] = rustyard_core::registry::FEATURED;
-
-/// The Discover headline: 40 px Geist SemiBold. The R inside the Rust logo
-/// runs from 25.5% to 71.7% of the logo's height, so a logo of 1.12 em makes
-/// it about as tall as the lowercase "ust" beside it (Geist's x-height is
-/// 0.534 em), as on the website.
-const HEADLINE_SIZE: f32 = 40.0;
-const HEADLINE_LOGO: f32 = 44.8;
-/// How far the logo moves down so the R's foot (71.7% down it, 32.1 px)
-/// meets the words' baseline: Geist's ascent, 1.005 em, below the top of a
-/// line exactly as tall as its ascent and descent (1.3 em, iced's default).
-const HEADLINE_LOGO_TOP: f32 = 8.1;
-
-fn headline_word<'a>(s: &'a str, color: Option<iced::Color>) -> Element<'a, Message> {
-    let t = text(s).size(HEADLINE_SIZE).font(style::SEMIBOLD);
-    match color {
-        Some(c) => t.color(c),
-        None => t.style(|t: &Theme| text::Style {
-            color: Some(t.palette().text),
-        }),
-    }
-    .into()
-}
 
 type ButtonStyle = fn(&Theme, button::Status) -> button::Style;
 
@@ -741,9 +778,9 @@ fn empty<'a>(title: &'a str, body: &'a str, action: Option<(&'a str, Message)>) 
         .into()
 }
 
-/// Rows under a hairline, split by quieter lines, as in a settings list.
+/// Rows in a card, split by quieter lines, as in a settings list.
 fn group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
-    list(rows, [13, 4])
+    list(rows, [14, 8])
 }
 
 fn title<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
@@ -808,6 +845,7 @@ impl Rustyard {
             page: Page::Discover,
             detail: None,
             query: String::new(),
+            installed_query: String::new(),
             category: None,
             system_dark: None,
             busy: HashMap::new(),
@@ -831,7 +869,15 @@ impl Rustyard {
             now: std::time::Instant::now(),
             star_offer: None,
             frames: 0,
+            walk: None,
+            sort: Sort::Popular,
+            desktop_only: false,
+            categories_open: false,
+            featured: 0,
         };
+        if !state.config.oxidize_seen {
+            state.walk = Some(onboard::Walk::new());
+        }
         // One conditional request on start, and one an hour after that, keeps
         // the registry (and so update information) fresh; nothing else
         // touches the network until the user acts.
@@ -850,6 +896,7 @@ impl Rustyard {
             Task::done(Message::Recheck),
             Task::done(Message::Scan),
             state.load_icons(),
+            rotate(),
         ]);
         (state, tasks)
     }
@@ -857,10 +904,12 @@ impl Rustyard {
     fn subscription(&self) -> iced::Subscription<Message> {
         // Frames run while a bar moves, and for the first two frames, which
         // tell the renderer the window was presented.
-        let moving = self.run.as_ref().is_some_and(|r| !r.hidden && r.moving()) || self.frames < 2;
+        let moving =
+            self.run.as_ref().is_some_and(|r| !r.hidden && r.moving()) || self.frames < 2 || self.walk.is_some();
         iced::Subscription::batch([
             iced::system::theme_changes().map(Message::SystemTheme),
             iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
+            iced::keyboard::listen().filter_map(shortcut),
             if moving {
                 iced::window::frames().map(Message::Tick)
             } else {
@@ -974,6 +1023,14 @@ impl Rustyard {
         takeover::Row::new(id, name, self.old_names(id), rel, note, installed)
     }
 
+    fn oxidize_label(&self) -> &'static str {
+        match self.host.platform.os {
+            Os::Macos => "Oxidize this Mac",
+            Os::Windows => "Oxidize this PC",
+            _ => "Oxidize this computer",
+        }
+    }
+
     fn replaceable(&self, app: &App) -> bool {
         !self.old_names(app.id()).is_empty()
             && self
@@ -1018,8 +1075,8 @@ impl Rustyard {
             Some(id) => self.detail_view(id),
             None => match self.page {
                 Page::Discover => self.discover(),
-                Page::Installed => self.installed(),
-                Page::Updates => self.updates_view(),
+                Page::Browse => self.browse(),
+                Page::Apps => self.installed(),
                 Page::Oxidize => self.oxidize_view(),
                 Page::Settings => self.settings(),
                 Page::Port => self.port_view(),
@@ -1031,23 +1088,23 @@ impl Rustyard {
         };
         let bar = self.oxidize_bar();
         let bar_shown = bar.is_some();
-        let main = smooth::smooth(
-            scrollable(
-                container(container(content).width(FILL).max_width(PAGE_WIDTH))
-                    .padding(iced::Padding {
-                        top: 12.0,
-                        right: PAGE_MARGIN,
-                        bottom: 64.0,
-                        left: PAGE_MARGIN,
-                    })
-                    .center_x(FILL),
-            )
-            .height(FILL),
-        );
+        let page = container(container(content).width(FILL).max_width(PAGE_WIDTH))
+            .padding(iced::Padding {
+                top: 12.0,
+                right: PAGE_MARGIN,
+                bottom: 64.0,
+                left: PAGE_MARGIN,
+            })
+            .center_x(FILL);
+        let main = smooth::smooth(scrollable(page).id(iced::widget::Id::new(PAGE_SCROLL)).height(FILL));
         let divider = container(Space::new()).width(1).height(FILL).style(style::divider);
-        let body = row![self.sidebar(), divider, column![chrome::strip(true), main, bar]];
+        let strip = container(chrome::strip(true));
+        let body = row![self.sidebar(), divider, column![strip, main, bar]];
 
         let mut layers = stack![body].width(FILL).height(FILL);
+        if let Some(walk) = &self.walk {
+            layers = layers.push(opaque(self.walk_view(walk)));
+        }
         if let Some((msg, error)) = &self.notice {
             let toast = container(
                 row![
@@ -1119,6 +1176,52 @@ mod tests {
     fn opened() -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-test-{}", std::process::id()));
         Rustyard::boot_in(Paths::under(dir)).0
+    }
+
+    #[test]
+    fn oxidize_opens_on_first_start_and_stays_closed_once_skipped() {
+        let dir = std::env::temp_dir().join(format!("rustyard-gui-oxidize-test-{}", std::process::id()));
+        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
+        app.config.oxidize_seen = false;
+        let _ = app.update(Message::Onboard(onboard::Act::Open));
+        assert!(app.walk.is_some());
+        let _ = app.update(Message::Onboard(onboard::Act::Start));
+        assert_eq!(app.walk.as_ref().map(|w| w.stage), Some(onboard::Stage::Scan));
+        let _ = app.view();
+        let _ = app.update(Message::Onboard(onboard::Act::Skip));
+        assert!(app.walk.is_none());
+        assert!(app.config.oxidize_seen);
+        assert!(
+            Config::load(&app.paths).oxidize_seen,
+            "saved, so it does not open again"
+        );
+    }
+
+    #[test]
+    fn a_category_opens_its_page_and_browse_shows_them_all() {
+        let mut app = opened();
+        app.query = "grep".into();
+        let _ = app.update(Message::Category(Some("terminal".into())));
+        assert_eq!(app.page, Page::Browse);
+        assert!(app.query.is_empty(), "a category page is not a search");
+        assert_eq!(app.category.as_deref(), Some("terminal"));
+        let _ = app.update(Message::Nav(Page::Browse));
+        assert!(app.category.is_none());
+    }
+
+    #[test]
+    fn the_featured_app_moves_on_and_wraps_around() {
+        let mut app = opened();
+        let n = app.featured_apps().len();
+        if n == 0 {
+            return;
+        }
+        for _ in 0..n {
+            let _ = app.update(Message::Feature(None));
+        }
+        assert_eq!(app.featured, 0);
+        let _ = app.update(Message::Feature(Some(n + 1)));
+        assert_eq!(app.featured, 1 % n);
     }
 
     #[test]
@@ -1230,6 +1333,47 @@ mod tests {
         assert_eq!(task.units(), before + 1, "logos and a new plan for the open page");
     }
 
+    fn press(c: &str, modifiers: iced::keyboard::Modifiers) -> iced::keyboard::Event {
+        use iced::keyboard::{Event, Key, Location, key::Code, key::Physical};
+        Event::KeyPressed {
+            key: Key::Character(c.into()),
+            modified_key: Key::Character(c.into()),
+            physical_key: Physical::Code(Code::Slash),
+            location: Location::Standard,
+            modifiers,
+            text: None,
+            repeat: false,
+        }
+    }
+
+    #[test]
+    fn slash_and_command_f_go_to_the_search_field() {
+        use iced::keyboard::Modifiers;
+        assert!(matches!(
+            shortcut(press("/", Modifiers::empty())),
+            Some(Message::FocusSearch)
+        ));
+        assert!(matches!(
+            shortcut(press("f", Modifiers::COMMAND)),
+            Some(Message::FocusSearch)
+        ));
+        assert!(matches!(
+            shortcut(press("k", Modifiers::COMMAND)),
+            Some(Message::FocusSearch)
+        ));
+        assert!(shortcut(press("f", Modifiers::empty())).is_none());
+    }
+
+    #[test]
+    fn installed_narrows_to_the_names_typed() {
+        let mut app = opened();
+        app.receipts = vec![receipt("zed"), receipt("ripgrep"), receipt("bat")];
+        let names = |app: &Rustyard| app.installed_shown().iter().map(|r| r.id.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&app), ["bat", "ripgrep", "zed"]);
+        let _ = app.update(Message::FilterInstalled("RIP".into()));
+        assert_eq!(names(&app), ["ripgrep"]);
+    }
+
     #[test]
     fn discover_lists_one_category_when_one_is_picked() {
         let mut app = opened();
@@ -1266,8 +1410,8 @@ mod tests {
         app.width = 640.0;
         for page in [
             Page::Discover,
-            Page::Installed,
-            Page::Updates,
+            Page::Browse,
+            Page::Apps,
             Page::Oxidize,
             Page::Settings,
             Page::Port,

@@ -3,7 +3,14 @@ use iced::widget::column;
 
 const UPDATE_SLOT: f32 = 76.0;
 const AUTO_UPDATE_SLOT: f32 = 112.0;
-const STAR_SLOT: f32 = 84.0;
+const STAR_SLOT: f32 = 76.0;
+
+fn slot<'a>(width: f32, content: Option<Element<'a, Message>>) -> Element<'a, Message> {
+    match content {
+        Some(c) => container(c).width(width).align_x(Alignment::End).into(),
+        None => Space::new().width(width).into(),
+    }
+}
 
 /// One quiet line about Rustyard itself: an orange mark, what happened, and
 /// the step to take, with the details beside the mouse.
@@ -133,54 +140,130 @@ impl Rustyard {
         line.into()
     }
 
+    pub(super) fn installed_shown(&self) -> Vec<&Receipt> {
+        let q = self.installed_query.trim().to_lowercase();
+        let mut shown: Vec<&Receipt> = self
+            .receipts
+            .iter()
+            .filter(|r| q.is_empty() || r.name.to_lowercase().contains(&q) || r.id.contains(&q))
+            .collect();
+        let waiting = |r: &Receipt| !self.updates().iter().any(|u| u.id == r.id);
+        shown.sort_by_key(|r| (waiting(r), r.name.to_lowercase()));
+        shown
+    }
+
     pub(super) fn installed<'a>(&'a self) -> Element<'a, Message> {
         let sub = match self.receipts.len() {
-            0 => "Applications Rustyard installed and keeps track of.".to_string(),
-            1 => "1 application Rustyard installed and keeps track of.".to_string(),
-            n => format!("{n} applications Rustyard installed and keeps track of."),
+            0 => "Apps Rustyard installed, ready to open, update or uninstall.".to_string(),
+            1 => "1 app Rustyard installed and keeps up to date.".to_string(),
+            n => format!("{n} apps Rustyard installed and keeps up to date."),
         };
-        let mut col = column![heading("Installed", sub)].spacing(22);
+        let check = button(
+            text(if self.syncing {
+                "Checking…"
+            } else {
+                "Check for updates"
+            })
+            .size(13.5)
+            .font(style::MEDIUM)
+            .align_y(Alignment::Center),
+        )
+        .height(36)
+        .padding([0, 14])
+        .style(style::secondary)
+        .on_press_maybe((!self.syncing).then_some(Message::Sync));
+        let mut top = row![heading("My apps", sub), Space::new().width(FILL), check]
+            .spacing(10)
+            .align_y(Alignment::End);
+        if self.receipts.len() > 1 {
+            top = top.push(
+                text_input("Filter installed apps", &self.installed_query)
+                    .on_input(Message::FilterInstalled)
+                    .padding([9, 14])
+                    .size(14)
+                    .width(240)
+                    .style(style::search),
+            );
+        }
+        let waiting: Vec<String> = self
+            .updates()
+            .iter()
+            .filter(|u| self.receipt(&u.id).is_some())
+            .map(|u| u.id.clone())
+            .collect();
+        let mut col = column![top, self.own_update_row()].spacing(22);
+        if !waiting.is_empty() {
+            let names: Vec<String> = self
+                .updates()
+                .iter()
+                .filter(|u| waiting.contains(&u.id))
+                .map(|u| u.name.clone())
+                .collect();
+            let shown = names.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+            let rest = names.len().saturating_sub(4);
+            let title = match waiting.len() {
+                1 => "1 update ready".to_string(),
+                n => format!("{n} updates ready"),
+            };
+            col = col.push(
+                container(
+                    row![
+                        column![
+                            text(title).size(17).font(style::SEMIBOLD),
+                            muted(if rest > 0 {
+                                format!("{shown} and {rest} more")
+                            } else {
+                                shown
+                            })
+                            .size(13.5),
+                        ]
+                        .spacing(2)
+                        .width(FILL),
+                        button(
+                            text(if waiting.len() == 1 { "Update" } else { "Update all" })
+                                .size(14)
+                                .font(style::SEMIBOLD)
+                                .height(FILL)
+                                .align_y(Alignment::Center),
+                        )
+                        .height(40)
+                        .padding([0, 20])
+                        .style(style::round(style::primary))
+                        .on_press(Message::Install(waiting, Intent::Update)),
+                    ]
+                    .spacing(16)
+                    .align_y(Alignment::Center),
+                )
+                .padding([16, 20])
+                .width(FILL)
+                .style(style::callout(true)),
+            );
+        }
         if self.receipts.is_empty() {
             return col
                 .push(empty(
                     "Nothing installed yet",
                     "Apps you install with Rustyard show up here, ready to open, update or uninstall.",
-                    Some(("Browse apps", Message::Nav(Page::Discover))),
+                    Some(("Explore the marketplace", Message::Nav(Page::Discover))),
                 ))
                 .into();
         }
+        let shown = self.installed_shown();
+        if shown.is_empty() {
+            col = col.push(muted(format!("No installed app matches “{}”.", self.installed_query)).size(14));
+        }
         let mut list_rows = Vec::new();
-        for r in &self.receipts {
-            let busy = self.busy_label(&r.id);
+        for r in shown {
+            let update = self.updates().iter().find(|u| u.id == r.id);
+            let package = matches!(r.method, Method::Package { .. });
             let mut actions = row![].spacing(8).align_y(Alignment::Center);
-            match busy {
+            match self.busy_label(&r.id) {
                 Some(s) => actions = actions.push(muted(s).size(13)),
                 None => {
-                    let slot = |width: f32, content: Option<Element<'a, Message>>| -> Element<'a, Message> {
-                        match content {
-                            Some(c) => container(c).width(width).align_x(Alignment::End).into(),
-                            None => Space::new().width(width).into(),
-                        }
-                    };
-                    let has_update =
-                        matches!(r.method, Method::Package { .. }) || self.updates().iter().any(|u| u.id == r.id);
-                    let update_style: ButtonStyle = if matches!(r.method, Method::Package { .. }) {
-                        style::secondary
-                    } else {
-                        style::primary
-                    };
-                    actions = actions.push(slot(
-                        UPDATE_SLOT,
-                        has_update.then(|| {
-                            small("Update", update_style)
-                                .on_press(Message::Install(vec![r.id.clone()], Intent::Update))
-                                .into()
-                        }),
-                    ));
                     let id = r.id.clone();
                     actions = actions.push(slot(
                         AUTO_UPDATE_SLOT,
-                        (!matches!(r.method, Method::Package { .. })).then(|| {
+                        (!package).then(|| {
                             checkbox(self.config.auto_update.contains(&r.id))
                                 .label("Auto-update")
                                 .text_size(12.5)
@@ -191,31 +274,58 @@ impl Rustyard {
                     actions = actions.push(slot(
                         STAR_SLOT,
                         self.index.app(&r.id).map(|app| {
-                            small(star_label("★", app.meta.stars), style::secondary)
-                                .width(FILL)
+                            button(self.stars(app.meta.stars))
+                                .padding([4, 6])
+                                .style(style::quiet)
                                 .on_press(Message::Url(app.manifest.repository.clone()))
+                                .into()
+                        }),
+                    ));
+                    actions = actions.push(slot(
+                        UPDATE_SLOT,
+                        (update.is_some() || package).then(|| {
+                            small("Update", if package { style::secondary } else { style::primary })
+                                .on_press(Message::Install(vec![r.id.clone()], Intent::Update))
                                 .into()
                         }),
                     ));
                     actions = actions
                         .push(small("Open", style::secondary).on_press(Message::Launch(r.id.clone())))
-                        .push(small("Uninstall", style::secondary).on_press(Message::AskUninstall(r.id.clone())));
+                        .push(small("Uninstall", style::quiet).on_press(Message::AskUninstall(r.id.clone())));
                 }
             }
+            let mut name = row![
+                text(r.name.clone()).size(15).font(style::SEMIBOLD),
+                faint(version::display(&r.version).to_string())
+                    .size(12)
+                    .font(style::MONO),
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center);
+            if let Some(u) = update {
+                name = name.push(pill(format!("{} available", version::display(&u.latest)), Tone::Rust));
+            }
+            let checked = match r.verification {
+                Verification::PackageManager => None,
+                v if v.is_verified() => Some("Verified"),
+                _ => Some("Unverified"),
+            };
+            let how = rich_text![
+                span::<(), _>(r.method.label()),
+                span(if checked.is_some() { " · " } else { "" }),
+                span(checked.unwrap_or_default()).color(style::tone(&self.theme(), verification_tone(r.verification))),
+            ]
+            .size(12.5)
+            .wrapping(text::Wrapping::None)
+            .style(|t: &Theme| text::Style {
+                color: Some(style::muted(t)),
+            });
             let info = mouse_area(
                 row![
                     self.framed(&r.id, &r.name, 40.0),
                     column![
-                        row![
-                            text(r.name.clone()).size(15).font(style::SEMIBOLD),
-                            faint(version::display(&r.version).to_string())
-                                .size(12)
-                                .font(style::MONO),
-                            badge(r.verification.label(), verification_tone(r.verification))
-                        ]
-                        .spacing(10)
-                        .align_y(Alignment::Center),
-                        muted(r.method.label()).size(13),
+                        name,
+                        how,
                         (!r.replaces.is_empty()).then(|| self.replaced(r)),
                         self.index
                             .block(&r.id, Some(&r.version), r.sha256.as_deref())
@@ -226,7 +336,7 @@ impl Rustyard {
                             .spacing(8)
                             .align_y(Alignment::Center)),
                     ]
-                    .spacing(2)
+                    .spacing(3)
                     .width(FILL)
                 ]
                 .spacing(14)
@@ -236,7 +346,9 @@ impl Rustyard {
             .on_press(Message::Open(r.id.clone()));
             list_rows.push(row![info, actions].spacing(16).align_y(Alignment::Center).into());
         }
-        col = col.push(list(list_rows, [13, 8]));
+        if !list_rows.is_empty() {
+            col = col.push(list(list_rows, [12, 8]));
+        }
         if !pathenv::bin_on_path(&self.paths) && self.receipts.iter().any(|r| !r.executables.is_empty()) {
             col = col.push(
                 row![
@@ -264,92 +376,5 @@ impl Rustyard {
             );
         }
         col.into()
-    }
-
-    pub(super) fn updates_view(&self) -> Element<'_, Message> {
-        let updates = self.updates();
-        let check = button(
-            text(if self.syncing {
-                "Checking…"
-            } else {
-                "Check for updates"
-            })
-            .size(13.5)
-            .font(style::MEDIUM)
-            .align_y(Alignment::Center),
-        )
-        .height(36)
-        .padding([0, 14])
-        .style(style::secondary)
-        .on_press_maybe((!self.syncing).then_some(Message::Sync));
-        let mut top = row![
-            heading("Updates", "New versions of applications Rustyard installed."),
-            Space::new().width(FILL),
-            check
-        ]
-        .spacing(8)
-        .align_y(Alignment::End);
-        if !updates.is_empty() {
-            let ids: Vec<String> = updates.iter().map(|u| u.id.clone()).collect();
-            top = top.push(
-                button(
-                    text("Update all")
-                        .size(14)
-                        .font(style::MEDIUM)
-                        .align_y(Alignment::Center),
-                )
-                .height(36)
-                .padding([0, 16])
-                .style(style::primary)
-                .on_press(Message::Install(ids, Intent::Update)),
-            );
-        }
-        let mut col = column![top].spacing(22);
-        let own = self.own_update_row();
-        if updates.is_empty() && own.is_none() {
-            col = col.push(empty(
-                "Everything is up to date",
-                "New versions of the apps Rustyard installed show up here.",
-                None,
-            ));
-        }
-        col = col.push(own);
-        let mut rows = Vec::new();
-        for u in updates {
-            let Some(app) = self.index.app(&u.id) else { continue };
-            let through = match self.receipt(&u.id).map(|r| &r.method) {
-                Some(Method::Package { manager, .. }) => format!(" · through {}", manager.label()),
-                _ => String::new(),
-            };
-            rows.push(
-                row![
-                    self.framed(&u.id, &u.name, 40.0),
-                    column![
-                        text(u.name.clone()).size(15).font(style::SEMIBOLD),
-                        rich_text![
-                            span::<(), _>(format!("{} \u{2192} ", version::display(&u.installed))),
-                            span(version::display(&u.latest).to_string()).color(self.theme().palette().success),
-                            span(through),
-                        ]
-                        .size(12.5)
-                        .font(style::MONO)
-                        .style(|t: &Theme| text::Style {
-                            color: Some(style::muted(t)),
-                        }),
-                    ]
-                    .spacing(2)
-                    .width(FILL),
-                    self.action(app),
-                ]
-                .spacing(16)
-                .align_y(Alignment::Center)
-                .into(),
-            );
-        }
-        if !rows.is_empty() {
-            col = col.push(list(rows, [13, 8]));
-        }
-        col.push(faint(format!("Registry {}.", self.sync_status)).size(12.5))
-            .into()
     }
 }

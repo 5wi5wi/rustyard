@@ -1,12 +1,15 @@
 use super::*;
 
+/// Apps that take over old names: the app, the names, and how.
+type Takeovers = Vec<(String, Vec<String>, NameMode)>;
+
 impl Rustyard {
     pub(super) fn run_plans(
         &mut self,
         plans: Vec<Plan>,
         update: bool,
         add_path: bool,
-        takeovers: Vec<(String, Vec<String>, NameMode)>,
+        takeovers: Takeovers,
         watch: bool,
     ) -> Task<Message> {
         let label = if update { "Updating…" } else { "Installing…" };
@@ -92,6 +95,38 @@ impl Rustyard {
             });
         });
         Task::run(rx, |m| m)
+    }
+
+    /// How to install `plans` without asking, when nothing about them needs
+    /// a word from the user: each is a verified download or comes from a
+    /// package manager, needs no administrator, and is not a brand-new
+    /// project. Old names go as recommended. `None` when the dialog should
+    /// ask instead.
+    pub(super) fn no_questions(
+        &self,
+        plans: &[Plan],
+        rows: &[takeover::Row],
+        replace: bool,
+        blocked: Option<&str>,
+    ) -> Option<(bool, Takeovers)> {
+        let now = rustyard_core::policy::now_secs();
+        let plain = |p: &Plan| {
+            !p.elevated
+                && (install::unattended(p) || matches!(p.action, Action::Package { .. }))
+                && self
+                    .index
+                    .app(&p.id)
+                    .is_none_or(|a| a.new_project_warning(p.sha256(), now).is_empty())
+        };
+        if !plans.iter().all(plain) || (replace && blocked.is_some()) {
+            return None;
+        }
+        let takeovers = if replace {
+            Choices::new(rows.to_vec()).takeovers()
+        } else {
+            Vec::new()
+        };
+        Some((!pathenv::bin_on_path(&self.paths), takeovers))
     }
 
     /// Start updates for apps with auto-update on. Plans that cannot run
@@ -219,6 +254,51 @@ impl Rustyard {
                 self.page = p;
                 self.shown = PAGE;
                 self.detail = None;
+                self.query.clear();
+                if p == Page::Browse {
+                    self.category = None;
+                }
+                return to_top();
+            }
+            Message::Onboard(act) => return self.walk_update(act),
+            Message::Sort(s) => {
+                self.sort = s;
+                self.shown = PAGE;
+                return to_top();
+            }
+            Message::DesktopOnly(on) => {
+                self.desktop_only = on;
+                self.shown = PAGE;
+                return to_top();
+            }
+            Message::ToggleCategories => {
+                if self.page == Page::Browse && self.detail.is_none() && self.query.is_empty() {
+                    self.categories_open = false;
+                    self.page = Page::Discover;
+                } else {
+                    self.categories_open = !self.categories_open;
+                    if self.categories_open {
+                        self.page = Page::Browse;
+                        self.category = None;
+                        self.detail = None;
+                        self.query.clear();
+                        self.shown = PAGE;
+                        return to_top();
+                    }
+                }
+            }
+            Message::Feature(at) => {
+                let n = self.featured_apps().len().max(1);
+                return match at {
+                    Some(i) => {
+                        self.featured = i % n;
+                        Task::none()
+                    }
+                    None => {
+                        self.featured = (self.featured + 1) % n;
+                        rotate()
+                    }
+                };
             }
             Message::More => self.shown = self.shown.saturating_add(PAGE),
             Message::Resized(w) => self.width = w,
@@ -277,16 +357,31 @@ impl Rustyard {
                 self.detail = None;
                 self.page = Page::Discover;
             }
+            Message::FilterInstalled(q) => self.installed_query = q,
+            Message::FocusSearch => {
+                let id = iced::widget::Id::new(SEARCH);
+                return Task::batch([
+                    iced::widget::operation::focus(id.clone()),
+                    iced::widget::operation::move_cursor_to_end(id),
+                ]);
+            }
             Message::Category(c) => {
                 self.category = c;
                 self.shown = PAGE;
+                self.page = Page::Browse;
+                self.detail = None;
+                self.query.clear();
+                return to_top();
             }
             Message::Open(id) => {
                 self.detail = Some(id.clone());
                 self.show_tech = false;
-                return self.plan(id);
+                return Task::batch([self.plan(id), to_top()]);
             }
-            Message::Back => self.detail = None,
+            Message::Back => {
+                self.detail = None;
+                return to_top();
+            }
             Message::ToggleTech => self.show_tech = !self.show_tech,
             Message::Planned(id, plan) => {
                 self.plans.insert(id, plan);
@@ -346,6 +441,7 @@ impl Rustyard {
             }
             Message::Tick(at) => {
                 self.now = at;
+                self.walk_tick();
                 if self.frames < 2 {
                     self.frames += 1;
                     if self.frames == 2 {
@@ -407,6 +503,9 @@ impl Rustyard {
                         })
                         .collect();
                     let replace = intent == Intent::Replace && rows.iter().any(takeover::Row::open);
+                    if let Some((add_path, takeovers)) = self.no_questions(&ok, &rows, replace, blocked.as_deref()) {
+                        return self.run_plans(ok, intent == Intent::Update, add_path, takeovers, false);
+                    }
                     self.dialog = Some(Dialog::Install {
                         plans: ok,
                         update: intent == Intent::Update,
@@ -607,7 +706,10 @@ impl Rustyard {
                     Message::Scanned,
                 );
             }
-            Message::Scanned(found) => self.found = Some(found),
+            Message::Scanned(found) => {
+                self.found = Some(found);
+                self.walk_scanned();
+            }
             Message::Pick(id, on) => {
                 if on {
                     self.picked.insert(id);
@@ -773,6 +875,10 @@ fn summary(installed: &[Receipt], failed: &[(String, String)], total: usize, upd
         .map(|r| r.name.as_str())
         .collect();
     let line = match (installed, failed) {
+        ([r], []) if !update && !r.replaces.is_empty() => {
+            let names: Vec<&str> = r.replaces.iter().map(|t| t.command.as_str()).collect();
+            format!("{} is {done}. Typing {} now opens it.", r.name, names.join(" or "))
+        }
         ([r], []) => format!("{} is {done}.", r.name),
         (_, []) => format!("{} apps {done}.", installed.len()),
         ([], [(id, e)]) if total == 1 => format!("{id} was not {done}: {e}"),

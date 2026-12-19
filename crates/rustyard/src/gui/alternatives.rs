@@ -80,13 +80,25 @@ impl Rustyard {
         let scanned = self.found.is_some();
         let mut top = row![
             container(heading(
-                "Oxidize your stack",
-                "Programs on this computer that have a Rust alternative."
+                self.oxidize_label(),
+                "Programs on this computer that have a Rust version, and what each would swap in."
             ))
             .width(FILL),
         ]
         .spacing(16)
         .align_y(Alignment::End);
+        top = top.push(
+            button(
+                text("Walk me through it")
+                    .size(13.5)
+                    .font(style::MEDIUM)
+                    .align_y(Alignment::Center),
+            )
+            .height(34)
+            .padding([0, 14])
+            .style(style::primary)
+            .on_press(Message::Onboard(onboard::Act::Open)),
+        );
         if scanned {
             top = top.push(
                 button(
@@ -141,7 +153,7 @@ impl Rustyard {
                 .into();
         }
         let os = self.host.platform.os;
-        let mut groups = column![hairline()];
+        let mut groups = column![].spacing(10);
         for f in found {
             let mut alts = column![].spacing(4);
             for (id, rel, notes) in &f.alternatives {
@@ -226,13 +238,15 @@ impl Rustyard {
             ]
             .spacing(2)
             .width(220);
-            groups = groups
-                .push(
+            groups = groups.push(
+                container(
                     row![container(program).padding(iced::Padding::ZERO.top(6)), alts]
                         .spacing(20)
-                        .padding([8, 2]),
+                        .padding([10, 16]),
                 )
-                .push(hairline());
+                .width(FILL)
+                .style(style::card),
+            );
         }
         col.push(groups).into()
     }

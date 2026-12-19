@@ -40,6 +40,10 @@ pub struct Config {
     /// Asked once, after the first app Rustyard installs, to star Rustyard.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub star_asked: bool,
+    /// The Oxidize walkthrough was finished or skipped, so it does not open
+    /// on its own again.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub oxidize_seen: bool,
     /// Set when config.toml holds settings that were neither loaded nor kept.
     /// Only `load_noting` can set it; visible so `..Config::default()` works.
     #[doc(hidden)]
@@ -119,6 +123,7 @@ impl Default for Config {
             auto_update: BTreeSet::new(),
             start_menu_answered: false,
             star_asked: false,
+            oxidize_seen: false,
             unsaved: Unsaved(None),
         }
     }

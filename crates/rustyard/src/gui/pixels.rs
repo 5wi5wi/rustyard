@@ -17,7 +17,7 @@ pub enum Ink {
 
 impl Ink {
     /// Base, shade and light.
-    fn colors(self) -> [Color; 3] {
+    pub fn colors(self) -> [Color; 3] {
         match self {
             Ink::Orange => [color!(0xfd5501), color!(0xc23e02), color!(0xff7f3a)],
             Ink::Rust => [color!(0xb5400f), color!(0x87300b), color!(0xd65a1e)],
@@ -233,6 +233,166 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Pixels> for Element<'a, M
     }
 }
 
+/// The row of shipping containers from the website's front page, read from
+/// its own `site/art/band.svg`: rows of 6 px cells, one path per colour.
+const BAND: &str = include_str!("../../assets/art/band.svg");
+const BAND_CELL: u32 = 6;
+/// The website's page colour and the speckles on the ground in the art;
+/// the app paints them in the page and line colours of its theme.
+const GROUND: Color = color!(0xfaf9f5);
+const SPECKLE: Color = color!(0xe7dccb);
+
+struct Run {
+    x: u32,
+    y: u32,
+    width: u32,
+    color: Color,
+}
+
+struct Art {
+    cols: u32,
+    rows: u32,
+    runs: Vec<Run>,
+}
+
+fn hex(s: &str) -> Option<Color> {
+    let n = u32::from_str_radix(s.get(..6)?, 16).ok()?;
+    Some(Color::from_rgb8((n >> 16) as u8, (n >> 8) as u8, n as u8))
+}
+
+fn rects(d: &str) -> Vec<(u32, u32, u32)> {
+    let numbers = |s: &str| -> Vec<u32> {
+        s.split(|c: char| !c.is_ascii_digit())
+            .filter_map(|n| n.parse().ok())
+            .collect()
+    };
+    d.split('M')
+        .filter_map(|rect| match numbers(rect)[..] {
+            [x, y, w, ..] => Some((x / BAND_CELL, y / BAND_CELL, w / BAND_CELL)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn parse(svg: &str) -> Art {
+    let mut runs = Vec::new();
+    for path in svg.split("<path fill=\"#").skip(1) {
+        let Some(color) = hex(path) else { continue };
+        let Some(d) = path.split("d=\"").nth(1).and_then(|d| d.split('"').next()) else {
+            continue;
+        };
+        runs.extend(rects(d).into_iter().map(|(x, y, width)| Run { x, y, width, color }));
+    }
+    let top = runs.iter().map(|r| r.y).min().unwrap_or(0);
+    for r in &mut runs {
+        r.y -= top;
+    }
+    Art {
+        cols: runs.iter().map(|r| r.x + r.width).max().unwrap_or(0),
+        rows: runs.iter().map(|r| r.y + 1).max().unwrap_or(0),
+        runs,
+    }
+}
+
+static YARD_ART: std::sync::LazyLock<Art> = std::sync::LazyLock::new(|| parse(BAND));
+
+pub struct Yard {
+    cell: f32,
+    sunk: f32,
+}
+
+pub fn yard(cell: f32) -> Yard {
+    Yard { cell, sunk: 0.0 }
+}
+
+impl Yard {
+    /// Drawn `by` pixels lower, cut off at the bottom, as the band rises
+    /// into view.
+    pub fn sunk(self, by: f32) -> Self {
+        Yard {
+            sunk: by.max(0.0),
+            ..self
+        }
+    }
+
+    fn height(&self) -> f32 {
+        YARD_ART.rows as f32 * self.cell
+    }
+}
+
+impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fixed(self.height()))
+    }
+
+    fn layout(&mut self, _tree: &mut Tree, _renderer: &R, limits: &layout::Limits) -> layout::Node {
+        layout::atomic(limits, Length::Fill, self.height())
+    }
+
+    fn draw(
+        &self,
+        _tree: &Tree,
+        renderer: &mut R,
+        theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        if bounds.intersection(viewport).is_none() {
+            return;
+        }
+        let f = super::style::forge(theme);
+        let art = &*YARD_ART;
+        let tile = art.cols as f32 * self.cell;
+        if tile <= 0.0 {
+            return;
+        }
+        let mut left = (bounds.center_x() - tile / 2.0).round();
+        while left > bounds.x {
+            left -= tile;
+        }
+        while left < bounds.x + bounds.width {
+            for r in &art.runs {
+                let y = self.sunk + r.y as f32 * self.cell;
+                if y >= bounds.height {
+                    continue;
+                }
+                let x0 = (left + r.x as f32 * self.cell).max(bounds.x);
+                let x1 = (left + (r.x + r.width) as f32 * self.cell).min(bounds.x + bounds.width);
+                if x1 <= x0 {
+                    continue;
+                }
+                let color = match r.color {
+                    GROUND => f.page,
+                    SPECKLE => f.line,
+                    c => c,
+                };
+                renderer.fill_quad(
+                    renderer::Quad {
+                        bounds: Rectangle {
+                            x: x0,
+                            y: bounds.y + y,
+                            width: x1 - x0,
+                            height: self.cell.min(bounds.height - y),
+                        },
+                        ..renderer::Quad::default()
+                    },
+                    color,
+                );
+            }
+            left += tile;
+        }
+    }
+}
+
+impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Yard> for Element<'a, M, Theme, R> {
+    fn from(y: Yard) -> Self {
+        Element::new(y)
+    }
+}
+
 /// A small pixel icon in the text colour, from rows of `#` and `.`.
 pub struct Glyph {
     rows: &'static [&'static str],
@@ -263,6 +423,82 @@ pub const MOON: &[&str] = &[
     "..######.",
     "...####..",
     ".........",
+];
+
+pub const SEARCH: &[&str] = &[
+    "..####...",
+    ".#....#..",
+    "#......#.",
+    "#......#.",
+    "#......#.",
+    "#......#.",
+    ".#....#..",
+    "..####.#.",
+    ".......##",
+];
+
+pub const DISCOVER: &[&str] = &[
+    "....#....",
+    "...###...",
+    "...###...",
+    "#########",
+    ".#######.",
+    "..#####..",
+    "..##.##..",
+    ".##...##.",
+    ".#.....#.",
+];
+
+pub const GRID: &[&str] = &[
+    "####.####",
+    "####.####",
+    "####.####",
+    "####.####",
+    ".........",
+    "####.####",
+    "####.####",
+    "####.####",
+    "####.####",
+];
+
+pub const FLAME: &[&str] = &[
+    "....#....",
+    "...##....",
+    "..###.#..",
+    "..#####..",
+    ".###.###.",
+    ".##...##.",
+    ".##...##.",
+    "..##.##..",
+    "...###...",
+];
+
+pub const BOX: &[&str] = &[
+    "..#####..",
+    ".#.....#.",
+    "#########",
+    "#.......#",
+    "#..###..#",
+    "#.......#",
+    "#.......#",
+    "#.......#",
+    "#########",
+];
+
+pub const COG: &[&str] = &[
+    "...###...",
+    ".#.###.#.",
+    "..#####..",
+    "###...###",
+    "###...###",
+    "###...###",
+    "..#####..",
+    ".#.###.#.",
+    "...###...",
+];
+
+pub const CHEVRON: &[&str] = &[
+    "#....", "##...", ".##..", "..##.", "...##", "..##.", ".##..", "##...", "#....",
 ];
 
 pub fn glyph(rows: &'static [&'static str], cell: f32) -> Glyph {
@@ -326,6 +562,110 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Glyph> for Element<'a, M,
     }
 }
 
+/// How sparks move: drifting down without end, or thrown up once and
+/// falling, as confetti.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fall {
+    Drift,
+    Burst,
+}
+
+/// Small rust-coloured squares over a whole area, placed by `t` seconds.
+pub struct Sparks {
+    t: f32,
+    fall: Fall,
+    count: u32,
+}
+
+pub fn sparks(t: f32, fall: Fall) -> Sparks {
+    Sparks {
+        t,
+        fall,
+        count: if fall == Fall::Burst { 90 } else { 34 },
+    }
+}
+
+/// A number from 0 to 1 for spark `i`, a different one for each `salt`.
+fn spark(i: u32, salt: u32) -> f32 {
+    let h = (i.wrapping_mul(2_654_435_761) ^ salt.wrapping_mul(40_503)).wrapping_mul(2_246_822_519);
+    (h >> 8) as f32 / (1u32 << 24) as f32
+}
+
+impl Sparks {
+    /// Where spark `i` is and how strongly it shows, in an area of `size`.
+    fn place(&self, i: u32, size: Size) -> Option<(f32, f32, f32, f32)> {
+        let x = spark(i, 1) * size.width;
+        let cell = if spark(i, 2) > 0.6 { 8.0 } else { 5.0 };
+        match self.fall {
+            Fall::Drift => {
+                let speed = 18.0 + spark(i, 3) * 34.0;
+                let span = size.height + 40.0;
+                let y = (spark(i, 4) * span + self.t * speed) % span - 20.0;
+                Some((x, y, cell, 0.12 + spark(i, 5) * 0.3))
+            }
+            Fall::Burst => {
+                let t = self.t - spark(i, 6) * 0.25;
+                if t < 0.0 {
+                    return None;
+                }
+                let up = 260.0 + spark(i, 3) * 340.0;
+                let side = (spark(i, 7) - 0.5) * 220.0;
+                let y = size.height * 0.42 - up * t + 520.0 * t * t;
+                let fade = (1.0 - (t - 1.6).max(0.0) / 0.8).clamp(0.0, 1.0);
+                (y < size.height && fade > 0.0).then_some((x + side * t, y, cell, fade))
+            }
+        }
+    }
+}
+
+impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Sparks {
+    fn size(&self) -> Size<Length> {
+        Size::new(Length::Fill, Length::Fill)
+    }
+
+    fn layout(&mut self, _tree: &mut Tree, _renderer: &R, limits: &layout::Limits) -> layout::Node {
+        layout::atomic(limits, Length::Fill, Length::Fill)
+    }
+
+    fn draw(
+        &self,
+        _tree: &Tree,
+        renderer: &mut R,
+        _theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: mouse::Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let b = layout.bounds();
+        let inks = [Ink::Orange, Ink::Rust, Ink::Orange];
+        for i in 0..self.count {
+            let Some((x, y, cell, alpha)) = self.place(i, b.size()) else {
+                continue;
+            };
+            let ink = inks[(i % 3) as usize].colors()[(i / 3 % 3) as usize];
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: Rectangle {
+                        x: b.x + x,
+                        y: b.y + y,
+                        width: cell,
+                        height: cell,
+                    },
+                    ..renderer::Quad::default()
+                },
+                Color { a: alpha, ..ink },
+            );
+        }
+    }
+}
+
+impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Sparks> for Element<'a, M, Theme, R> {
+    fn from(s: Sparks) -> Self {
+        Element::new(s)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,6 +694,54 @@ mod tests {
         };
         assert_eq!(cells(9), cells(9));
         assert_ne!(cells(9), cells(10));
+    }
+
+    #[test]
+    fn the_yard_is_the_websites_own_art() {
+        let site = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/art/band.svg");
+        if let Ok(svg) = std::fs::read_to_string(site) {
+            assert_eq!(
+                svg, BAND,
+                "copy site/art/band.svg to crates/rustyard/assets/art/band.svg"
+            );
+        }
+    }
+
+    #[test]
+    fn the_yard_is_read_cell_by_cell() {
+        let art = parse(BAND);
+        assert_eq!(art.cols, 266);
+        assert_eq!(art.rows, 39);
+        assert_eq!(art.runs.len(), 2720);
+        assert!(art.runs.iter().any(|r| r.color == color!(0xfd5501)));
+        assert!(art.runs.iter().any(|r| r.color == GROUND));
+    }
+
+    #[test]
+    fn a_rectangle_path_becomes_cells() {
+        assert_eq!(
+            rects("M0 18h108v6h-108zM1254 18h126v6h-126z"),
+            [(0, 3, 18), (209, 3, 21)]
+        );
+    }
+
+    #[test]
+    fn confetti_is_gone_after_a_few_seconds() {
+        let size = Size::new(800.0, 600.0);
+        let burst = |t| sparks(t, Fall::Burst);
+        assert!((0..90).any(|i| burst(0.4).place(i, size).is_some()));
+        assert!((0..90).all(|i| burst(4.0).place(i, size).is_none()));
+    }
+
+    #[test]
+    fn drifting_sparks_stay_in_the_area() {
+        let size = Size::new(800.0, 600.0);
+        for t in [0.0, 3.5, 120.0] {
+            for i in 0..34 {
+                let (_, y, ..) = sparks(t, Fall::Drift).place(i, size).unwrap();
+                assert!((-20.0..=size.height + 20.0).contains(&y));
+            }
+        }
     }
 
     #[test]

@@ -150,6 +150,19 @@ impl Rustyard {
             caps("Appearance"),
             group(vec![setting("Theme".into(), vec![], Some(segments.into()))]),
             Space::new().height(4),
+            caps("Oxidize"),
+            group(vec![setting(
+                "Walk through Oxidize again".into(),
+                vec![muted("Look for programs here with a Rust version, and pick which to swap in.").size(12)],
+                Some(
+                    button(text("Start").size(13))
+                        .padding([6, 14])
+                        .style(style::secondary)
+                        .on_press(Message::Onboard(onboard::Act::Open))
+                        .into()
+                ),
+            )]),
+            Space::new().height(4),
             caps("Installation"),
             group(installation),
             Space::new().height(4),
@@ -193,6 +206,17 @@ impl Rustyard {
             ),
                 self.credits(),
                 auto_update,
+                setting(
+                    "Made a Rust app?".into(),
+                    vec![muted("Port your tool to Rust and list it in Rustyard.").size(12)],
+                    Some(
+                        button(text("How to list your app \u{2192}").size(13).font(style::SEMIBOLD))
+                            .padding(0)
+                            .style(style::link)
+                            .on_press(Message::Nav(Page::Port))
+                            .into()
+                    ),
+                ),
             ]),
         ]
         .spacing(12)

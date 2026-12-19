@@ -2,8 +2,9 @@
 //! the dark), hairlines between things, ink for the main action, and the logo
 //! orange (#FD5501) for the logo, stars and where you are.
 
+use iced::gradient::Linear;
 use iced::widget::{button, container, progress_bar, text_input};
-use iced::{Border, Color, Font, Shadow, Theme, Vector, color, font, theme::Palette};
+use iced::{Background, Border, Color, Font, Gradient, Radians, Shadow, Theme, Vector, color, font, theme::Palette};
 
 /// Geist and Geist Mono (SIL Open Font License, `assets/fonts/OFL.txt`),
 /// loaded at start so every system shows the same type.
@@ -30,6 +31,8 @@ pub const SEMIBOLD: Font = Font {
 pub const RADIUS: f32 = 9.0;
 /// Cards and panels, as on the website.
 pub const CARD_RADIUS: f32 = 18.0;
+
+const SEARCH_RADIUS: f32 = 16.0;
 
 /// The logo orange, the same in both themes: it is a mark, not text.
 pub const ORANGE: Color = color!(0xfd5501);
@@ -64,6 +67,8 @@ pub struct Forge {
     pub ink_hover: Color,
     pub on_ink: Color,
     pub shadow: Color,
+    pub hero_top: Color,
+    pub hero_mid: Color,
 }
 
 pub fn forge(theme: &Theme) -> Forge {
@@ -86,6 +91,8 @@ pub fn forge(theme: &Theme) -> Forge {
             ink_hover: color!(0xffffff),
             on_ink: color!(0x191816),
             shadow: Color::from_rgba(0.0, 0.0, 0.0, 0.5),
+            hero_top: color!(0x2a221c),
+            hero_mid: color!(0x221d19),
         }
     } else {
         Forge {
@@ -106,6 +113,8 @@ pub fn forge(theme: &Theme) -> Forge {
             ink_hover: color!(0x3a3936),
             on_ink: color!(0xfaf9f5),
             shadow: Color::from_rgba8(60, 40, 20, 0.35),
+            hero_top: color!(0xf2e4d4),
+            hero_mid: color!(0xf8f1e7),
         }
     }
 }
@@ -192,6 +201,33 @@ pub fn card(theme: &Theme) -> container::Style {
             color: f.edge,
             width: 1.0,
             radius: CARD_RADIUS.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+pub fn hero(theme: &Theme) -> container::Style {
+    let f = forge(theme);
+    container::Style {
+        background: Some(Background::Gradient(Gradient::Linear(
+            Linear::new(Radians(std::f32::consts::PI))
+                .add_stop(0.0, f.hero_top)
+                .add_stop(0.7, f.hero_mid)
+                .add_stop(1.0, f.page),
+        ))),
+        ..container::Style::default()
+    }
+}
+
+pub fn key(theme: &Theme) -> container::Style {
+    let f = forge(theme);
+    container::Style {
+        text_color: Some(f.meta),
+        background: Some(f.page.into()),
+        border: Border {
+            color: f.line,
+            width: 1.0,
+            radius: 6.0.into(),
         },
         ..container::Style::default()
     }
@@ -691,18 +727,20 @@ pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style
 pub fn filter(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
-        if active {
+        let mut s = if active {
             plain(Some(f.ink), f.on_ink, Some(f.ink))
         } else if hovered(status) {
             plain(Some(f.hover), theme.palette().text, Some(f.edge_hover))
         } else {
-            plain(Some(f.paper), f.body, Some(f.line))
-        }
+            plain(None, heading(theme), Some(f.line))
+        };
+        s.border.radius = 999.0.into();
+        s
     }
 }
 
 /// The search field: paper with a hairline and a soft shadow, the edge
-/// darkening while it has focus.
+/// turning the link orange while it has focus, as on the website.
 pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     let f = forge(theme);
     let focused = matches!(status, text_input::Status::Focused { .. });
@@ -711,14 +749,14 @@ pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
         background: f.paper.into(),
         border: Border {
             color: if focused {
-                f.meta
+                f.accent
             } else if hover {
                 f.edge_hover
             } else {
                 f.line
             },
             width: 1.0,
-            radius: 13.0.into(),
+            radius: SEARCH_RADIUS.into(),
         },
         icon: f.meta,
         placeholder: f.meta,
@@ -727,14 +765,186 @@ pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     }
 }
 
-/// The frame around the search field that carries its shadow.
-pub fn search_shadow(theme: &Theme) -> container::Style {
-    container::Style {
+/// A card that can be picked: an orange edge once it is.
+pub fn pick_card(on: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let f = forge(theme);
+        button::Style {
+            background: Some(
+                if on {
+                    Color { a: 0.06, ..ORANGE }.mix_over(f.card)
+                } else {
+                    f.card
+                }
+                .into(),
+            ),
+            text_color: theme.palette().text,
+            border: Border {
+                color: if on {
+                    ORANGE
+                } else if hovered(status) {
+                    f.edge_hover
+                } else {
+                    f.edge
+                },
+                width: if on { 1.5 } else { 1.0 },
+                radius: CARD_RADIUS.into(),
+            },
+            shadow: if hovered(status) {
+                soft_shadow(theme, 6.0, 18.0, 0.5)
+            } else {
+                Shadow::default()
+            },
+            ..button::Style::default()
+        }
+    }
+}
+
+/// The round tick on a card that can be picked.
+pub fn check(on: bool) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let f = forge(theme);
+        container::Style {
+            text_color: Some(Color::WHITE),
+            background: on.then(|| ORANGE.into()),
+            border: Border {
+                color: if on { ORANGE } else { f.edge_hover },
+                width: 1.5,
+                radius: 999.0.into(),
+            },
+            ..container::Style::default()
+        }
+    }
+}
+
+/// A step of the walkthrough: done or current in orange.
+pub fn dot(on: bool) -> impl Fn(&Theme) -> container::Style {
+    move |theme| container::Style {
+        background: Some(if on { ORANGE } else { forge(theme).edge_hover }.into()),
         border: Border {
-            radius: 13.0.into(),
+            radius: 999.0.into(),
             ..Border::default()
         },
-        shadow: soft_shadow(theme, 10.0, 28.0, 0.45),
         ..container::Style::default()
+    }
+}
+
+/// A soft orange disc behind the Rust gear, `strength` from 0 to 1.
+pub fn glow(strength: f32) -> impl Fn(&Theme) -> container::Style {
+    move |_| container::Style {
+        background: Some(
+            Color {
+                a: 0.16 * strength,
+                ..ORANGE
+            }
+            .into(),
+        ),
+        border: Border {
+            radius: 999.0.into(),
+            ..Border::default()
+        },
+        shadow: Shadow {
+            color: Color {
+                a: 0.35 * strength,
+                ..ORANGE
+            },
+            offset: Vector::ZERO,
+            blur_radius: 60.0 * strength,
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A terminal window, dark in both themes.
+pub fn terminal(_: &Theme) -> container::Style {
+    container::Style {
+        text_color: Some(color!(0xe7dccb)),
+        background: Some(color!(0x191816).into()),
+        border: Border {
+            color: color!(0x302e2a),
+            width: 1.0,
+            radius: 12.0.into(),
+        },
+        ..container::Style::default()
+    }
+}
+
+/// A note on an app's page: green for a drop-in, amber for something that
+/// works differently.
+pub fn callout(direct: bool) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let c = relation(theme, direct);
+        container::Style {
+            text_color: Some(theme.palette().text),
+            background: Some(Color { a: 0.12, ..c }.into()),
+            border: Border {
+                color: Color { a: 0.4, ..c },
+                width: 1.0,
+                radius: 12.0.into(),
+            },
+            ..container::Style::default()
+        }
+    }
+}
+
+/// A category tile on Discover, in its category's ink.
+pub fn category_tile(ink: Color) -> impl Fn(&Theme, button::Status) -> button::Style {
+    move |theme, status| {
+        let f = forge(theme);
+        button::Style {
+            background: Some(Color { a: 0.07, ..ink }.mix_over(f.card).into()),
+            text_color: theme.palette().text,
+            border: Border {
+                color: if hovered(status) {
+                    Color { a: 0.5, ..ink }
+                } else {
+                    f.edge
+                },
+                width: 1.0,
+                radius: 14.0.into(),
+            },
+            ..button::Style::default()
+        }
+    }
+}
+
+trait MixOver {
+    fn mix_over(self, ground: Color) -> Color;
+}
+
+impl MixOver for Color {
+    /// This colour, with its alpha, laid over an opaque `ground`.
+    fn mix_over(self, ground: Color) -> Color {
+        let a = self.a;
+        Color {
+            r: ground.r + (self.r - ground.r) * a,
+            g: ground.g + (self.g - ground.g) * a,
+            b: ground.b + (self.b - ground.b) * a,
+            a: 1.0,
+        }
+    }
+}
+
+/// A button that fills up as an install goes on.
+pub fn fill_button(theme: &Theme) -> progress_bar::Style {
+    progress_bar::Style {
+        background: forge(theme).chip.into(),
+        bar: Color { a: 0.4, ..ORANGE }.into(),
+        border: Border {
+            radius: 999.0.into(),
+            ..Border::default()
+        },
+    }
+}
+
+/// The featured app on Discover: the website's warm hero in a card.
+pub fn featured(theme: &Theme) -> container::Style {
+    container::Style {
+        border: Border {
+            color: forge(theme).edge,
+            width: 1.0,
+            radius: CARD_RADIUS.into(),
+        },
+        ..hero(theme)
     }
 }
