@@ -1,0 +1,7 @@
+name = "cyst"
+repository = "https://github.com/Squirreljetpack/cyst"
+category = "terminal"
+description = "Systemd TUI and CLI for managing system and user units locally or over SSH. Inspects status, logs, dependencies, and unit files with fuzzy filtering, aliases, JSON output, and automatic auth elevation."
+binaries = ["cyst"]
+alternatives_to = ["systemctl"]
+keywords = ["services", "daemons", "journalctl", "dbus", "linux"]
