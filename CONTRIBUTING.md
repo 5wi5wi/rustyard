@@ -72,7 +72,7 @@ A pull request that adds an app, or points one at another repository, gets these
 | Source review | Once every check above passes, Claude reads the source at the release tag: build scripts, macros, install scripts, release workflows and code that uses the network, other programs or files | Nothing needs a maintainer |
 | Sandbox run | The Linux x86-64 programs, run with `--help`, `--version` and no arguments, with no network and fake credentials (SSH keys, cloud and browser logins, wallets) in the home folder | No network, no other programs, no startup files, and the fake credentials stay untouched |
 
-The checks read the source and download the files; none of them builds your code, and only the sandbox runs it. A pull request that only adds apps and passes every check merges once CI passes. One that changes a listed app always waits for a maintainer.
+The checks read the source and download the files; none of them builds your code, and only the sandbox runs it. A pull request that only adds apps and passes every check merges once CI passes. It may also add the programs those apps replace to `registry/incumbents.toml`. One that changes a listed app, or changes or removes a program already in `incumbents.toml`, always waits for a maintainer.
 
 ### Releases
 
@@ -201,7 +201,7 @@ Releases are automatic: the version, tag, signed binaries and every package chan
 
 ## Maintainers
 
-A pull request that only adds apps merges itself once every [New app check](#how-a-new-app-is-checked) and CI pass. To stop that, add the `hold` label. A check that waits runs again on its own (the New app recheck workflow, hourly). The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal the `VIRUSTOTAL_API_KEY` secret; without them those checks ask for a maintainer. The source review runs at most 5 times a day for one contributor without write access and 100 times a day in all; past that it asks for a maintainer, and a maintainer's re-run is not counted.
+A pull request that only adds apps (and to `incumbents.toml` only programs those apps name in `alternatives_to`) merges itself once every [New app check](#how-a-new-app-is-checked) and CI pass. To stop that, add the `hold` label. A check that waits runs again on its own (the New app recheck workflow, hourly). The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal the `VIRUSTOTAL_API_KEY` secret; without them those checks ask for a maintainer. The source review runs at most 5 times a day for one contributor without write access and 100 times a day in all; past that it asks for a maintainer, and a maintainer's re-run is not counted.
 
 [`registry/security.toml`](registry/security.toml) pulls releases and accepts upstream changes. A merge publishes a new index within minutes.
 

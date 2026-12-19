@@ -11,7 +11,8 @@ name: New app check
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
 # - verdict: one comment with every check. When every check passes and the
-#   pull request only adds apps, it merges once CI passes.
+#   pull request only adds apps, and to registry/incumbents.toml only the
+#   programs they replace, it merges once CI passes.
 #
 # pull_request_target gives pull requests from forks the keys, so every job
 # runs only the base branch's code and treats what the pull request submits
@@ -49,14 +50,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/submitted"
           git fetch -q --depth=1 origin "refs/pull/$PR/head"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
             --jq '.[] | [.status, .filename] | @tsv' > "$RUNNER_TEMP/files.tsv"
           only_new=true
+          incumbents=false
           while IFS=$'\t' read -r status f; do
-            if [[ $status == added && $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]]; then :; else only_new=false; fi
+            if [[ $status == added && $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]]; then :
+            elif [[ $status == modified && $f == registry/incumbents.toml ]]; then
+              incumbents=true
+              git show "FETCH_HEAD:$f" | head -c 1048576 > "$RUNNER_TEMP/incumbents-head.toml"
+            else only_new=false; fi
             [ "$status" != removed ] || continue
             [[ $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]] || continue
             git show "FETCH_HEAD:$f" | head -c 65536 > "$RUNNER_TEMP/submitted/${f##*/}"
@@ -64,6 +72,13 @@ jobs:
           ls "$RUNNER_TEMP/submitted"
           count=$(find "$RUNNER_TEMP/submitted" -name '*.toml' | wc -l)
           [ "$count" -gt 0 ] || only_new=false
+          if [ "$only_new" = true ] && [ "$incumbents" = true ]; then
+            merge_base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$HEAD_SHA" --jq .merge_base_commit.sha)
+            git fetch -q --depth=1 origin "$merge_base"
+            git show "$merge_base:registry/incumbents.toml" > "$RUNNER_TEMP/incumbents-base.toml"
+            python3 .github/app-check/incumbents-added.py "$RUNNER_TEMP/incumbents-base.toml" \
+              "$RUNNER_TEMP/incumbents-head.toml" "$RUNNER_TEMP"/submitted/*.toml || only_new=false
+          fi
           echo "apps=$count" >> "$GITHUB_OUTPUT"
           echo "only_new=$only_new" >> "$GITHUB_OUTPUT"
       # The source review is paid for. Someone without write access gets it
@@ -276,10 +291,11 @@ jobs:
           echo "::error::Not ready to merge: see the New app check comment."
           exit 1
 
-  # Merges a pull request that only adds apps, once every check passed and
-  # every other workflow on its commit passed. A maintainer can stop it with
-  # the `hold` label. The merge uses GITHUB_TOKEN, which starts no workflow,
-  # so it starts the Registry workflow itself to publish the index.
+  # Merges a pull request that only adds apps (and the programs they
+  # replace), once every check passed and every other workflow on its commit
+  # passed. A maintainer can stop it with the `hold` label. The merge uses
+  # GITHUB_TOKEN, which starts no workflow, so it starts the Registry
+  # workflow itself to publish the index.
   merge:
     needs: [review, verdict]
     if: >-
