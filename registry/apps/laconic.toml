@@ -1,0 +1,9 @@
+name = "Laconic"
+repository = "https://github.com/yungSNAT/Laconic"
+icon = "https://raw.githubusercontent.com/yungSNAT/Laconic/HEAD/.claude-plugin/icon.png"
+category = "productivity"
+binaries = ["laconic-check"]
+keywords = ["prose", "linter", "australian-english", "markdown", "writing", "style-checker", "mcp"]
+
+[packages]
+homebrew = "yungSNAT/tap/laconic-check"
