@@ -104,6 +104,10 @@ The catalog is open data. The [REST API](docs/API.md) and the JSON files on rust
 - An agent that notices an old tool in a project, finds what replaces it and offers to install it with `rustyard mcp`.
 - A Linux distribution or launcher that offers Rust software from the same catalog.
 
+The MCP server is listed on Glama:
+
+[![Rustyard MCP server on Glama](https://glama.ai/mcp/servers/rustyardorg/rustyard/badges/score.svg)](https://glama.ai/mcp/servers/rustyardorg/rustyard)
+
 Built something? [Share it in Show and tell](https://github.com/rustyardorg/rustyard/discussions/categories/show-and-tell) and we will link to it.
 
 ### Listed on Rustyard
