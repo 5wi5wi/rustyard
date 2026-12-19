@@ -1325,6 +1325,12 @@ apps = ["DaisyDisk"]
 os = ["macos"]
 
 [[incumbent]]
+id = "gradle"
+name = "Gradle"
+aliases = ["gradlew", "Gradle Build Tool"]
+commands = ["gradle"]
+
+[[incumbent]]
 id = "heroic"
 name = "Heroic Games Launcher"
 aliases = ["Heroic"]

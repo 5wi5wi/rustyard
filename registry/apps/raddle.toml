@@ -1,0 +1,5 @@
+name = "Raddle"
+repository = "https://github.com/ppmpreetham/Raddle"
+alternatives_to = [{ name = "gradle", relation = "partial", notes = "A port of Gradle with declarative TOML build scripts; Groovy and Kotlin DSL support is planned as an opt-in. Differences from Gradle are listed in PARITY.md in the repository.", compared_on = "macos", checked = "2026-12-19" }]
+category = "development"
+binaries = ["raddle"]
