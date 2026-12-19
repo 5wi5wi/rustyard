@@ -495,6 +495,12 @@ commands = ["obs"]
 apps = ["OBS Studio", "OBS"]
 
 [[incumbent]]
+id = "nvidia-app"
+name = "NVIDIA App"
+aliases = ["GeForce Experience", "ShadowPlay", "NVIDIA Instant Replay"]
+apps = ["NVIDIA App", "GeForce Experience"]
+
+[[incumbent]]
 id = "obsidian"
 name = "Obsidian"
 commands = ["obsidian"]

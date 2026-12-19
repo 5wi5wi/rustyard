@@ -1,0 +1,15 @@
+name = "RunItBack"
+repository = "https://github.com/skidium/runitback"
+category = "productivity"
+alternatives_to = [
+  { name = "nvidia-app", relation = "partial", notes = "Covers ShadowPlay's Instant Replay, recording, broadcasting, screenshots and the Alt+Z overlay, on any graphics card (NVIDIA, AMD or Intel) or the CPU. Missing: game filters, the performance overlay, driver updates and game optimisation. In exclusive-fullscreen games the overlay is drawn inside the game only for Direct3D 9 games without anti-cheat; other such games get an overlay window, which minimizes them.", compared_on = "windows", checked = "2026-12-19" },
+  { name = "obs-studio", relation = "partial", notes = "Covers recording, a replay buffer and streaming of a whole screen or one window, encoded on the graphics card. Missing: scenes, sources, compositing, filters, plugins, and macOS and Linux. Keep OBS for produced streams.", compared_on = "windows", checked = "2026-12-19" },
+]
+icon = "https://raw.githubusercontent.com/skidium/runitback/HEAD/.github/assets/logo.png"
+gui = true
+keywords = ["shadowplay", "clips", "clipping", "nvenc", "streaming", "twitch"]
+
+[install.windows]
+type = "exe"
+asset_pattern = "RunItBack-Setup-*.exe"
+arches = ["x86_64"]
