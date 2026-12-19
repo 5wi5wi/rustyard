@@ -9,7 +9,7 @@ use crate::manifest::{Alternative, Manifest, Relation};
 use crate::paths::Paths;
 use crate::platform::Os;
 use crate::policy::Block;
-use crate::{Error, Result, bail, net, receipts, self_update};
+use crate::{Error, Result, bail, funding, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -129,6 +129,10 @@ pub struct Meta {
     /// Looked up for new projects only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attested: Vec<String>,
+    /// Where to give money to the project, from its GitHub funding file
+    /// (`FUNDING.yml`). Rustyard only links to them. Older clients ignore it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub funding: Vec<funding::Link>,
     /// Compatibility tests of the offered release, one per platform tested
     /// (`compat`). A failed test is a label only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -291,6 +295,10 @@ impl App {
             });
         }
         lines
+    }
+    /// The project's donation links that are safe to open: https only.
+    pub fn funding(&self) -> impl Iterator<Item = &funding::Link> {
+        self.meta.funding.iter().filter(|l| l.is_valid())
     }
     /// The compatibility test of the offered release on `platform`.
     pub fn tested_on(&self, platform: crate::platform::Platform) -> Option<&crate::compat::Report> {
@@ -656,6 +664,47 @@ mod tests {
     }
 
     const NOW: u64 = 1_797_500_000;
+
+    #[test]
+    fn funding_links_round_trip_and_are_left_out_when_empty() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let json = serde_json::to_string(&index).unwrap();
+        assert!(!json.contains("\"funding\""), "an index without links writes no field");
+
+        index.apps[0].meta.funding = vec![
+            funding::Link {
+                label: "Liberapay".into(),
+                url: "https://liberapay.com/a".into(),
+            },
+            funding::Link {
+                label: "Bad".into(),
+                url: "http://example.com".into(),
+            },
+        ];
+        let json = serde_json::to_string(&index).unwrap();
+        let back = Index::parse(json.as_bytes()).unwrap();
+        assert_eq!(back, index);
+        let shown: Vec<&str> = back.apps[0].funding().map(|l| l.url.as_str()).collect();
+        assert_eq!(shown, ["https://liberapay.com/a"]);
+
+        // What a client without the field sees: the index still parses.
+        #[derive(Deserialize)]
+        struct OldMeta {
+            #[allow(dead_code)]
+            stars: u64,
+        }
+        #[derive(Deserialize)]
+        struct OldApp {
+            #[allow(dead_code)]
+            meta: OldMeta,
+        }
+        #[derive(Deserialize)]
+        struct OldIndex {
+            apps: Vec<OldApp>,
+        }
+        let old: OldIndex = serde_json::from_str(&json).unwrap();
+        assert_eq!(old.apps.len(), index.apps.len());
+    }
 
     #[test]
     fn a_fresh_release_of_a_new_project_is_called_out() {

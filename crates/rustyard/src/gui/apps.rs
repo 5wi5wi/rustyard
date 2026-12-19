@@ -1043,7 +1043,7 @@ impl Rustyard {
 
         let main = column![header, actions, replaces, installs].spacing(32).width(FILL);
         let stack_columns = self.page_width() < 760.0;
-        let side = column![self.app_details(app, receipt), self.found_here(app)]
+        let side = column![self.app_details(app, receipt), donate(app), self.found_here(app)]
             .spacing(16)
             .width(if stack_columns { FILL } else { Length::Fixed(300.0) });
         let body: Element<'_, Message> = if stack_columns {
@@ -1211,6 +1211,44 @@ impl Rustyard {
         }
         container(c).padding([14, 18]).width(FILL).style(style::code).into()
     }
+}
+
+/// Where to give money to the project, from its funding file: the first
+/// link as a button, the others beside it. `None` when it lists none.
+fn donate(app: &App) -> Option<Element<'_, Message>> {
+    let mut links = app.funding();
+    let first = links.next()?;
+    let mut row = row![
+        button(text(format!("Donate on {}", first.label)).size(13.5))
+            .height(34)
+            .padding([0, 14])
+            .style(style::secondary)
+            .on_press(Message::Url(first.url.clone()))
+    ]
+    .spacing(10)
+    .align_y(Alignment::Center);
+    let mut rest = links.peekable();
+    if rest.peek().is_some() {
+        row = row.push(faint("Also on").size(13));
+        for l in rest {
+            row = row.push(
+                button(text(l.label.clone()).size(13.5))
+                    .padding(0)
+                    .style(style::link)
+                    .on_press(Message::Url(l.url.clone())),
+            );
+        }
+    }
+    Some(panel(
+        column![
+            text(format!("Support {}", app.manifest.name))
+                .size(15)
+                .font(style::SEMIBOLD),
+            muted("Donations go to the project, not to Rustyard.").size(13.5),
+            row.wrap(),
+        ]
+        .spacing(10),
+    ))
 }
 
 #[cfg(test)]
