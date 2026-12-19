@@ -161,9 +161,8 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                     match install::remove(&r, &paths, true) {
                         Ok(out) => {
                             let had_names = replace::has_names(&paths, &r);
-                            match install::give_back_names(&r, &paths, false) {
-                                (true, _) => again.push((r.clone(), had_names)),
-                                (false, note) => notes.extend(note),
+                            if let (_, Some(_)) = install::give_back_names(&r, &paths, false) {
+                                again.push((r.clone(), had_names));
                             }
                             say(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
                             for k in out.kept {
@@ -180,7 +179,8 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                         }
                     }
                 }
-                // Once more, as no later start of Rustyard repairs what is left.
+                // Once more, as no later start of Rustyard repairs what is left,
+                // and a later app may have made the first note untrue.
                 for (r, had_names) in again {
                     let (left, note) = install::give_back_names(&r, &paths, false);
                     names_left |= left;

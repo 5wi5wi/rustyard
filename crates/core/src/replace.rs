@@ -246,9 +246,27 @@ fn without(family: Family, script: &str, gone: &[Takeover], others: &[Takeover])
 /// Rustyard itself `stays` or not: its next start tries again, but only when it
 /// sees a difference. With whether an old name may be left.
 pub(crate) fn left_note(paths: &Paths, r: &Receipt, why: &Error, stays: bool) -> (bool, String) {
-    let profiles: Option<Vec<Profile>> =
-        (!paths.isolated).then(|| profiles_here().into_iter().map(|(p, _)| p).collect());
+    let profiles = (!paths.isolated).then(|| profiles_to_check(dirs::document_dir()));
     left_note_in(paths, r, why, stays, profiles.as_deref())
+}
+
+/// Every profile that may load a script, also of a PowerShell that is no longer
+/// on PATH. `docs` is the user's documents folder.
+fn profiles_to_check(docs: Option<PathBuf>) -> Vec<Profile> {
+    let mut all: Vec<Profile> = profiles_here().into_iter().map(|(p, _)| p).collect();
+    if let (true, Some(docs)) = (cfg!(windows), docs) {
+        all.extend(powershells(&docs).map(|(_, file)| Profile {
+            family: Family::PowerShell,
+            file,
+        }));
+    }
+    all
+}
+
+/// Both PowerShells and their profiles.
+fn powershells(docs: &Path) -> [(&'static str, PathBuf); 2] {
+    [("powershell", "WindowsPowerShell"), ("pwsh", "PowerShell")]
+        .map(|(exe, dir)| (exe, docs.join(dir).join("profile.ps1")))
 }
 
 /// [`left_note`] with these `profiles`. Without any, every script may be loaded.
@@ -456,9 +474,19 @@ fn gone(paths: &Paths, r: &Receipt) -> Vec<Takeover> {
 
 fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<bool> {
     let others = takeovers(paths);
-    edit_scripts(paths, profiles, |family, name, old| {
+    // An earlier try may have removed the script, but not the line that loads
+    // it. The line stays while another app's names need it.
+    let stray: Vec<&Profile> = profiles
+        .iter()
+        .filter(|p| others.is_empty() && !generated(paths, p.family).exists() && loads(p))
+        .collect();
+    let mut changed = false;
+    let edited = edit_scripts(paths, profiles, |family, name, old| {
         (!goes(gone, &others, family, name, old)).then(|| old.to_string())
-    })
+    });
+    let mut done = vec![edited.map(|c| changed = c)];
+    done.extend(stray.into_iter().map(|p| edit_profile(&p.file, None)));
+    all(done).map(|()| changed)
 }
 
 /// Whether the entry `text` for `name` goes with `gone`, where one without a
@@ -585,13 +613,9 @@ fn profiles_here() -> Vec<(Profile, Allowed)> {
     let mut add = |family, file, allowed: Allowed| out.push((Profile { family, file }, allowed));
     if cfg!(windows) {
         if let Some(docs) = dirs::document_dir() {
-            for (exe, dir) in [("powershell", "WindowsPowerShell"), ("pwsh", "PowerShell")] {
+            for (exe, file) in powershells(&docs) {
                 if which(exe).is_some() {
-                    add(
-                        Family::PowerShell,
-                        docs.join(dir).join("profile.ps1"),
-                        Box::new(move || scripts_allowed(exe)),
-                    );
+                    add(Family::PowerShell, file, Box::new(move || scripts_allowed(exe)));
                 }
             }
         }

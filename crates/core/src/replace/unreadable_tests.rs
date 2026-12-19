@@ -653,13 +653,14 @@ fn an_outdated_script_counts_only_when_a_profile_loads_it() {
         (true, "gone"),
         (true, "unreadable"),
         (true, "UTF-16"),
+        (true, "another shell's"),
         (false, "loads it"),
         (false, "gone"),
     ] {
-        let loaded = profile != "gone";
+        let loaded = !["gone", "another shell's"].contains(&profile);
         let (dir, paths) = paths_in("note-outdated");
         let mut eza = receipt("eza", "ls", Mode::Redirect);
-        let profiles = [Profile {
+        let mut profiles = [Profile {
             family,
             file: dir.join("profile"),
         }];
@@ -686,6 +687,15 @@ fn an_outdated_script_counts_only_when_a_profile_loads_it() {
             let wide: Vec<u8> = wide.encode_utf16().flat_map(u16::to_le_bytes).collect();
             fs::write(&profiles[0].file, wide).unwrap();
         }
+        if profile == "another shell's" {
+            fs::write(&profiles[0].file, &loads).unwrap();
+            // One without a script here: fish gets one everywhere but on Windows.
+            profiles[0].family = if cfg!(windows) {
+                Family::Fish
+            } else {
+                Family::PowerShell
+            };
+        }
 
         let (left, note) = left_note_in(&paths, &removed, &why, false, Some(&profiles));
 
@@ -694,6 +704,127 @@ fn an_outdated_script_counts_only_when_a_profile_loads_it() {
         assert_eq!(note.contains("An old name may be left"), loaded, "{case}");
         assert_eq!(note.contains("lines for eza"), stale && loaded, "{case}");
         fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// `self uninstall --apps` tries twice. The first try removes the script but
+/// cannot change the profile that loads it, so the second looks at it again.
+#[test]
+fn a_second_try_changes_the_profile_the_first_could_not() {
+    let latin1 = b"# bl\xe5b\xe6r\n";
+    for freed in [false, true] {
+        let (dir, paths) = paths_in("forgotten-profile");
+        let eza = receipt("eza", "ls", Mode::Redirect);
+        let profiles = [Family::Sh, Family::PowerShell].map(|family| Profile {
+            family,
+            file: dir.join(format!("profile-{family:?}")),
+        });
+        write(&paths, &eza.replaces, &profiles).unwrap();
+        fs::create_dir_all(&paths.receipts).unwrap();
+        fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
+        let loads = fs::read(&profiles[0].file).unwrap();
+        fs::write(&profiles[0].file, [&loads[..], latin1].concat()).unwrap();
+        let first = release_in(&paths, &gone(&paths, &eza), &profiles);
+        let first = first.unwrap_err().to_string();
+        assert_eq!(first.matches("profile-Sh is not UTF-8 text").count(), 1, "{first}");
+        if freed {
+            fs::write(&profiles[0].file, &loads).unwrap();
+        }
+
+        let second = release_in(&paths, &gone(&paths, &eza), &profiles);
+
+        assert_eq!(second.is_ok(), freed, "{second:?}");
+        assert_eq!(profiles[0].file.exists(), !freed);
+        if let Err(why) = second {
+            let (left, note) = left_note_in(&paths, &eza, &why, false, Some(&profiles));
+            assert!(!left, "{note}");
+            assert!(note.contains("profile-Sh is not UTF-8 text"), "{note}");
+            assert!(note.contains("remove Rustyard's line from it yourself"), "{note}");
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// Without a script, a profile stays as it is when it has no line of
+/// Rustyard's, or when another app's names still need that line.
+#[test]
+fn a_missing_script_is_no_reason_to_change_other_profiles() {
+    let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
+    for others in [false, true] {
+        let (dir, paths) = paths_in("missing-script");
+        let profiles = [Profile {
+            family,
+            file: dir.join("profile"),
+        }];
+        let eza = receipt("eza", "ls", Mode::Redirect);
+        let mut text = b"# bl\xe5b\xe6r\n".to_vec();
+        if others {
+            let bat = receipt("bat", "cat", Mode::Redirect);
+            receipts::save(&paths, &bat).unwrap();
+            write(&paths, &bat.replaces, &profiles).unwrap();
+            fs::remove_file(generated(&paths, family)).unwrap();
+            text = fs::read(&profiles[0].file).unwrap();
+        }
+        fs::write(&profiles[0].file, &text).unwrap();
+
+        assert!(!release_in(&paths, &gone(&paths, &eza), &profiles).unwrap());
+
+        assert_eq!(fs::read(&profiles[0].file).ok(), Some(text), "others: {others}");
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// No profile on this computer can load a script of this shell: Windows has no
+/// fish, and elsewhere Rustyard leaves PowerShell alone.
+#[test]
+fn a_note_goes_by_the_profiles_of_this_computer() {
+    let (dir, mut paths) = paths_in("note-real-profiles");
+    let family = if cfg!(windows) {
+        Family::Fish
+    } else {
+        Family::PowerShell
+    };
+    let eza = receipt("eza", "ls", Mode::Redirect);
+    fs::write(generated(&paths, family), script(family, &eza.replaces)).unwrap();
+    for isolated in [true, false] {
+        paths.isolated = isolated;
+
+        let (left, note) = left_note(&paths, &eza, &Error::new("in use"), false);
+
+        assert_eq!(left, isolated, "{note}");
+    }
+    fs::remove_dir_all(dir).ok();
+}
+
+/// bat's own receipt is damaged, so its name in the script is not left behind,
+/// and no start of Rustyard changes the script before that receipt reads.
+#[test]
+fn names_of_a_damaged_receipt_are_not_left_behind() {
+    let (dir, paths) = paths_in("note-damaged-names");
+    synced(&paths, &receipt("bat", "cat", Mode::Redirect));
+    fs::write(paths.receipts.join("bat.toml"), "id = [not toml").unwrap();
+    let mut rg = receipt("ripgrep", "x", Mode::Redirect);
+    rg.replaces.clear();
+
+    let (left, note) = left_note(&paths, &rg, &Error::new("in use"), true);
+
+    assert!(!left, "{note}");
+    assert!(!note.contains("open Rustyard again"), "{note}");
+    fs::remove_dir_all(dir).ok();
+}
+
+/// PowerShell may be off the PATH now and its profile still load the script.
+#[cfg(windows)]
+#[test]
+fn a_note_looks_at_the_profile_of_a_powershell_that_is_not_on_path() {
+    let docs = PathBuf::from(r"C:\nowhere\Documents");
+    let files: Vec<PathBuf> = profiles_to_check(Some(docs.clone()))
+        .into_iter()
+        .map(|p| p.file)
+        .collect();
+    for dir in ["WindowsPowerShell", "PowerShell"] {
+        let file = docs.join(dir).join("profile.ps1");
+        assert!(files.contains(&file), "{files:?}");
     }
 }
 
@@ -723,11 +854,15 @@ fn a_locked_script_is_repaired_at_the_next_start() {
     }
 
     let (left, note) = left_note(&paths, &eza, &Error::new("in use"), true);
+    // No start changes the script while a receipt is damaged.
+    fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
+    let (_, damaged) = left_note(&paths, &eza, &Error::new("in use"), true);
 
     #[cfg(windows)]
     drop(held);
     assert!(left, "{note}");
     assert!(note.contains("open Rustyard again"), "{note}");
+    assert!(!damaged.contains("open Rustyard again"), "{damaged}");
     fs::remove_dir_all(dir).ok();
 }
 
