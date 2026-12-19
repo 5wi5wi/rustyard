@@ -1208,121 +1208,408 @@ fn moment(t: i64, span: i64) -> String {
     }
 }
 
-/// The smallest of 1, 2 or 5 times a power of ten that is at least `n`.
-fn round_step(n: usize) -> usize {
+/// The step between the chart's grid lines and how many there are: three to
+/// five steps of 1, 1.5, 2, 2.5, 3 or 5 times a power of ten, with the
+/// lowest top that still clears `total`.
+fn chart_scale(total: usize) -> (usize, usize) {
+    let target = total + 1;
+    let mut best: Option<(usize, usize)> = None;
     let mut magnitude = 1;
-    loop {
-        for f in [1, 2, 5] {
-            if f * magnitude >= n {
-                return f * magnitude;
+    while magnitude <= target {
+        for step in [2, 3, 4, 5, 6, 10]
+            .map(|f| magnitude * f / 2)
+            .into_iter()
+            .filter(|&s| s > 0)
+        {
+            let lines = target.div_ceil(step);
+            if (3..=5).contains(&lines) && best.is_none_or(|(s, l)| step * lines < s * l) {
+                best = Some((step, lines));
             }
         }
         magnitude *= 10;
     }
+    best.unwrap_or((1, target))
 }
 
-/// How Rustyard's stars added up from the first one to `now`, as a line
-/// chart. Each column names its count on hover. Empty without star times.
-fn star_chart(times: &[i64], now: i64) -> String {
-    const SAMPLES: usize = 48;
-    const LEFT: f64 = 44.0;
-    const RIGHT: f64 = 624.0;
-    const BOTTOM: f64 = 188.0;
-    const TOP: f64 = 18.0;
+const SCENE_W: i64 = 720;
+const SCENE_H: i64 = 300;
+/// Where the yard art from the site's footer starts; the sky above it is
+/// filled with its top colour.
+const YARD_TOP: i64 = 48;
+const BOARD: (i64, i64, i64, i64) = (16, 14, 452, 214);
+const SCREEN: (i64, i64, i64, i64) = (26, 24, 442, 204);
+const PLOT_LEFT: i64 = 76;
+const PLOT_RIGHT: i64 = 426;
+const PLOT_TOP: i64 = 64;
+const PLOT_BOTTOM: i64 = 170;
+const POSTS: [i64; 2] = [92, 368];
+const GROUND: i64 = 276;
+const HEADLINE_X: i64 = 478;
+const INK: &str = "#1c1411";
+
+/// One theme of the star chart: the site's dusk yard for light, its night
+/// yard for dark.
+struct Scene {
+    file: &'static str,
+    yard: &'static str,
+    sky_top: &'static str,
+    screen: &'static str,
+    grid: &'static str,
+    label: &'static str,
+    title: &'static str,
+    line: &'static str,
+    lamp: &'static str,
+    count: &'static str,
+    count_shadow: &'static str,
+    star: &'static str,
+    caption: &'static str,
+}
+
+const SCENES: [Scene; 2] = [
+    Scene {
+        file: "stars-light.svg",
+        yard: include_str!("../../../../site/art/footer.svg"),
+        sky_top: "#faf9f5",
+        screen: "#fffaf3",
+        grid: "#eadccb",
+        label: "#7a6a5c",
+        title: "#b5400f",
+        line: "#f05000",
+        lamp: "#5a544d",
+        count: INK,
+        count_shadow: "#fd5501",
+        star: "#fd5501",
+        caption: "#3b2a22",
+    },
+    Scene {
+        file: "stars-dark.svg",
+        yard: include_str!("../../../../site/art/footer-night.svg"),
+        sky_top: "#191816",
+        screen: "#1d191c",
+        grid: "#352d32",
+        label: "#a8a39a",
+        title: "#ff7f3a",
+        line: "#ff7f3a",
+        lamp: "#ffd28a",
+        count: "#fff1e0",
+        count_shadow: "#c23e02",
+        star: "#ff7f3a",
+        caption: "#d9d3c8",
+    },
+];
+
+/// The yard art's drawing without its own `<svg>` element, to place inside
+/// the chart.
+fn yard_drawing(svg: &str) -> &str {
+    let start = svg.find('>').map_or(0, |i| i + 1);
+    let end = svg.rfind("</svg>").unwrap_or(svg.len());
+    &svg[start..end]
+}
+
+/// The rows of a glyph in the yard's 5-by-7 stencil type.
+fn stencil(c: char) -> &'static [&'static str; 7] {
+    match c {
+        '0' => &[".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        '1' => &["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+        '2' => &[".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+        '3' => &["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."],
+        '4' => &["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+        '5' => &["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+        '6' => &["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+        '7' => &["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+        '8' => &[".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+        '9' => &[".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+        ',' => &["..", "..", "..", "..", "..", ".#", "#."],
+        'A' => &[".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        'B' => &["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
+        'G' => &[".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."],
+        'H' => &["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+        'I' => &["###", ".#.", ".#.", ".#.", ".#.", ".#.", "###"],
+        'N' => &["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+        'O' => &[".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        'R' => &["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+        'S' => &[".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+        'T' => &["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+        'U' => &["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+        'Y' => &["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+        '*' => &[
+            "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##",
+        ],
+        _ => &["...", "...", "...", "...", "...", "...", "..."],
+    }
+}
+
+/// Text in stencil type as one path of `unit`-sized pixels, and the width
+/// it takes.
+fn stencil_path(text: &str, x: i64, y: i64, unit: i64) -> (String, i64) {
+    let mut d = String::new();
+    let mut left = x;
+    for c in text.chars() {
+        let rows = stencil(c);
+        for (r, row) in rows.iter().enumerate() {
+            let mut run: Option<i64> = None;
+            for (k, on) in row.chars().map(|p| p == '#').chain([false]).enumerate() {
+                let k = k as i64;
+                match (on, run) {
+                    (true, None) => run = Some(k),
+                    (false, Some(start)) => {
+                        let _ = write!(
+                            d,
+                            "M{} {}h{}v{unit}h-{}z",
+                            left + start * unit,
+                            y + r as i64 * unit,
+                            (k - start) * unit,
+                            (k - start) * unit
+                        );
+                        run = None;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        left += (rows[0].len() as i64 + 1) * unit;
+    }
+    (d, left - x - unit)
+}
+
+fn grouped(n: usize) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The billboard the graph hangs on: two posts, a rust frame
+/// with bolts and a lid, and two lamps on top.
+fn billboard(svg: &mut String, scene: &Scene) {
+    let (left, top, right, bottom) = BOARD;
+    for x in POSTS {
+        let _ = write!(
+            svg,
+            r##"<rect x="{x}" y="{bottom}" width="12" height="{}" fill="{INK}"/><rect x="{}" y="{bottom}" width="8" height="{}" fill="#4a4540"/><rect x="{}" y="{bottom}" width="2" height="{}" fill="#5a544d"/>"##,
+            GROUND - bottom,
+            x + 2,
+            GROUND - bottom - 2,
+            x + 2,
+            GROUND - bottom - 2
+        );
+    }
+    for x in [POSTS[0] + 30, POSTS[1] - 18] {
+        let _ = write!(
+            svg,
+            r##"<rect x="{x}" y="4" width="2" height="10" fill="{INK}"/><rect x="{}" y="0" width="16" height="8" fill="{INK}"/><rect x="{}" y="2" width="12" height="4" fill="{}"/>"##,
+            x - 7,
+            x - 5,
+            scene.lamp
+        );
+    }
+    let (w, h) = (right - left, bottom - top);
+    let _ = write!(
+        svg,
+        r##"<rect x="{}" y="{top}" width="{}" height="{h}" fill="{INK}"/><rect x="{left}" y="{}" width="{w}" height="{}" fill="{INK}"/><rect x="{}" y="{}" width="{}" height="{}" fill="#c23e02"/><rect x="{}" y="{}" width="{}" height="4" fill="#ff7f3a"/><rect x="{}" y="{}" width="{}" height="4" fill="#87300b"/><rect x="{}" y="{}" width="{}" height="2" fill="url(#bolts)"/><rect x="{}" y="{}" width="{}" height="2" fill="url(#bolts)"/>"##,
+        left + 2,
+        w - 4,
+        top + 2,
+        h - 4,
+        left + 2,
+        top + 2,
+        w - 4,
+        h - 4,
+        left + 2,
+        top + 2,
+        w - 4,
+        left + 2,
+        bottom - 6,
+        w - 4,
+        left + 8,
+        top + 3,
+        w - 16,
+        left + 8,
+        bottom - 5,
+        w - 16,
+    );
+    let (sl, st, sr, sb) = SCREEN;
+    let _ = write!(
+        svg,
+        r#"<rect x="{}" y="{}" width="{}" height="{}" fill="{INK}"/><rect x="{sl}" y="{st}" width="{}" height="{}" fill="{}"/>"#,
+        sl - 2,
+        st - 2,
+        sr - sl + 4,
+        sb - st + 4,
+        sr - sl,
+        sb - st,
+        scene.screen
+    );
+}
+
+/// How Rustyard's stars added up: a line graph on a billboard in the yard
+/// from the site's footer, at dusk for light and at night for dark, with the
+/// count in the yard's stencil type beside it. Drawn whole with its own
+/// colours, so it also stands alone as an image. Empty without star times.
+fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
     let Some(&first) = times.first() else {
         return String::new();
     };
     let total = times.len();
     let span = (now - first).max(3600);
-    let step = round_step(total.div_ceil(4));
-    let ceiling = (step * 4) as f64;
-    let x = |i: usize| LEFT + (RIGHT - LEFT) * i as f64 / SAMPLES as f64;
-    let y = |n: usize| BOTTOM - (BOTTOM - TOP) * n as f64 / ceiling;
-    let samples: Vec<(i64, usize)> = (0..=SAMPLES)
-        .map(|i| {
-            let t = first + span * i as i64 / SAMPLES as i64;
-            (t, times.partition_point(|&s| s <= t))
-        })
-        .collect();
-    let line: Vec<String> = samples
-        .iter()
-        .enumerate()
-        .map(|(i, &(_, n))| format!("{:.1} {:.1}", x(i), y(n)))
-        .collect();
-    let line = format!("M{}", line.join(" L"));
+    let (step, lines) = chart_scale(total);
+    let ceiling = (step * lines) as f64;
+    let height = (PLOT_BOTTOM - PLOT_TOP) as f64;
+    let y_of = |n: usize| PLOT_BOTTOM as f64 - height * n as f64 / ceiling;
+    let width = PLOT_RIGHT - PLOT_LEFT;
+    let at = |x: i64| first + span * x / width;
+
     let mut svg = format!(
-        r#"<svg viewBox="0 0 640 222" role="img" aria-label="GitHub stars for Rustyard: {total} by {}, counted from the first star on {} (UTC)">"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{SCENE_W}" height="{SCENE_H}" viewBox="0 0 {SCENE_W} {SCENE_H}" role="img" aria-label="GitHub stars for Rustyard: {total} by {}, counted from the first star on {} (UTC)">"#,
         moment(now, span),
         moment(first, span)
     );
-    for k in 0..=4 {
-        let gy = y(step * k);
-        let _ = write!(
-            svg,
-            r#"<line class="sh-grid" x1="{LEFT}" x2="{RIGHT}" y1="{gy:.1}" y2="{gy:.1}"/><text class="sh-axis" x="36" y="{:.1}" text-anchor="end">{}</text>"#,
-            gy + 4.0,
-            stars((step * k) as u64)
-        );
-    }
-    for (i, anchor) in [(0, "start"), (SAMPLES / 2, "middle"), (SAMPLES, "end")] {
-        let _ = write!(
-            svg,
-            r#"<text class="sh-axis" x="{:.1}" y="212" text-anchor="{anchor}">{}</text>"#,
-            x(i),
-            moment(samples[i].0, span)
-        );
-    }
     let _ = write!(
         svg,
-        r#"<path class="sh-area" d="{line} L{RIGHT} {BOTTOM} L{LEFT} {BOTTOM} Z"/><path class="sh-line" d="{line}"/><circle class="sh-end" cx="{RIGHT}" cy="{:.1}" r="4"/><text class="sh-total" x="{:.1}" y="{:.1}" text-anchor="end">{total}</text>"#,
-        y(total),
-        RIGHT - 8.0,
-        y(total) - 8.0
+        r#"<style>.t{{font:13px ui-monospace,"SF Mono",Menlo,Consolas,monospace}}</style><defs><linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{0}" stop-opacity=".32"/><stop offset="1" stop-color="{0}" stop-opacity="0"/></linearGradient><pattern id="bolts" width="16" height="2" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="{INK}" fill-opacity=".55"/></pattern></defs>"#,
+        scene.line
     );
-    let width = (RIGHT - LEFT) / SAMPLES as f64;
-    for (i, &(t, n)) in samples.iter().enumerate() {
+    let _ = write!(
+        svg,
+        r#"<g shape-rendering="crispEdges"><rect width="{SCENE_W}" height="{}" fill="{}"/><svg y="{YARD_TOP}" width="{SCENE_W}" height="{}" viewBox="0 0 1600 560">{}</svg>"#,
+        YARD_TOP + 1,
+        scene.sky_top,
+        SCENE_H - YARD_TOP,
+        yard_drawing(scene.yard)
+    );
+    billboard(&mut svg, scene);
+
+    let (title, _) = stencil_path("STAR HISTORY", SCREEN.0 + 14, SCREEN.1 + 12, 2);
+    let _ = write!(svg, r#"<path d="{title}" fill="{}"/>"#, scene.title);
+    for k in 0..=lines {
+        let y = y_of(step * k).round() as i64;
         let _ = write!(
             svg,
-            r#"<rect class="sh-hit" x="{:.1}" y="{TOP}" width="{width:.1}" height="{}"><title>{n} stars by {} UTC</title></rect>"#,
-            x(i) - width / 2.0,
-            BOTTOM - TOP,
-            moment(t, span)
+            r#"<rect x="{PLOT_LEFT}" y="{y}" width="{width}" height="1" fill="{}"/>"#,
+            if k == 0 { scene.label } else { scene.grid }
         );
     }
-    svg.push_str("</svg>");
+    svg.push_str("</g>");
+
+    let recent = total - times.partition_point(|&t| t <= now - 86_400);
+    let note = if recent > 0 {
+        format!("+{} in the last day", grouped(recent))
+    } else {
+        format!("since {}", moment(first, 400 * 86_400))
+    };
+    let _ = write!(
+        svg,
+        r#"<text class="t" x="{}" y="{}" text-anchor="end" fill="{}">{note}</text>"#,
+        SCREEN.2 - 14,
+        SCREEN.1 + 25,
+        scene.label
+    );
+    for k in 0..=lines {
+        let _ = write!(
+            svg,
+            r#"<text class="t" x="{}" y="{:.0}" text-anchor="end" fill="{}">{}</text>"#,
+            PLOT_LEFT - 10,
+            y_of(step * k) + 4.0,
+            scene.label,
+            grouped(step * k)
+        );
+    }
+    for (x, anchor) in [(0, "start"), (width / 2, "middle"), (width, "end")] {
+        let _ = write!(
+            svg,
+            r#"<text class="t" x="{}" y="{}" text-anchor="{anchor}" fill="{}">{}</text>"#,
+            PLOT_LEFT + x,
+            PLOT_BOTTOM + 22,
+            scene.label,
+            moment(at(x), span)
+        );
+    }
+
+    let mut line = String::new();
+    for x in (0..width).step_by(2).chain([width]) {
+        let n = times.partition_point(|&s| s <= at(x));
+        let _ = write!(
+            line,
+            "{}{} {:.1}",
+            if line.is_empty() { "M" } else { "L" },
+            PLOT_LEFT + x,
+            y_of(n)
+        );
+    }
+    let end_y = y_of(total);
+    let _ = write!(
+        svg,
+        r#"<path d="{line}L{PLOT_RIGHT} {PLOT_BOTTOM}L{PLOT_LEFT} {PLOT_BOTTOM}Z" fill="url(#fade)"/><path d="{line}" fill="none" stroke="{0}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="9" fill="{0}" fill-opacity=".2"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="4.5" fill="{0}" stroke="{1}" stroke-width="2"/>"#,
+        scene.line, scene.screen
+    );
+
+    let count = grouped(total);
+    let unit = if count.len() > 5 { 5 } else { 6 };
+    let (shadow, _) = stencil_path(&count, HEADLINE_X + unit / 2 + 1, 62 + unit / 2 + 1, unit);
+    let (digits, used) = stencil_path(&count, HEADLINE_X, 62, unit);
+    let star_x = HEADLINE_X + used + 2 * unit;
+    let (star_shadow, _) = stencil_path("*", star_x + unit / 2 + 1, 62 + unit / 2 + 1, unit);
+    let (star, _) = stencil_path("*", star_x, 62, unit);
+    let (caption, _) = stencil_path("STARS ON GITHUB", HEADLINE_X, 62 + 7 * unit + 14, 2);
+    let _ = write!(
+        svg,
+        r#"<g shape-rendering="crispEdges"><path d="{shadow}{star_shadow}" fill="{}"/><path d="{digits}" fill="{}"/><path d="{star}" fill="{}"/><path d="{caption}" fill="{}"/></g></svg>"#,
+        scene.count_shadow, scene.count, scene.star, scene.caption
+    );
+    svg.push('\n');
     svg
 }
 
-/// The star chart as files of its own, `stars-dark.svg` and `stars-light.svg`,
-/// for the README. GitHub's image proxy keeps them no longer than the
-/// Pages cache allows, so the README's chart follows each hourly build.
+/// The star chart as files of its own, `stars-light.svg` and
+/// `stars-dark.svg`, for the README and the home page. GitHub's image proxy
+/// keeps them no longer than the Pages cache allows, so the README's chart
+/// follows each hourly build.
 fn star_chart_files(times: &[i64], now: i64) -> Vec<(&'static str, String)> {
-    let chart = star_chart(times, now);
-    let Some((open, rest)) = chart.split_once('>') else {
+    if times.is_empty() {
         return Vec::new();
-    };
-    let open = open.replacen(
-        "<svg ",
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="222" "#,
-        1,
-    );
-    [
-        ("stars-dark.svg", "#302e2a", "#a8a39a", "#f0814a", "#f2efe8"),
-        ("stars-light.svg", "#efece3", "#6b6a65", "#c2410c", "#2b2a27"),
-    ]
-    .into_iter()
-    .map(|(name, line, muted, chart, head)| {
-        let style = format!(
-            r#"<style>.sh-grid{{stroke:{line}}}.sh-axis{{fill:{muted};font:11px {SVG_FONT}}}.sh-area{{fill:#fd5501;fill-opacity:0.1}}.sh-line{{fill:none;stroke:{chart};stroke-width:2;stroke-linejoin:round;stroke-linecap:round}}.sh-end{{fill:{chart}}}.sh-total{{fill:{head};font:600 13px {SVG_FONT}}}.sh-hit{{fill:transparent}}</style>"#
-        );
-        (name, format!("{open}>{style}{rest}\n"))
-    })
-    .collect()
+    }
+    SCENES.iter().map(|s| (s.file, star_scene(times, now, s))).collect()
 }
 
-/// Geist can't load inside an image on GitHub, so the files use the system's
-/// own sans.
-const SVG_FONT: &str = r#"-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif"#;
+/// The star chart for the home page: the light and dark files, shown by
+/// theme, under a layer that names the count at each point on hover.
+fn star_chart(times: &[i64], now: i64) -> String {
+    let Some(&first) = times.first() else {
+        return String::new();
+    };
+    let span = (now - first).max(3600);
+    let label = format!(
+        "GitHub stars for Rustyard: {} by {}, counted from the first star on {} (UTC)",
+        times.len(),
+        moment(now, span),
+        moment(first, span)
+    );
+    let [light, dark] = SCENES
+        .each_ref()
+        .map(|s| versioned(s.file, star_scene(times, now, s).as_bytes()));
+    const GROUPS: i64 = 14;
+    let width = (PLOT_RIGHT - PLOT_LEFT) / GROUPS;
+    let mut hits = String::new();
+    for g in 0..GROUPS {
+        let t = first + span * (g + 1) / GROUPS;
+        let _ = write!(
+            hits,
+            r#"<rect class="sh-hit" x="{}" y="{PLOT_TOP}" width="{width}" height="{}"><title>{} stars by {} UTC</title></rect>"#,
+            PLOT_LEFT + g * width,
+            PLOT_BOTTOM - PLOT_TOP,
+            times.partition_point(|&s| s <= t),
+            moment(t, span)
+        );
+    }
+    format!(
+        r#"<div class="sh"><img class="sh-light" src="{light}" width="{SCENE_W}" height="{SCENE_H}" alt="{label}"><img class="sh-dark" src="{dark}" width="{SCENE_W}" height="{SCENE_H}" alt="{label}"><svg class="sh-hits" viewBox="0 0 {SCENE_W} {SCENE_H}" aria-hidden="true">{hits}</svg></div>"#
+    )
+}
 
 fn unix_now() -> i64 {
     std::time::SystemTime::now()
@@ -4081,12 +4368,14 @@ mod tests {
         assert_eq!(star_chart(&[], 0), "");
         let first = unix_time("2026-12-17T09:00:00Z").unwrap();
         let times: Vec<i64> = (0..329).map(|i| first + i * 300).collect();
-        let svg = star_chart(&times, first + 30 * 3600);
-        assert!(svg.contains(">329</text>"));
-        assert!(svg.contains("Dec 17, 09:00"));
-        assert!(svg.contains("<title>329 stars by Dec 18, 15:00 UTC</title>"));
-        assert_eq!(round_step(83), 100);
-        assert_eq!(round_step(3), 5);
+        let html = star_chart(&times, first + 30 * 3600);
+        assert!(html.contains(r#"src="/stars-light.svg?v="#) && html.contains(r#"src="/stars-dark.svg?v="#));
+        assert!(html.contains("GitHub stars for Rustyard: 329 by Dec 18, 15:00"));
+        assert!(html.contains("<title>329 stars by Dec 18, 15:00 UTC</title>"));
+        assert_eq!(chart_scale(405), (150, 3));
+        assert_eq!(chart_scale(329), (100, 4));
+        assert_eq!(chart_scale(2), (1, 3));
+        assert_eq!(chart_scale(12_000), (2500, 5));
     }
 
     #[test]
@@ -4095,15 +4384,19 @@ mod tests {
         let first = unix_time("2026-12-17T09:00:00Z").unwrap();
         let files = star_chart_files(&[first, first + 60], first + 3600);
         let names: Vec<_> = files.iter().map(|(n, _)| *n).collect();
-        assert_eq!(names, ["stars-dark.svg", "stars-light.svg"]);
+        assert_eq!(names, ["stars-light.svg", "stars-dark.svg"]);
         for (_, svg) in &files {
             assert!(svg.starts_with(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="640" height="222" viewBox="0 0 640 222""#
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300""#
             ));
-            assert!(svg.contains(".sh-hit{fill:transparent}"));
-            assert!(svg.contains(">2</text>"));
+            assert!(svg.contains(r#"<svg y="48" width="720" height="252" viewBox="0 0 1600 560">"#));
+            assert!(svg.contains(">+2 in the last day</text>"));
+            assert!(!svg.replace("http://www.w3.org/2000/svg", "").contains("http"));
             assert!(svg.trim_end().ends_with("</svg>"));
         }
-        assert!(files[0].1.contains("#f2efe8") && files[1].1.contains("#2b2a27"));
+        assert!(files[0].1.contains("#fffaf3") && files[1].1.contains("#1d191c"));
+        assert_eq!(grouped(12_345), "12,345");
+        assert_eq!(stencil_path("1,0", 0, 0, 2).1, 2 * (5 + 1 + 2 + 1 + 5));
+        assert_eq!(files[0].1, star_chart_files(&[first, first + 60], first + 3600)[0].1);
     }
 }
