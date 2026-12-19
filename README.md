@@ -182,9 +182,9 @@ If your app is in the registry, add the badge to its README. It links to the app
 
 <table>
   <tr>
-    <td width="33%" align="center" valign="top"><img src="https://github.com/byggmesterPRO.png?size=144" width="72" height="72" alt=""><br><b>Einar Holt</b><br><a href="https://www.linkedin.com/in/einarholt">LinkedIn</a> · <a href="https://github.com/byggmesterPRO">GitHub</a></td>
-    <td width="33%" align="center" valign="top"><img src="https://github.com/mskre.png?size=144" width="72" height="72" alt=""><br><b>Mikkel Skretteberg</b><br><a href="https://www.linkedin.com/in/mikkelskretteberg/">LinkedIn</a> · <a href="https://github.com/mskre">GitHub</a></td>
-    <td width="33%" align="center" valign="top"><img src="https://github.com/Oscar-west.png?size=144" width="72" height="72" alt=""><br><b>Oscar Westbye</b><br><a href="https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/">LinkedIn</a> · <a href="https://github.com/Oscar-west">GitHub</a></td>
+    <td width="240" align="center" valign="top"><img src="https://github.com/byggmesterPRO.png?size=144" width="72" height="72" alt=""><br><b>Einar&nbsp;Holt</b><br><a href="https://www.linkedin.com/in/einarholt">LinkedIn</a> · <a href="https://github.com/byggmesterPRO">GitHub</a></td>
+    <td width="240" align="center" valign="top"><img src="https://github.com/mskre.png?size=144" width="72" height="72" alt=""><br><b>Mikkel&nbsp;Skretteberg</b><br><a href="https://www.linkedin.com/in/mikkelskretteberg/">LinkedIn</a> · <a href="https://github.com/mskre">GitHub</a></td>
+    <td width="240" align="center" valign="top"><img src="https://github.com/Oscar-west.png?size=144" width="72" height="72" alt=""><br><b>Oscar&nbsp;Westbye</b><br><a href="https://www.linkedin.com/in/oscar-gangstad-westbye-3b2831250/">LinkedIn</a> · <a href="https://github.com/Oscar-west">GitHub</a></td>
   </tr>
 </table>
 
@@ -198,11 +198,11 @@ If your app is in the registry, add the badge to its README. It links to the app
 
 ## Star history
 
-<p align="center"><a href="https://github.com/rustyardorg/rustyard/stargazers">
+<p align="center"><a href="https://www.star-history.com/?repos=rustyardorg%2Frustyard&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://rustyard.store/stars-dark.svg" />
-   <source media="(prefers-color-scheme: light)" srcset="https://rustyard.store/stars-light.svg" />
-   <img alt="Rustyard's GitHub stars over time" src="https://rustyard.store/stars-light.svg" width="720" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rustyardorg/rustyard&type=date&legend=top-left" width="720" />
  </picture>
 </a></p>
 
