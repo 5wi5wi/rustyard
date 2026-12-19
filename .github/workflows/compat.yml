@@ -40,7 +40,7 @@ jobs:
     outputs:
       platforms: ${{ steps.due.outputs.platforms }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -60,7 +60,7 @@ jobs:
           cargo build -q --release -p rustyard-core --bin rustyard-compat
           platforms=$(target/release/rustyard-compat due inputs/index.json inputs/compat.json)
           echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: inputs
           path: inputs
@@ -76,7 +76,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -84,7 +84,7 @@ jobs:
         with:
           key: compat
       - run: cargo build --release -p rustyard-core --bin rustyard-compat
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: tester-${{ matrix.platform }}
           path: target/release/rustyard-compat${{ startsWith(matrix.platform, 'windows') && '.exe' || '' }}
@@ -111,11 +111,11 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends libfuse2t64 libgtk-3-0t64 \
             libwebkit2gtk-4.1-0 libxkbcommon0 libxkbcommon-x11-0 libwayland-client0 \
             libwayland-egl1 libvulkan1 libgl1 libegl1 libasound2t64 libxcursor1 libxi6 libxrandr2
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: tester-${{ matrix.platform }}
           path: tester
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: inputs
           path: inputs
@@ -131,7 +131,7 @@ jobs:
           only=()
           [ -n "$ONLY" ] && only=(--only "$ONLY")
           "$tester" test inputs/index.json inputs/compat.json results.json --minutes 45 "${only[@]}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: results-${{ matrix.platform }}
@@ -146,7 +146,7 @@ jobs:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -154,11 +154,11 @@ jobs:
         with:
           key: compat
           save-if: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: inputs
           path: inputs
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: results-*
           path: results
