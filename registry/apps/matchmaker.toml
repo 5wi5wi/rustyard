@@ -1,0 +1,10 @@
+name = "matchmaker"
+repository = "https://github.com/Squirreljetpack/matchmaker"
+category = "terminal"
+description = "Fast, configurable fuzzy searcher for lists and tabular data. Advanced fuzzy matching engine with SIMD and typo forgiveness options, multi-column filtering and sorting, text/image previews, TOML config, and a library of presets."
+binaries = ["mm"]
+alternatives_to = ["fzf"]
+keywords = ["fuzzy-finder", "picker", "csv", "tui"]
+
+[packages]
+cargo = "matchmaker-cli"
