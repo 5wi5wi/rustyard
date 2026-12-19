@@ -981,6 +981,26 @@ commands = ["taskmgr"]
 os = ["windows"]
 
 [[incumbent]]
+id = "windows-clipboard"
+name = "Windows Clipboard History"
+maker = "Microsoft"
+aliases = ["Windows Clipboard", "Win+V", "TextInputHost"]
+os = ["windows"]
+
+[[incumbent]]
+id = "ditto"
+name = "Ditto"
+aliases = ["Ditto Clipboard Manager"]
+apps = ["Ditto"]
+os = ["windows"]
+
+[[incumbent]]
+id = "copyq"
+name = "CopyQ"
+commands = ["copyq"]
+apps = ["CopyQ"]
+
+[[incumbent]]
 id = "homebrew"
 name = "Homebrew"
 aliases = ["brew"]
