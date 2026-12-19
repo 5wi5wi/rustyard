@@ -41,6 +41,7 @@ jobs:
       - name: Build the pages
         env:
           GH_TOKEN: ${{ github.token }}
+          STARS_TOKEN: ${{ secrets.STARS_TOKEN }}
         run: |
           # The Registry workflow replaces this asset with --clobber, which
           # leaves a moment without it.
@@ -50,8 +51,11 @@ jobs:
             sleep 10
           done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
-          gh api --paginate -H "Accept: application/vnd.github.star+json" \
+          # GitHub lists stargazers only to a user's token, not to the
+          # workflow's own (HTTP 403).
+          GH_TOKEN=${STARS_TOKEN:-$GH_TOKEN} gh api --paginate -H "Accept: application/vnd.github.star+json" \
             "repos/$GITHUB_REPOSITORY/stargazers?per_page=100" --jq '.[].starred_at' > stars.txt || : > stars.txt
+          [ -s stars.txt ] || echo "::warning::No star times, so the star chart is left out. Is the STARS_TOKEN secret set and still valid?"
           RUSTYARD_STAR_TIMES=$PWD/stars.txt
           gh api --paginate "repos/$GITHUB_REPOSITORY/contributors?per_page=100" \
             --jq '.[] | select(.type == "User") | .login' > contributors.txt || : > contributors.txt
