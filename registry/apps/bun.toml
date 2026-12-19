@@ -1,0 +1,16 @@
+name = "Bun"
+repository = "https://github.com/oven-sh/bun"
+alternatives_to = [
+  { name = "node", relation = "partial", notes = "Runs most Node.js programs and npm packages, and also bundles, runs tests and installs packages. It runs on JavaScriptCore instead of V8. Bun's Node.js compatibility page marks async_hooks, child_process, cluster, crypto, inspector, module, tls, worker_threads and node:test as partly implemented, and node:sea as missing. Keep Node.js if your code relies on those modules, on V8 flags or tooling, or on Node's long-term support releases. Compared from Bun's Node.js compatibility documentation, not by running both.", compared_on = "linux", checked = "2026-12-19" },
+]
+category = "development"
+
+[packages]
+winget = "Oven-sh.Bun"
+scoop = "bun"
+homebrew = "bun"
+pacman = "bun"
+
+[install.linux]
+type = "zip"
+asset_pattern = "bun-linux-*64.zip"
