@@ -24,7 +24,7 @@ image = { version = "0.25", optional = true, default-features = false, features 
 # to software rendering (tiny-skia). Same version as iced's wgpu.
 [target.'cfg(windows)'.dependencies]
 wgpu = { version = "27", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "dx12"] }
-windows = { version = "0.62", optional = true, features = ["Win32_System_Console"] }
+windows = { version = "0.101", optional = true, features = ["Win32_System_Console"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 wgpu = { version = "27", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "metal"] }

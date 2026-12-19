@@ -56,7 +56,7 @@ libc = "0.2"
 # Start menu shortcuts (IShellLink), the user PATH and the entry in Installed
 # apps (RegCreateKeyExW needs Win32_Security), and the hidden cmd that deletes
 # an uninstalled copy. Already in the tree through iced.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Security",
     "Win32_System_Com",
     "Win32_System_Environment",
