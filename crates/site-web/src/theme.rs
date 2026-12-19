@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use js_sys::{Array, Function, Object, Promise, Reflect};
+use js_sys::{Function, Promise, Reflect};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -105,7 +105,8 @@ impl Theme {
     }
 
     /// Grows the new theme out from the button, where the browser has View
-    /// Transitions and the visitor allows motion.
+    /// Transitions and the visitor allows motion. The circle is drawn by the
+    /// `theme-grow` animation in style.css from the `--grow-*` properties.
     fn toggle(self: &Rc<Self>, button: &HtmlElement) {
         let next = if self.current() == "dark" { "light" } else { "dark" };
         let start = Reflect::get(&self.document, &"startViewTransition".into())
@@ -128,6 +129,13 @@ impl Theme {
         let x = rect.left() + rect.width() / 2.0;
         let y = rect.top() + rect.height() / 2.0;
         let reach = x.max(width - x).hypot(y.max(height - y));
+        let style = self.root.dyn_ref::<HtmlElement>().map(HtmlElement::style);
+        let grow = [("--grow-x", x), ("--grow-y", y), ("--grow-reach", reach)];
+        if let Some(style) = &style {
+            for (name, px) in grow {
+                let _ = style.set_property(name, &format!("{px}px"));
+            }
+        }
         let _ = self.root.class_list().add_1("switching");
         let update = {
             let (theme, button) = (self.clone(), button.clone());
@@ -136,48 +144,30 @@ impl Theme {
                 theme.label(&button);
             })
         };
+        let done = {
+            let root = self.root.clone();
+            move || {
+                let _ = root.class_list().remove_1("switching");
+                if let Some(style) = &style {
+                    for (name, _) in grow {
+                        let _ = style.remove_property(name);
+                    }
+                }
+            }
+        };
         let Ok(change) = start.call1(&self.document, &update) else {
-            let _ = self.root.class_list().remove_1("switching");
+            done();
             return;
         };
-        let promise = |name: &str| Reflect::get(&change, &name.into()).ok()?.dyn_into::<Promise>().ok();
-        if let Some(finished) = promise("finished") {
-            let root = self.root.clone();
+        if let Some(finished) = Reflect::get(&change, &"finished".into())
+            .ok()
+            .and_then(|p| p.dyn_into::<Promise>().ok())
+        {
             spawn_local(async move {
                 let _ = JsFuture::from(finished).await;
-                let _ = root.class_list().remove_1("switching");
+                done();
             });
         }
-        if let Some(ready) = promise("ready") {
-            let root = self.root.clone();
-            spawn_local(async move {
-                if JsFuture::from(ready).await.is_ok() {
-                    grow(&root, x, y, reach);
-                }
-            });
-        }
-    }
-}
-
-fn grow(root: &Element, x: f64, y: f64, reach: f64) {
-    let set = |o: &Object, k: &str, v: JsValue| {
-        let _ = Reflect::set(o, &k.into(), &v);
-    };
-    let frames = Object::new();
-    let path = Array::of2(
-        &format!("circle(0px at {x}px {y}px)").into(),
-        &format!("circle({reach}px at {x}px {y}px)").into(),
-    );
-    set(&frames, "clipPath", path.into());
-    let options = Object::new();
-    set(&options, "duration", 700.into());
-    set(&options, "easing", "cubic-bezier(0.65, 0, 0.35, 1)".into());
-    set(&options, "pseudoElement", "::view-transition-new(root)".into());
-    if let Some(animate) = Reflect::get(root, &"animate".into())
-        .ok()
-        .and_then(|f| f.dyn_into::<Function>().ok())
-    {
-        let _ = animate.call2(root, &frames, &options);
     }
 }
 

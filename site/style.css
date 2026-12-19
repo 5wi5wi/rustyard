@@ -126,6 +126,13 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; font-fe
 .theme-toggle .sun, :root[data-theme="dark"] .theme-toggle .moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .sun { display: block; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Firefox paints a frame between the transition's ready promise and a script
+   animation, so the grow lives here and clips the new theme from frame one. */
+.switching::view-transition-new(root) { animation: theme-grow 700ms cubic-bezier(0.65, 0, 0.35, 1) both; }
+@keyframes theme-grow {
+  from { clip-path: circle(0 at var(--grow-x) var(--grow-y)); }
+  to { clip-path: circle(var(--grow-reach) at var(--grow-x) var(--grow-y)); }
+}
 .switching *, .switching *::before, .switching *::after { transition: none !important; }
 .star-split {
   display: inline-flex; align-items: stretch; height: 40px; overflow: hidden;
