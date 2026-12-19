@@ -51,7 +51,7 @@ struct InstallMethod {
 
 /// How to install Rustyard itself, as llms.txt states it. A test holds the
 /// README's install table to the same `ready` values, so flip one in both.
-const INSTALL: [InstallMethod; 10] = [
+const INSTALL: [InstallMethod; 11] = [
     InstallMethod {
         os: Some(Os::Macos),
         system: "macOS 11 or later",
@@ -77,6 +77,13 @@ const INSTALL: [InstallMethod; 10] = [
         os: Some(Os::Windows),
         system: "Windows 10 and 11",
         how: "the setup from https://rustyard.store/get/, or `irm https://rustyard.store/install.ps1 | iex` in PowerShell",
+        ready: true,
+        waiting_for: "",
+    },
+    InstallMethod {
+        os: Some(Os::Windows),
+        system: "Windows 10 and 11",
+        how: "through Scoop, `scoop bucket add rustyard https://github.com/rustyardorg/scoop-bucket`, then `scoop install rustyard/rustyard`",
         ready: true,
         waiting_for: "",
     },

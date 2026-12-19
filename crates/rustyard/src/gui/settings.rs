@@ -55,21 +55,25 @@ impl Rustyard {
             path_notes.push(muted(s.clone()).size(12));
         }
         let start_menu = self.start_menu.map(|state| {
-            let (what, label, on) = match state {
-                Own::Missing | Own::Broken => ("Rustyard is not in the Start menu.", "Add to Start menu", true),
-                Own::Here => ("Rustyard is in the Start menu.", "Remove", false),
-                Own::Elsewhere => ("The Start menu opens another copy of Rustyard.", "Use this copy", true),
+            let (what, action) = match state {
+                Own::Missing | Own::Broken => ("Rustyard is not in the Start menu.", Some(("Add to Start menu", true))),
+                Own::Here => ("Rustyard is in the Start menu.", Some(("Remove", false))),
+                Own::Elsewhere => (
+                    "The Start menu opens another copy of Rustyard.",
+                    Some(("Use this copy", true)),
+                ),
+                Own::Scoop => ("Scoop put Rustyard in the Start menu, under Scoop Apps.", None),
             };
             setting(
                 "Start menu".into(),
                 vec![muted(what).size(12)],
-                Some(
+                action.map(|(label, on)| {
                     button(text(label).size(13))
                         .padding([6, 14])
                         .style(style::secondary)
                         .on_press(Message::StartMenu(on))
-                        .into(),
-                ),
+                        .into()
+                }),
             )
         });
         // Its own line, since some computers have many package managers.

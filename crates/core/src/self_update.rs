@@ -243,7 +243,16 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
         .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
         .collect();
     let has = |name: &str| parts.iter().any(|p| p == name);
-    Some(if parts.iter().any(|p| p.ends_with(".app")) {
+    // Scoop will not replace a program that is running.
+    let scoop = || {
+        Managed::runs(
+            "It was installed with Scoop. Close Rustyard first.",
+            "scoop update rustyard",
+        )
+    };
+    Some(if scoop_layout(&parts) {
+        scoop()
+    } else if parts.iter().any(|p| p.ends_with(".app")) {
         // Changing a file inside the bundle would break its signature.
         if let Some(caskroom) = homebrew_caskroom() {
             Managed {
@@ -278,11 +287,37 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
         )
     } else if formula_link(exe).is_some() {
         Managed::through("Homebrew installed this copy.", Manager::Homebrew, TAP_FORMULA)
-    } else if has("cellar") || has("scoop") {
+    } else if has("scoop") {
+        scoop()
+    } else if has("cellar") {
         Managed::says("It was installed with a package manager. Update it there.")
     } else {
         return None;
     })
+}
+
+/// Whether Scoop put this copy here.
+pub fn is_scoop_copy(exe: &Path) -> bool {
+    let parts: Vec<String> = exe
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+        .collect();
+    scoop_layout(&parts)
+}
+
+/// `<root>\\apps\\rustyard\\<version or current>\\rustyard.exe`, which is where
+/// Scoop puts it whatever root the user chose.
+fn scoop_layout(parts: &[String]) -> bool {
+    let n = parts.len();
+    n >= 4 && parts[n - 1] == "rustyard.exe" && parts[n - 3] == ID && parts[n - 4] == "apps"
+}
+
+/// What to tell someone who asks how to update this copy of Rustyard.
+pub fn how_to_update(exe: Option<&Path>) -> String {
+    match exe.and_then(managed_elsewhere) {
+        Some(m) if m.package.is_none() => m.sentence(),
+        _ => "Run `rustyard update rustyard`.".into(),
+    }
 }
 
 fn update_through(
@@ -690,6 +725,35 @@ mod tests {
         assert!(cargo.sentence().contains("--locked"), "{}", cargo.sentence());
         let deb = managed_elsewhere(Path::new("/usr/bin/rustyard")).unwrap();
         assert!(deb.command.is_none() && !deb.sentence().contains('`'));
+    }
+
+    #[test]
+    fn tells_scoop_copies_to_update_with_scoop() {
+        for exe in [
+            "C:/Users/a/scoop/apps/rustyard/current/rustyard.exe",
+            "C:/Users/a/scoop/apps/rustyard/0.31.1/rustyard.exe",
+            "D:/Tools/Apps/Rustyard/current/rustyard.exe",
+            "C:/ProgramData/scoop/apps/rustyard/current/rustyard.exe",
+        ] {
+            let m = managed_elsewhere(Path::new(exe)).expect(exe);
+            assert_eq!(m.command.as_deref(), Some("scoop update rustyard"), "{exe}");
+            assert!(m.package.is_none());
+        }
+        // Cargo from a rustup that Scoop installed keeps CARGO_HOME in Scoop's folder.
+        let cargo = managed_elsewhere(Path::new("C:/Users/a/scoop/persist/rustup/.cargo/bin/rustyard.exe")).unwrap();
+        assert!(cargo.command.unwrap().starts_with("cargo install"));
+        for exe in [
+            "C:/Users/a/Downloads/rustyard/rustyard.exe",
+            "C:/apps/rustyard.exe",
+            "/home/a/apps/rustyard/1.0/rustyard",
+        ] {
+            assert!(managed_elsewhere(Path::new(exe)).is_none(), "{exe}");
+        }
+        assert_eq!(
+            how_to_update(Some(Path::new("D:/Tools/apps/rustyard/current/rustyard.exe"))),
+            "It was installed with Scoop. Close Rustyard first. Update it with `scoop update rustyard`."
+        );
+        assert_eq!(how_to_update(None), "Run `rustyard update rustyard`.");
     }
 
     #[cfg(windows)]

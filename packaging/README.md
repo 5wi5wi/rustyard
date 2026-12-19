@@ -7,6 +7,7 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 | GitHub Releases: zip, tar.gz, Windows setup, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app | none |
 | `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `cargo xtask packages` | none |
 | Homebrew cask | [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
+| Scoop bucket | [rustyardorg/scoop-bucket](https://github.com/rustyardorg/scoop-bucket) | the bucket's Excavator workflow checks for a new release every four hours and updates the manifest from the release's Windows zips and their `.sha256` files; its Install workflow then installs it on Windows and runs `rustyard --version` | none |
 | AUR `rustyard-bin` | `packaging/aur/PKGBUILD` | `aur` job | see [AUR](#aur) |
 | WinGet `Rustyard.Rustyard` | none in this repo; the manifests live in microsoft/winget-pkgs | `winget` job | see [WinGet](#winget) |
 | Nix flake | `flake.nix`, `flake.lock`, `nix/package.nix` | nothing: users build from the repo | none |
@@ -14,7 +15,7 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 
 The `aur` and `winget` jobs skip themselves until their secrets exist, and run after the release is public. When one fails, the release itself is already out; rerun the job.
 
-Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop, Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there. The copy that `rustyard self install` puts in `%LOCALAPPDATA%\Programs\Rustyard` is not managed elsewhere: it updates itself in place, and `rustyard self uninstall` removes it.
+Every installed copy finds out about a new version from the registry index. A copy that a package manager installed does not replace itself: `managed_elsewhere` in `crates/core/src/self_update.rs` recognizes Homebrew, Cargo, WinGet, Scoop (any folder laid out as `apps\rustyard\<version>`, so a custom Scoop root too), Nix and `/usr/bin` (the `.deb`, `.rpm` and AUR packages). For the Homebrew cask Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` itself and checks the new version; for the others it shows the command to copy, or what to do. A new channel that installs somewhere else needs a line there. The copy that `rustyard self install` puts in `%LOCALAPPDATA%\Programs\Rustyard` is not managed elsewhere: it updates itself in place, and `rustyard self uninstall` removes it.
 
 ## Windows setup
 
@@ -37,9 +38,15 @@ The desktop entry, `linux/io.github.rustyardorg.rustyard.desktop`, is named afte
 
 The next release creates `rustyard-bin` with its first push. The job sets `pkgver`, fills in the checksums with `updpkgsums`, builds the package to check it, and pushes `PKGBUILD` and `.SRCINFO`. To publish a fix without a new release (a new `pkgrel`), run the same steps by hand from an Arch machine.
 
+## Scoop
+
+The bucket uses the portable zip, so the zip name, its top folder `rustyard-<tag>-<target>` and the `.zip.sha256` file must stay as they are. Scoop makes its own Start menu entry, under Scoop Apps, and Rustyard does not offer another one. Scoop will not update a program that is running, so Rustyard tells a Scoop copy to close first and run `scoop update rustyard`.
+
 ## WinGet
 
 WinGet takes a package once a moderator approves it, so the first version goes in by hand. After that, Komac in the `winget` job opens a pull request at microsoft/winget-pkgs for every release.
+
+The pull requests come from [mskre/winget-pkgs](https://github.com/mskre/winget-pkgs), Mikkel Skretteberg's fork, not from the organization: Komac submits from the fork of the account that owns the token, and GitHub offers "Allow edits by maintainers" only on forks a person owns, so the winget-pkgs maintainers can push fixes to these pull requests only when they come from a personal fork. The first one is [microsoft/winget-pkgs#509885](https://github.com/microsoft/winget-pkgs/pull/509885).
 
 1. Fork [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) with the account that will submit. Keep the name `winget-pkgs`.
 2. Open the first pull request, for the newest release: `manifests/r/Rustyard/Rustyard/<version>/` with the version, installer and `en-US` locale manifests (schema 1.28.0). [Komac](https://github.com/russellbanks/Komac)'s `komac new Rustyard.Rustyard` writes them; check them with `winget validate` and `winget install --manifest` on Windows. Sign the Microsoft CLA when the bot asks. New packages wait weeks for review.

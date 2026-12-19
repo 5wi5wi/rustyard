@@ -20,6 +20,19 @@ pub fn own_entry(paths: &Paths) -> PathBuf {
     paths.desktop_entries.with_file_name("Rustyard.lnk")
 }
 
+/// Scoop makes a shortcut for the copy it installs, in this user's Start
+/// menu, or in everyone's with `scoop install --global`.
+fn scoop_made_entry(paths: &Paths, exe: &Path) -> bool {
+    let user = paths.desktop_entries.with_file_name("Scoop Apps");
+    let everyone = std::env::var_os("ProgramData")
+        .map(|d| PathBuf::from(d).join(r"Microsoft\Windows\Start Menu\Programs\Scoop Apps"));
+    crate::self_update::is_scoop_copy(exe)
+        && [Some(user), everyone]
+            .into_iter()
+            .flatten()
+            .any(|d| d.join("Rustyard.lnk").exists())
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Own {
     Missing,
@@ -29,16 +42,24 @@ pub enum Own {
     Elsewhere,
     /// Opens a copy that is gone.
     Broken,
+    /// Scoop made the entry, in its own Scoop Apps folder, and removes it
+    /// with Rustyard.
+    Scoop,
 }
 
 pub fn own_state(paths: &Paths) -> Own {
+    let exe = std::env::current_exe().ok();
     let entry = own_entry(paths);
     if !entry.exists() {
-        return Own::Missing;
+        return if exe.as_deref().is_some_and(|e| scoop_made_entry(paths, e)) {
+            Own::Scoop
+        } else {
+            Own::Missing
+        };
     }
     match target(&entry) {
         Ok(t) if !t.exists() => Own::Broken,
-        Ok(t) if std::env::current_exe().is_ok_and(|e| same_file(&e, &t)) => Own::Here,
+        Ok(t) if exe.is_some_and(|e| same_file(&e, &t)) => Own::Here,
         _ => Own::Elsewhere,
     }
 }
@@ -181,6 +202,22 @@ mod tests {
             assert_eq!(e, paths.desktop_entries.join(file));
             assert!(paths.is_managed(&e));
         }
+    }
+
+    #[test]
+    fn an_entry_scoop_made_counts_for_the_scoop_copy() {
+        let dir = crate::archive::tests::temp_dir("start menu scoop");
+        let paths = Paths::under(dir.clone());
+        let scoop_copy = Path::new("C:/Users/a/scoop/apps/rustyard/current/rustyard.exe");
+        let other = Path::new("C:/Users/a/AppData/Local/Programs/Rustyard/rustyard.exe");
+        assert!(!scoop_made_entry(&paths, scoop_copy));
+        let scoop = paths.desktop_entries.with_file_name("Scoop Apps").join("Rustyard.lnk");
+        assert_eq!(scoop.parent().unwrap().parent(), own_entry(&paths).parent());
+        std::fs::create_dir_all(scoop.parent().unwrap()).unwrap();
+        std::fs::write(&scoop, "x").unwrap();
+        assert!(scoop_made_entry(&paths, scoop_copy));
+        assert!(!scoop_made_entry(&paths, other));
+        std::fs::remove_dir_all(dir).ok();
     }
 
     #[test]

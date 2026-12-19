@@ -64,6 +64,8 @@ On Linux, install `libxkbcommon-dev` and `libwayland-dev` first, or add `--no-de
 
 `irm https://rustyard.store/install.ps1 | iex` in PowerShell runs [a script](../site/install.ps1) that downloads the newest Rustyard setup for this PC, checks its SHA-256 and runs it with `--silent`: Rustyard goes to `%LOCALAPPDATA%\Programs\Rustyard`, the Start menu, Installed apps and your PATH, with no administrator rights. `rustyard self uninstall` or Installed apps removes it.
 
+With [Scoop](https://scoop.sh): `scoop bucket add rustyard https://github.com/rustyardorg/scoop-bucket`, then `scoop install rustyard/rustyard`. Scoop puts Rustyard in `scoop\apps\rustyard` and in the Start menu under Scoop Apps, and `scoop update rustyard` updates it. The [bucket](https://github.com/rustyardorg/scoop-bucket) checks for a new release every four hours.
+
 ### macOS
 
 Since 0.8.1 the app is signed with a Developer ID and notarized by Apple, so it opens like any other app, from Homebrew or from the downloaded zip.
@@ -81,7 +83,8 @@ Install Rustyard (https://github.com/rustyardorg/rustyard) on this computer.
 1. Find the operating system, its version and the CPU (x64 or ARM64).
 2. Use the first method that fits:
    - Windows 10 or 11, in PowerShell: irm https://rustyard.store/install.ps1 | iex
-     (or winget install Rustyard.Rustyard once WinGet lists it)
+     (or with Scoop: scoop bucket add rustyard https://github.com/rustyardorg/scoop-bucket,
+     then scoop install rustyard/rustyard; or winget install Rustyard.Rustyard once WinGet lists it)
    - macOS 11 or later with Homebrew: brew install --cask rustyardorg/tap/rustyard
    - Arch Linux: yay -S rustyard-bin (or paru -S rustyard-bin)
    - Debian 12+ or Ubuntu 22.04+: the .deb for this CPU, then sudo apt install ./<file>.deb
@@ -102,4 +105,4 @@ Ask me before running anything with sudo or administrator rights.
 
 Rustyard tells you when a new version is out. A downloaded copy, or one from `install.sh`, [updates itself](HOW-IT-WORKS.md#updates). A copy from the Homebrew cask updates with one click: Rustyard runs `brew upgrade --cask rustyardorg/tap/rustyard` for you and shows its progress.
 
-The `rustyard-cli` formula updates with `brew upgrade rustyardorg/tap/rustyard-cli`. Other package managers update there, and the Updates page gives the command to copy: `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.
+The `rustyard-cli` formula updates with `brew upgrade rustyardorg/tap/rustyard-cli`. Other package managers update there, and the Updates page gives the command to copy: `scoop update rustyard`, `winget upgrade --exact --id Rustyard.Rustyard`, `yay -Syu`, `nix profile upgrade rustyard`, or the new `.deb` or `.rpm`.

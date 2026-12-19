@@ -817,10 +817,10 @@ impl Rustyard {
             Message::StartMenuDone(r) => match r {
                 Ok(state) => {
                     self.start_menu = Some(state);
-                    let done = if state == Own::Missing {
-                        "Rustyard is no longer in the Start menu."
-                    } else {
-                        "Rustyard is in the Start menu. Search for it there."
+                    let done = match state {
+                        Own::Missing => "Rustyard is no longer in the Start menu.",
+                        Own::Scoop => "Rustyard's own entry is gone. Scoop's, under Scoop Apps, stays.",
+                        _ => "Rustyard is in the Start menu. Search for it there.",
                     };
                     self.notify(done, false);
                 }

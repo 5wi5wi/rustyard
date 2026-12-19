@@ -325,17 +325,29 @@ fn progress(p: Progress) {
     }
 }
 
-fn update_self(ctx: &Ctx, yes: bool) -> Result<()> {
+fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
     let Some(release) = self_update::available(&ctx.index, VERSION) else {
         println!("Rustyard {VERSION} is the newest version.");
         return Ok(());
     };
     let new = version::display(&release.version);
+    let exe = self_update::this_program();
+    if let Some(m) = exe
+        .as_deref()
+        .and_then(self_update::managed_elsewhere)
+        .filter(|m| m.package.is_none())
+    {
+        if auto {
+            println!("Rustyard {VERSION} → {new}. {}", m.sentence());
+            return Ok(());
+        }
+        bail!("Rustyard {VERSION} → {new}. {}", m.sentence());
+    }
     println!("Rustyard {VERSION} → {new}");
     if !confirm("Update Rustyard?", yes) {
         return Ok(());
     }
-    let Some(exe) = self_update::this_program() else {
+    let Some(exe) = exe else {
         bail!("cannot find where Rustyard is installed");
     };
     self_update::update(
@@ -728,13 +740,13 @@ pub fn run(cmd: Command) -> Result<()> {
             }
             if ctx.config.auto_update.contains(self_update::ID) && self_update::available(&ctx.index, VERSION).is_some()
             {
-                update_self(&ctx, true)?;
+                update_self(&ctx, true, true)?;
             }
         }
         Command::Update { app, all, yes, .. } => {
             ctx.sync(true);
             if app.as_deref() == Some(self_update::ID) {
-                return update_self(&ctx, yes);
+                return update_self(&ctx, yes, false);
             }
             let own = self_update::available(&ctx.index, VERSION).map(|r| version::display(&r.version));
             let installed = receipts::load_all(&ctx.paths);
@@ -757,7 +769,8 @@ pub fn run(cmd: Command) -> Result<()> {
                 (None, true) => updates,
                 (None, false) => {
                     if let Some(new) = own {
-                        println!("Rustyard {VERSION} → {new}. Run `rustyard update rustyard`.");
+                        let how = self_update::how_to_update(self_update::this_program().as_deref());
+                        println!("Rustyard {VERSION} → {new}. {how}");
                     }
                     if updates.is_empty() && own.is_none() {
                         println!("Everything is up to date.");

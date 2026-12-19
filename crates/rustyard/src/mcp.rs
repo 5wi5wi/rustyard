@@ -343,9 +343,10 @@ impl<R: BufRead, W: Write> Server<R, W> {
 
     fn change(&mut self, name: &str, change: Change, token: Value) -> Result<Answer> {
         if name == self_update::ID {
-            return Ok(Answer::refuse(
-                "Rustyard does not update itself through an agent. Ask the user to run `rustyard update rustyard`.",
-            ));
+            let how = self_update::how_to_update(self_update::this_program().as_deref());
+            return Ok(Answer::refuse(format!(
+                "Rustyard does not update itself through an agent. Ask the user to do it: {how}"
+            )));
         }
         let ctx = &self.ctx;
         let app = ctx.app(name)?;
