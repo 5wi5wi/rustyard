@@ -40,9 +40,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release download registry -p stars.txt -O stars.txt; then
-            echo "::warning::The registry release has no stars.txt, so the star history is not updated"
-            exit 0
+          # --clobber deletes the old file before it uploads the new one, so a
+          # failure in between loses it. stars-copy.txt goes first: one of the
+          # two is always whole, and a run without stars.txt puts it back.
+          fetch() { gh release download registry -p "$1" -O stars.txt --clobber && [ -s stars.txt ]; }
+          if ! fetch stars.txt; then
+            if ! fetch stars-copy.txt; then
+              echo "::warning::Neither stars.txt nor its copy could be read, so the star history is not updated"
+              exit 0
+            fi
+            echo "::warning::stars.txt could not be read, so it is put back from its copy"
+            gh release upload registry stars.txt --clobber
           fi
           count=$(gh api "repos/$GH_REPO" --jq .stargazers_count)
           have=$(wc -l < stars.txt)
@@ -55,6 +63,8 @@ jobs:
           else
             exit 0
           fi
+          cp stars.txt stars-copy.txt
+          gh release upload registry stars-copy.txt --clobber
           gh release upload registry stars.txt --clobber
 
   build:
@@ -85,7 +95,8 @@ jobs:
             sleep 10
           done
           RUSTYARD_STARS=$(gh api "repos/$GITHUB_REPOSITORY" --jq .stargazers_count || true)
-          gh release download registry -p stars.txt -O stars.txt --clobber || : > stars.txt
+          { gh release download registry -p stars.txt -O stars.txt --clobber && [ -s stars.txt ]; } \
+            || gh release download registry -p stars-copy.txt -O stars.txt --clobber || : > stars.txt
           [ -s stars.txt ] || echo "::warning::No star times, so the star chart is left out"
           RUSTYARD_STAR_TIMES=$PWD/stars.txt
           # Authors of merged pull requests, most first, then anyone else
@@ -113,6 +124,8 @@ jobs:
 
   deploy:
     needs: build
+    # Without an `if`, a failed stars job would skip this one too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
