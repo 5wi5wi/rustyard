@@ -13,7 +13,7 @@ use crate::manifest::Relation;
 use crate::paths::Paths;
 use crate::pkgmgr::which;
 use crate::receipts::{self, Method, Receipt};
-use crate::registry::App;
+use crate::registry::{self, App};
 use crate::{Error, Result, bail, io_at};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -76,13 +76,17 @@ fn launch_command(r: &Receipt, app: &App) -> Result<String> {
         return Ok(p.to_string_lossy().into_owned());
     }
     if let Method::Package { .. } = r.method {
-        let name = app.manifest.binaries.first().map_or(r.id.as_str(), String::as_str);
-        return Ok(name.to_string());
+        return Ok(package_command(r, Some(app)));
     }
     bail!(
         "{} does not install a terminal command, so an old name cannot open it",
         r.name
     )
+}
+
+/// The name on PATH of an app a package manager installed.
+fn package_command(r: &Receipt, app: Option<&App>) -> String {
+    app.and_then(|a| a.manifest.binaries.first()).unwrap_or(&r.id).clone()
 }
 
 /// How the app relates to the programs whose names [`names`] takes over;
@@ -200,18 +204,21 @@ fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
     names.map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
 }
 
-/// `sync` changes nothing while a receipt does not read, so neither may a
-/// change of names: it would be saved, yet not take effect.
-fn refuse_while_unreadable(paths: &Paths) -> Result<()> {
+/// `sync` adds and removes no name while a receipt does not read, so a
+/// change of names would be saved, yet not take effect.
+pub fn refuse_while_unreadable(paths: &Paths) -> Result<()> {
     match unreadable_note(paths) {
-        Some(note) => Err(Error::new(note)),
+        Some(note) => bail!(
+            "{note} To change them, first move what could not be read somewhere else. \
+             Rustyard then no longer knows that app or its old names."
+        ),
         None => Ok(()),
     }
 }
 
-/// Why `sync` would leave everything as it is: some receipt does not read.
+/// Why `sync` would add and remove no name: some receipt does not read.
 pub fn unreadable_note(paths: &Paths) -> Option<String> {
-    unreadable_names(paths).map(|what| format!("{what}, so the old names were left as they are."))
+    unreadable_names(paths).map(|what| format!("{what}, so no old name was added or removed."))
 }
 
 /// What uninstalling `app_name` says when [`release`] did the work because
@@ -257,7 +264,7 @@ fn is_native(family: Family) -> bool {
 /// Whether the generated scripts differ from the receipts, so `sync` has work.
 /// Uninstall takes its own names out, so this repairs what earlier versions
 /// left behind, and scripts that an update or a restore could not change.
-/// False while a receipt is unreadable, when `sync` would change nothing.
+/// False while a receipt is unreadable, when `sync` adds and removes no name.
 pub fn behind(paths: &Paths) -> bool {
     if !receipts::unreadable(paths).is_empty() {
         return false;
@@ -277,12 +284,17 @@ pub fn behind(paths: &Paths) -> bool {
 /// Bring the generated files and profiles in line with the receipts.
 /// Returns why replacing cannot take effect yet, if the system prevents it.
 pub fn sync(paths: &Paths) -> Result<Option<String>> {
+    let takeovers = takeovers(paths);
     // A receipt that fails to parse would look like a takeover that is gone,
-    // so nothing changes until every receipt reads.
+    // so no name comes or goes until every receipt reads. A name there that a
+    // readable receipt has still follows its program, which an update moved.
     if let Some(note) = unreadable_note(paths) {
+        edit_scripts(paths, &[], |family, name, old| {
+            let new = takeovers.iter().find(|t| t.command == name).map(|t| entry(family, t));
+            Some(new.unwrap_or_else(|| old.to_string()))
+        })?;
         return Ok(Some(note));
     }
-    let takeovers = takeovers(paths);
     let mut blocked = None;
     let mut profiles = Vec::new();
     if !paths.isolated {
@@ -300,60 +312,132 @@ pub fn sync(paths: &Paths) -> Result<Option<String>> {
     Ok(blocked)
 }
 
-/// Take exactly the names in `gone` out of the generated scripts, also while
-/// some receipt is unreadable and `sync` would change nothing. Every other
-/// line stays byte for byte: it may belong to the unreadable receipt.
-pub(crate) fn release(paths: &Paths, gone: &[Takeover]) -> Result<()> {
+/// Take the old names of the uninstalled `r` out of the generated scripts,
+/// also while some receipt is unreadable and `sync` takes out nothing. Every
+/// other line stays byte for byte: it may belong to the unreadable receipt.
+/// Whether there was anything to take out.
+pub(crate) fn release(paths: &Paths, r: &Receipt) -> Result<bool> {
     let profiles: Vec<Profile> = if paths.isolated {
         Vec::new()
     } else {
         profiles_here().into_iter().map(|(p, _)| p).collect()
     };
-    release_in(paths, gone, &profiles)
+    // Installed again over a receipt that did not read, the app does not know
+    // its names, so they also go by the program they open.
+    let mut programs: Vec<String> = r.executables.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    if let Method::Package { .. } = r.method {
+        programs.push(package_command(r, registry::load(paths).app(&r.id)));
+    }
+    let mut gone = r.replaces.clone();
+    gone.extend(programs.into_iter().map(|program| Takeover {
+        command: String::new(),
+        mode: Mode::Redirect,
+        program,
+    }));
+    release_in(paths, &gone, &profiles)
 }
 
-fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<()> {
+/// One of `gone` without a command stands for every name of its program.
+fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<bool> {
+    // Two programs with one name retire a name in the same words.
+    let others = takeovers(paths);
+    edit_scripts(paths, profiles, |family, name, old| {
+        let others_too = || {
+            others
+                .iter()
+                .any(|t| t.command == name && opens(family, name, old, &t.program))
+        };
+        let goes = |t: &Takeover| match t.command.as_str() {
+            "" => opens(family, name, old, &t.program) && !others_too(),
+            command => command == name,
+        };
+        (!gone.iter().any(goes)).then(|| old.to_string())
+    })
+}
+
+/// Give each entry of the generated scripts what `change` makes of it, from
+/// its family, its name and its text. A script with no entry left goes, and
+/// so does the line that loads it. Whether anything changed.
+fn edit_scripts(
+    paths: &Paths,
+    profiles: &[Profile],
+    change: impl Fn(Family, &str, &str) -> Option<String>,
+) -> Result<bool> {
+    let mut changed = false;
+    let mut done = Vec::new();
     for family in [Family::Sh, Family::Fish, Family::PowerShell] {
         let file = generated(paths, family);
         let old = match fs::read_to_string(&file) {
             Ok(s) => s,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(io_at("read", &file)(e)),
+            Err(e) => {
+                done.push(Err(io_at("read", &file)(e)));
+                continue;
+            }
         };
-        let new = without(family, &old, gone);
+        let new = edited(family, &old, |name, text| change(family, name, text));
+        changed |= new != old;
         if new.lines().any(|l| l.starts_with(keyword(family))) {
             if new != old {
-                receipts::write_atomic(&file, new.as_bytes())?;
+                done.push(receipts::write_atomic(&file, new.as_bytes()));
             }
             continue;
         }
-        fs::remove_file(&file)?;
+        done.push(fs::remove_file(&file).map_err(io_at("remove", &file)));
         for p in profiles.iter().filter(|p| p.family == family) {
-            edit_profile(&p.file, None)?;
+            done.push(edit_profile(&p.file, None));
         }
     }
-    Ok(())
+    all(done).map(|()| changed)
 }
 
-/// `script` without the lines that take over the names in `gone`. Matched by
-/// name, since after an update the script may still hold an older program.
-fn without(family: Family, script: &str, gone: &[Takeover]) -> String {
-    let mut dropped: Vec<String> = gone.iter().map(|t| opening(family, &t.command)).collect();
-    if family == Family::PowerShell {
-        let helpers: Vec<String> = script
-            .lines()
-            .filter_map(|l| {
-                let target = dropped.iter().find_map(|o| l.strip_prefix(o.as_str()))?;
-                let (name, _) = target.strip_prefix('\'')?.split_once('\'')?;
-                name.starts_with(HELPER).then(|| helper_opening(name))
-            })
-            .collect();
-        dropped.extend(helpers);
+/// Every error in one: a shell that cannot be changed does not stop the rest.
+fn all(done: Vec<Result<()>>) -> Result<()> {
+    let failed: Vec<String> = done.into_iter().filter_map(|r| Some(r.err()?.to_string())).collect();
+    if failed.is_empty() {
+        return Ok(());
     }
-    script
-        .split_inclusive('\n')
-        .filter(|l| !dropped.iter().any(|o| l.starts_with(o.as_str())))
-        .collect()
+    Err(Error::new(failed.join("; ")))
+}
+
+/// `script` with each entry changed; everything else stays as it is.
+fn edited(family: Family, script: &str, change: impl Fn(&str, &str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut helper = "";
+    for line in script.split_inclusive('\n') {
+        if line.starts_with(HELPER_LINE) {
+            helper = line;
+            continue;
+        }
+        let text = format!("{}{line}", std::mem::take(&mut helper));
+        match line.strip_prefix(keyword(family)) {
+            None => out.push_str(&text),
+            Some(rest) => {
+                let name = rest.trim_start_matches('\'').split(['=', ';', '\'']).next();
+                out.extend(change(name.unwrap_or_default(), &text));
+            }
+        }
+    }
+    out
+}
+
+/// What takes over one name in `family`'s script.
+fn entry(family: Family, t: &Takeover) -> String {
+    script(family, std::slice::from_ref(t)).split_off(script(family, &[]).len())
+}
+
+/// Whether the entry `text` sends `command` to `program`. Earlier versions
+/// numbered the PowerShell helpers, so a retired name goes by what it says.
+fn opens(family: Family, command: &str, text: &str, program: &str) -> bool {
+    let to = |mode| Takeover {
+        command: command.into(),
+        mode,
+        program: program.into(),
+    };
+    [Mode::Redirect, Mode::Retire]
+        .into_iter()
+        .any(|m| text == entry(family, &to(m)))
+        || text.contains(&ps_quote(&retired(&to(Mode::Retire))))
 }
 
 /// What the user can run to let their own PowerShell profile load.
@@ -441,11 +525,11 @@ fn write(paths: &Paths, takeovers: &[Takeover], profiles: &[Profile]) -> Result<
             fs::remove_file(&file)?;
         }
     }
-    for p in profiles {
+    let edit = |p: &Profile| {
         let line = (!takeovers.is_empty()).then(|| load_line(p.family, &generated(paths, p.family)));
-        edit_profile(&p.file, line.as_deref())?;
-    }
-    Ok(())
+        edit_profile(&p.file, line.as_deref())
+    };
+    all(profiles.iter().map(edit).collect())
 }
 
 /// Set or remove Rustyard's one line, leaving everything else as it is.
@@ -461,7 +545,7 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
             (text, true)
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), false),
-        Err(e) => return Err(e.into()),
+        Err(e) => return Err(io_at("read", file)(e)),
     };
     if line.is_some_and(|l| old.lines().any(|x| x == l)) {
         return Ok(());
@@ -489,7 +573,7 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
         // that was there before stays, even empty: an empty .zshrc is how
         // people turn off zsh's setup wizard. A symlink is kept and its
         // target emptied below: the link belongs to someone's dotfiles setup.
-        fs::remove_file(file)?;
+        fs::remove_file(file).map_err(io_at("remove", file))?;
         return Ok(());
     }
     if let Some(dir) = file.parent() {
@@ -742,12 +826,9 @@ fn opening(family: Family, command: &str) -> String {
 }
 
 /// PowerShell aliases take no arguments, so each retired name there has a
-/// numbered function that says what to use instead.
+/// function, called this and then the name, that says what to use instead.
 const HELPER: &str = "__rustyard_retired_";
-
-fn helper_opening(name: &str) -> String {
-    format!("function global:{name} {{ ")
-}
+const HELPER_LINE: &str = "function global:__rustyard_retired_";
 
 fn script(family: Family, takeovers: &[Takeover]) -> String {
     let mut s = String::new();
@@ -796,17 +877,16 @@ fn script(family: Family, takeovers: &[Takeover]) -> String {
                  if (-not ($rustyardArgs -match '^[-/]noe') -and \
                  ($rustyardArgs -match '^[-/](c|co.*|f|fi.*|e|ec|en.*|noni.*)$|\\.ps1$')) { return }\n",
             );
-            for (i, t) in takeovers.iter().enumerate() {
+            for t in takeovers {
                 let target = match t.mode {
                     Mode::Redirect => ps_quote(&t.program),
                     Mode::Retire => {
-                        let name = format!("{HELPER}{i}");
                         s.push_str(&format!(
-                            "{}Write-Host {} }}\n",
-                            helper_opening(&name),
+                            "{HELPER_LINE}{} {{ Write-Host {} }}\n",
+                            t.command,
                             ps_quote(&retired(t))
                         ));
-                        ps_quote(&name)
+                        ps_quote(&format!("{HELPER}{}", t.command))
                     }
                 };
                 // Names such as `ls` are built-in aliases that must keep

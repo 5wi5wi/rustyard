@@ -53,16 +53,21 @@ impl Home {
         std::fs::create_dir_all(home.stubs()).unwrap();
         std::fs::create_dir_all(home.0.join("receipts")).unwrap();
         home.write("config.toml", OFFLINE);
-        let stub = home
+        home.add_stub(manager);
+        home
+    }
+
+    /// Puts `program` on the child's PATH.
+    fn add_stub(&self, program: &str) {
+        let stub = self
             .stubs()
-            .join(format!("{manager}{}", if cfg!(windows) { ".cmd" } else { "" }));
+            .join(format!("{program}{}", if cfg!(windows) { ".cmd" } else { "" }));
         std::fs::write(&stub, STUB).unwrap();
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
-        home
     }
 
     fn stubs(&self) -> PathBuf {
@@ -83,15 +88,20 @@ impl Home {
 
     /// eza as `manager` installed it, with `ls` opening its old program.
     fn takeover(&self, manager: &str) {
-        let receipt = receipt("eza", manager);
+        self.takeover_by("eza", manager, "redirect", "eza-old-name");
+    }
+
+    /// `id` as `manager` installed it, with `ls` taken over by `program`.
+    fn takeover_by(&self, id: &str, manager: &str, mode: &str, program: &str) {
+        let receipt = receipt(id, manager);
         self.write(
-            "receipts/eza.toml",
-            &format!("{receipt}\n[[replaces]]\ncommand = \"ls\"\nmode = \"redirect\"\nprogram = \"eza-old-name\"\n"),
+            &format!("receipts/{id}.toml"),
+            &format!("{receipt}\n[[replaces]]\ncommand = \"ls\"\nmode = \"{mode}\"\nprogram = \"{program}\"\n"),
         );
         // Any command brings the script in line with the receipts.
         let out = self.run(&["list"]);
         assert!(out.status.success(), "{}", said(&out));
-        assert!(self.script().contains("eza-old-name"), "{}", self.script());
+        assert!(self.script().contains(program), "{}", self.script());
     }
 
     fn script_file(&self) -> PathBuf {
@@ -114,6 +124,11 @@ impl Home {
             .env("RUSTYARD_HOME", &self.0)
             .env("PATH", self.stubs())
             .env("PATHEXT", ".EXE;.CMD")
+            // Nothing listens there, so a download a test did not expect fails.
+            .env("HTTPS_PROXY", "http://127.0.0.1:9")
+            .env("https_proxy", "http://127.0.0.1:9")
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
             .current_dir(&self.0);
         cmd
     }
@@ -203,10 +218,9 @@ fn assert_stubbed_update(home: &Home, out: &Output) {
 }
 
 #[test]
-fn an_update_beside_an_unreadable_receipt_succeeds_with_a_warning() {
+fn an_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_warning() {
     let home = Home::new("update-garbage", "cargo");
     home.takeover("cargo");
-    let before = home.script();
     home.write("receipts/other.toml", GARBAGE);
 
     let out = home.run(&["update", "eza", "--yes"]);
@@ -214,12 +228,33 @@ fn an_update_beside_an_unreadable_receipt_succeeds_with_a_warning() {
     assert_eq!(out.status.code(), Some(0), "{}", said(&out));
     assert_stubbed_update(&home, &out);
     home.assert_updated();
-    let warning = format!("warning: {NOTE}");
-    let err = stderr(&out);
-    let line = err.lines().find(|l| l.starts_with(&warning));
-    assert!(line.is_some_and(|l| l.contains("other.toml")), "{}", said(&out));
-    assert!(!stdout(&out).contains(NOTE), "{}", said(&out));
-    assert_eq!(home.script(), before, "nothing moves until every receipt reads");
+    assert!(!said(&out).contains(NOTE), "{}", said(&out));
+    home.assert_script_moved();
+}
+
+/// The app was installed again over its own damaged receipt, so the new one
+/// does not know that `ls` opens it. A package has no path of its own: its
+/// command is the registry's first binary (`btm` for bottom), or the id.
+#[test]
+fn an_uninstall_beside_an_unreadable_receipt_gives_back_names_its_receipt_does_not_have() {
+    for (id, program) in [("eza", "eza"), ("bottom", "btm"), ("not-listed", "not-listed")] {
+        for mode in ["redirect", "retire"] {
+            for args in [&["uninstall", id, "--yes"][..], &["self", "uninstall", "--apps"]] {
+                let home = Home::new("uninstall-unknown", "cargo");
+                home.takeover_by(id, "cargo", mode, program);
+                home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+                home.write("receipts/other.toml", GARBAGE);
+
+                let out = home.run(args);
+
+                let case = format!("{args:?}, {id}, {mode}: {}", said(&out));
+                assert_eq!(out.status.code(), Some(0), "{case}");
+                assert_eq!(home.calls(), [format!("uninstall {id}")], "{case}");
+                assert!(!home.script_file().exists(), "{case}\n{}", home.script());
+                assert!(stdout(&out).contains("could not be read (other.toml)"), "{case}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -305,6 +340,138 @@ fn a_leftover_script_stays_while_a_receipt_does_not_read() {
     home.remove("receipts/other.toml");
     home.run(&["list"]);
     assert!(!home.script_file().exists());
+}
+
+/// A newer registry than the bundled one, where eza replaces `ls` and has a
+/// Cargo package and no download. Not called `eza`: the stub says that one is
+/// installed already.
+fn registry_with_a_cargo_package() -> String {
+    json!({
+        "schema": 1,
+        "generated_at": "2099-01-01T00:00:00Z",
+        "apps": [{
+            "manifest": {
+                "name": "eza",
+                "id": "eza",
+                "repository": "https://github.com/eza-community/eza",
+                "category": "terminal",
+                "alternatives_to": ["ls"],
+                "packages": { "cargo": "eza-crate" },
+            },
+            "meta": { "description": "A modern alternative to ls", "rust_percent": 91, "latest_version": "v99.0.0" },
+        }],
+        "incumbents": [{ "id": "ls", "name": "ls", "commands": ["ls"] }],
+    })
+    .to_string()
+}
+
+/// `replace eza --yes` where eza is not installed, with these receipts
+/// damaged. Also returns whether it was installed, and what to print if a
+/// check fails.
+fn replace_eza(damaged: &[&str]) -> (Home, Output, bool, String) {
+    let home = Home::new("replace-install", "cargo");
+    home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+    std::fs::create_dir_all(home.0.join("cache")).unwrap();
+    home.write("cache/index.json", &registry_with_a_cargo_package());
+    home.add_stub("ls");
+    for file in damaged {
+        home.write(&format!("receipts/{file}"), GARBAGE);
+    }
+
+    let out = home.run(&["replace", "eza", "--yes"]);
+
+    let calls = home.calls();
+    let installed = calls.iter().any(|c| c.starts_with("install --locked"));
+    let case = format!("damaged: {damaged:?}\n{}\ncalls: {calls:?}", said(&out));
+    (home, out, installed, case)
+}
+
+/// Replacing would fail after the install, so nothing may be installed first.
+#[test]
+fn replace_beside_an_unreadable_receipt_installs_nothing() {
+    for damaged in [&["other.toml"][..], &["eza.toml", "other.toml"]] {
+        let (home, out, installed, case) = replace_eza(damaged);
+
+        assert_ne!(out.status.code(), Some(0), "{case}");
+        assert!(stderr(&out).contains("could not be read"), "{case}");
+        assert!(stderr(&out).contains("other.toml"), "{case}");
+        assert!(!installed, "it was installed first: {case}");
+        assert!(!said(&out).contains("Undo with"), "{case}");
+        assert!(!home.script_file().exists(), "{case}");
+        // No receipt was written, and a damaged one is as it was.
+        let mut files: Vec<String> = std::fs::read_dir(home.0.join("receipts"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        assert_eq!(files, damaged, "{case}");
+        for file in damaged {
+            assert_eq!(home.read(&format!("receipts/{file}")), GARBAGE, "{case}");
+        }
+    }
+}
+
+/// The install writes the app's own receipt anew, so a damaged one there is
+/// no reason to refuse.
+#[test]
+fn replace_installs_over_the_apps_own_unreadable_receipt() {
+    for damaged in [&[][..], &["eza.toml"]] {
+        let (home, out, installed, case) = replace_eza(damaged);
+
+        assert_eq!(out.status.code(), Some(0), "{case}");
+        assert!(installed, "{case}");
+        assert!(stdout(&out).contains("Undo with"), "{case}");
+        let saved = home.read("receipts/eza.toml");
+        for line in ["id = \"eza\"", "command = \"ls\"", "program = \"eza\""] {
+            assert!(saved.contains(line), "{line} is missing: {saved}\n{case}");
+        }
+        let script = home.script();
+        assert!(script.contains("ls") && script.contains("eza"), "{script}\n{case}");
+        if damaged.is_empty() {
+            assert!(!home.0.join("receipts/eza.toml.bad").exists(), "{case}");
+        } else {
+            assert_eq!(home.read("receipts/eza.toml.bad"), GARBAGE, "{case}");
+        }
+    }
+}
+
+#[test]
+fn restore_beside_an_unreadable_receipt_says_the_way_out_and_it_works() {
+    let takes = |id: &str, name: &str, mode: &str| {
+        format!(
+            "{}\n[[replaces]]\ncommand = \"{name}\"\nmode = \"{mode}\"\nprogram = \"{id}-program\"\n",
+            receipt(id, "cargo")
+        )
+    };
+    for mode in ["redirect", "retire"] {
+        let home = Home::new("restore-way-out", "cargo");
+        home.write("receipts/other.toml", &takes("other", "cat", mode));
+        home.write("receipts/ripgrep.toml", &takes("ripgrep", "grep", "redirect"));
+        home.takeover("cargo");
+        let before = home.script();
+        assert!(before.contains("other-program"), "{before}");
+        home.write("receipts/other.toml", GARBAGE);
+
+        let out = home.run(&["restore", "eza"]);
+
+        assert_ne!(out.status.code(), Some(0), "{mode}: {}", said(&out));
+        assert_eq!(home.script(), before, "{mode}");
+        assert!(
+            stderr(&out).contains("move what could not be read somewhere else"),
+            "{mode}: no way out: {}",
+            said(&out)
+        );
+
+        std::fs::rename(home.0.join("receipts/other.toml"), home.0.join("moved.toml")).unwrap();
+        let out = home.run(&["restore", "eza"]);
+
+        assert_eq!(out.status.code(), Some(0), "{mode}: {}", said(&out));
+        let script = home.script();
+        for gone in ["eza-old-name", "other-program", "'ls'", "ls=", "'cat'", "cat="] {
+            assert!(!script.contains(gone), "{mode}: {gone} is left: {script}");
+        }
+        assert!(script.contains("ripgrep-program"), "{mode}: {script}");
+    }
 }
 
 /// `rustyard mcp` as a client sees it. Killed when dropped.
@@ -456,10 +623,9 @@ fn mcp_does_not_update_a_cargo_app() {
 // Rustyard does not offer it there, and a direct download needs the network.
 #[cfg(unix)]
 #[test]
-fn mcp_update_beside_an_unreadable_receipt_succeeds_with_a_note() {
+fn mcp_update_beside_an_unreadable_receipt_moves_the_old_names_without_a_note() {
     let home = Home::new("mcp-garbage", "brew");
     home.takeover("homebrew");
-    let before = home.script();
     home.write("receipts/other.toml", GARBAGE);
 
     let result = mcp_update(&home);
@@ -467,11 +633,11 @@ fn mcp_update_beside_an_unreadable_receipt_succeeds_with_a_note() {
     assert_eq!(result["isError"], false, "{result}");
     assert_eq!(home.calls(), ["upgrade eza", "list --versions eza"], "{result}");
     home.assert_updated();
-    let note = result["structuredContent"]["note"].as_str().expect("a note");
-    assert!(note.contains(NOTE) && note.contains("other.toml"), "{note}");
+    let data = result["structuredContent"].as_object().unwrap();
+    assert_eq!(data.get("note"), Some(&Value::Null), "{result}");
     let text = result["content"][0]["text"].as_str().unwrap();
-    assert!(text.contains(note), "{text}");
-    assert_eq!(home.script(), before, "nothing moves until every receipt reads");
+    assert!(!text.contains(NOTE), "{text}");
+    home.assert_script_moved();
 }
 
 #[cfg(unix)]

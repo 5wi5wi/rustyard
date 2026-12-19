@@ -386,8 +386,9 @@ fn finish(paths: &Paths, mut receipt: Receipt, app: &App) -> Result<Installed> {
     let moved = crate::replace::refresh(&mut receipt, app);
     let kept = receipts::save(paths, &receipt)?;
     settle(paths, &receipt.id);
-    let why = if moved {
-        crate::replace::unreadable_note(paths).or_else(|| crate::replace::sync(paths).err().map(|e| e.to_string()))
+    // The new receipt has no names the kept one had, so they are given back.
+    let why = if moved || kept.is_some() {
+        crate::replace::sync(paths).err()
     } else {
         None
     };
@@ -455,18 +456,17 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
     }
     receipts::delete(paths, &r.id)?;
     settle(paths, &r.id);
-    if !r.replaces.is_empty() {
-        // `sync` changes nothing while a receipt is unreadable, so take out
-        // only this app's names, or they would open the removed program.
-        if let Some(note) = crate::replace::uninstall_note(paths, &r.name) {
-            crate::replace::release(paths, &r.replaces)?;
+    // `sync` removes no name while a receipt is unreadable, so take out only
+    // this app's names, or they would open the removed program.
+    if let Some(note) = crate::replace::uninstall_note(paths, &r.name) {
+        if crate::replace::release(paths, r)? {
             out.message = Some(match out.message.take() {
                 Some(m) => format!("{m} {note}"),
                 None => note,
             });
-        } else {
-            crate::replace::sync(paths)?;
         }
+    } else if !r.replaces.is_empty() || crate::replace::behind(paths) {
+        crate::replace::sync(paths)?;
     }
     Ok(out)
 }

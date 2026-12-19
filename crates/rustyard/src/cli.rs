@@ -612,8 +612,15 @@ pub fn run(cmd: Command) -> Result<()> {
                 );
             }
             let old = names.join(", ");
-            if receipts::load(&ctx.paths, app.id()).is_none() && !install_one(&ctx, app.id(), yes, "Install")? {
-                return Ok(());
+            if receipts::load(&ctx.paths, app.id()).is_none() {
+                // The app's own receipt is written anew by the install.
+                let own = ctx.paths.receipts.join(format!("{}.toml", app.id()));
+                if receipts::unreadable(&ctx.paths).iter().any(|f| *f != own) {
+                    replace::refuse_while_unreadable(&ctx.paths)?;
+                }
+                if !install_one(&ctx, app.id(), yes, "Install")? {
+                    return Ok(());
+                }
             }
             for (f, rel, note) in &matches {
                 if f.commands.iter().any(|c| names.contains(c)) && (*rel == Relation::Partial || note.is_some()) {

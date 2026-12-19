@@ -1,6 +1,7 @@
 //! While a receipt cannot be read, `sync` must not act as if its takeovers
-//! were gone: nothing generated is written or removed. Uninstall still takes
-//! out the names of the app it removes, and only those.
+//! were gone: no name is added or removed, and only names of readable receipts
+//! follow their program. Uninstall still takes out the names of the app it
+//! removes, and only those.
 
 use super::*;
 use crate::assets::Format;
@@ -154,18 +155,26 @@ fn is_for(family: Family, line: &str, command: &str) -> bool {
 /// over `gone` while another receipt is unreadable, and checks that each
 /// script lost the lines of `gone` and not one byte more.
 fn assert_uninstall_removes_only(all: &[Takeover], gone: &[&str]) {
-    let case = format!("{all:?} without {gone:?}");
-    let (dir, paths) = paths_in("uninstall-only");
     let mut r = receipt("eza", "ls", Mode::Redirect);
     r.replaces = all
         .iter()
         .filter(|t| gone.contains(&t.command.as_str()))
         .cloned()
         .collect();
-    assert_eq!(r.replaces.len(), gone.len(), "{case}");
-    receipts::save(&paths, &r).unwrap();
+    assert_eq!(r.replaces.len(), gone.len(), "{all:?} without {gone:?}");
+    assert_uninstall_of(&r, all, gone);
+}
+
+/// The same for `r` as it is, which may not know the names it has in `all`.
+fn assert_uninstall_of(r: &Receipt, all: &[Takeover], gone: &[&str]) {
+    let case = format!("{:?} in {all:?} without {gone:?}", r.executables);
+    let (dir, paths) = paths_in("uninstall-only");
+    receipts::save(&paths, r).unwrap();
     fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
-    let helpers = r.replaces.iter().filter(|t| t.mode == Mode::Retire).count();
+    let helpers = all
+        .iter()
+        .filter(|t| t.mode == Mode::Retire && gone.contains(&t.command.as_str()))
+        .count();
     let kept = FAMILIES.map(|family| {
         let before = script(family, all);
         fs::write(generated(&paths, family), &before).unwrap();
@@ -179,13 +188,17 @@ fn assert_uninstall_removes_only(all: &[Takeover], gone: &[&str]) {
         kept
     });
 
-    let removal = crate::install::uninstall(&r, &paths, false).unwrap();
+    let message = crate::install::uninstall(r, &paths, false).unwrap().message;
 
-    let message = removal.message.unwrap_or_default();
-    assert!(
-        message.contains("could not be read") && message.contains("other.toml"),
-        "{case}: message: {message:?}"
-    );
+    if gone.is_empty() {
+        assert_eq!(message, None, "{case}");
+    } else {
+        let message = message.unwrap_or_default();
+        assert!(
+            message.contains("could not be read") && message.contains("other.toml"),
+            "{case}: message: {message:?}"
+        );
+    }
     for (family, kept) in FAMILIES.into_iter().zip(kept) {
         let file = generated(&paths, family);
         if all.len() == gone.len() {
@@ -261,7 +274,7 @@ fn uninstall_tells_a_name_from_one_it_is_part_of() {
     }
 }
 
-/// The helpers in the PowerShell script are numbered: 1 is not 10.
+/// Nor is one name's helper in the PowerShell script that of a similar name.
 #[test]
 fn uninstall_tells_a_retired_names_helper_from_one_with_a_longer_number() {
     let all: Vec<Takeover> = (0..12)
@@ -328,6 +341,28 @@ fn behind_is_whether_the_script_differs_from_the_receipts() {
     assert!(behind(&paths), "`cat` is in a receipt but not in the script");
     assert_eq!(sync(&paths).unwrap(), None);
     assert!(!behind(&paths), "synced again");
+    fs::remove_dir_all(dir).ok();
+}
+
+/// A name can be in the script but in no receipt. Uninstall is the last chance
+/// to take it out before its program is gone.
+#[test]
+fn uninstall_removes_a_leftover_name_its_receipt_does_not_have() {
+    let (dir, paths) = paths_in("uninstall-leftover");
+    let mut r = receipt("eza", "ls", Mode::Redirect);
+    let before = synced(&paths, &r);
+    r.replaces.clear();
+    receipts::save(&paths, &r).unwrap();
+    assert_eq!(sync(&paths).unwrap(), None);
+    fs::write(native(&paths), before).unwrap();
+
+    crate::install::uninstall(&r, &paths, false).unwrap();
+
+    for family in FAMILIES {
+        let left = fs::read_to_string(generated(&paths, family)).unwrap_or_default();
+        assert_eq!(left, "", "{family:?}: `ls` still opens the removed program");
+        assert!(!generated(&paths, family).exists(), "{family:?}");
+    }
     fs::remove_dir_all(dir).ok();
 }
 
@@ -418,4 +453,374 @@ fn a_profile_keeps_the_load_line_until_the_last_name_goes() {
         assert_eq!(fs::read_to_string(&file).unwrap(), own, "{family:?}");
         fs::remove_dir_all(dir).ok();
     }
+}
+
+#[test]
+fn a_profile_that_is_not_utf8_keeps_no_family_from_losing_the_name() {
+    const OWN: &str = "# mine\n";
+    for broken in FAMILIES {
+        let (dir, paths) = paths_in("release-latin1");
+        let profiles = FAMILIES.map(|family| Profile {
+            family,
+            file: dir.join(format!("profile-{family:?}")),
+        });
+        for p in &profiles {
+            fs::write(&p.file, OWN).unwrap();
+        }
+        let ls = takeover("ls", Mode::Redirect);
+        write(&paths, std::slice::from_ref(&ls), &profiles).unwrap();
+        let bad = &profiles.iter().find(|p| p.family == broken).unwrap().file;
+        let mut latin1 = fs::read(bad).unwrap();
+        latin1.extend_from_slice(b"# bl\xe5b\xe6r\n");
+        fs::write(bad, &latin1).unwrap();
+
+        let err = release_in(&paths, &[ls], &profiles).expect_err("a profile was left as it was");
+
+        assert!(err.to_string().contains("is not UTF-8 text"), "{broken:?}: {err}");
+        for p in &profiles {
+            let (family, script) = (p.family, generated(&paths, p.family));
+            assert!(
+                !script.exists(),
+                "{broken:?} is not UTF-8: {family:?} still has the name"
+            );
+            let expected = if family == broken { &latin1[..] } else { OWN.as_bytes() };
+            assert!(
+                fs::read(&p.file).unwrap() == expected,
+                "{broken:?} is not UTF-8: the profile of {family:?}"
+            );
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// Programs whose paths each shell must quote; in the last, the name itself.
+fn awkward_programs() -> Vec<String> {
+    [
+        "it's here/eza",
+        "a $HOME `b/eza",
+        "l’app ‘x’/eza",
+        r"back\slash/eza",
+        "apps/it's $e`z’a b",
+    ]
+    .map(|p| {
+        if cfg!(windows) {
+            format!(r"C:\{}.exe", p.replace('/', r"\"))
+        } else {
+            format!("/{p}")
+        }
+    })
+    .into()
+}
+
+/// A program beside `program`, named `prefix` and then the same.
+fn beside(program: &str, prefix: &str) -> String {
+    let path = Path::new(program);
+    let name = path.file_name().unwrap().to_string_lossy();
+    path.with_file_name(format!("{prefix}{name}"))
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn opens(command: &str, mode: Mode, program: &str) -> Takeover {
+    Takeover {
+        command: command.into(),
+        mode,
+        program: program.into(),
+    }
+}
+
+/// An app with these programs that took over `replaces`, as far as it knows.
+fn app(id: &str, programs: &[&str], replaces: &[Takeover]) -> Receipt {
+    Receipt {
+        executables: programs.iter().map(PathBuf::from).collect(),
+        replaces: replaces.to_vec(),
+        ..receipt(id, "ls", Mode::Redirect)
+    }
+}
+
+#[test]
+fn sync_beside_an_unreadable_receipt_moves_only_names_already_there() {
+    use Mode::{Redirect, Retire};
+    const BY_HAND: &str = "# kept by hand\r\n";
+    for old in awkward_programs() {
+        let (dir, paths) = paths_in("sync-moves");
+        let new = beside(&old, "new-");
+        // `cat` and `less` open the old program too, but no readable receipt
+        // has them; `ll` is in the receipt and not in the script.
+        let script_with = |family, program: &str| {
+            let all = [
+                opens("cat", Redirect, &old),
+                opens("ls", Redirect, program),
+                opens("less", Retire, &old),
+                opens("dir", Retire, program),
+            ];
+            script(family, &all) + BY_HAND
+        };
+        let names = [
+            opens("ls", Redirect, &new),
+            opens("dir", Retire, &new),
+            opens("ll", Redirect, &new),
+        ];
+        receipts::save(&paths, &app("eza", &[&new], &names)).unwrap();
+        fs::write(paths.receipts.join("bat.toml"), "id = [not toml").unwrap();
+        for family in FAMILIES {
+            fs::write(generated(&paths, family), script_with(family, &old)).unwrap();
+        }
+
+        for time in ["first", "second"] {
+            let note = sync(&paths).unwrap().expect("sync must say receipts could not be read");
+            assert!(
+                note.contains("could not be read") && note.contains("bat.toml"),
+                "{note}"
+            );
+            for family in FAMILIES {
+                let after = fs::read_to_string(generated(&paths, family)).unwrap();
+                assert_eq!(after, script_with(family, &new), "{old}: {family:?}, {time} sync");
+            }
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+#[test]
+fn uninstall_removes_the_names_that_open_its_programs() {
+    for program in awkward_programs() {
+        let second = beside(&program, "second-");
+        let path = Path::new(&program);
+        let elsewhere = path.parent().unwrap().join("elsewhere").join(path.file_name().unwrap());
+        for spelled_like_it in [Mode::Redirect, Mode::Retire] {
+            let own = [
+                opens("ls", Mode::Redirect, &program),
+                opens("dir", Mode::Retire, &program),
+                opens("ll", Mode::Redirect, &second),
+                opens("tree", Mode::Retire, &second),
+            ];
+            let others = [
+                opens("eza", spelled_like_it, &beside(&program, "bat-")),
+                opens("cat", Mode::Redirect, &format!("{program}-old")),
+                opens("more", Mode::Redirect, &elsewhere.to_string_lossy()),
+                opens("less", Mode::Retire, &beside(&program, "my-")),
+            ];
+            let all: Vec<Takeover> = others.iter().zip(&own).flat_map(|(o, t)| [o, t]).cloned().collect();
+            let gone = ["ls", "dir", "ll", "tree"];
+            // It knows none of its names, or one whose program has moved since.
+            let moved = opens("ls", Mode::Redirect, &beside(&program, "new-"));
+            for known in [&[][..], &[moved]] {
+                let r = app("eza", &[&program, &second], known);
+                assert_uninstall_of(&r, &all, &gone);
+                assert_uninstall_of(&r, &own, &gone);
+                // Nothing of it is there, so nothing is said or changed.
+                assert_uninstall_of(&r, &others, &[]);
+            }
+        }
+    }
+}
+
+/// A retired name's line has only the file stem of its program, so it reads the
+/// same for two programs called `eza`. The readable receipt tells whose it is.
+#[test]
+fn uninstall_keeps_a_retired_name_of_another_app_whose_program_is_called_the_same() {
+    let [own, others] = ["one", "two"].map(|d| {
+        if cfg!(windows) {
+            format!(r"C:\apps\{d}\eza.exe")
+        } else {
+            format!("/apps/{d}/eza")
+        }
+    });
+    let ls = opens("ls", Mode::Retire, &own);
+    let cat = opens("cat", Mode::Retire, &others);
+    for all in [[ls.clone(), cat.clone()], [cat.clone(), ls]] {
+        let (dir, paths) = paths_in("uninstall-same-stem");
+        let r = app("eza", &[&own], &[]);
+        receipts::save(&paths, &r).unwrap();
+        receipts::save(&paths, &app("fork", &[&others], std::slice::from_ref(&cat))).unwrap();
+        fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
+        for family in FAMILIES {
+            fs::write(generated(&paths, family), script(family, &all)).unwrap();
+        }
+
+        crate::install::uninstall(&r, &paths, false).unwrap();
+
+        for family in FAMILIES {
+            let left = fs::read_to_string(generated(&paths, family)).unwrap_or_default();
+            let has = |command: &str| left.lines().any(|l| is_for(family, l, command));
+            assert!(has("cat"), "{family:?}: the other app's name is gone: {left}");
+            assert!(!has("ls"), "{family:?}: the removed app's name is left: {left}");
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+/// An app installed again over its own damaged receipt has no names in the
+/// new one. Then another receipt goes bad, so `sync` cannot clean up.
+#[test]
+fn uninstall_of_an_app_reinstalled_over_its_damaged_receipt_leaves_no_old_name() {
+    let [eza, bat] = ["eza-", "bat-"].map(|prefix| beside(&awkward_programs()[0], prefix));
+    for mode in [Mode::Redirect, Mode::Retire] {
+        for sync_between in [false, true] {
+            let case = format!("{mode:?}, sync between: {sync_between}");
+            let (dir, paths) = paths_in("uninstall-reinstalled");
+            let cat = opens("cat", mode, &bat);
+            receipts::save(&paths, &app("bat", &[&bat], std::slice::from_ref(&cat))).unwrap();
+            synced(&paths, &app("eza", &[&eza], &[opens("ls", mode, &eza)]));
+            fs::write(paths.receipts.join("eza.toml"), "id = [not toml").unwrap();
+            if sync_between {
+                sync(&paths).unwrap();
+            }
+            let again = app("eza", &[&eza], &[]);
+            receipts::save(&paths, &again).unwrap();
+            fs::write(paths.receipts.join("bat.toml"), "id = [not toml").unwrap();
+
+            let message = crate::install::uninstall(&again, &paths, false).unwrap().message;
+
+            let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
+            let left = fs::read_to_string(native(&paths)).unwrap();
+            assert_eq!(left, script(family, &[cat]), "{case}");
+            let message = message.unwrap_or_default();
+            assert!(message.contains("could not be read"), "{case}: message: {message:?}");
+            fs::remove_dir_all(dir).ok();
+        }
+    }
+}
+
+#[test]
+fn the_error_names_every_profile_that_was_left_as_it_was() {
+    const OWN: &str = "# mine\n";
+    // Two profiles a family, as with bash and zsh; those in `bad` are not UTF-8.
+    for bad in [[0, 1], [1, 2], [0, 5], [4, 5]] {
+        let (dir, paths) = paths_in("release-two-bad");
+        let profiles: Vec<Profile> = (0..6)
+            .map(|i| Profile {
+                family: FAMILIES[i / 2],
+                file: dir.join(format!("profile-{i}")),
+            })
+            .collect();
+        for p in &profiles {
+            fs::write(&p.file, OWN).unwrap();
+        }
+        let ls = takeover("ls", Mode::Redirect);
+        write(&paths, std::slice::from_ref(&ls), &profiles).unwrap();
+        for i in bad {
+            let mut latin1 = fs::read(&profiles[i].file).unwrap();
+            latin1.extend_from_slice(b"# bl\xe5b\xe6r\n");
+            fs::write(&profiles[i].file, latin1).unwrap();
+        }
+
+        let err = release_in(&paths, &[ls], &profiles).expect_err("two profiles were left as they were");
+
+        let err = err.to_string();
+        for (i, p) in profiles.iter().enumerate() {
+            let named = err.contains(&p.file.display().to_string());
+            assert_eq!(named, bad.contains(&i), "{bad:?} are bad, profile {i}: {err}");
+            if !bad.contains(&i) {
+                let text = fs::read_to_string(&p.file).unwrap();
+                assert_eq!(text, OWN, "{bad:?} are bad, profile {i}");
+            }
+        }
+        fs::remove_dir_all(dir).ok();
+    }
+}
+
+const RETIRED: [&str; 3] = ["g++", "python3.11", "x-y"];
+
+#[test]
+fn a_retired_names_helper_is_called_by_the_name() {
+    let text = script(Family::PowerShell, &RETIRED.map(|c| takeover(c, Mode::Retire)));
+    for c in RETIRED {
+        for start in [
+            format!("function global:__rustyard_retired_{c} {{ Write-Host '{c} has been replaced."),
+            format!("Set-Alias -Name '{c}' -Value '__rustyard_retired_{c}' "),
+        ] {
+            let lines = text.lines().filter(|l| l.starts_with(&start)).count();
+            assert_eq!(lines, 1, "lines that start with {start}: {text}");
+        }
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn powershell_runs_the_helpers_of_retired_names() {
+    let dir = crate::archive::tests::temp_dir("replace-helpers");
+    let file = dir.join("replace.ps1");
+    let retired = RETIRED.map(|c| takeover(c, Mode::Retire));
+    fs::write(&file, script(Family::PowerShell, &retired)).unwrap();
+    let mut load = format!(". {}", ps_quote(&file.to_string_lossy()));
+    for c in RETIRED {
+        load.push_str(&format!("; {c} some args; (Get-Alias '{c}').Definition"));
+    }
+    let out = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-NoExit", "-Command", &load])
+        .stdin(std::process::Stdio::null())
+        .env_remove("PSModulePath")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&out.stdout).into_owned() + &String::from_utf8_lossy(&out.stderr);
+    for c in RETIRED {
+        for line in [
+            format!("{c} has been replaced. Use eza instead."),
+            format!("__rustyard_retired_{c}"),
+        ] {
+            assert!(said.lines().any(|l| l.trim_end() == line), "no line {line:?}: {said}");
+        }
+    }
+    fs::remove_dir_all(dir).ok();
+}
+
+/// One retired name as Rustyard wrote it when the helpers were numbered.
+fn numbered(i: usize, new: &str) -> String {
+    format!(
+        "function global:__rustyard_retired_{i} {{ Write-Host 'old-{i} has been replaced. Use {new} instead.' }}\n\
+         Set-Alias -Name 'old-{i}' -Value '__rustyard_retired_{i}' -Option AllScope -Scope Global -Force\n"
+    )
+}
+
+/// Twelve retired names: `old-1` and `old-3` for eza, the rest for bat.
+#[test]
+fn a_script_with_numbered_helpers_is_still_understood() {
+    const HEADER: &str = "\u{feff}# Generated by Rustyard\n";
+    let program = if cfg!(windows) { r"C:\apps\eza.exe" } else { "/apps/eza" };
+    let moved = beside(program, "new-");
+    let names = |program: &str| ["old-1", "old-3"].map(|c| opens(c, Mode::Retire, program));
+    let is_own = |i: &usize| [1, 3].contains(i);
+    let others = || (0..12).filter(|i| !is_own(i)).map(|i| numbered(i, "bat"));
+    let home = |r: &Receipt| {
+        let (dir, paths) = paths_in("numbered");
+        receipts::save(&paths, r).unwrap();
+        fs::write(paths.receipts.join("bat.toml"), "id = [not toml").unwrap();
+        let all: String = (0..12)
+            .map(|i| numbered(i, if is_own(&i) { "eza" } else { "bat" }))
+            .collect();
+        let file = generated(&paths, Family::PowerShell);
+        fs::write(&file, HEADER.to_string() + &all).unwrap();
+        (dir, paths, file)
+    };
+
+    // Uninstall, by the names in the receipt and by the program alone.
+    for known in [&names(program)[..], &[]] {
+        let r = app("eza", &[program], known);
+        let (dir, paths, file) = home(&r);
+        crate::install::uninstall(&r, &paths, false).unwrap();
+        let expected = HEADER.to_string() + &others().collect::<String>();
+        assert_eq!(fs::read_to_string(file).unwrap(), expected, "known: {known:?}");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    // Sync may call the helpers of the names it moves either way.
+    let (dir, paths, file) = home(&app("eza", &[&moved], &names(&moved)));
+    assert!(sync(&paths).unwrap().is_some(), "sync must say what it could not read");
+    let after = fs::read_to_string(file).unwrap();
+    for pair in others() {
+        assert!(after.contains(&pair), "not eza's, yet gone: {pair}from: {after}");
+    }
+    let rest_of = |start: String| -> Vec<&str> { after.lines().filter_map(|l| l.strip_prefix(&start)).collect() };
+    for c in ["old-1", "old-3"] {
+        let targets = rest_of(format!("Set-Alias -Name '{c}' -Value '"));
+        assert_eq!(targets.len(), 1, "{c}: {after}");
+        let helper = targets[0].split_once('\'').unwrap().0;
+        let says = format!("Write-Host '{c} has been replaced. Use new-eza instead.' }}");
+        assert_eq!(rest_of(format!("function global:{helper} {{ ")), [says], "{c}: {after}");
+    }
+    assert_eq!(after.lines().count(), 1 + 12 * 2, "a line was left or lost: {after}");
+    fs::remove_dir_all(dir).ok();
 }
