@@ -1,0 +1,8 @@
+name = "cargo-show-asm"
+repository = "https://github.com/pacak/cargo-show-asm"
+category = "development"
+binaries = ["cargo-asm"]
+
+[packages]
+homebrew = "cargo-show-asm"
+cargo = "cargo-show-asm"

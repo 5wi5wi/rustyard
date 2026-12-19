@@ -1,0 +1,13 @@
+name = "RustPython"
+repository = "https://github.com/RustPython/RustPython"
+category = "development"
+alternatives_to = [
+  { name = "python", relation = "partial",
+    notes = "A Python 3 interpreter that also runs in WebAssembly. Its README says it has no well-packaged installation yet and suggests a venv to use pip, and its docs do not say that CPython's C extension modules, such as NumPy, load in it. Keep CPython for real projects and for any package with C extensions. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "rustpython"
+cargo = "rustpython"

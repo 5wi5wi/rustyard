@@ -1,0 +1,25 @@
+name = "Scryer Prolog"
+repository = "https://github.com/mthom/scryer-prolog"
+category = "development"
+alternatives_to = [
+  { name = "swi-prolog", relation = "partial",
+    notes = "An ISO Prolog system that passes the ISO conformity tests for syntax, variable_names/1 and dif/2. Missing: SWI-Prolog's large set of packages and its graphical tools such as the debugger and editor. Keep SWI-Prolog if you rely on its libraries. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "scryer-prolog"
+cargo = "scryer-prolog"
+
+[install.windows]
+type = "cargo"
+package = "scryer-prolog"
+
+[install.macos]
+type = "homebrew"
+package = "scryer-prolog"
+
+[install.linux]
+type = "homebrew"
+package = "scryer-prolog"

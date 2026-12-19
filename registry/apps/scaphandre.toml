@@ -1,0 +1,7 @@
+name = "Scaphandre"
+repository = "https://github.com/hubblo-org/scaphandre"
+category = "system"
+
+[packages]
+apt = "scaphandre"
+cargo = "scaphandre"

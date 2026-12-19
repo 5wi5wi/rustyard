@@ -1,0 +1,13 @@
+name = "netscanner"
+repository = "https://github.com/Chleba/netscanner"
+category = "system"
+alternatives_to = [
+  { name = "nmap", relation = "partial",
+    notes = "Finds hosts with ping sweeps over IPv4 and IPv6, scans open TCP ports, dumps packets and scans WiFi networks, in a terminal interface. Missing: nmap's service and version detection, OS fingerprinting, UDP port scans and its scripting engine. Keep nmap for those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "netscanner"
+cargo = "netscanner"

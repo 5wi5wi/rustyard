@@ -1,0 +1,13 @@
+name = "fastmod"
+repository = "https://github.com/facebookincubator/fastmod"
+category = "development"
+alternatives_to = [
+  { name = "codemod", relation = "partial",
+    notes = "Its README calls it a partial replacement for codemod: it supports most of codemod's options, shows a diff for each match and lets you accept, reject or edit it. Missing: codemod's --start, --end and --count options and its Python API, and it uses Rust regular expressions instead of Python's. Keep codemod if you use those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "fastmod"
+cargo = "fastmod"

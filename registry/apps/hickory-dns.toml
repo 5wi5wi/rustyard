@@ -1,0 +1,8 @@
+name = "Hickory DNS"
+repository = "https://github.com/hickory-dns/hickory-dns"
+category = "server"
+binaries = ["hickory-dns"]
+
+[packages]
+homebrew = "hickory-dns"
+cargo = "hickory-dns"

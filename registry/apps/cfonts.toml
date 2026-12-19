@@ -1,0 +1,13 @@
+name = "cfonts"
+repository = "https://github.com/dominikwilkowski/cfonts"
+category = "terminal"
+alternatives_to = [
+  { name = "figlet", relation = "partial",
+    notes = "Prints large text in the terminal from a set of fonts, with colours, gradients, alignment and spacing. It uses its own fonts, so FIGlet's .flf font files do not load. Keep FIGlet if you use those fonts. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "cfonts"
+cargo = "cfonts"

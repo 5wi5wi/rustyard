@@ -1,0 +1,7 @@
+name = "Svgbob"
+repository = "https://github.com/ivanceras/svgbob"
+category = "terminal"
+
+[packages]
+homebrew = "svgbob"
+cargo = "svgbob_cli"

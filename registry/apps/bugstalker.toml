@@ -1,0 +1,14 @@
+name = "BugStalker"
+repository = "https://github.com/godzie44/BugStalker"
+category = "development"
+alternatives_to = [
+  { name = "gdb", relation = "partial",
+    notes = "A debugger for Rust programs with breakpoints, stepping, watchpoints, multithreading, Rust type rendering, a TUI and Tokio runtime inspection. It runs only on Linux x86-64 and is built for Rust. Missing: GDB's support for C, C++ and other languages and for other architectures. Keep GDB for anything that is not Rust on Linux x86-64. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+binaries = ["bs"]
+
+[packages]
+pacman = "bugstalker"
+cargo = "bugstalker"

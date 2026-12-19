@@ -1,0 +1,13 @@
+name = "sshx"
+repository = "https://github.com/ekzhang/sshx"
+category = "terminal"
+alternatives_to = [
+  { name = "tmate", relation = "partial",
+    notes = "Shares your terminal with one command, and others join in a web browser on an infinite canvas with live cursors and end-to-end encryption. Sessions go through the sshx.io servers, and people join from a browser rather than an SSH client. Keep tmate if viewers should connect with ssh. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+homebrew = "sshx"
+cargo = "sshx"

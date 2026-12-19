@@ -1,0 +1,15 @@
+name = "Warp"
+repository = "https://github.com/warpdotdev/warp"
+description = "A terminal with blocks for each command, an editor-like input and a built-in coding agent."
+category = "terminal"
+alternatives_to = [
+  { name = "terminal", relation = "partial",
+    notes = "A terminal that groups each command with its output, has an editor-like input, and runs a built-in coding agent or CLI agents such as Claude Code and Codex. Its README says the agent workflows are powered by OpenAI's GPT models, so that part sends your prompts to a cloud service. It is a much larger app than Terminal; keep Terminal if you want a plain terminal. Compared from both projects' documentation, not by running them.",
+    compared_on = "macos",
+    checked = "2026-12-19" },
+]
+gui = true
+
+[packages]
+homebrew-cask = "warp"
+winget = "Warp.Warp"

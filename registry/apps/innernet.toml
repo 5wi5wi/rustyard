@@ -1,0 +1,13 @@
+name = "innernet"
+repository = "https://github.com/tonarino/innernet"
+category = "system"
+alternatives_to = [
+  { name = "tailscale", relation = "partial",
+    notes = "Builds a private WireGuard network between your machines, with groups of peers by CIDR and a coordination server you run yourself. It has only been tested on Linux and macOS, as a command-line tool, and its README says it has had no independent security audit and is experimental. Missing: Tailscale's apps for Windows, iOS and Android and its hosted service. Keep Tailscale for those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+
+[packages]
+pacman = "innernet"
+cargo = "innernet"

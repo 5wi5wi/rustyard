@@ -1,0 +1,14 @@
+name = "BoringTun"
+repository = "https://github.com/cloudflare/boringtun"
+category = "system"
+alternatives_to = [
+  { name = "wireguard-go", relation = "partial",
+    notes = "A userspace WireGuard implementation for Linux and macOS that wg and wg-quick configure like any WireGuard tunnel. Its README warns that the project is being restructured. Keep wireguard-go where boringtun-cli has no build. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]
+binaries = ["boringtun-cli"]
+
+[packages]
+homebrew = "boringtun"
+cargo = "boringtun-cli"

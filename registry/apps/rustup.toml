@@ -1,0 +1,8 @@
+name = "rustup"
+repository = "https://github.com/rust-lang/rustup"
+description = "The Rust toolchain installer: installs and updates Rust and switches between toolchains."
+category = "development"
+
+[packages]
+homebrew = "rustup"
+winget = "Rustlang.Rustup"

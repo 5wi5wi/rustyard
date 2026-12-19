@@ -1,0 +1,7 @@
+name = "dura"
+repository = "https://github.com/tkellogg/dura"
+category = "development"
+
+[packages]
+homebrew = "dura"
+cargo = "dura"

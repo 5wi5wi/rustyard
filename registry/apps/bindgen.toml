@@ -1,0 +1,8 @@
+name = "bindgen"
+repository = "https://github.com/rust-lang/rust-bindgen"
+category = "development"
+binaries = ["bindgen"]
+
+[packages]
+homebrew = "bindgen"
+cargo = "bindgen-cli"

@@ -1,0 +1,8 @@
+name = "cargo-audit"
+repository = "https://github.com/rustsec/rustsec"
+description = "Audits Cargo.lock files for crates with security vulnerabilities reported to the RustSec Advisory Database."
+category = "development"
+
+[packages]
+homebrew = "cargo-audit"
+cargo = "cargo-audit"

@@ -1,0 +1,7 @@
+name = "Flox"
+repository = "https://github.com/flox/flox"
+description = "Reproducible developer environments built on Nix, without writing Nix."
+category = "development"
+
+[packages]
+homebrew-cask = "flox"

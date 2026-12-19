@@ -1,0 +1,7 @@
+name = "bingrep"
+repository = "https://github.com/m4b/bingrep"
+category = "development"
+
+[packages]
+homebrew = "bingrep"
+cargo = "bingrep"

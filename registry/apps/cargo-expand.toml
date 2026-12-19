@@ -1,0 +1,7 @@
+name = "cargo-expand"
+repository = "https://github.com/dtolnay/cargo-expand"
+category = "development"
+
+[packages]
+homebrew = "cargo-expand"
+cargo = "cargo-expand"

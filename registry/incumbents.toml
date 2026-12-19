@@ -1967,3 +1967,42 @@ apps = ["PuTTY"]
 id = "termius"
 name = "Termius"
 apps = ["Termius"]
+
+[[incumbent]]
+id = "python"
+name = "Python"
+aliases = ["CPython"]
+commands = ["python3", "python"]
+
+[[incumbent]]
+id = "tmate"
+name = "tmate"
+commands = ["tmate"]
+
+[[incumbent]]
+id = "wireguard-go"
+name = "wireguard-go"
+commands = ["wireguard-go"]
+
+[[incumbent]]
+id = "swi-prolog"
+name = "SWI-Prolog"
+commands = ["swipl"]
+apps = ["SWI-Prolog"]
+
+[[incumbent]]
+id = "codemod"
+name = "codemod"
+maker = "Meta"
+commands = ["codemod"]
+
+[[incumbent]]
+id = "figlet"
+name = "FIGlet"
+commands = ["figlet"]
+
+[[incumbent]]
+id = "gdb"
+name = "GDB"
+aliases = ["GNU Debugger"]
+commands = ["gdb"]

@@ -1,0 +1,8 @@
+name = "C2Rust"
+repository = "https://github.com/immunant/c2rust"
+category = "development"
+binaries = ["c2rust"]
+
+[packages]
+homebrew = "c2rust"
+cargo = "c2rust"
