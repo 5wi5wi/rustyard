@@ -1,0 +1,8 @@
+name = "PaulGoodman"
+repository = "https://github.com/ryanduguid/PaulGoodman"
+category = "data"
+binaries = ["tax-radar-au", "fadden"]
+keywords = ["australian-tax", "legislation", "corpus", "fadden", "tax-radar-au", "ato", "sqlite", "law"]
+
+[packages]
+homebrew = "ryanduguid/tap/tax-radar-au"

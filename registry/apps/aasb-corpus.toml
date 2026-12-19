@@ -1,0 +1,5 @@
+name = "AASB Corpus"
+repository = "https://github.com/ryanduguid/aasb-corpus"
+category = "data"
+binaries = ["aasb-corpus"]
+keywords = ["aasb", "accounting", "standards", "australia", "sqlite", "fts5", "pdf", "mcp", "audit"]

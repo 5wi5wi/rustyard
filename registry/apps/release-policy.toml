@@ -1,0 +1,8 @@
+name = "release-policy"
+repository = "https://github.com/ryanduguid/release-policy"
+category = "development"
+binaries = ["release-policy"]
+keywords = ["github-actions", "slsa", "provenance", "releases", "sbom", "checksums", "ci", "supply-chain"]
+
+[packages]
+homebrew = "ryanduguid/tap/release-policy"
