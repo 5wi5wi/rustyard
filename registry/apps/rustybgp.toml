@@ -1,0 +1,10 @@
+name = "RustyBGP"
+repository = "https://github.com/osrg/rustybgp"
+description = "A BGP daemon."
+category = "server"
+alternatives_to = [
+  { name = "gobgp", relation = "partial",
+    notes = "Its README says it supports most of GoBGP's features with the same gRPC API and configuration file format, so tools that drive gobgpd keep working. It runs only on Linux and programs routes into the kernel itself instead of through Zebra or FRR. Keep GoBGP for the features RustyBGP lacks or on other systems. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]

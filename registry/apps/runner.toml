@@ -1,0 +1,4 @@
+name = "Runner"
+repository = "https://github.com/yicheng47/runner"
+category = "development"
+gui = true

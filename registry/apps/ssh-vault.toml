@@ -1,0 +1,3 @@
+name = "ssh-vault"
+repository = "https://github.com/ssh-vault/ssh-vault"
+category = "terminal"

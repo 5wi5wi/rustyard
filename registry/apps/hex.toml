@@ -1,0 +1,7 @@
+name = "hex"
+repository = "https://github.com/sitkevij/hex"
+category = "terminal"
+binaries = ["hx"]
+
+[packages]
+homebrew = "hex"

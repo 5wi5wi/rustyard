@@ -1,0 +1,9 @@
+name = "hck"
+repository = "https://github.com/sstadick/hck"
+category = "terminal"
+alternatives_to = [
+  { name = "cut", relation = "partial",
+    notes = "Cuts fields from lines like cut, and can split on a regular expression, reorder fields, select them by header name and read compressed files. Its README calls it close to a drop-in replacement, not an exact one, so some cut options behave differently. Keep cut for portable scripts. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]

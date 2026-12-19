@@ -1,0 +1,4 @@
+name = "Ki Editor"
+repository = "https://github.com/ki-editor/ki-editor"
+category = "development"
+binaries = ["ki"]

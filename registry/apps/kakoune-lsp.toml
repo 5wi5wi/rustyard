@@ -1,0 +1,3 @@
+name = "kakoune-lsp"
+repository = "https://github.com/kakoune-lsp/kakoune-lsp"
+category = "development"

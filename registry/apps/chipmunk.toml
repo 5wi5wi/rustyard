@@ -1,0 +1,15 @@
+name = "Chipmunk"
+repository = "https://github.com/esrlabs/chipmunk"
+description = "A log viewer and analysis tool for large log files, serial ports, DLT and network streams."
+category = "development"
+gui = true
+
+[install.windows]
+type = "msi"
+asset_pattern = "chipmunk@*-win64.msi"
+arches = ["x86_64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "chipmunk@*-linux-portable.tgz"
+arches = ["x86_64"]

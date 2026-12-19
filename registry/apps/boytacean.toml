@@ -1,0 +1,5 @@
+name = "Boytacean"
+repository = "https://github.com/joamag/boytacean"
+description = "A Game Boy and Game Boy Advance emulator."
+category = "productivity"
+gui = true

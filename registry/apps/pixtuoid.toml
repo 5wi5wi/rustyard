@@ -1,0 +1,4 @@
+name = "pixtuoid"
+repository = "https://github.com/pixtuoid/pixtuoid"
+description = "Shows your running AI coding agents as characters in a pixel-art office in the terminal, so you can see which one is working, waiting or done."
+category = "development"

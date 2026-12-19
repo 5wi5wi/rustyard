@@ -1,0 +1,7 @@
+name = "fw"
+repository = "https://github.com/brocode/fw"
+description = "Keeps a workspace of many Git projects described in one config file: clones them, jumps between them and runs commands across all of them."
+category = "development"
+
+[packages]
+homebrew = "fw"

@@ -1,0 +1,11 @@
+name = "OpenTypeless"
+repository = "https://github.com/tover0314-w/opentypeless"
+description = "Dictates text into any app from a hotkey, rewrites selected text and answers voice questions with AI."
+category = "productivity"
+alternatives_to = [
+  { name = "wispr-flow", relation = "partial",
+    notes = "Dictates into any app from a hotkey, rewrites selected text and answers one-shot voice questions, on macOS, Windows and Linux. You bring your own speech and model API keys, or pay for its managed cloud words. Keep Wispr Flow if you want a hosted service with nothing to set up. Compared from both projects' documentation, not by running them.",
+    compared_on = "macos",
+    checked = "2026-12-19" },
+]
+gui = true

@@ -1,0 +1,4 @@
+name = "Datanymizer"
+repository = "https://github.com/datanymizer/datanymizer"
+category = "data"
+binaries = ["pg_datanymizer"]

@@ -1,0 +1,4 @@
+name = "SuckIT"
+repository = "https://github.com/Skallwar/suckit"
+description = "Downloads a website recursively to disk for offline browsing."
+category = "data"

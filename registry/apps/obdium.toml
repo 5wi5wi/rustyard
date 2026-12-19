@@ -1,0 +1,4 @@
+name = "OBDium"
+repository = "https://github.com/provrb/obdium"
+category = "productivity"
+gui = true

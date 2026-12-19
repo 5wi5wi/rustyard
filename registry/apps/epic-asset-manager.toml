@@ -1,0 +1,7 @@
+name = "Epic Asset Manager"
+repository = "https://github.com/AchetaGames/Epic-Asset-Manager"
+category = "productivity"
+gui = true
+
+[packages]
+flatpak = "io.github.achetagames.epic_asset_manager"

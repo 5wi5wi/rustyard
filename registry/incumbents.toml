@@ -2006,3 +2006,13 @@ id = "gdb"
 name = "GDB"
 aliases = ["GNU Debugger"]
 commands = ["gdb"]
+
+[[incumbent]]
+id = "pkill"
+name = "pkill"
+commands = ["pkill"]
+
+[[incumbent]]
+id = "gobgp"
+name = "GoBGP"
+commands = ["gobgpd", "gobgp"]

@@ -1,0 +1,5 @@
+name = "Saga Reader"
+repository = "https://github.com/sopaco/saga-reader"
+description = "Fetches news and articles on topics you choose and summarises them with a cloud or local AI model. Data stays on your computer."
+category = "productivity"
+gui = true

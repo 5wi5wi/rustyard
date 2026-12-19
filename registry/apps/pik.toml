@@ -1,0 +1,10 @@
+name = "pik"
+repository = "https://github.com/jacek-kurlit/pik"
+description = "Finds and kills processes interactively in the terminal, like pkill with a search."
+category = "system"
+alternatives_to = [
+  { name = "pkill", relation = "partial",
+    notes = "Finds and kills processes like pkill, but you search and pick them interactively in the terminal. It is made for interactive use; keep pkill in scripts. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-19" },
+]

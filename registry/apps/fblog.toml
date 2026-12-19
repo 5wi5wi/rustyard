@@ -1,0 +1,6 @@
+name = "fblog"
+repository = "https://github.com/brocode/fblog"
+category = "terminal"
+
+[packages]
+homebrew = "fblog"

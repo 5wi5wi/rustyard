@@ -1,0 +1,4 @@
+name = "Andromeda"
+repository = "https://github.com/tryandromeda/andromeda"
+description = "A JavaScript and TypeScript runtime."
+category = "development"

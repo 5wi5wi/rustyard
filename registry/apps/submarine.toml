@@ -1,0 +1,18 @@
+name = "Submarine"
+repository = "https://github.com/SinaXhpm/Submarine"
+category = "productivity"
+alternatives_to = [
+  { name = "putty", relation = "partial",
+    notes = "An SSH, SFTP, FTP, Telnet, RDP and VNC client with tabs, a dual-pane file browser and port forwarding in one window, on Windows, macOS, Linux, Android and iOS. It is a young project, first released in 2026. Keep PuTTY if you need its serial connections or its plain single-window design. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-19" },
+  { name = "winscp", relation = "partial",
+    notes = "Has a dual-pane SFTP and FTP file browser next to its SSH terminal, in the same window. Its docs do not describe WinSCP's scripting and .NET automation. Keep WinSCP for those. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-19" },
+  { name = "termius", relation = "partial",
+    notes = "Keeps SSH profiles, which can be encrypted and synced between desktop and Android, without a subscription. Missing: Termius's team vaults and hosted sync. Keep Termius if your team shares hosts through it. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-19" },
+]
+gui = true

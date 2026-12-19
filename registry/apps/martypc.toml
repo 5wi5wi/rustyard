@@ -1,0 +1,5 @@
+name = "MartyPC"
+repository = "https://github.com/dbalsom/martypc"
+description = "A cycle-accurate emulator of the IBM PC, PC/XT, PCjr and Tandy 1000."
+category = "productivity"
+gui = true

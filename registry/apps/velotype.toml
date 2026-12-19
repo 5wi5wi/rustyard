@@ -1,0 +1,4 @@
+name = "Velotype"
+repository = "https://github.com/manyougz/velotype"
+category = "productivity"
+gui = true
