@@ -43,6 +43,9 @@ jobs:
   build:
     name: ${{ matrix.targets }}
     runs-on: ${{ matrix.os }}
+    # A hung job holds up every later release. The slowest healthy build of 25
+    # took 14 minutes.
+    timeout-minutes: 45
     permissions:
       contents: write
       id-token: write
@@ -164,6 +167,8 @@ jobs:
     name: macOS app (universal)
     needs: build
     runs-on: macos-15-intel
+    # Apple may take up to 30 minutes to notarize (--timeout in macos_app.rs).
+    timeout-minutes: 45
     permissions:
       contents: write
       id-token: write
@@ -247,6 +252,7 @@ jobs:
     name: Publish release
     needs: [build, macos-app]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: write
       contents: write
@@ -285,6 +291,7 @@ jobs:
     name: Update the MCP Registry
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -323,6 +330,7 @@ jobs:
     name: Update the AUR package
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -362,6 +370,7 @@ jobs:
     name: Update WinGet
     needs: publish
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
