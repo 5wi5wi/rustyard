@@ -280,11 +280,23 @@ mod tests {
     }
 
     /// A thread without COM of its own sees the process's shared apartment,
-    /// but only while something keeps that running.
+    /// but only while something keeps that running. Here that may be another
+    /// test's shortcut, so a process of its own looks.
     #[cfg(windows)]
     #[test]
     fn com_keeps_running_after_a_shortcut() {
         use windows::Win32::System::Com::{APTTYPE, APTTYPE_MTA, APTTYPEQUALIFIER, CoGetApartmentType};
+        const ALONE: &str = "RUSTYARD_TEST_COM_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "start_menu::tests::com_keeps_running_after_a_shortcut"])
+                .env(ALONE, "1")
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
         let dir = crate::archive::tests::temp_dir("start menu com");
         create(&dir.join("a.lnk"), &std::env::current_exe().unwrap(), "test").unwrap();
         let (mut kind, mut qualifier) = (APTTYPE::default(), APTTYPEQUALIFIER::default());

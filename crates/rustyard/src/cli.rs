@@ -150,49 +150,52 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
             println!("Open Rustyard from the Start menu, or run `rustyard` in a new terminal.");
         }
         SelfCommand::Uninstall { apps } => {
+            // `println!` ends Rustyard when the output is closed, which must not
+            // be before everything is gone.
+            let say = |line: String| drop(writeln!(std::io::stdout(), "{line}"));
             let mut failed = 0;
             let mut names_left = false;
             if apps {
-                // Printed last: a closed output ends Rustyard, which must not
-                // be before the names are given back.
-                let (mut lines, mut notes, mut again) = (Vec::new(), Vec::new(), Vec::new());
+                let (mut notes, mut again) = (Vec::new(), Vec::new());
                 for r in receipts::load_all(&paths) {
                     match install::remove(&r, &paths, true) {
                         Ok(out) => {
-                            lines.push(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
+                            let had_names = replace::has_names(&paths, &r);
+                            match install::give_back_names(&r, &paths, false) {
+                                (true, _) => again.push((r.clone(), had_names)),
+                                (false, note) => notes.extend(note),
+                            }
+                            say(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
                             for k in out.kept {
                                 let k = k.display();
-                                lines.push(format!("  left in place, because it is not Rustyard's: {k}"));
+                                say(format!("  left in place, because it is not Rustyard's: {k}"));
                             }
-                            lines.extend(out.message.map(|m| format!("  {m}")));
-                            match install::give_back_names(&r, &paths, false) {
-                                (true, _) => again.push(r),
-                                (false, note) => notes.extend(note),
+                            if let Some(m) = out.message {
+                                say(format!("  {m}"));
                             }
                         }
                         Err(e) => {
                             failed += 1;
-                            eprintln!("{}: {e}", r.name);
+                            let _ = writeln!(std::io::stderr(), "{}: {e}", r.name);
                         }
                     }
                 }
                 // Once more, as no later start of Rustyard repairs what is left.
-                for r in again {
+                for (r, had_names) in again {
                     let (left, note) = install::give_back_names(&r, &paths, false);
                     names_left |= left;
-                    notes.extend(note);
+                    // The first try may have taken out all it could.
+                    let given_back = || replace::uninstall_note(&paths, &r.name).filter(|_| had_names);
+                    notes.extend(note.or_else(given_back));
                 }
                 for (i, note) in notes.iter().enumerate() {
                     if !notes[..i].contains(note) {
-                        lines.push(note.clone());
+                        say(note.clone());
                     }
-                }
-                for line in lines {
-                    println!("{line}");
                 }
             }
             for s in self_install::uninstall(&paths)? {
-                println!("{s}");
+                say(s);
             }
             let apps = (failed > 0).then(|| format!("{failed} app(s) could not be uninstalled"));
             let names = names_left.then(|| "some old names may be left".to_string());
