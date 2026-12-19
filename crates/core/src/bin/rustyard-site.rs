@@ -220,7 +220,7 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
     map.push_str("</urlset>\n");
     let summary = llms(&index);
     let apps_badge = apps_badge(&index);
-    let files: [(&str, &[u8]); 9] = [
+    let files: [(&str, &[u8]); 10] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         ("404.html", not_found.as_bytes()),
@@ -230,6 +230,7 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
         ),
         ("style.css", stylesheet().as_bytes()),
         (APPS_BADGE, apps_badge.as_bytes()),
+        GOOGLE_VERIFICATION,
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         ("fonts/OFL.txt", include_bytes!("../../../../site/fonts/OFL.txt")),
@@ -253,6 +254,12 @@ const LISTED_BADGE: &[u8] = include_bytes!("../../../../site/badge.svg");
 /// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge),
 /// so Rustyard's own README shows the live number.
 const APPS_BADGE: &str = "badge/apps.json";
+/// Proves to Google Search Console that the site is ours. Removing it ends
+/// the verification.
+const GOOGLE_VERIFICATION: (&str, &[u8]) = (
+    "google639c88a330f36e38.html",
+    b"google-site-verification: google639c88a330f36e38.html",
+);
 /// A pixel moon, shown in the light theme, and a pixel sun, shown in the dark.
 const THEME_ICONS: &str = r#"<svg class="moon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h4v1h-4zM2 1h3v1h-3zM1 2h3v1h-3zM1 3h2v1h-2zM0 4h3v1h-3zM0 5h3v1h-3zM0 6h3v1h-3zM0 7h3v1h-3zM1 8h3v1h-3zM10 8h1v1h-1zM1 9h4v1h-4zM8 9h3v1h-3zM2 10h8v1h-8zM4 11h4v1h-4z"/></svg><svg class="sun" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h2v1h-2zM1 1h1v1h-1zM5 1h2v1h-2zM10 1h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM4 3h4v1h-4zM3 4h6v1h-6zM0 5h2v1h-2zM3 5h6v1h-6zM10 5h2v1h-2zM0 6h2v1h-2zM3 6h6v1h-6zM10 6h2v1h-2zM3 7h6v1h-6zM4 8h4v1h-4zM2 9h1v1h-1zM9 9h1v1h-1zM1 10h1v1h-1zM5 10h2v1h-2zM10 10h1v1h-1zM5 11h2v1h-2z"/></svg>"#;
 /// `irm https://rustyard.store/install.ps1 | iex` installs Rustyard on Windows.

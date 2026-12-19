@@ -135,6 +135,8 @@ pub fn files(m: &Manifest, assets: &[rustyard_core::assets::Asset]) -> Vec<File>
 pub struct Section {
     pub markdown: String,
     pub ok: bool,
+    /// The id of an app this pull request adds, for its badge once merged.
+    pub added: Option<String>,
 }
 
 pub fn review_one(dir: &Path, submitted: &Path, policy: &Policy, vt: Option<&mut dyn Scanner>) -> Option<Section> {
@@ -142,6 +144,7 @@ pub fn review_one(dir: &Path, submitted: &Path, policy: &Policy, vt: Option<&mut
     let failed = |what: String| Section {
         markdown: format!("### `{}`\n\n❌ {}\n", plain(stem), plain(&what)),
         ok: false,
+        added: None,
     };
     let manifest = match std::fs::read_to_string(submitted).map_err(|e| e.to_string()) {
         Ok(text) => match Manifest::parse(&text, stem) {
@@ -154,6 +157,7 @@ pub fn review_one(dir: &Path, submitted: &Path, policy: &Policy, vt: Option<&mut
         .ok()
         .and_then(|t| Manifest::parse(&t, stem).ok());
     let why = reason(&manifest, base.as_ref())?;
+    let added = base.is_none().then(|| manifest.id.clone());
     let title = format!("### `{}`\n\n", plain(&manifest.name));
     let resolved = match enrich(manifest, policy) {
         Ok(Some(r)) => r,
@@ -184,18 +188,27 @@ pub fn review_one(dir: &Path, submitted: &Path, policy: &Policy, vt: Option<&mut
     md.push_str("```\n\n</details>\n\n");
     if !app.new_project() {
         md.push_str("✅ Enough people use it to notice a bad release: no scan needed.\n");
-        return Some(Section { markdown: md, ok: true });
+        return Some(Section {
+            markdown: md,
+            ok: true,
+            added,
+        });
     }
     let files = files(&app.manifest, &app.meta.assets);
     if files.is_empty() {
         md.push_str("✅ Nothing to scan: it installs only through package managers.\n");
-        return Some(Section { markdown: md, ok: true });
+        return Some(Section {
+            markdown: md,
+            ok: true,
+            added,
+        });
     }
     let Some(vt) = vt else {
         md.push_str("❌ Not scanned: `VIRUSTOTAL_API_KEY` is not set.\n");
         return Some(Section {
             markdown: md,
             ok: false,
+            added,
         });
     };
     md.push_str("| File | VirusTotal |\n|---|---|\n");
@@ -216,7 +229,11 @@ pub fn review_one(dir: &Path, submitted: &Path, policy: &Policy, vt: Option<&mut
         ok &= matches!(&verdict, Verdict::Done(s) if s.clean());
         md.push_str(&format!("| `{}` | {result}{link} |\n", plain(&f.name)));
     }
-    Some(Section { markdown: md, ok })
+    Some(Section {
+        markdown: md,
+        ok,
+        added,
+    })
 }
 
 /// The whole comment for `sections`, or `None` when there is nothing to say.
@@ -230,13 +247,37 @@ pub fn comment(sections: &[Section]) -> Option<String> {
         "❌ Not ready to merge: see below. A maintainer will look at it with you."
     };
     let body: Vec<&str> = sections.iter().map(|s| s.markdown.as_str()).collect();
+    let badges = if sections.iter().all(|s| s.ok) {
+        badges(sections)
+    } else {
+        String::new()
+    };
     Some(format!(
-        "{MARKER}\n## New app check\n\n{verdict}\n\n{}\n---\nA repository with 1,000+ stars, or 100+ stars and 6 months on GitHub, is established. \
+        "{MARKER}\n## New app check\n\n{verdict}\n\n{}\n{badges}---\nA repository with 1,000+ stars, or 100+ stars and 6 months on GitHub, is established. \
          Other apps are new projects: this check scans their files on [VirusTotal](https://www.virustotal.com), \
          and Rustyard labels them before people install them. \
          [Contributing guide](https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md#new-projects)\n",
         body.join("\n")
     ))
+}
+
+/// After the merge each added app has a page on rustyard.store, and its
+/// makers can link to it from their README.
+fn badges(sections: &[Section]) -> String {
+    let ids: Vec<String> = sections.iter().filter_map(|s| s.added.as_deref()).map(plain).collect();
+    if ids.is_empty() {
+        return String::new();
+    }
+    let lines: String = ids
+        .iter()
+        .map(|id| {
+            format!("[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/{id}/)\n")
+        })
+        .collect();
+    format!(
+        "### After the merge\n\nOnce the site updates, the app's page is on rustyard.store. \
+         If you make it, add this badge to its README so your users find it there:\n\n```markdown\n{lines}```\n\n"
+    )
 }
 
 /// Text from a manifest or GitHub, safe in a comment: no markup, links or
@@ -409,14 +450,34 @@ mod tests {
         let ok = Section {
             markdown: "a".into(),
             ok: true,
+            added: None,
         };
         let bad = Section {
             markdown: "b".into(),
             ok: false,
+            added: None,
         };
         assert!(comment(std::slice::from_ref(&ok)).unwrap().contains("✅ Ready"));
         let both = comment(&[ok, bad]).unwrap();
         assert!(both.starts_with(MARKER) && both.contains("❌ Not ready"));
+    }
+
+    #[test]
+    fn a_ready_new_app_gets_its_badge_for_after_the_merge() {
+        let new = |ok| Section {
+            markdown: "a".into(),
+            ok,
+            added: Some("ripgrep".into()),
+        };
+        let badge = "[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/ripgrep/)";
+        assert!(comment(&[new(true)]).unwrap().contains(badge));
+        assert!(!comment(&[new(false)]).unwrap().contains(badge));
+        let moved = Section {
+            markdown: "a".into(),
+            ok: true,
+            added: None,
+        };
+        assert!(!comment(&[moved]).unwrap().contains("After the merge"));
     }
 
     #[test]
