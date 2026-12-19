@@ -254,6 +254,7 @@ pub fn plain(s: &str) -> String {
 /// `home` is the sandbox's home folder, where a program may keep its own files.
 pub fn sandbox_findings(trace: &str, program: &str, home: &str) -> Vec<String> {
     let mut found = Vec::new();
+    let mut network = Network::default();
     let mut note = |s: String| {
         if !found.contains(&s) {
             found.push(s);
@@ -261,6 +262,12 @@ pub fn sandbox_findings(trace: &str, program: &str, home: &str) -> Vec<String> {
     };
     for line in trace.lines() {
         let call = line;
+        if let Some(name) = dns_lookup(call) {
+            network.lookups.insert(name.clone());
+            if network.lookups.len() <= SHOWN_PER_KIND {
+                note(format!("looked up {name}"));
+            }
+        }
         if call.starts_with("execve(") || call.starts_with("execveat(") {
             if let Some(path) = first_string(call)
                 && path != program
@@ -273,7 +280,17 @@ pub fn sandbox_findings(trace: &str, program: &str, home: &str) -> Vec<String> {
             }
         } else if call.starts_with("connect(") || call.starts_with("sendto(") || call.starts_with("sendmsg(") {
             if call.contains("AF_INET") || call.contains("AF_INET6") {
-                note("tried to reach the network".into());
+                match destination(call) {
+                    Some(d) if d.port == 53 => network.dns = true,
+                    Some(d) => {
+                        let shown = d.to_string();
+                        network.addresses.insert(shown.clone());
+                        if network.addresses.len() <= SHOWN_PER_KIND {
+                            note(format!("tried to reach {shown}"));
+                        }
+                    }
+                    None => note("tried to reach the network".into()),
+                }
             }
         } else if call.starts_with("ptrace(") {
             note("tried to trace another process".into());
@@ -289,7 +306,150 @@ pub fn sandbox_findings(trace: &str, program: &str, home: &str) -> Vec<String> {
             note(format!("{why}: {path}"));
         }
     }
+    let more = |n: usize, what: &str| {
+        n.checked_sub(SHOWN_PER_KIND)
+            .filter(|m| *m > 0)
+            .map(|m| format!("and {m} more {what}"))
+    };
+    if network.dns && network.lookups.is_empty() {
+        note("tried to look up a host name".into());
+    }
+    if let Some(m) = more(network.addresses.len(), "addresses") {
+        note(m);
+    }
+    if let Some(m) = more(network.lookups.len(), "host names") {
+        note(m);
+    }
     found
+}
+
+/// How many addresses, and how many looked-up names, a check names one by one.
+const SHOWN_PER_KIND: usize = 4;
+
+#[derive(Default)]
+struct Network {
+    addresses: BTreeSet<String>,
+    lookups: BTreeSet<String>,
+    /// It sent something to a DNS server.
+    dns: bool,
+}
+
+/// Where a `connect`, `sendto` or `sendmsg` call sends to.
+#[derive(Debug, PartialEq)]
+struct Destination {
+    address: String,
+    port: u16,
+}
+
+impl std::fmt::Display for Destination {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let local = self.address.starts_with("127.") || self.address == "::1";
+        match (self.address.contains(':'), local) {
+            (true, true) => write!(f, "[{}]:{} on this computer", self.address, self.port),
+            (true, false) => write!(f, "[{}]:{}", self.address, self.port),
+            (false, true) => write!(f, "{}:{} on this computer", self.address, self.port),
+            (false, false) => write!(f, "{}:{}", self.address, self.port),
+        }
+    }
+}
+
+fn destination(call: &str) -> Option<Destination> {
+    let between = |start: &str, end: &str| -> Option<String> {
+        let from = call.find(start)? + start.len();
+        let len = call[from..].find(end)?;
+        Some(call[from..from + len].to_string())
+    };
+    let address = between("inet_addr(\"", "\"").or_else(|| between("inet_pton(AF_INET6, \"", "\""))?;
+    let port = between("_port=htons(", ")")?.parse().ok()?;
+    let valid = !address.is_empty() && address.chars().all(|c| c.is_ascii_hexdigit() || c == '.' || c == ':');
+    valid.then_some(Destination { address, port })
+}
+
+/// The host name a DNS query in a call's data asks for: the only way to see
+/// where a program wanted to go when the sandbox has no network to get there.
+fn dns_lookup(call: &str) -> Option<String> {
+    let name = call.split('(').next()?;
+    if !matches!(name, "sendto" | "sendmsg" | "sendmmsg" | "send" | "write" | "writev") {
+        return None;
+    }
+    quoted(call).iter().find_map(|bytes| dns_question(bytes))
+}
+
+/// The name in a DNS message holding one question and nothing else.
+fn dns_question(m: &[u8]) -> Option<String> {
+    let query = m.len() > 12 && m[2] & 0xf8 == 0 && m[4..6] == [0, 1] && m[6..12] == [0; 6];
+    if !query {
+        return None;
+    }
+    let mut labels = Vec::new();
+    let mut i = 12;
+    loop {
+        let len = *m.get(i)? as usize;
+        if len == 0 {
+            break;
+        }
+        let label = m.get(i + 1..i + 1 + len).filter(|_| len <= 63)?;
+        if !label
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'-' || *b == b'_')
+        {
+            return None;
+        }
+        labels.push(String::from_utf8_lossy(label).to_ascii_lowercase());
+        i += 1 + len;
+    }
+    let name = labels.join(".");
+    (!labels.is_empty() && name.len() <= 253).then_some(name)
+}
+
+/// The strings in an strace line, with its escapes (`\"`, `\n`, `\x1f`,
+/// octal `\6`) turned back into bytes.
+fn quoted(call: &str) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut chars = call.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '"' {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' => break,
+                '\\' => match chars.next() {
+                    Some('n') => bytes.push(b'\n'),
+                    Some('t') => bytes.push(b'\t'),
+                    Some('r') => bytes.push(b'\r'),
+                    Some('v') => bytes.push(0x0b),
+                    Some('f') => bytes.push(0x0c),
+                    Some('x') => {
+                        let hex: String = (0..2).filter_map(|_| chars.next_if(char::is_ascii_hexdigit)).collect();
+                        bytes.push(u8::from_str_radix(&hex, 16).unwrap_or(0));
+                    }
+                    Some(d @ '0'..='7') => {
+                        let mut value = d.to_digit(8).unwrap_or(0);
+                        for _ in 0..2 {
+                            match chars.next_if(|c| ('0'..='7').contains(c)) {
+                                Some(n) => value = value * 8 + n.to_digit(8).unwrap_or(0),
+                                None => break,
+                            }
+                        }
+                        bytes.push(value as u8);
+                    }
+                    Some(other) => {
+                        let mut buf = [0; 4];
+                        bytes.extend_from_slice(other.encode_utf8(&mut buf).as_bytes());
+                    }
+                    None => break,
+                },
+                c => {
+                    let mut buf = [0; 4];
+                    bytes.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
+                }
+            }
+        }
+        out.push(bytes);
+    }
+    out
 }
 
 /// Where people keep keys, tokens, passwords and wallets. `sandbox.sh`
@@ -576,7 +736,7 @@ memfd_create("x", MFD_CLOEXEC) = 4
         assert_eq!(
             found,
             vec![
-                "tried to reach the network".to_string(),
+                "tried to reach 1.2.3.4:443".to_string(),
                 "started another program: /bin/sh".into(),
                 "changed a startup or login file: /home/sandbox/.bashrc".into(),
                 "changed a startup or login file: /home/sandbox/.config/autostart/x.desktop".into(),
@@ -584,6 +744,42 @@ memfd_create("x", MFD_CLOEXEC) = 4
                 "created an anonymous in-memory file (memfd_create)".into(),
             ]
         );
+    }
+
+    #[test]
+    fn the_sandbox_names_where_a_program_tried_to_go() {
+        let trace = r#"
+execve("/app/tool", ["/app/tool", "--help"], 0x7ffd) = 0
+connect(3, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr("127.0.0.53")}, 16) = 0
+sendmmsg(3, [{msg_hdr={msg_name=NULL, msg_namelen=0, msg_iov=[{iov_base="\276\217\1\0\0\1\0\0\0\0\0\0\3api\6GitHub\3com\0\0\1\0\1", iov_len=31}], msg_iovlen=1, msg_controllen=0, msg_flags=0}, msg_len=31}], 1, MSG_NOSIGNAL) = -1 ECONNREFUSED
+connect(4, {sa_family=AF_INET, sin_port=htons(11434), sin_addr=inet_addr("127.0.0.1")}, 16) = -1 ECONNREFUSED
+connect(5, {sa_family=AF_INET6, sin6_port=htons(443), sin6_flowinfo=htonl(0), inet_pton(AF_INET6, "2606:4700::1", &sin6_addr), sin6_scope_id=0}, 28) = -1 ENETUNREACH
+write(1, "\0\1\0\0\0\1\0\0\0\0\0\0 not a lookup\n", 26) = 26
+"#;
+        assert_eq!(
+            sandbox_findings(trace, APP, HOME),
+            [
+                "looked up api.github.com",
+                "tried to reach 127.0.0.1:11434 on this computer",
+                "tried to reach [2606:4700::1]:443",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_dns_server_that_was_asked_nothing_readable_is_still_a_lookup() {
+        let trace = "connect(3, {sa_family=AF_INET, sin_port=htons(53), sin_addr=inet_addr(\"10.0.0.1\")}, 16) = 0\n";
+        assert_eq!(sandbox_findings(trace, APP, HOME), ["tried to look up a host name"]);
+    }
+
+    #[test]
+    fn many_addresses_are_counted_after_the_first_few() {
+        let trace: String = (1..=6)
+            .map(|i| format!("connect(3, {{sa_family=AF_INET, sin_port=htons(443), sin_addr=inet_addr(\"10.0.0.{i}\")}}, 16) = -1\n"))
+            .collect();
+        let found = sandbox_findings(&trace, APP, HOME);
+        assert_eq!(found.len(), 5, "{found:?}");
+        assert_eq!(found[4], "and 2 more addresses");
     }
 
     #[test]
