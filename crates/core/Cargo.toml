@@ -24,6 +24,11 @@ name = "rustyard-site"
 path = "src/bin/rustyard-site.rs"
 required-features = ["site"]
 
+# Runs rustyard-site, so it needs the same feature.
+[[test]]
+name = "site_programs"
+required-features = ["site"]
+
 [features]
 default = ["net"]
 # Off for the Cloudflare Worker (WebAssembly).

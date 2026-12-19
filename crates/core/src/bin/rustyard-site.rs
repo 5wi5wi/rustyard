@@ -194,6 +194,8 @@ fn main() -> ExitCode {
 /// `web` is the folder `cargo xtask site-web` wrote the site's browser code
 /// to (crates/site-web). Without it the pages run no script.
 fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<usize> {
+    // Before anything is written: no website with a logo that may not be on it.
+    let logos = program_logos().as_ref().map_err(Clone::clone)?;
     let raw = std::fs::read(index)?;
     let mut index = Index::parse(&raw)?;
     for (path, bytes) in api_files(&index, &raw)? {
@@ -229,7 +231,7 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
     map.push_str("</urlset>\n");
     let summary = llms(&index);
     let apps_badge = apps_badge(&index);
-    let files: [(&str, &[u8]); 10] = [
+    let files: [(&str, &[u8]); 11] = [
         ("llms.txt", summary.as_bytes()),
         ("sitemap.xml", map.as_bytes()),
         ("404.html", not_found.as_bytes()),
@@ -243,8 +245,10 @@ fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<
         ("logo.png", include_bytes!("../../../rustyard/assets/logo-256.png")),
         ("favicon.png", include_bytes!("../../../rustyard/assets/logo-64.png")),
         ("fonts/OFL.txt", include_bytes!("../../../../site/fonts/OFL.txt")),
+        (LOGO_NOTICES.0, LOGO_NOTICES.1.as_bytes()),
     ];
-    for (name, bytes) in files.into_iter().chain(FILES) {
+    let logos = logos.values().map(|l| (l.file.as_str(), l.png.as_slice()));
+    for (name, bytes) in files.into_iter().chain(FILES).chain(logos) {
         let file = out.join(name);
         std::fs::create_dir_all(file.parent().expect("site files are in a folder"))?;
         std::fs::write(file, bytes)?;
@@ -547,6 +551,143 @@ fn local_icons(index: &mut Index, out: &Path) {
             .and_then(|u| icons.get(u))
             .map(|p| p.path.clone());
     }
+}
+
+/// Where each logo in [`PROGRAM_LOGOS`] is from and who licensed it.
+const LOGO_RECORDS: &str = include_str!("../../../../site/programs/logos.toml");
+
+/// The licence texts that must go with the logos, as (address, text).
+const LOGO_NOTICES: (&str, &str) = (
+    "icons/programs/NOTICES.txt",
+    include_str!("../../../../site/programs/NOTICES.txt"),
+);
+
+/// Logos of programs on /alternatives/, by the program's id, as their owners
+/// published them.
+const PROGRAM_LOGOS: [(&str, &[u8]); 12] = [
+    ("bash", include_bytes!("../../../../site/programs/bash.png")),
+    (
+        "conventional-changelog",
+        include_bytes!("../../../../site/programs/conventional-changelog.png"),
+    ),
+    ("curl", include_bytes!("../../../../site/programs/curl.png")),
+    ("flameshot", include_bytes!("../../../../site/programs/flameshot.png")),
+    ("git", include_bytes!("../../../../site/programs/git.png")),
+    ("jekyll", include_bytes!("../../../../site/programs/jekyll.png")),
+    ("jellyfin", include_bytes!("../../../../site/programs/jellyfin.png")),
+    ("jq", include_bytes!("../../../../site/programs/jq.png")),
+    ("prettier", include_bytes!("../../../../site/programs/prettier.png")),
+    ("tmux", include_bytes!("../../../../site/programs/tmux.png")),
+    ("windirstat", include_bytes!("../../../../site/programs/windirstat.png")),
+    ("zsh", include_bytes!("../../../../site/programs/zsh.png")),
+];
+
+/// The file logos.toml. Its entries are read one by one, so that an error can
+/// name the logo it is about.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LogoRecords {
+    #[serde(default)]
+    logo: Vec<toml::Table>,
+}
+
+/// An entry of logos.toml, which explains the fields.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LogoRecord {
+    id: String,
+    author: String,
+    license: String,
+    license_url: String,
+    source: String,
+    statement: String,
+}
+
+/// A program's logo, ready to show and to credit.
+struct ProgramLogo {
+    record: LogoRecord,
+    /// Where the site serves it: `icons/programs/git.png`.
+    file: String,
+    /// The logo made smaller (see [`shrink_icon`]).
+    png: Vec<u8>,
+}
+
+/// The logos by program id, or what is wrong with them. [`build`] stops on an
+/// error, so the pages can rely on the logos.
+fn program_logos() -> &'static rustyard_core::Result<BTreeMap<String, ProgramLogo>> {
+    static LOGOS: LazyLock<rustyard_core::Result<BTreeMap<String, ProgramLogo>>> =
+        LazyLock::new(|| read_logos(LOGO_RECORDS, &PROGRAM_LOGOS, LOGO_NOTICES.1));
+    &LOGOS
+}
+
+/// Pairs each logo in `files` with its entry in `records`. A logo is only
+/// shown with a complete one, because the licence decides whether it may be.
+fn read_logos(
+    records: &str,
+    files: &[(&str, &[u8])],
+    notices: &str,
+) -> rustyard_core::Result<BTreeMap<String, ProgramLogo>> {
+    let mut pngs = BTreeMap::new();
+    for (id, bytes) in files {
+        if pngs.insert(*id, *bytes).is_some() {
+            rustyard_core::bail!("program logo {id}: {id}.png is there twice");
+        }
+    }
+    let records: LogoRecords =
+        toml::from_str(records).map_err(|e| rustyard_core::Error::new(format!("site/programs/logos.toml: {e}")))?;
+    let mut logos = BTreeMap::new();
+    for (i, entry) in records.logo.into_iter().enumerate() {
+        let id = match entry.get("id").and_then(toml::Value::as_str) {
+            Some(id) if !id.trim().is_empty() => id.to_string(),
+            _ => rustyard_core::bail!("site/programs/logos.toml: entry {} has no id", i + 1),
+        };
+        let record: LogoRecord = entry
+            .try_into()
+            .map_err(|e| rustyard_core::Error::new(format!("program logo {id}: {}", e.message())))?;
+        if logos.contains_key(&id) {
+            rustyard_core::bail!("program logo {id}: two entries in logos.toml");
+        }
+        for (field, text) in [("author", &record.author), ("license", &record.license)] {
+            if text.trim().is_empty() {
+                rustyard_core::bail!("program logo {id}: {field} is empty");
+            }
+        }
+        for (field, url) in [
+            ("license_url", &record.license_url),
+            ("source", &record.source),
+            ("statement", &record.statement),
+        ] {
+            if url.strip_prefix("https://").is_none_or(|rest| rest.trim().is_empty()) {
+                rustyard_core::bail!("program logo {id}: {field} is not an https:// address");
+            }
+        }
+        if ["MIT", "ISC"].contains(&record.license.as_str()) && !has_notice(notices, &id) {
+            rustyard_core::bail!("program logo {id}: no license text under \"== {id}\" in NOTICES.txt");
+        }
+        let Some(bytes) = pngs.remove(id.as_str()) else {
+            rustyard_core::bail!("program logo {id}: an entry in logos.toml but no {id}.png");
+        };
+        let Some(png) = shrink_icon(bytes, ICON_SIZE) else {
+            rustyard_core::bail!("program logo {id}: {id}.png is not an image this can read");
+        };
+        let file = format!("icons/programs/{}.png", record.id);
+        logos.insert(id, ProgramLogo { record, file, png });
+    }
+    if let Some(id) = pngs.keys().next() {
+        rustyard_core::bail!("program logo {id}: {id}.png has no entry in logos.toml");
+    }
+    Ok(logos)
+}
+
+/// Whether there is text under the heading `== <id>`.
+fn has_notice(notices: &str, id: &str) -> bool {
+    let heading = format!("== {id}");
+    notices
+        .lines()
+        .skip_while(|line| *line != heading)
+        .skip(1)
+        .take_while(|line| !line.starts_with("== "))
+        .any(|line| !line.trim().is_empty())
 }
 
 /// One of the README's pixel-art icons. They are drawn on a grid of 3-pixel
@@ -2161,17 +2302,18 @@ fn tile(app: &App) -> String {
             r#"<img class="tile" src="{}" width="44" height="44" alt="" loading="lazy">"#,
             esc(url)
         ),
-        None => {
-            let letter: String = app
-                .manifest
-                .name
-                .chars()
-                .find(|c| c.is_alphanumeric())
-                .map(|c| c.to_uppercase().collect())
-                .unwrap_or_default();
-            format!(r#"<span class="tile" aria-hidden="true">{}</span>"#, esc(&letter))
-        }
+        None => letter_tile(&app.manifest.name),
     }
+}
+
+/// The first letter of `name`, where there is no logo to show.
+fn letter_tile(name: &str) -> String {
+    let letter: String = name
+        .chars()
+        .find(|c| c.is_alphanumeric())
+        .map(|c| c.to_uppercase().collect())
+        .unwrap_or_default();
+    format!(r#"<span class="tile" aria-hidden="true">{}</span>"#, esc(&letter))
 }
 
 /// What an application replaces, by display name.
@@ -3670,6 +3812,22 @@ fn alternatives_page(
     layout(&title, &intro, &path, &body)
 }
 
+/// An app under a program it replaces on /alternatives/: its small logo, if
+/// the site has it (see [`local_icons`]), and its name. They share an element
+/// with the comma before the next app, so that a line break cannot part them.
+fn replacing_app(app: &App, last: bool) -> String {
+    let logo = match app.meta.icon.as_deref().filter(|u| u.starts_with("/icons/")) {
+        Some(url) => format!(
+            r#"<img src="{}" width="16" height="16" alt="" loading="lazy">"#,
+            esc(url)
+        ),
+        None => String::new(),
+    };
+    let partly = if app.partial_rust() { " (partly Rust)" } else { "" };
+    let comma = if last { "" } else { "," };
+    format!("<span>{logo}{}{partly}{comma}</span>", esc(&app.manifest.name))
+}
+
 /// Every program with a Rust alternative, so each of those pages is one
 /// click from anywhere.
 fn alternatives_index(index: &Index) -> String {
@@ -3678,19 +3836,14 @@ fn alternatives_index(index: &Index) -> String {
         .iter()
         .map(|i| {
             let found = index.alternatives_for(i);
-            let names = found
+            let apps = found
                 .iter()
-                .map(|(a, ..)| {
-                    if a.partial_rust() {
-                        format!("{} (partly Rust)", a.manifest.name)
-                    } else {
-                        a.manifest.name.clone()
-                    }
-                })
+                .enumerate()
+                .map(|(n, (app, ..))| replacing_app(app, n + 1 == found.len()))
                 .collect();
-            (i, names)
+            (i, apps)
         })
-        .filter(|(_, names): &(_, Vec<String>)| !names.is_empty())
+        .filter(|(_, apps): &(_, Vec<String>)| !apps.is_empty())
         .collect();
     rows.sort_by_key(|(i, _)| i.name.to_lowercase());
     let letter = |name: &str| -> char {
@@ -3720,8 +3873,12 @@ fn alternatives_index(index: &Index) -> String {
         rows.len(),
         jump.join("")
     );
+    let logos = program_logos()
+        .as_ref()
+        .expect("the website build stops on a logo without its record");
+    let mut credits = String::new();
     let mut current = None;
-    for (inc, names) in &rows {
+    for (inc, apps) in &rows {
         let l = letter(&inc.name);
         if current != Some(l) {
             if current.is_some() {
@@ -3734,17 +3891,45 @@ fn alternatives_index(index: &Index) -> String {
             );
             current = Some(l);
         }
+        let tile = match logos.get(&inc.id) {
+            Some(logo) => {
+                let r = &logo.record;
+                let _ = writeln!(
+                    credits,
+                    r#"<li><strong>{}</strong>: {} · <a href="{}">{}</a> · <a href="{}">source</a></li>"#,
+                    esc(&inc.name),
+                    esc(&r.author),
+                    esc(&r.license_url),
+                    esc(&r.license),
+                    esc(&r.source)
+                );
+                format!(
+                    r#"<img class="tile" src="{}" width="36" height="36" alt="" loading="lazy">"#,
+                    esc(&versioned(&logo.file, &logo.png))
+                )
+            }
+            None => letter_tile(&inc.name),
+        };
         let _ = writeln!(
             body,
-            "<li><a href=\"/alternatives/{}/\"><strong>{}</strong><span>{}</span></a></li>",
+            "<li><a href=\"/alternatives/{}/\">{tile}<strong>{}</strong><span>{}</span></a></li>",
             esc(&inc.id),
             esc(&inc.name),
-            esc(&names.join(", "))
+            apps.join(" ")
         );
     }
     if current.is_some() {
         body.push_str("</ul></section>\n");
     }
+    body.push_str("<section class=\"credits\"><p>The names and logos of these programs belong to their owners, and Rustyard is not affiliated with them.</p>\n");
+    if !credits.is_empty() {
+        let _ = writeln!(
+            body,
+            "<details><summary>Logo credits</summary>\n<p>We only made the logos smaller. Some licenses ask for their text to go with the logo: <a href=\"{}\">read those texts</a>.</p>\n<ul>\n{credits}</ul></details>",
+            versioned(LOGO_NOTICES.0, LOGO_NOTICES.1.as_bytes())
+        );
+    }
+    body.push_str("</section>\n");
     layout(
         "Programs with an alternative written in Rust",
         "A list of well-known programs and the alternatives to them written in Rust, for Windows, Mac and Linux.",
@@ -3975,7 +4160,7 @@ mod tests {
             for link in html.split("href=\"/").skip(1) {
                 let link = link.split('"').next().unwrap().split(['#', '?']).next().unwrap();
                 let known = paths.contains(link)
-                    || ["style.css", "favicon.png"].contains(&link)
+                    || ["style.css", "favicon.png", LOGO_NOTICES.0].contains(&link)
                     || FILES.iter().any(|(name, _)| *name == link);
                 assert!(known, "{path} links to /{link}");
             }
@@ -3999,6 +4184,84 @@ mod tests {
         assert!(tile(app).contains(r#"src="/icons/abc.png""#));
     }
 
+    /// The apps on a program's second line on /alternatives/: each one's logo
+    /// tag, empty without a logo, and the text after it.
+    fn second_line(html: &str, program: &str) -> Vec<(String, String)> {
+        let start = format!("<li><a href=\"/alternatives/{program}/\">");
+        let (_, entry) = html.split_once(start.as_str()).unwrap();
+        let (entry, _) = entry.split_once("</span></span></a></li>").unwrap();
+        let (_, apps) = entry.split_once("</strong><span><span>").unwrap();
+        apps.split("</span> <span>")
+            .map(|app| app.split_at(app.find('>').map_or(0, |end| end + 1)))
+            .map(|(logo, text)| (logo.to_string(), text.to_string()))
+            .collect()
+    }
+
+    /// The logo tag directly before `name` on a program's second line.
+    fn logo_before(html: &str, program: &str, name: &str) -> String {
+        let apps = second_line(html, program);
+        let app = apps.iter().find(|(_, text)| text.trim_end_matches(',') == name);
+        app.unwrap_or_else(|| panic!("no {name} for {program}: {apps:?}"))
+            .0
+            .clone()
+    }
+
+    fn small_logo(src: &str) -> String {
+        format!(r#"<img src="{src}" width="16" height="16" alt="" loading="lazy">"#)
+    }
+
+    #[test]
+    fn a_replacing_app_shows_its_logo_only_from_the_site() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        for (icon, logo) in [
+            (Some("/icons/x.png"), small_logo("/icons/x.png")),
+            (Some("https://a.example/x.png"), String::new()),
+            (None, String::new()),
+        ] {
+            let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
+            app.meta.icon = icon.map(String::from);
+            let html = alternatives_index(&index);
+            assert_eq!(logo_before(&html, "teamviewer", "RustDesk"), logo, "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn several_replacing_apps_keep_their_order_and_their_own_logos() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let program = index
+            .incumbents
+            .iter()
+            .max_by_key(|i| index.alternatives_for(i).len())
+            .unwrap()
+            .clone();
+        let ids: Vec<String> = index
+            .alternatives_for(&program)
+            .iter()
+            .map(|(a, ..)| a.id().to_string())
+            .collect();
+        assert!(ids.len() > 3, "{} has few alternatives", program.id);
+        for (n, id) in ids.iter().enumerate() {
+            let app = index.apps.iter_mut().find(|a| a.id() == id).unwrap();
+            app.meta.icon = (n % 2 == 0).then(|| format!("/icons/{id}.png"));
+            app.meta.partial_rust = n == 1;
+            if n == 0 {
+                app.manifest.name.push_str(" <&>");
+            }
+        }
+        let apps = index.alternatives_for(&program);
+        let expected: Vec<(String, String)> = apps
+            .iter()
+            .enumerate()
+            .map(|(n, (app, ..))| {
+                let logo = app.meta.icon.as_deref().map(small_logo).unwrap_or_default();
+                let partly = if app.partial_rust() { " (partly Rust)" } else { "" };
+                let comma = if n + 1 < apps.len() { "," } else { "" };
+                (logo, format!("{}{partly}{comma}", esc(&app.manifest.name)))
+            })
+            .collect();
+        assert_eq!(second_line(&alternatives_index(&index), &program.id), expected);
+    }
+
     fn png(w: u32, h: u32) -> Vec<u8> {
         let mut out = Vec::new();
         image::DynamicImage::new_rgba8(w, h)
@@ -4016,6 +4279,83 @@ mod tests {
         assert_eq!((tiny.width(), tiny.height()), (32, 32));
         assert!(shrink_icon(&png(ICON_MAX_SIDE + 1, 1), ICON_SIZE).is_none());
         assert!(shrink_icon(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>", ICON_SIZE).is_none());
+    }
+
+    fn logo_record(id: &str, license: &str) -> String {
+        format!(
+            r#"
+[[logo]]
+id = "{id}"
+author = "Ann"
+license = "{license}"
+license_url = "https://a.example/license"
+source = "https://a.example/source"
+statement = "https://a.example/statement"
+"#
+        )
+    }
+
+    #[test]
+    fn program_logos_with_complete_records_are_read() {
+        let picture = png(200, 100);
+        let records = logo_record("git", "CC BY 3.0") + &logo_record("tmux", "ISC");
+        let files: [(&str, &[u8]); 2] = [("git", &picture), ("tmux", &picture)];
+        let logos = read_logos(&records, &files, "== tmux\n\nCopyright Ann\n").unwrap();
+        assert_eq!(logos.keys().collect::<Vec<_>>(), ["git", "tmux"]);
+        let git = &logos["git"];
+        assert_eq!(git.file, "icons/programs/git.png");
+        assert_eq!(git.record.author, "Ann");
+        let shown = image::load_from_memory(&git.png).unwrap();
+        assert_eq!((shown.width(), shown.height()), (88, 44));
+    }
+
+    #[test]
+    fn a_program_logo_with_a_bad_record_is_an_error_that_names_it() {
+        let picture = png(8, 8);
+        let git: (&str, &[u8]) = ("git", &picture);
+        let good = logo_record("git", "CC BY 3.0");
+        let fails = |says: &str, records: &str, files: &[(&str, &[u8])], notices: &str| {
+            let Err(e) = read_logos(records, files, notices) else {
+                panic!("no error that says {says:?}");
+            };
+            assert!(e.0.contains("logo git: ") && e.0.contains(says), "{says:?}: {e}");
+        };
+        fails("no entry", "", &[git], "");
+        fails("no git.png", &good, &[], "");
+        fails("two entries", &(good.clone() + &good), &[git], "");
+        fails("twice", &good, &[git, git], "");
+        fails(
+            "unknown field `colour`",
+            &format!("{good}colour = \"red\"\n"),
+            &[git],
+            "",
+        );
+        fails(
+            "missing field `author`",
+            &good.replace("author = \"Ann\"\n", ""),
+            &[git],
+            "",
+        );
+        fails("author is empty", &good.replace("Ann", " "), &[git], "");
+        fails("license is empty", &logo_record("git", ""), &[git], "");
+        for (field, page) in [
+            ("license_url", "license"),
+            ("source", "source"),
+            ("statement", "statement"),
+        ] {
+            let says = format!("{field} is not an https:// address");
+            let address = format!("https://a.example/{page}");
+            for bad in ["", "https://", "http://a.example/"] {
+                fails(&says, &good.replace(&address, bad), &[git], "");
+            }
+        }
+        let drawing: (&str, &[u8]) = ("git", b"<svg/>");
+        fails("not an image", &good, &[drawing], "");
+        for license in ["MIT", "ISC"] {
+            for notices in ["", "== tmux\n\nText\n", "== git\n\n== tmux\n\nText\n"] {
+                fails("NOTICES.txt", &logo_record("git", license), &[git], notices);
+            }
+        }
     }
 
     #[test]

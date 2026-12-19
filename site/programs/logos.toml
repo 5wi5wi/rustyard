@@ -1,0 +1,105 @@
+# Logos of the programs on /alternatives/, shown beside their names.
+# Only logos whose owner has licensed the logo itself, or permitted this use in
+# writing: the licence of a program's code does not cover its logo. Every other
+# program gets its first letter. The website build fails on a logo without an
+# entry here, or an entry without its logo.
+#
+# `id` is the program in registry/incumbents.toml; the file is `<id>.png`, as
+# the owner published it. `statement` is where the owner says it may be used.
+# A licence that asks for its text to travel along has it in NOTICES.txt.
+
+[[logo]]
+id = "bash"
+author = "ProspectOne and the Free Software Foundation"
+license = "Free Art License 1.3"
+license_url = "https://artlibre.org/licence/lal/en/"
+source = "https://github.com/odb/official-bash-logo/blob/e44dab9f89aadd410ff04825b2692eab16711211/assets/Logos/Icons/PNG/128x128.png"
+statement = "https://github.com/odb/official-bash-logo"
+
+[[logo]]
+id = "conventional-changelog"
+author = "韋福臻"
+license = "CC0 1.0"
+license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
+source = "https://github.com/conventional-changelog/artwork/blob/2658bb4379cb112af181b2d8530cb6d20959b195/conventional-changelog-logo.png"
+statement = "https://github.com/conventional-changelog/artwork"
+
+[[logo]]
+id = "curl"
+author = "Adrian Burcea, Soft Dreams"
+license = "the curl project's permission"
+license_url = "https://curl.se/logo/"
+source = "https://curl.se/logo/curl-symbol-transparent.png"
+statement = "https://curl.se/logo/"
+
+[[logo]]
+id = "flameshot"
+author = "the Flameshot project"
+license = "Free Art License 1.3"
+license_url = "https://artlibre.org/licence/lal/en/"
+source = "https://github.com/flameshot-org/flameshot/blob/b7919345ab5bc48651cbd5a5b6acc525f298ec5d/data/img/app/org.flameshot.Flameshot.png"
+statement = "https://github.com/flameshot-org/flameshot#license"
+
+[[logo]]
+id = "git"
+author = "Jason Long"
+license = "CC BY 3.0"
+license_url = "https://creativecommons.org/licenses/by/3.0/"
+source = "https://git-scm.com/images/logos/downloads/Git-Icon-1788C.png"
+statement = "https://git-scm.com/community/logos"
+
+[[logo]]
+id = "jekyll"
+author = "the Jekyll project"
+license = "CC BY 4.0"
+license_url = "https://creativecommons.org/licenses/by/4.0/"
+source = "https://github.com/jekyll/brand/blob/6121edd8cc27f233ea706d28d88c67ca546e40dd/jekyll-notext-light-transparent.png"
+statement = "https://github.com/jekyll/brand"
+
+[[logo]]
+id = "jellyfin"
+author = "the Jellyfin project"
+license = "CC BY-SA 4.0"
+license_url = "https://creativecommons.org/licenses/by-sa/4.0/"
+source = "https://github.com/jellyfin/jellyfin-ux/blob/69a2b7b1237732a134dd501ff55b9404cf2d1601/branding/web/icon-transparent.png"
+statement = "https://github.com/jellyfin/jellyfin-ux"
+
+[[logo]]
+id = "jq"
+author = "Stephen Dolan and the jq project"
+license = "CC BY 3.0"
+license_url = "https://creativecommons.org/licenses/by/3.0/"
+source = "https://github.com/jqlang/jq/blob/d8b9f14c437d9bb8271e5f60fdacf00344d35e81/docs/public/icon.png"
+statement = "https://github.com/jqlang/jq/blob/d8b9f14c437d9bb8271e5f60fdacf00344d35e81/COPYING"
+
+[[logo]]
+id = "prettier"
+author = "James Long"
+license = "MIT"
+license_url = "https://github.com/prettier/prettier-logo/blob/e638a708b41a176a46cfbbf9d3ed4910132df265/LICENSE"
+source = "https://github.com/prettier/prettier-logo/blob/e638a708b41a176a46cfbbf9d3ed4910132df265/images/prettier-icon-light.png"
+statement = "https://github.com/prettier/prettier-logo"
+
+[[logo]]
+id = "tmux"
+author = "Jason Long"
+license = "ISC"
+license_url = "https://github.com/tmux/tmux/blob/f6ebea9400f2e8bfb6471bebfc5f1271b01a7a05/logo/LICENSE"
+source = "https://github.com/tmux/tmux/blob/f6ebea9400f2e8bfb6471bebfc5f1271b01a7a05/logo/icons/128x128/tmux.png"
+statement = "https://github.com/tmux/tmux/blob/f6ebea9400f2e8bfb6471bebfc5f1271b01a7a05/logo/LICENSE"
+
+[[logo]]
+id = "windirstat"
+author = "the WinDirStat team"
+license = "CC BY 3.0"
+license_url = "https://creativecommons.org/licenses/by/3.0/"
+source = "https://github.com/windirstat/windirstat/blob/3819310a64fe86b02082d43101d6f5bbe9b64031/windirstat/logos/logo_256px.png"
+statement = "https://github.com/windirstat/windirstat#copyright--licenses"
+
+[[logo]]
+id = "zsh"
+author = "Guist and Justin Dorfman"
+license = "CC BY-SA 4.0"
+license_url = "https://creativecommons.org/licenses/by-sa/4.0/"
+source = "https://github.com/Zsh-art/logo/blob/17617f2f6c70c65943a48745c91d997e7561f19d/app-icons/zsh-icon-128x128.png"
+statement = "https://github.com/Zsh-art/logo"
