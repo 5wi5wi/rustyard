@@ -20,3 +20,6 @@ updates:
     groups:
       cargo-patch:
         update-types: [patch]
+    ignore:
+      - dependency-name: wgpu
+        update-types: [version-update:semver-major]
