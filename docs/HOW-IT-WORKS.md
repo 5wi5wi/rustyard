@@ -181,4 +181,4 @@ Set `RUSTYARD_HOME` to keep everything in one directory (portable mode). `rustya
 - **Rustyard itself is not signed on Windows**, so SmartScreen may warn you the first time you open a downloaded copy. The macOS app is signed with a Developer ID and notarized by Apple since 0.8.1.
 - **Not tested automatically:** Macs with Apple silicon, the window itself, and package managers that ask for an administrator password on Linux. CI installs, updates, replaces and removes real applications on Windows, Intel Macs and Linux (x86-64 and ARM) with `cargo xtask e2e` ([`crates/xtask/src/e2e.rs`](../crates/xtask/src/e2e.rs)); `replace` in PowerShell has its own test.
 - **Oxidize can miss programs**, such as Microsoft Store apps and ones its [list](../registry/incumbents.toml) does not name.
-- **Some logos are missing.** Logos come from GitHub, and an app owned by a personal account shows a letter until its manifest names an `icon`.
+- **Some logos are missing.** Logos come from GitHub. An app owned by a personal account gets a square PNG found in its repository; one with none shows a letter until its manifest names an `icon`.

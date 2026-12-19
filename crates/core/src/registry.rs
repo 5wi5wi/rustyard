@@ -95,7 +95,8 @@ pub struct Meta {
     pub assets: Vec<Asset>,
     /// Operating systems with a resolvable installation method.
     pub platforms: Vec<Os>,
-    /// Logo: the manifest's `icon`, else the owning organisation's avatar.
+    /// Logo: the manifest's `icon`, else the owning organisation's avatar,
+    /// else a square icon found among the repository's files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     /// The manifest's `unofficial`: the service this is an unofficial

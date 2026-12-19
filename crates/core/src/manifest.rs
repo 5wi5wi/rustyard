@@ -27,7 +27,8 @@ pub struct Manifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
     /// A square PNG or JPEG logo, when the repository owner's avatar is
-    /// not the project's logo (personal accounts). Hosted on GitHub.
+    /// not the project's logo, or the registry builder finds none in the
+    /// repository. Hosted on GitHub.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     #[serde(default, skip_serializing_if = "is_default")]

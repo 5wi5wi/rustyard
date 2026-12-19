@@ -86,8 +86,9 @@ Rustyard offers your latest stable release, the one GitHub marks as Latest, with
 id = "jj"                    # when it should differ from the file name
 description = "..."          # replaces the GitHub description
 icon = "https://raw.githubusercontent.com/<owner>/<repo>/HEAD/logo.png"
-                             # square PNG or JPEG; only personal repos need it,
-                             # organisations get their avatar automatically
+                             # square PNG or JPEG; organisations get their avatar,
+                             # and personal repos get an icon found in the repo
+                             # (an `icons/` folder, `icon.png`, `<app>-icon.png`)
 binaries = ["rg"]            # programs to put on PATH (detected when left out)
 gui = true                   # a windowed app
 kind = "application"         # or "library" / "framework": searchable, never installed
