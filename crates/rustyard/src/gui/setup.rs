@@ -169,6 +169,10 @@ pub fn open_command(exe: &Path, own_backend: bool) -> Command {
     if let Some(home) = std::env::home_dir().filter(|d| d.is_dir()) {
         cmd.current_dir(home);
     }
+    // A relative one would mean another folder there than it did here.
+    if let Some(Ok(root)) = std::env::var_os("RUSTYARD_HOME").map(std::path::absolute) {
+        cmd.env("RUSTYARD_HOME", root);
+    }
     if own_backend {
         cmd.env_remove("ICED_BACKEND");
     }
@@ -905,6 +909,33 @@ mod tests {
             None,
             "what the user set is passed on"
         );
+    }
+
+    /// Runs itself again with a relative `RUSTYARD_HOME`, which other tests
+    /// must not see.
+    #[test]
+    fn the_opened_rustyard_uses_the_folder_installed_to() {
+        const HOME: &str = "RUSTYARD_HOME";
+        if std::env::var_os(HOME).is_none_or(|v| v != "portable") {
+            let name = "gui::setup::tests::the_opened_rustyard_uses_the_folder_installed_to";
+            let out = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", name])
+                .env(HOME, "portable")
+                .current_dir(std::env::temp_dir())
+                .output()
+                .unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
+        let installed_to = std::path::absolute(Paths::detect().unwrap().data).unwrap();
+        let cmd = open_command(&exe(), true);
+        let passed_on = cmd.get_envs().find(|(k, _)| *k == HOME).and_then(|(_, v)| v);
+        let used = cmd
+            .get_current_dir()
+            .expect("the user's home folder")
+            .join(passed_on.unwrap_or("portable".as_ref()));
+        assert_eq!(used, installed_to);
     }
 
     /// The places and words of a drawn window.

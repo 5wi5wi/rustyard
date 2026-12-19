@@ -339,10 +339,74 @@ fn after_setup_broke(answer: &std::sync::Arc<gui::setup::Answer>, own_backend: b
     answer.get().exit_code()
 }
 
-/// Windows says that a screen reader runs. It can read a native dialog, but
-/// nothing in a window iced draws.
+/// A screen reader runs. It can read a native dialog, but nothing in a window
+/// iced draws.
 #[cfg(all(windows, feature = "gui"))]
 fn screen_reader_runs() -> bool {
+    screen_reader_flag() || narrator_in(&running_programs())
+}
+
+/// Windows tells whether an accessibility program runs by the program name it
+/// is registered with, which is this one for Narrator:
+/// <https://learn.microsoft.com/windows/win32/winauto/ease-of-access---assistive-technology-registration>
+#[cfg(all(windows, feature = "gui"))]
+fn narrator_in(programs: &[String]) -> bool {
+    programs.iter().any(|name| name.eq_ignore_ascii_case("Narrator.exe"))
+}
+
+/// The file names of all running programs, also those of other users who are
+/// logged on: Windows doesn't tell an ordinary user whose they are.
+#[cfg(all(windows, feature = "gui"))]
+fn running_programs() -> Vec<String> {
+    use std::ffi::c_void;
+    const TH32CS_SNAPPROCESS: u32 = 0x2;
+    const INVALID_HANDLE_VALUE: *mut c_void = -1isize as *mut c_void;
+    /// `PROCESSENTRY32W`.
+    #[repr(C)]
+    struct Entry {
+        size: u32,
+        _usage: u32,
+        _pid: u32,
+        _heap: usize,
+        _module: u32,
+        _threads: u32,
+        _parent: u32,
+        _priority: i32,
+        _flags: u32,
+        file: [u16; 260],
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateToolhelp32Snapshot(flags: u32, pid: u32) -> *mut c_void;
+        fn Process32FirstW(snapshot: *mut c_void, entry: *mut Entry) -> i32;
+        fn Process32NextW(snapshot: *mut c_void, entry: *mut Entry) -> i32;
+        fn CloseHandle(handle: *mut c_void) -> i32;
+    }
+    let mut programs = Vec::new();
+    // SAFETY: the snapshot is open until it is closed here. `Entry` is only
+    // numbers, so it may be zeroed, and it says its size.
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snapshot == INVALID_HANDLE_VALUE {
+            return programs;
+        }
+        let mut entry: Entry = std::mem::zeroed();
+        entry.size = size_of::<Entry>() as u32;
+        let mut more = Process32FirstW(snapshot, &mut entry);
+        while more != 0 {
+            let name = entry.file.split(|c| *c == 0).next().unwrap_or_default();
+            programs.push(String::from_utf16_lossy(name));
+            more = Process32NextW(snapshot, &mut entry);
+        }
+        CloseHandle(snapshot);
+    }
+    programs
+}
+
+/// The flag other screen readers set while they run. Narrator does not:
+/// <https://learn.microsoft.com/windows/win32/winauto/screen-reader-parameter>
+#[cfg(all(windows, feature = "gui"))]
+fn screen_reader_flag() -> bool {
     const SPI_GETSCREENREADER: u32 = 0x46;
     #[link(name = "user32")]
     unsafe extern "system" {
@@ -386,4 +450,54 @@ fn setup_with_dialogs(answer: &gui::setup::Answer, own_backend: bool) -> u8 {
         ));
     }
     answer.get().exit_code()
+}
+
+#[cfg(all(test, windows, feature = "gui"))]
+mod tests {
+    use super::*;
+    use std::process::{Command, Stdio};
+
+    /// A hidden program named like Narrator counts as Narrator, as it does
+    /// for Windows. It ends when its input closes, also if this test dies.
+    #[test]
+    fn a_running_narrator_is_a_screen_reader() {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let dir = std::env::temp_dir().join(format!("rustyard-narrator-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = dir.join("Narrator.exe");
+        let system = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32");
+        std::fs::copy(system.join("cmd.exe"), &exe).unwrap();
+        let before = screen_reader_runs();
+        let mut narrator = Command::new(&exe)
+            .args(["/d", "/q", "/k"])
+            .current_dir(&system)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .unwrap();
+        let during = screen_reader_runs();
+        let ended_early = narrator.try_wait().unwrap();
+        let _ = narrator.kill();
+        narrator.wait().unwrap();
+        drop(narrator);
+        let after = screen_reader_runs();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(ended_early, None, "the stand-in must run while it is looked for");
+        assert!(during, "Narrator runs, so the plain dialogs must ask");
+        assert_eq!(after, before, "Narrator is gone, so the window may open again");
+    }
+
+    #[test]
+    fn only_narrator_counts_as_narrator() {
+        let runs = |name: &str| narrator_in(&["explorer.exe".into(), name.into()]);
+        assert!(runs("Narrator.exe"));
+        assert!(runs("narrator.EXE"), "file names ignore case");
+        for name in ["NarratorQuickStart.exe", "MyNarrator.exe", "Narrator", "Magnify.exe"] {
+            assert!(!runs(name), "{name}");
+        }
+        assert!(!narrator_in(&[]));
+    }
 }
