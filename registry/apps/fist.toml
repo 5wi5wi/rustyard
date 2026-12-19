@@ -1,0 +1,10 @@
+name = "fist"
+repository = "https://github.com/Squirreljetpack/fist"
+category = "terminal"
+description = "Focused file manager TUI and extensible framework. Pairs a non-blocking unified view for directories, search, and remote/S3 mounts with a smart action dispatcher, contextual menus, and task management."
+binaries = ["fs"]
+alternatives_to = ["ranger"]
+keywords = ["file-explorer", "file-browser", "preview", "fuzzy-search", "neovim", "tmux"]
+
+[packages]
+cargo = "fist"
