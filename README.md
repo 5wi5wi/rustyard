@@ -163,7 +163,7 @@ If your app is in the registry, add the badge to its README. It links to the app
   <tr>
     <td valign="top" width="33%"><img src="docs/readme/icon-tools.svg" width="54" height="54" alt=""><br><b>Developing Rustyard</b><br><a href="CONTRIBUTING.md#work-on-rustyard">Contributing</a><br><a href="docs/DEVELOPMENT.md">Development notes</a><br><a href="docs/PERFORMANCE.md">Performance</a></td>
     <td valign="top" width="33%"><img src="docs/readme/icon-truck.svg" width="54" height="54" alt=""><br><b>Shipping</b><br><a href="packaging/README.md">Packaging</a><br><a href="worker/README.md">API Worker</a></td>
-    <td valign="top" width="33%"><img src="docs/readme/icon-shield.svg" width="54" height="54" alt=""><br><b>Project</b><br><a href=".github/SECURITY.md">Security policy</a><br><a href=".github/CODE_OF_CONDUCT.md">Code of conduct</a><br><a href="LICENSE">License</a></td>
+    <td valign="top" width="33%"><img src="docs/readme/icon-shield.svg" width="54" height="54" alt=""><br><b>Project</b><br><a href=".github/SECURITY.md">Security policy</a><br><a href="https://rustyard.store/code-signing/">Code signing policy</a><br><a href=".github/CODE_OF_CONDUCT.md">Code of conduct</a><br><a href="LICENSE">License</a></td>
   </tr>
 </table>
 
