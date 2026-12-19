@@ -121,18 +121,23 @@ pub fn now() -> u64 {
 }
 
 /// Write via a temporary file and rename, so readers never see half a file.
+/// The temporary file is flushed to disk first, so a power cut does not
+/// leave an empty file in its place.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(io_at("create", parent))?;
     }
     let tmp = path.with_extension(format!("tmp{}", std::process::id()));
-    std::fs::write(&tmp, bytes).map_err(io_at("write", &tmp))?;
-    std::fs::rename(&tmp, path)
+    let mut f = std::fs::File::create(&tmp).map_err(io_at("write", &tmp))?;
+    let flushed = f.write_all(bytes).and_then(|()| f.sync_all());
+    drop(f);
+    flushed
+        .map_err(io_at("write", &tmp))
+        .and_then(|()| std::fs::rename(&tmp, path).map_err(io_at("write", path)))
         .inspect_err(|_| {
             let _ = std::fs::remove_file(&tmp);
         })
-        .map_err(io_at("write", path))?;
-    Ok(())
 }
 
 fn file(paths: &Paths, id: &str) -> Result<PathBuf> {
@@ -161,8 +166,54 @@ pub fn load_all(paths: &Paths) -> Vec<Receipt> {
     v
 }
 
-pub fn save(paths: &Paths, r: &Receipt) -> Result<()> {
-    write_atomic(&file(paths, &r.id)?, toml::to_string_pretty(r)?.as_bytes())
+/// The receipt files `load_all` skips because they cannot be read or do not
+/// parse, sorted. A missing folder has none; one that cannot be listed is
+/// itself what does not read.
+pub fn unreadable(paths: &Paths) -> Vec<PathBuf> {
+    let dir = match std::fs::read_dir(&paths.receipts) {
+        Ok(dir) => dir,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+        Err(_) => return vec![paths.receipts.clone()],
+    };
+    let mut v: Vec<PathBuf> = dir
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .filter(|p| {
+            std::fs::read_to_string(p)
+                .ok()
+                .and_then(|t| toml::from_str::<Receipt>(&t).ok())
+                .is_none()
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// Returns where a receipt already there that did not read was kept: it may
+/// hold names the app took over, so it is never written over unkept.
+pub fn save(paths: &Paths, r: &Receipt) -> Result<Option<PathBuf>> {
+    let file = file(paths, &r.id)?;
+    let kept = keep_unreadable(&file)?;
+    write_atomic(&file, toml::to_string_pretty(r)?.as_bytes())?;
+    Ok(kept)
+}
+
+fn keep_unreadable(file: &Path) -> Result<Option<PathBuf>> {
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(io_at("read", file)(e)),
+    };
+    let reads = std::str::from_utf8(&bytes)
+        .ok()
+        .is_some_and(|t| toml::from_str::<Receipt>(t).is_ok());
+    if reads {
+        return Ok(None);
+    }
+    crate::config::keep(file, &bytes)
+        .map(Some)
+        .map_err(|(bad, e)| io_at("keep a copy at", &bad)(e))
 }
 
 pub fn delete(paths: &Paths, id: &str) -> Result<()> {
@@ -225,6 +276,46 @@ mod tests {
         // A receipt filed under another app's name is not that app's.
         std::fs::write(paths.receipts.join("mismatch.toml"), old).unwrap();
         assert!(load(&paths, "mismatch").is_none());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn an_unreadable_receipt_is_kept_before_it_is_written_over() {
+        let dir = crate::archive::tests::temp_dir("receipt-torn");
+        let paths = Paths::under(dir.clone());
+        let r = Receipt {
+            id: "eza".into(),
+            name: "eza".into(),
+            version: "1.0.0".into(),
+            method: Method::Managed { format: Format::Zip },
+            source: "https://example.com/eza.zip".into(),
+            verification: Verification::PublisherChecksum,
+            installed_at: 1,
+            files: Vec::new(),
+            executables: Vec::new(),
+            launch: None,
+            gui: false,
+            replaces: Vec::new(),
+            copies: Default::default(),
+            sha256: None,
+        };
+        std::fs::create_dir_all(&paths.receipts).unwrap();
+        let torn = paths.receipts.join("eza.toml");
+        std::fs::write(&torn, "").unwrap();
+
+        let kept = save(&paths, &r).unwrap().expect("the empty receipt must be kept");
+        assert_eq!(kept, paths.receipts.join("eza.toml.bad"));
+        assert_eq!(std::fs::read(&kept).unwrap(), b"");
+        assert_eq!(load(&paths, "eza").unwrap(), r);
+
+        std::fs::write(&torn, "id = [not toml").unwrap();
+        let kept = save(&paths, &r).unwrap().expect("the broken receipt must be kept");
+        assert_eq!(kept, paths.receipts.join("eza.toml.bad2"));
+        assert_eq!(std::fs::read(&kept).unwrap(), b"id = [not toml");
+        assert_eq!(std::fs::read(paths.receipts.join("eza.toml.bad")).unwrap(), b"");
+
+        assert_eq!(save(&paths, &r).unwrap(), None, "a receipt that reads is not kept");
+        assert!(unreadable(&paths).is_empty(), "the kept copies are not receipts");
         std::fs::remove_dir_all(dir).ok();
     }
 }

@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 use rustyard_core::config::Config;
-use rustyard_core::install::{self, Host, Progress};
+use rustyard_core::install::{self, Host, Installed, Progress};
 use rustyard_core::manifest::Relation;
 use rustyard_core::paths::Paths;
 use rustyard_core::pkgmgr::{Manager, Task};
@@ -186,6 +186,8 @@ pub(crate) struct Ctx {
     pub(crate) config: Config,
     pub(crate) host: Host,
     pub(crate) index: Index,
+    /// What to tell the user once: the settings could not be read.
+    pub(crate) notice: Option<String>,
 }
 
 impl Ctx {
@@ -194,7 +196,7 @@ impl Ctx {
     }
 
     pub(crate) fn with_paths(paths: Paths) -> Result<Ctx> {
-        let config = Config::load(&paths);
+        let (config, notice) = Config::load_noting(&paths);
         let host = Host::detect().ok_or_else(|| rustyard_core::Error::new("unsupported operating system"))?;
         let index = registry::load(&paths);
         Ok(Ctx {
@@ -202,6 +204,7 @@ impl Ctx {
             config,
             host,
             index,
+            notice,
         })
     }
 
@@ -378,7 +381,8 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     if !confirm(&format!("{verb} {}?", app.manifest.name), yes) {
         return Ok(false);
     }
-    let r = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
+    let Installed { receipt: r, note } = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
+    warn_of(note);
     let first = installed.is_none() && !matches!(r.method, Method::Assisted { .. });
     if let Method::Package { manager, .. } = &r.method {
         println!("{} is installed and up to date in {}.", r.name, manager.label());
@@ -423,6 +427,13 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// Prints an install's note. The install worked; only the old names are behind.
+fn warn_of(note: Option<String>) {
+    if let Some(n) = note {
+        eprintln!("warning: {n}");
+    }
+}
+
 fn ask_for_a_star(ctx: &Ctx) {
     if !std::io::stdout().is_terminal() {
         return;
@@ -443,6 +454,15 @@ pub fn run(cmd: Command) -> Result<()> {
         cmd => cmd,
     };
     let mut ctx = Ctx::new()?;
+    // The MCP server tells the agent in its first answer instead.
+    if let Some(notice) = ctx.notice.as_ref().filter(|_| !matches!(cmd, Command::Mcp)) {
+        eprintln!("warning: {notice}");
+    }
+    // Best effort and silent: it is not what the user asked for, and stdout
+    // carries the protocol for `mcp`.
+    if replace::behind(&ctx.paths) {
+        let _ = replace::sync(&ctx.paths);
+    }
     match cmd {
         Command::Gui | Command::SelfCmd(_) => unreachable!(),
         Command::Mcp => return crate::mcp::serve(ctx),
@@ -690,7 +710,10 @@ pub fn run(cmd: Command) -> Result<()> {
                 match install::plan_for(app, &ctx.host, &ctx.config, receipt, &ctx.index.blocked) {
                     Ok(plan) if install::unattended(&plan) => {
                         match install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut |_| {}) {
-                            Ok(r) => println!("{} updated to {}.", r.name, version::display(&r.version)),
+                            Ok(Installed { receipt: r, note }) => {
+                                println!("{} updated to {}.", r.name, version::display(&r.version));
+                                warn_of(note);
+                            }
                             Err(e) => eprintln!("{}: {e}", u.name),
                         }
                     }

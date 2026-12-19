@@ -14,6 +14,8 @@
 //! 3. [`uninstall`] removes exactly the files in the receipt, and only if
 //!    they are inside Rustyard's own directories.
 
+#[cfg(test)]
+mod finish_tests;
 mod launch;
 mod place;
 mod plan;
@@ -201,6 +203,14 @@ fn keeps_promise(planned: Verification, actual: Verification, file_name: &str) -
     Ok(())
 }
 
+/// An install or update that worked.
+#[derive(Debug, Clone)]
+pub struct Installed {
+    pub receipt: Receipt,
+    /// What the user should know: old names that still open the old version.
+    pub note: Option<String>,
+}
+
 /// `interactive` is true when a terminal is attached (CLI).
 pub fn execute(
     plan: &Plan,
@@ -209,7 +219,7 @@ pub fn execute(
     paths: &Paths,
     interactive: bool,
     progress: &mut dyn FnMut(Progress),
-) -> Result<Receipt> {
+) -> Result<Installed> {
     tidy(paths);
     let base = Receipt {
         id: plan.id.clone(),
@@ -367,14 +377,31 @@ pub fn execute(
             }
         }
     };
-    let mut receipt = receipt;
+    finish(paths, receipt, app)
+}
+
+/// Record what is now on disk and move the old names to it. Once the receipt
+/// is saved the install worked; old names left behind are only a note.
+fn finish(paths: &Paths, mut receipt: Receipt, app: &App) -> Result<Installed> {
     let moved = crate::replace::refresh(&mut receipt, app);
-    receipts::save(paths, &receipt)?;
+    let kept = receipts::save(paths, &receipt)?;
     settle(paths, &receipt.id);
-    if moved {
-        crate::replace::sync(paths)?;
-    }
-    Ok(receipt)
+    let why = if moved {
+        crate::replace::unreadable_note(paths).or_else(|| crate::replace::sync(paths).err().map(|e| e.to_string()))
+    } else {
+        None
+    };
+    let name = &receipt.name;
+    let kept = kept.map(|bad| {
+        format!(
+            "The old receipt of {name} could not be read, so it was kept as {}. \
+             If {name} took over old names before, choose them again.",
+            bad.display()
+        )
+    });
+    let why = why.map(|why| format!("The old names could not be moved to the new version of {name}. {why}"));
+    let note = [kept, why].into_iter().flatten().reduce(|a, b| format!("{a} {b}"));
+    Ok(Installed { receipt, note })
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -429,7 +456,17 @@ pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Remova
     receipts::delete(paths, &r.id)?;
     settle(paths, &r.id);
     if !r.replaces.is_empty() {
-        crate::replace::sync(paths)?;
+        // `sync` changes nothing while a receipt is unreadable, so take out
+        // only this app's names, or they would open the removed program.
+        if let Some(note) = crate::replace::uninstall_note(paths, &r.name) {
+            crate::replace::release(paths, &r.replaces)?;
+            out.message = Some(match out.message.take() {
+                Some(m) => format!("{m} {note}"),
+                None => note,
+            });
+        } else {
+            crate::replace::sync(paths)?;
+        }
     }
     Ok(out)
 }

@@ -234,7 +234,7 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
         detail: detail.map(|d| compat::detail(&d)),
     };
     let receipt = match install::execute(plan, app, &host, &paths, false, &mut |_| {}) {
-        Ok(r) => r,
+        Ok(installed) => installed.receipt,
         Err(e) => return report(Outcome::Fails, None, Some(format!("installing failed: {e}"))),
     };
     let programs = programs(&receipt.executables, receipt.launch.as_deref());

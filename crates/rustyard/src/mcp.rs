@@ -17,7 +17,7 @@
 //! gets the command to run instead.
 
 use crate::cli::{Ctx, local_detail};
-use rustyard_core::install::{self, Action, Plan, Progress};
+use rustyard_core::install::{self, Action, Installed, Plan, Progress};
 use rustyard_core::pkgmgr::{Manager, Task};
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::{Result, api, bail, oxidize, pathenv, search, self_update, version};
@@ -227,10 +227,13 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 let args = &params["arguments"];
                 let token = params["_meta"]["progressToken"].clone();
                 let answer = self.call(name, args, token).map_err(|e| (-32602, e))?;
-                let mut result = json!({
-                    "content": [{ "type": "text", "text": answer.text }],
-                    "isError": answer.error,
-                });
+                let mut content = vec![json!({ "type": "text", "text": answer.text })];
+                // Told once, in the first answer of the session, and as its
+                // own item: clients may parse the answer's text as JSON.
+                if let Some(notice) = self.ctx.notice.take() {
+                    content.push(json!({ "type": "text", "text": notice }));
+                }
+                let mut result = json!({ "content": content, "isError": answer.error });
                 if let Some(data) = answer.data.filter(Value::is_object) {
                     result["structuredContent"] = data;
                 }
@@ -430,7 +433,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 let _ = out.write_all(&line).and_then(|_| out.flush());
             }
         };
-        let r = install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut report)?;
+        let Installed { receipt: r, note } = install::execute(&plan, app, &ctx.host, &ctx.paths, false, &mut report)?;
 
         let mut lines = vec![format!(
             "{} {} {}.",
@@ -458,6 +461,8 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 ));
             }
         }
+        // The install worked; only the old names are behind.
+        lines.extend(note.clone());
         Ok(Answer {
             text: lines.join("\n"),
             data: Some(json!({
@@ -468,6 +473,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
                 "verification": r.verification.label(),
                 "programs": programs,
                 "bin": ctx.paths.bin.display().to_string(),
+                "note": note,
             })),
             error: false,
         })
@@ -1077,3 +1083,6 @@ mod tests {
         assert!(manager_refusal(Manager::Apt, "coreutils", Task::Remove).is_some());
     }
 }
+
+#[cfg(test)]
+mod notice_tests;
