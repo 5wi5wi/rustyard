@@ -23,3 +23,8 @@
 # owner_id = 987654
 # version = "v1.5.0"
 # sha256 = ["<64 hex digits of the new file>"]
+
+# Anora v1.7.1: AppImage rebuilt with linuxdeploy by its publisher (#243).
+[[accept]]
+app = "anora"
+sha256 = ["e034f8994eccca1069d13658ee51d899a9280ad0b2c4db1416a69bb025390be1"]
