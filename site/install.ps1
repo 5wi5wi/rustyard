@@ -2,11 +2,11 @@
 #
 #   irm https://rustyard.store/install.ps1 | iex
 #
-# It downloads the newest release for this PC (x64 or ARM64) from GitHub,
-# checks its SHA-256, and runs `rustyard self install`, which copies Rustyard
-# to %LOCALAPPDATA%\Programs\Rustyard, adds it to the Start menu, Installed
-# apps and your PATH. Everything stays in your user account: no administrator
-# rights are needed.
+# It downloads the newest Rustyard setup for this PC (x64 or ARM64) from
+# GitHub, checks its SHA-256 and runs it with --silent. The setup does the
+# installing: Rustyard goes to %LOCALAPPDATA%\Programs\Rustyard, the Start
+# menu, Installed apps and your PATH. Everything stays in your user account:
+# no administrator rights are needed.
 #
 # To remove it: run `rustyard self uninstall`, or uninstall Rustyard from
 # Settings > Apps > Installed apps.
@@ -36,56 +36,28 @@
         # Windows PowerShell 5.1 may not offer TLS 1.2, which GitHub requires.
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-        Write-Host 'Finding the newest Rustyard release...'
-        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/rustyardorg/rustyard/releases/latest'
-        $pattern = '^rustyard-v.+-' + $arch + '-pc-windows-msvc\.zip$'
-        $asset = $release.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
-        if (-not $asset) {
-            throw "Release $($release.tag_name) has no Windows $arch zip. See https://github.com/rustyardorg/rustyard/releases/latest"
-        }
-
         $temp = Join-Path $env:TEMP ('rustyard-install-' + [Guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $temp | Out-Null
-        $zip = Join-Path $temp $asset.name
-        Write-Host "Downloading $($asset.name)..."
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zip -UseBasicParsing
+        # The name must keep its "setup" word: that is what makes rustyard.exe install itself.
+        $setup = Join-Path $temp "rustyard-$arch-pc-windows-msvc-setup.exe"
+        $url = "https://github.com/rustyardorg/rustyard/releases/latest/download/rustyard-$arch-pc-windows-msvc-setup.exe"
+        Write-Host "Downloading the newest Rustyard setup ($arch)..."
+        Invoke-WebRequest -Uri $url -OutFile $setup -UseBasicParsing
+        Invoke-WebRequest -Uri "$url.sha256" -OutFile "$setup.sha256" -UseBasicParsing
 
-        # Check the download against the published checksum.
-        $actual = (Get-FileHash -Path $zip -Algorithm SHA256).Hash
-        $expected = $null
-        $sums = $release.assets | Where-Object { $_.name -eq ($asset.name + '.sha256') } | Select-Object -First 1
-        if ($sums) {
-            $sumsFile = Join-Path $temp $sums.name
-            Invoke-WebRequest -Uri $sums.browser_download_url -OutFile $sumsFile -UseBasicParsing
-            # sha256sum format: the hash, spaces, the file name.
-            $expected = ((Get-Content -Path $sumsFile -Raw).Trim() -split '\s+')[0]
-        } elseif ($asset.digest -and $asset.digest.StartsWith('sha256:')) {
-            # GitHub's own digest of the uploaded file.
-            $expected = $asset.digest.Substring('sha256:'.Length)
+        # sha256sum format: the hash, spaces, the file name. -ne ignores case.
+        $expected = ((Get-Content -Path "$setup.sha256" -Raw).Trim() -split '\s+')[0]
+        $actual = (Get-FileHash -Path $setup -Algorithm SHA256).Hash
+        if ($actual -ne $expected) {
+            throw "The download does not match its checksum (expected $expected, got $actual). Nothing was installed. If a new version came out just now, try again."
         }
-        if ($expected) {
-            # -ne ignores case, as hex digests should.
-            if ($actual -ne $expected) {
-                throw "The download does not match its checksum (expected $expected, got $actual). Nothing was installed."
-            }
-            Write-Host 'Checksum OK.'
-        } else {
-            Write-Warning 'This release publishes no checksum for the zip, so the download could not be checked.'
-        }
+        Write-Host 'Checksum OK. Installing...'
 
-        Write-Host 'Unpacking...'
-        $unpacked = Join-Path $temp 'unpacked'
-        Expand-Archive -Path $zip -DestinationPath $unpacked
-        $exe = Get-ChildItem -Path $unpacked -Recurse -Filter 'rustyard.exe' | Select-Object -First 1
-        if (-not $exe) {
-            throw "$($asset.name) holds no rustyard.exe."
-        }
-
-        Write-Host 'Installing...'
-        & $exe.FullName self install
+        & $setup --silent
         if ($LASTEXITCODE -ne 0) {
-            throw "rustyard self install failed (exit code $LASTEXITCODE)."
+            throw "The Rustyard setup failed (exit code $LASTEXITCODE). See https://github.com/rustyardorg/rustyard/releases/latest"
         }
+        Write-Host 'Rustyard is installed. Open it from the Start menu, or run `rustyard` in a new terminal.'
     } finally {
         $ProgressPreference = $oldProgress
         if ($temp -and (Test-Path $temp)) {

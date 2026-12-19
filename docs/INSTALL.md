@@ -62,7 +62,7 @@ On Linux, install `libxkbcommon-dev` and `libwayland-dev` first, or add `--no-de
 
 ### Windows
 
-`irm https://rustyard.store/install.ps1 | iex` in PowerShell runs [a script](../site/install.ps1) that downloads the newest release, checks its SHA-256 and runs `rustyard self install`: Rustyard goes to `%LOCALAPPDATA%\Programs\Rustyard`, the Start menu, Installed apps and your PATH, with no administrator rights. `rustyard self uninstall` or Installed apps removes it.
+`irm https://rustyard.store/install.ps1 | iex` in PowerShell runs [a script](../site/install.ps1) that downloads the newest Rustyard setup for this PC, checks its SHA-256 and runs it with `--silent`: Rustyard goes to `%LOCALAPPDATA%\Programs\Rustyard`, the Start menu, Installed apps and your PATH, with no administrator rights. `rustyard self uninstall` or Installed apps removes it.
 
 ### macOS
 
