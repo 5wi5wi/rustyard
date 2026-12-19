@@ -19,12 +19,15 @@ use crate::dom::{data, elements, first, on};
 use crate::search::{Search, parse_os};
 
 const PAGE: usize = 24;
-const PARTIAL: &str = "Partial alternative: overlaps, but works differently.";
+const DROP_IN: (&str, &str) = ("Drop-in for ", "Same job, same way of working.");
+const SIMILAR: (&str, &str) = ("Like ", "Covers much of the same, but works its own way.");
 
 struct Card {
     el: HtmlElement,
     /// What the card says it replaces, which follows what the search matched.
     old: HtmlElement,
+    /// "Drop-in for " or "Like " before `old`.
+    lead: Option<HtmlElement>,
     names: String,
     partial: bool,
 }
@@ -46,6 +49,9 @@ struct Catalog {
     cat_chips: Vec<HtmlElement>,
     os_chips: Vec<HtmlElement>,
     sort: Option<HtmlSelectElement>,
+    /// The sort's first choice: the search's own ranking while something is
+    /// typed, the page's order otherwise.
+    sort_default: Option<HtmlElement>,
     more: Option<HtmlElement>,
     input: Option<HtmlInputElement>,
     /// The search in the catalog's own bar. It always shows what `input` shows.
@@ -83,6 +89,7 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
             let old: HtmlElement = first(el.query_selector(".what s"))?;
             let card = Card {
                 el: el.clone(),
+                lead: first(el.query_selector(".what .lead")),
                 names: old.text_content().unwrap_or_default(),
                 partial: old.class_list().contains("partial"),
                 old,
@@ -107,6 +114,7 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
         cat_chips: elements(document.query_selector_all(".filters [data-category]")),
         os_chips: elements(document.query_selector_all(".filters [data-os]")),
         sort: by_id("sort").and_then(|el| el.dyn_into().ok()),
+        sort_default: html("sort-default"),
         more: html("more"),
         suggest: html("suggest"),
         grid,
@@ -262,7 +270,11 @@ impl Catalog {
             };
             card.old.set_text_content(Some(names));
             let _ = card.old.class_list().toggle_with_force("partial", partial);
-            card.old.set_title(if partial { PARTIAL } else { "" });
+            if let Some(lead) = &card.lead {
+                let (words, meaning) = if partial { SIMILAR } else { DROP_IN };
+                lead.set_text_content(Some(words));
+                lead.set_title(meaning);
+            }
             shown.push(card.el.clone());
         }
         let query = js_trim(&query);
@@ -290,6 +302,9 @@ impl Catalog {
         self.grid.replace_children_with_node(&page);
         let n = shown.len();
         self.count.set_text_content(Some(&total(n, &query, limit)));
+        if let Some(option) = &self.sort_default {
+            option.set_text_content(Some(if query.is_empty() { "Suggested" } else { "Best match" }));
+        }
         if let Some(more) = &self.more {
             more.set_hidden(n <= limit);
             let next = (PAGE as i64).min(n as i64 - limit as i64);
