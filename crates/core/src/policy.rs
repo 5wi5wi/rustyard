@@ -1,6 +1,6 @@
 //! Maintainer decisions about releases, from `registry/security.toml`:
 //! releases and applications that must not be installed (`[[block]]`), and
-//! upstream identity changes a maintainer has checked (`[[accept]]`).
+//! upstream changes a maintainer has checked (`[[accept]]`).
 //!
 //! Blocks also travel in the index, so clients can refuse them and warn
 //! about copies already installed. In the index they are read leniently;
@@ -62,8 +62,8 @@ fn same_version(a: &str, b: &str) -> bool {
     version::display(a) == version::display(b)
 }
 
-/// A checked change of repository or owner: the registry follows it instead
-/// of holding the application at its previous release.
+/// A checked change of repository, owner, release or file: the registry
+/// follows it instead of holding the application at its previous release.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Accept {
@@ -75,6 +75,9 @@ pub struct Accept {
     /// A release whose files were made less verifiably than the one before.
     #[serde(default)]
     pub version: Option<String>,
+    /// Files replaced after their release, as their new SHA-256, lowercase hex.
+    #[serde(default)]
+    pub sha256: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -120,7 +123,14 @@ impl Policy {
                     date: b.date,
                 })
                 .collect(),
-            accept: file.accept,
+            accept: file
+                .accept
+                .into_iter()
+                .map(|a| Accept {
+                    sha256: a.sha256.into_iter().map(|s| s.to_lowercase()).collect(),
+                    ..a
+                })
+                .collect(),
         })
     }
 
@@ -145,18 +155,22 @@ impl Policy {
             if b.versions.iter().any(|v| v.trim().is_empty()) {
                 problems.push(format!("block `{}`: empty version", b.app));
             }
-            for s in &b.sha256 {
-                if s.len() != 64 || !s.chars().all(|c| c.is_ascii_hexdigit()) {
-                    problems.push(format!("block `{}`: `{s}` is not a SHA-256", b.app));
-                }
+            for s in b.sha256.iter().filter(|s| !is_sha256(s)) {
+                problems.push(format!("block `{}`: `{s}` is not a SHA-256", b.app));
             }
         }
         for a in &self.accept {
             if !known(&a.app) {
                 problems.push(format!("accept: no application `{}`", a.app));
             }
-            if a.repo_id.is_none() && a.owner_id.is_none() {
-                problems.push(format!("accept `{}`: name `repo_id`, `owner_id` or both", a.app));
+            if a.repo_id.is_none() && a.owner_id.is_none() && a.version.is_none() && a.sha256.is_empty() {
+                problems.push(format!(
+                    "accept `{}`: name `repo_id`, `owner_id`, `version` or `sha256`",
+                    a.app
+                ));
+            }
+            for s in a.sha256.iter().filter(|s| !is_sha256(s)) {
+                problems.push(format!("accept `{}`: `{s}` is not a SHA-256", a.app));
             }
         }
         problems
@@ -183,6 +197,16 @@ impl Policy {
             .iter()
             .any(|a| a.app == id && a.version.as_deref() == Some(version))
     }
+
+    pub fn accepts_sha256(&self, id: &str, sha256: &str) -> bool {
+        self.accept
+            .iter()
+            .any(|a| a.app == id && a.sha256.iter().any(|s| s.eq_ignore_ascii_case(sha256)))
+    }
+}
+
+fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 pub(crate) fn is_date(s: &str) -> bool {
@@ -251,6 +275,10 @@ date = "2026-12-17"
 [[accept]]
 app = "foo"
 repo_id = 42
+
+[[accept]]
+app = "bar"
+sha256 = ["E034F8994ECCCA1069D13658EE51D899A9280AD0B2C4DB1416A69BB025390BE1"]
 "#;
 
     #[test]
@@ -264,6 +292,14 @@ repo_id = 42
         assert!(p.blocks_version("gone", "anything").is_some());
         assert!(p.accepts_repo("foo", 42));
         assert!(!p.accepts_owner("foo", 42));
+        assert!(p.accepts_sha256(
+            "bar",
+            "e034f8994eccca1069d13658ee51d899a9280ad0b2c4db1416a69bb025390be1"
+        ));
+        assert!(!p.accepts_sha256(
+            "foo",
+            "e034f8994eccca1069d13658ee51d899a9280ad0b2c4db1416a69bb025390be1"
+        ));
         assert_eq!(
             p.block[2].sha256[0],
             "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
@@ -303,6 +339,14 @@ sha256 = ["abc"]
 
 [[accept]]
 app = "foo"
+
+[[accept]]
+app = "foo"
+sha256 = ["abc"]
+
+[[accept]]
+app = "foo"
+version = "v2"
 "#,
         )
         .unwrap();
@@ -313,7 +357,8 @@ app = "foo"
                 "block `Foo`: `reason` is empty",
                 "block `Foo`: `date` must be YYYY-MM-DD, not `17.12.2026`",
                 "block `Foo`: `abc` is not a SHA-256",
-                "accept `foo`: name `repo_id`, `owner_id` or both",
+                "accept `foo`: name `repo_id`, `owner_id`, `version` or `sha256`",
+                "accept `foo`: `abc` is not a SHA-256",
             ]
         );
     }

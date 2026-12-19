@@ -17,7 +17,8 @@
 //!       releases without the cost of a full build. Every application looked up is compared with
 //!       `previous.json`: one whose repository was re-created or changed owner,
 //!       or whose release files were replaced, stays at its previous entry.
-//!       Those holds and other warnings go to `alerts.md` next to `out.json`.
+//!       Those holds go to `alerts.md` next to `out.json`; warnings only to
+//!       the log.
 //!       Applications that are not established (see `policy::established`)
 //!       are marked as new projects, and the file each platform installs is
 //!       checked for a GitHub build attestation; files seen before keep the
@@ -639,7 +640,7 @@ fn pick_release(
 struct Verdict {
     /// Keep the previous entry until a maintainer accepts or blocks.
     hold: Vec<String>,
-    /// Publish, but tell a maintainer.
+    /// Publish, and say so in the log.
     warn: Vec<String>,
 }
 
@@ -673,8 +674,14 @@ fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
                 && let (Some(x), Some(y)) = (&pa.digest, &fa.digest)
                 && x != y
             {
+                let hex = y.strip_prefix("sha256:").unwrap_or(y);
+                if policy.accepts_sha256(id, hex) {
+                    continue;
+                }
                 v.hold.push(format!(
-                    "{version}: the file {} was replaced after it was released ({x} became {y})",
+                    "{version}: the file {} was replaced after it was released ({x} became {y}). \
+                     If the new file is the publisher's own, add \
+                     `[[accept]] app = \"{id}\" sha256 = [\"{hex}\"]` to security.toml",
                     fa.name
                 ));
             }
@@ -1063,7 +1070,8 @@ fn release_blocked(app: &App, policy: &Policy) -> bool {
         .is_some_and(|v| policy.blocks_version(app.id(), v).is_some())
 }
 
-/// Holds and warnings per application, for `alerts.md`.
+/// Holds per application, for `alerts.md`: the changes that may mean a
+/// hijacked repository or release, which a maintainer must decide on.
 #[derive(Debug, Default)]
 struct Alerts(BTreeMap<String, Vec<String>>);
 
@@ -1102,7 +1110,7 @@ fn reconcile(
             r.app.meta.funding.clone_from(&prev.meta.funding);
         }
         for w in &r.warn {
-            alerts.add(&id, format!("Warning: {w}"));
+            println!("{id}: warning: {w}");
         }
         let Some(prev) = before.get(&id) else {
             apps.push(r.app);
@@ -1111,7 +1119,7 @@ fn reconcile(
         let prev_ok = !release_blocked(prev, policy);
         let verdict = compare(prev, &r.app, policy);
         for w in verdict.warn {
-            alerts.add(&id, format!("Warning: {w}"));
+            println!("{id}: warning: {w}");
         }
         let prev_version = prev.meta.latest_version.as_deref().unwrap_or("its previous entry");
         if !verdict.hold.is_empty() {
@@ -1803,14 +1811,25 @@ mod tests {
     }
 
     #[test]
-    fn a_file_replaced_under_the_same_version_is_held() {
+    fn a_file_replaced_under_the_same_version_is_held_unless_accepted() {
+        let new = "b".repeat(64);
         let prev = app("v1", Some(1), Some(9), &[(TAR, "sha256:aa")]);
         let same = app("v1", Some(1), Some(9), &[(TAR, "sha256:aa")]);
-        let swapped = app("v1", Some(1), Some(9), &[(TAR, "sha256:bb")]);
-        let next = app("v2", Some(1), Some(9), &[(TAR, "sha256:bb")]);
+        let swapped = app("v1", Some(1), Some(9), &[(TAR, &format!("sha256:{new}"))]);
+        let next = app("v2", Some(1), Some(9), &[(TAR, &format!("sha256:{new}"))]);
         assert_eq!(compare(&prev, &same, &Policy::default()), Verdict::default());
-        assert_eq!(compare(&prev, &swapped, &Policy::default()).hold.len(), 1);
+        let held = compare(&prev, &swapped, &Policy::default()).hold;
+        assert_eq!(held.len(), 1);
+        assert!(held[0].contains(&format!("sha256 = [\"{new}\"]")), "{held:?}");
         assert_eq!(compare(&prev, &next, &Policy::default()), Verdict::default());
+        let accepted = Policy::parse(&format!("[[accept]]\napp = \"tool\"\nsha256 = [\"{new}\"]\n")).unwrap();
+        assert_eq!(compare(&prev, &swapped, &accepted), Verdict::default());
+        let other = Policy::parse(&format!(
+            "[[accept]]\napp = \"tool\"\nsha256 = [\"{}\"]\n",
+            "c".repeat(64)
+        ))
+        .unwrap();
+        assert_eq!(compare(&prev, &swapped, &other).hold.len(), 1);
     }
 
     #[test]
@@ -1832,6 +1851,24 @@ mod tests {
         let v = compare(&prev, &fresh, &Policy::default());
         assert!(v.hold.is_empty());
         assert_eq!(v.warn.len(), 2, "{v:?}");
+    }
+
+    #[test]
+    fn warnings_raise_no_alert() {
+        let prev = app(
+            "v1",
+            Some(1),
+            Some(9),
+            &[(TAR, "x"), ("tool-x86_64-unknown-linux-gnu.tar.gz.sha256", "y")],
+        );
+        let fresh = app("v2", Some(1), Some(9), &[(TAR, "z")]);
+        let before = BTreeMap::from([("tool".to_string(), prev)]);
+        let mut r = resolved(fresh.clone());
+        r.warn.push("the repository is now https://github.com/b/tool".into());
+        let mut alerts = Alerts::default();
+        let apps = reconcile(vec![r], &before, &Policy::default(), &mut alerts);
+        assert_eq!(apps, [fresh]);
+        assert!(alerts.0.is_empty(), "{}", alerts.markdown());
     }
 
     fn resolved(app: App) -> Resolved {

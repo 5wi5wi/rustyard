@@ -4,6 +4,7 @@ name: Registry
 # application whose repository was re-created or changed owner, or whose
 # release files were replaced, stays at its published entry, and the publish
 # job opens an issue labelled `registry-alert` for it (see registry/security.toml).
+# Only those holds open issues; smaller warnings stay in the build log.
 # The website generator lives in crates/core but builds nothing here, and
 # every run makes several GitHub API calls per app; leave it to the Site
 # workflow so site changes do not use up the hourly API limit.
@@ -142,14 +143,14 @@ jobs:
           gh release upload registry index.json index.json.gz index.json.sha256 --clobber
       # One open issue per application. A later run comments only with lines
       # the issue does not have yet, so a hold that lasts days is not repeated.
-      - name: Open issues for held or flagged applications
+      - name: Open issues for held applications
         if: hashFiles('alerts.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh label create registry-alert --color B60205 \
-            --description "The Registry workflow held or flagged an application" 2>/dev/null || true
+            --description "The Registry workflow held an application" 2>/dev/null || true
           mkdir -p alerts
           awk '/^### /{f="alerts/" $2 ".md"} f{print > f}' alerts.md
           for f in alerts/*.md; do

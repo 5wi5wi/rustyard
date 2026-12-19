@@ -213,9 +213,9 @@ sha256 = ["<64 hex digits>"] # optional: one exact file, if it was swapped
 reason = "v1.4.0 was uploaded from a compromised account."   # shown to people who have it
 date = "2026-12-17"
 
-[[accept]]                   # a repository move or re-creation you have checked
+[[accept]]                   # a change you have checked, from the alert issue
 app = "example"
-repo_id = 123456789          # and/or owner_id, or version, from the alert issue
+repo_id = 123456789          # and/or owner_id, version, or sha256 = ["<new file's hash>"]
 ```
 
-When an app's repository is re-created, changes owner, has a release file replaced, or a new project's release was made less verifiably than the one before, the registry keeps offering the previous release and opens a `Registry alert: <id>` issue. Check what changed, add an `[[accept]]` or a `[[block]]`, and close the issue.
+When an app's repository is re-created, changes owner, has a release file replaced, or a new project's release was made less verifiably than the one before, the registry keeps offering the previous release and opens a `Registry alert: <id>` issue. Check what changed, add an `[[accept]]` or a `[[block]]`, and close the issue. Smaller changes, such as a release without checksum files, are only noted in the Registry workflow's log.
