@@ -201,6 +201,17 @@ Releases are automatic: the version, tag, signed binaries and every package chan
 
 ## Maintainers
 
+Every pull request that adds an app carries one label that says whose turn it is:
+
+| Label | Whose turn |
+| --- | --- |
+| `checking` | No one yet: the New app check is running or waiting for VirusTotal. |
+| `waiting on author` | The contributor's: the check found something to fix, or a maintainer asked for changes. |
+| `waiting on maintainer` | A maintainer's: the check could not decide, or the contributor answered. |
+| `ready to merge` | No one: every check passed, and it merges itself once CI passes. |
+
+A maintainer who asks for changes adds `waiting on author`. It comes off when the contributor pushes or comments, and a comment hands the turn back to the maintainers. While it is on, the check's re-runs leave it in place and the pull request does not merge itself.
+
 A pull request that only adds apps (and to `incumbents.toml` only programs those apps name in `alternatives_to`) merges itself once every [New app check](#how-a-new-app-is-checked) and CI pass. To stop that, add the `hold` label. To check a listed app again, open a pull request that changes its manifest and add the `recheck` label: the New app check then reviews it as if it were new, and the pull request waits for a maintainer. To run the New app check once more on a pull request that only adds apps, add the `recheck` label: the check takes it off when it finishes, so it can be added again. A check that waits runs again on its own (the New app recheck workflow, hourly). The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal the `VIRUSTOTAL_API_KEY` secret; without them those checks ask for a maintainer. The source review runs at most 5 times a day for one contributor without write access and 100 times a day in all; past that it asks for a maintainer, and a maintainer's re-run is not counted.
 
 [`registry/security.toml`](registry/security.toml) pulls releases and accepts upstream changes. A merge publishes a new index within minutes.

@@ -1,13 +1,16 @@
 name: Triage
 
-# pull_request_target gives pull requests from forks a token that can add
-# labels. It is safe only because this workflow never checks out or runs the
-# pull request's code: it reads the title, body and file list from the API.
+# pull_request_target and issue_comment give pull requests from forks a token
+# that can add labels. It is safe only because this workflow never checks out
+# or runs the pull request's code: it reads the title, body and file list from
+# the API.
 on:
   pull_request_target:
-    types: [opened, reopened, edited, synchronize, ready_for_review]
+    types: [opened, reopened, edited, synchronize, ready_for_review, labeled]
   issues:
-    types: [opened]
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
@@ -15,6 +18,7 @@ permissions:
 jobs:
   label:
     name: Label
+    if: github.event.action != 'labeled' && github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -123,10 +127,18 @@ jobs:
             sizes.forEach((s) => labels.add(s));
 
             const existing = new Set(pr.labels.map((l) => l.name));
+            const turns = ["waiting on maintainer", "waiting on author", "ready to merge", "checking"];
+            const pushed = ["opened", "reopened", "synchronize"].includes(context.payload.action);
+            if (pushed && labels.has("new app")) labels.add("checking");
+            const oldTurns = pushed ? turns.filter((t) => existing.has(t) && !labels.has(t)) : [];
             const toAdd = [...labels].filter((l) => !existing.has(l));
             core.info(`Labels: ${[...labels].join(", ") || "none"}; adding: ${toAdd.join(", ") || "none"}`);
             if (toAdd.length > 0) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: pr.number, labels: toAdd });
+            }
+            for (const name of oldTurns) {
+              await github.rest.issues.removeLabel({ ...context.repo, issue_number: pr.number, name })
+                .catch((e) => { if (e.status !== 404) throw e; });
             }
             if (sizes.size > 0) {
               for (const [, stale] of sizeLabels) {
@@ -187,4 +199,32 @@ jobs:
             core.info(`Labels: ${[...labels].join(", ") || "none"}; adding: ${toAdd.join(", ") || "none"}`);
             if (toAdd.length > 0) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: issue.number, labels: toAdd });
+            }
+
+  turn:
+    name: Whose turn
+    if: >-
+      (github.event.action == 'labeled' &&
+        (github.event.label.name == 'waiting on author' || github.event.label.name == 'waiting on maintainer')) ||
+      (github.event_name == 'issue_comment' && github.event.comment.user.login == github.event.issue.user.login &&
+        contains(github.event.issue.labels.*.name, 'waiting on author'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const item = context.payload.pull_request || context.payload.issue;
+            const turn = context.payload.action === "labeled" ? context.payload.label.name : "waiting on maintainer";
+            const current = new Set(item.labels.map((l) => l.name));
+            if (!current.has(turn)) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: item.number, labels: [turn] });
+            }
+            for (const name of ["waiting on maintainer", "waiting on author", "ready to merge", "checking"]) {
+              if (name === turn || !current.has(name)) continue;
+              await github.rest.issues.removeLabel({ ...context.repo, issue_number: item.number, name })
+                .catch((e) => { if (e.status !== 404) throw e; });
             }

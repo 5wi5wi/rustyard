@@ -287,24 +287,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           OUTCOME: ${{ steps.verdict.outputs.outcome }}
+          ACTION: ${{ github.event.action }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/labels" -f name="ready for review" -f color=0e8a16 \
-            -f description="The New app check passed" > /dev/null 2>&1 || true
-          gh api "repos/$GITHUB_REPOSITORY/labels" -f name="not ready" -f color=b60205 \
-            -f description="The New app check found something to fix" > /dev/null 2>&1 || true
-          gh api "repos/$GITHUB_REPOSITORY/labels" -f name="needs maintainer" -f color=fbca04 \
-            -f description="The New app check could not decide: a maintainer has to look" > /dev/null 2>&1 || true
+          label() {
+            gh api "repos/$GITHUB_REPOSITORY/labels" -f name="$1" -f color="$2" -f description="$3" > /dev/null 2>&1 || true
+          }
+          label "waiting on maintainer" fbca04 "A maintainer's turn: the New app check could not decide, or the author answered"
+          label "waiting on author" d93f0b "The author's turn: the New app check found something to fix, or a maintainer asked for changes"
+          label "ready to merge" 0e8a16 "Every New app check passed: it merges itself once CI passes"
+          label "checking" ededed "The New app check is running or waiting for VirusTotal"
           case "$OUTCOME" in
-            pass) keep="ready for review" drop="not%20ready needs%20maintainer" ;;
-            wait) keep="" drop="ready%20for%20review not%20ready needs%20maintainer" ;;
-            human) keep="needs maintainer" drop="ready%20for%20review not%20ready" ;;
-            *) keep="not ready" drop="ready%20for%20review needs%20maintainer" ;;
+            pass) keep="ready to merge" ;;
+            wait) keep="checking" ;;
+            human) keep="waiting on maintainer" ;;
+            *) keep="waiting on author" ;;
           esac
-          if [ -n "$keep" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$keep" > /dev/null
+          current=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '[.[].name]')
+          # A re-run (the hourly recheck, or by hand) replays the push it was started by.
+          new_push=false
+          [ "$ACTION" = synchronize ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ] && new_push=true
+          if [ "$new_push" = false ] && jq -e 'index("waiting on author") != null' <<<"$current" > /dev/null; then
+            keep="waiting on author"
           fi
-          for l in $drop; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$l" > /dev/null 2>&1 || true
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$keep" > /dev/null
+          for l in "waiting on maintainer" "waiting on author" "ready to merge" "checking"; do
+            [ "$l" = "$keep" ] && continue
+            jq -e --arg l "$l" 'index($l) != null' <<<"$current" > /dev/null || continue
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$(jq -rn --arg l "$l" '$l | @uri')" > /dev/null
           done
       - name: Take off the recheck label
         if: >-
@@ -363,10 +372,10 @@ jobs:
             exit 0
           fi
           labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels,isDraft,headRefOid \
-            --jq '[.isDraft, .headRefOid, ([.labels[].name] | index("hold") != null)] | @tsv')
+            --jq '[.isDraft, .headRefOid, ([.labels[].name] | index("hold") != null or index("waiting on author") != null)] | @tsv')
           IFS=$'\t' read -r draft head hold <<<"$labels"
           if [ "$draft" = true ] || [ "$hold" = true ] || [ "$head" != "$SHA" ]; then
-            echo "::notice::Not merged: the pull request changed, is a draft, or is on hold."
+            echo "::notice::Not merged: the pull request changed, is a draft, is on hold or waits on its author."
             exit 0
           fi
           ids=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename' |
