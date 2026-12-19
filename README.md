@@ -85,7 +85,14 @@
 
 ## Usage
 
-Run `rustyard` to open the app. Everything it does also works in a terminal, and the [command-line edition](docs/HOW-IT-WORKS.md#command-line) has only the terminal part:
+Run `rustyard` to open the app:
+
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/app-light.png">
+  <img src="docs/assets/app-dark.png" width="800" alt="The Rustyard app on macOS. A featured banner for Zed sits above a row titled Faster versions of what you use, found on this Mac: Zed for VS Code and Helix for Vim, marked Partial, and ripgrep for grep and eza for ls, marked Direct, each with an Install or Swap in button. The sidebar has search across 467 apps, Discover, Categories, Oxidize this Mac and My apps.">
+</picture>
+
+Everything it does also works in a terminal, and the [command-line edition](docs/HOW-IT-WORKS.md#command-line) has only the terminal part:
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/cli-demo.png">
