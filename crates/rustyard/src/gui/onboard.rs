@@ -97,6 +97,27 @@ fn fading<'a>(s: impl text::IntoFragment<'a>, a: f32, tone: fn(&Theme) -> Color)
     })
 }
 
+/// Why some cards start ticked and the rest do not.
+fn pick_lead(drop_ins: usize, similar: usize) -> String {
+    let similar_part = match similar {
+        1 => "The one below works differently, so it starts unticked.".to_string(),
+        n => format!("The {n} below work differently, so they start unticked."),
+    };
+    match (drop_ins, similar) {
+        (0, _) => "None of these answer to the old names, so they start unticked. Pick what you like.".into(),
+        (1, 0) => "It answers to the old name, so nothing changes in how you work. It's ticked for you.".into(),
+        (_, 0) => {
+            "They all answer to the old names, so nothing changes in how you work. All are ticked for you.".into()
+        }
+        (1, _) => format!(
+            "The drop-in is ticked: it answers to the old name, so nothing changes in how you work. {similar_part} Pick what you like."
+        ),
+        (n, _) => format!(
+            "The {n} drop-ins are ticked: they answer to the old names, so nothing changes in how you work. {similar_part} Pick what you like."
+        ),
+    }
+}
+
 /// What someone might type for an old command, to show the new one answer.
 fn example(old: &str) -> String {
     match old {
@@ -526,8 +547,8 @@ impl Rustyard {
         ]
         .size(34)
         .font(style::SEMIBOLD);
-        let lead =
-            muted("Drop-ins answer to the old names, so nothing changes in how you work. Pick what you like.").size(15);
+        let (drop_ins, similar): (Vec<_>, Vec<_>) = cands.iter().partition(|(.., d)| *d);
+        let lead = muted(pick_lead(drop_ins.len(), similar.len())).size(15);
         let mut k = 0;
         let mut card = |(old, app, _): &(String, &'a App, bool)| -> Element<'a, Message> {
             k += 1;
@@ -569,14 +590,13 @@ impl Rustyard {
             .on_press(Message::Onboard(Act::Toggle(app.id().to_string())))
             .into()
         };
-        let (drop_ins, similar): (Vec<_>, Vec<_>) = cands.iter().partition(|(.., d)| *d);
         let mut groups = column![].spacing(22);
         if !drop_ins.is_empty() {
             let cards = drop_ins.iter().map(|c| card(c)).collect();
             groups = groups.push(
                 column![
                     rich_text![
-                        span::<(), _>("Drop-ins").font(style::SEMIBOLD),
+                        span::<(), _>(format!("Drop-ins ({})", drop_ins.len())).font(style::SEMIBOLD),
                         span("  ·  same commands, nothing to learn"),
                     ]
                     .size(15),
@@ -590,7 +610,7 @@ impl Rustyard {
             groups = groups.push(
                 column![
                     rich_text![
-                        span::<(), _>("Similar").font(style::SEMIBOLD),
+                        span::<(), _>(format!("Similar ({})", similar.len())).font(style::SEMIBOLD),
                         span("  ·  new ways to work, next to what you have"),
                     ]
                     .size(15),
@@ -857,6 +877,19 @@ mod tests {
         assert_eq!(rise(0.0, 0.5, 1.0), 0.0);
         assert!(rise(1.0, 0.5, 1.0) > 0.5);
         assert_eq!(rise(9.0, 0.5, 1.0), 1.0);
+    }
+
+    #[test]
+    fn pick_lead_says_which_cards_start_ticked() {
+        assert_eq!(
+            pick_lead(8, 38),
+            "The 8 drop-ins are ticked: they answer to the old names, so nothing changes in how you work. \
+             The 38 below work differently, so they start unticked. Pick what you like."
+        );
+        assert!(pick_lead(1, 1).starts_with("The drop-in is ticked: it answers to the old name,"));
+        assert!(pick_lead(1, 1).contains("The one below works differently, so it starts unticked."));
+        assert!(pick_lead(3, 0).ends_with("All are ticked for you."));
+        assert!(pick_lead(0, 5).starts_with("None of these answer"));
     }
 
     #[test]
