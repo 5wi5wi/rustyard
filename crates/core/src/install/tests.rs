@@ -197,6 +197,20 @@ fn plans_from_index_without_network() {
     };
     assert!(plan(&a, &mac_cargo, &with_cargo, &[]).is_err());
     a.manifest.packages.insert("cargo".into(), "tool".into());
+    // A release-only route in the registry stays release-only.
+    let mut release_only = a.clone();
+    release_only.manifest.install.insert(
+        Os::Macos,
+        crate::manifest::InstallOverride {
+            kind: "github-release".into(),
+            url: None,
+            asset_pattern: None,
+            arches: Vec::new(),
+            sha256: None,
+            package: None,
+        },
+    );
+    assert!(plan(&release_only, &mac_cargo, &Config::default(), &[]).is_err());
     let mac_cargo = Host::with_managers(mac_arm, vec![Manager::Cargo]);
     let p = plan(&a, &mac_cargo, &Config::default(), &[]).unwrap();
     assert!(matches!(
@@ -602,23 +616,19 @@ fn release_route(a: &mut App, pattern: &str) {
 }
 
 #[test]
-fn a_release_route_without_a_file_falls_back_like_any_other() {
+fn a_release_route_without_a_file_does_not_fall_back() {
     let mut a = packaged(&[]);
     a.manifest.packages.insert("cargo".into(), "tool".into());
-    release_route(&mut a, "tool-*-apple-darwin.tar.gz");
     let mac = host(Os::Macos, &[Manager::CargoBinstall, Manager::Cargo]);
+    // Without a route, the same app falls back to a package manager.
     let p = plan_with(&a, &mac, &Config::default(), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::CargoBinstall, "tool", false)));
-    assert_eq!(p.notes, ["No direct download fits this computer."]);
-    // Only where package managers are allowed.
-    let never = Config {
-        use_package_managers: false,
-        ..Config::default()
-    };
-    let e = plan_with(&a, &mac, &never, ALL).unwrap_err().0;
-    assert!(e.contains("cannot be installed automatically"), "{e}");
+    // A route names the source, so its missing file is an error.
+    release_route(&mut a, "tool-*-apple-darwin.tar.gz");
+    let e = plan_with(&a, &mac, &Config::default(), ALL).unwrap_err().0;
+    assert!(e.contains("cannot be installed here"), "{e}");
     // A pattern that matches more than one file is the registry's mistake,
-    // and stays an error.
+    // and is an error too.
     for name in ["tool-macos-cli.tar.gz", "tool-macos-gui.tar.gz"] {
         a.meta.assets.push(Asset {
             name: name.into(),

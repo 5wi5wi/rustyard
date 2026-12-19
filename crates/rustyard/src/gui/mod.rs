@@ -354,6 +354,27 @@ fn stands_in(mut listing: Vec<Listed<'_>>) -> (Relation, Vec<Listed<'_>>) {
 /// How long a featured app stays before the next one.
 const FEATURE_TIME: Duration = Duration::from_secs(6);
 
+/// Frames for slow motion: about 30 a second.
+const AMBIENT: std::time::Duration = std::time::Duration::from_millis(33);
+
+/// A `Tick` every `AMBIENT`, from a thread of its own that ends once the
+/// subscription is dropped.
+fn ambient_ticks() -> impl iced::futures::Stream<Item = Message> {
+    iced::stream::channel(1, async |mut tx: iced::futures::channel::mpsc::Sender<Message>| {
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(AMBIENT);
+                match tx.try_send(Message::Tick(std::time::Instant::now())) {
+                    Err(e) if e.is_disconnected() => break,
+                    // The last one is not handled yet: skip this one.
+                    _ => {}
+                }
+            }
+        });
+        iced::futures::future::pending::<()>().await;
+    })
+}
+
 fn rotate() -> Task<Message> {
     work(|| std::thread::sleep(FEATURE_TIME), |()| Message::Feature(None))
 }
@@ -541,6 +562,22 @@ fn pill<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Messa
         .padding([1, 7])
         .style(style::pill(tone))
         .into()
+}
+
+/// "Unofficial", with what it means on hover: the app page says it in
+/// full, but lists only have room for the word.
+fn unofficial<'a>(app: &App) -> Element<'a, Message> {
+    let tag = pill("Unofficial", Tone::Warn);
+    match app.unofficial_note() {
+        Some(note) => tooltip(
+            tag,
+            container(text(note).size(12)).padding([7, 10]).style(style::hint),
+            tooltip::Position::Bottom,
+        )
+        .gap(6)
+        .into(),
+        None => tag,
+    }
 }
 
 /// "Partly Rust" and how much of the code is Rust.
@@ -911,14 +948,20 @@ impl Rustyard {
     fn subscription(&self) -> iced::Subscription<Message> {
         // Frames run while a bar moves, and for the first two frames, which
         // tell the renderer the window was presented.
-        let moving =
-            self.run.as_ref().is_some_and(|r| !r.hidden && r.moving()) || self.frames < 2 || self.walk.is_some();
+        let moving = self.run.as_ref().is_some_and(|r| !r.hidden && r.moving())
+            || self.frames < 2
+            || self.walk.as_ref().is_some_and(|w| !w.settled());
+        // A walkthrough waiting for a click only drifts: every screen refresh
+        // (120 a second on many laptops) would redraw it for nothing.
+        let ambient = !moving && self.walk.is_some();
         iced::Subscription::batch([
             iced::system::theme_changes().map(Message::SystemTheme),
             iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
             iced::keyboard::listen().filter_map(shortcut),
             if moving {
                 iced::window::frames().map(Message::Tick)
+            } else if ambient {
+                iced::Subscription::run(ambient_ticks)
             } else {
                 iced::Subscription::none()
             },
@@ -1077,7 +1120,8 @@ impl Rustyard {
         ))
     }
 
-    fn view(&self) -> Element<'_, Message> {
+    /// The sidebar and the page, and whether the Oxidize bar is under it.
+    fn body(&self) -> (Element<'_, Message>, bool) {
         let content = match &self.detail {
             Some(id) => self.detail_view(id),
             None => match self.page {
@@ -1106,12 +1150,20 @@ impl Rustyard {
         let main = smooth::smooth(scrollable(page).id(iced::widget::Id::new(PAGE_SCROLL)).height(FILL));
         let divider = container(Space::new()).width(1).height(FILL).style(style::divider);
         let strip = container(chrome::strip(true));
-        let body = row![self.sidebar(), divider, column![strip, main, bar]];
+        (
+            row![self.sidebar(), divider, column![strip, main, bar]].into(),
+            bar_shown,
+        )
+    }
 
-        let mut layers = stack![body].width(FILL).height(FILL);
-        if let Some(walk) = &self.walk {
-            layers = layers.push(opaque(self.walk_view(walk)));
-        }
+    fn view(&self) -> Element<'_, Message> {
+        // The walkthrough covers the whole window, so the page under it is
+        // neither built nor drawn: it would cost every one of its frames.
+        let (base, bar_shown) = match &self.walk {
+            Some(walk) => (opaque(self.walk_view(walk)), false),
+            None => self.body(),
+        };
+        let mut layers = stack![base].width(FILL).height(FILL);
         if let Some((msg, error)) = &self.notice {
             let toast = container(
                 row![

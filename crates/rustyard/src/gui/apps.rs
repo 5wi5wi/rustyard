@@ -237,7 +237,7 @@ fn card_body<'a>(
 
     let mut marks = column![].spacing(6).align_x(Alignment::End);
     if app.unofficial().is_some() {
-        marks = marks.push(pill("Unofficial", Tone::Warn));
+        marks = marks.push(unofficial(app));
     }
     if app.partial_rust() {
         marks = marks.push(partly_rust(app));
@@ -530,7 +530,7 @@ impl Rustyard {
                 .push(fit(rel));
         }
         if app.unofficial().is_some() {
-            name = name.push(pill("Unofficial", Tone::Warn));
+            name = name.push(unofficial(app));
         }
         if app.partial_rust() {
             name = name.push(partly_rust(app));

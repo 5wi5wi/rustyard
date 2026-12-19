@@ -58,6 +58,21 @@ impl Walk {
         }
     }
 
+    /// Whether this stage has finished coming in, so only slow motion is
+    /// left (the drifting sparks, the welcome glow) and a lower frame rate
+    /// looks the same. The scan and the installs keep every frame.
+    pub(super) fn settled(&self) -> bool {
+        match self.stage {
+            // The band rises by 1.2 s, the glow starts pulsing by 1.9 s.
+            Stage::Welcome => self.t > 2.0 && self.clock > 1.3,
+            Stage::Scan | Stage::Oxidizing => false,
+            // Cards come in 0.06 s apart.
+            Stage::Pick => self.t > 2.0,
+            // The burst is gone by 2.65 s.
+            Stage::Done => self.t > 2.8,
+        }
+    }
+
     fn enter(&mut self, stage: Stage, now: Instant) {
         self.stage = stage;
         self.since = now;

@@ -166,6 +166,8 @@ package = "gitui"
 
 Without `arches`, a pattern counts for every CPU of that system, which is right for universal macOS builds.
 
+An override is the only source Rustyard uses on that system: if the release has no matching file, the install stops instead of trying package managers. Leave the override out when a package manager should be the fallback.
+
 ## Work on Rustyard
 
 ```

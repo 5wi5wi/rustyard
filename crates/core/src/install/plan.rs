@@ -546,8 +546,11 @@ fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Resu
             c.len(),
             host.platform
         ),
-        // A release without this system's file, with or without a pattern from
-        // the registry: a package manager may still have the app.
+        // A route in the registry names the source: nothing else is tried.
+        // Apps that should fall back to package managers leave the route out.
+        Resolution::NoMatch(why) if ov.is_some() => bail!("{} cannot be installed here: {why}.", app.manifest.name),
+        // A release without this system's file: a package manager may still
+        // have the app.
         Resolution::NoMatch(why) => why,
     };
     if config.use_package_managers

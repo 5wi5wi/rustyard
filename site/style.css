@@ -470,6 +470,7 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 }
 .flag::before { content: ""; width: 6px; height: 6px; flex: none; background: currentColor; }
 .flag.part { color: var(--link); }
+.flag[title] { cursor: help; }
 h1 .flag { font-size: 14px; margin-left: 14px; vertical-align: 0.5em; }
 h1 .flag::before { width: 7px; height: 7px; }
 
