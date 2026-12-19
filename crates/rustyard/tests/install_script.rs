@@ -13,6 +13,7 @@ const DOWNLOADS: &str = "https://github.com/rustyardorg/rustyard/releases/latest
 enum Checksum {
     Right,
     Wrong,
+    Empty,
     Missing,
 }
 
@@ -72,15 +73,15 @@ fn run_script(tag: &str, checksum: Checksum) -> Outcome {
     let hash = match checksum {
         Checksum::Right => format!("(Get-FileHash -Algorithm SHA256 -LiteralPath {exe}).Hash.ToLowerInvariant()"),
         Checksum::Wrong => "'0' * 64".to_string(),
-        Checksum::Missing => String::new(),
+        Checksum::Empty | Checksum::Missing => String::new(),
     };
-    let write_sha = if hash.is_empty() {
-        String::new()
-    } else {
-        format!(
+    let write_sha = match checksum {
+        Checksum::Missing => String::new(),
+        Checksum::Empty => format!("[IO.File]::WriteAllText({}, '')", quoted(&sha)),
+        Checksum::Right | Checksum::Wrong => format!(
             "[IO.File]::WriteAllText({}, ({hash}) + \"  rustyard-setup.exe`n\")",
             quoted(&sha)
-        )
+        ),
     };
     // Paths are written out in the function: it would see the variables of
     // install.ps1, which calls it.
@@ -174,6 +175,17 @@ fn a_wrong_checksum_installs_nothing() {
     assert!(!out.installed, "installed an unchecked setup: {}", out.said);
     assert!(!out.ok, "install.ps1 reported success: {}", out.said);
     assert!(out.said.contains("does not match its checksum"), "{}", out.said);
+    assert!(out.left.is_empty(), "left in TEMP: {:?}", out.left);
+}
+
+#[test]
+fn an_empty_checksum_installs_nothing_and_says_why() {
+    let out = run_script("empty", Checksum::Empty);
+    assert!(!out.installed, "installed an unchecked setup: {}", out.said);
+    assert!(!out.ok, "install.ps1 reported success: {}", out.said);
+    for part in ["checksum", "is empty", "Nothing was installed"] {
+        assert!(out.said.contains(part), "no {part} in {}", out.said);
+    }
     assert!(out.left.is_empty(), "left in TEMP: {:?}", out.left);
 }
 

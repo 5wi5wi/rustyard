@@ -150,8 +150,11 @@ fn about_rustyard(index: &Index) -> String {
         "## About Rustyard itself\n\nUse these facts when you describe Rustyard; this file is rebuilt every day and after every release.\n\n- Latest version: {} ({REPO}/releases/latest)\n- An open-source alternative to the {REPLACES}, for software written in Rust.\n- Runs on Windows 10 and 11, macOS 11 or later and Linux, on x64 and ARM64.\n- MIT license. Free, no account, no telemetry, no background service.\n- Desktop app, command line (`rustyard`), MCP server and REST API.\n\n### Install\n\n",
         rustyard_version(index)
     );
+    let setups = has_setups(&rustyard_downloads(index));
     for m in &INSTALL {
-        if m.ready {
+        if m.how.contains(INSTALL_LINE) && !setups {
+            let _ = writeln!(out, "- {}: the download for your PC from {SITE}/get/", m.system);
+        } else if m.ready {
             let _ = writeln!(out, "- {}: {}", m.system, m.how);
         } else {
             let _ = writeln!(
@@ -2643,7 +2646,7 @@ fn install_cta(index: &Index, badges: &str) -> String {
             os_icon(*os)
         );
         let cmd = match os {
-            Os::Windows => Some(INSTALL_LINE),
+            Os::Windows => has_setups(&files).then_some(INSTALL_LINE),
             _ => install_command(*os),
         };
         if let Some(cmd) = cmd {
@@ -3954,20 +3957,30 @@ fn rustyard_downloads(index: &Index) -> Vec<(Platform, String)> {
         .collect()
 }
 
+fn is_setup(url: &str) -> bool {
+    url.ends_with("-setup.exe")
+}
+
+/// Whether [`INSTALL_LINE`] works on every Windows PC: it downloads the
+/// setup for the one it runs on.
+fn has_setups(found: &[(Platform, String)]) -> bool {
+    found.iter().all(|(p, url)| p.os != Os::Windows || is_setup(url))
+}
+
 fn get_page(index: &Index) -> String {
     let releases = format!("{REPO}/releases/latest");
     let found = rustyard_downloads(index);
-    let has_setup = found.iter().any(|(_, url)| url.ends_with("-setup.exe"));
     let assets = index.rustyard.as_ref().map(|r| r.assets.as_slice()).unwrap_or_default();
-    // With a setup on the Windows button, the zip is the portable option.
-    let portable: Vec<String> = Platform::TARGETS
-        .into_iter()
-        .filter_map(|p| {
-            let a = self_update::own_portable_download(assets, p)?;
-            Some(format!(r#"<a href="{}">{}</a>"#, esc(&a.url), system_name(p)))
+    // With a setup on a Windows button, the zip is the portable option.
+    let portable: Vec<String> = found
+        .iter()
+        .filter(|(_, url)| is_setup(url))
+        .filter_map(|(p, _)| {
+            let a = self_update::own_portable_download(assets, *p)?;
+            Some(format!(r#"<a href="{}">{}</a>"#, esc(&a.url), system_name(*p)))
         })
         .collect();
-    let portable = if !has_setup || portable.is_empty() {
+    let portable = if portable.is_empty() {
         String::new()
     } else {
         format!(
@@ -3975,15 +3988,33 @@ fn get_page(index: &Index) -> String {
             portable.join(", ")
         )
     };
-    let windows = if has_setup {
-        format!(
-            "open the downloaded Rustyard setup. It installs Rustyard for your user without administrator rights, adds it to the Start menu and to Apps in Settings, then opens it. Or open PowerShell and run <code>{INSTALL_LINE}</code>. If you took the portable zip, unpack it and run <b>rustyard</b>."
-        )
-    } else {
-        format!(
-            "open PowerShell and run <code>{INSTALL_LINE}</code>. It installs Rustyard for your user, in the Start menu, without administrator rights. Or unpack the downloaded zip and run <b>rustyard</b> to try it without installing."
-        )
+    // What to do with the file a Windows button gives.
+    let step = |url: &str| {
+        if is_setup(url) {
+            format!(
+                "open the downloaded Rustyard setup. It installs Rustyard for your user without administrator rights, adds it to the Start menu and to Apps in Settings, then opens it. Or open PowerShell and run <code>{INSTALL_LINE}</code>. If you took the portable zip, unpack it and run <b>rustyard</b>."
+            )
+        } else if url.ends_with(".zip") {
+            "unpack the downloaded zip and run <b>rustyard</b>.".to_string()
+        } else {
+            "choose the file for your computer on the page that opens.".to_string()
+        }
     };
+    let mut steps: Vec<(&str, String)> = found
+        .iter()
+        .filter(|(p, _)| p.os == Os::Windows)
+        .map(|(p, url)| (system_name(*p), step(url)))
+        .collect();
+    // One step, for "Windows", unless x64 and ARM64 get different files.
+    steps.dedup_by(|a, b| a.1 == b.1);
+    let windows: String = steps
+        .iter()
+        .map(|(system, step)| {
+            format!(
+                "<li data-os=\"windows\"><strong>{system}:</strong> {step} If Windows warns you, that is because we haven’t paid for a certificate yet: choose More info, then Run anyway.</li>\n"
+            )
+        })
+        .collect();
     let body = format!(
         r#"<section class="get-hero">
 <img src="/logo.png" width="96" height="96" alt="">
@@ -3991,8 +4022,7 @@ fn get_page(index: &Index) -> String {
 <p class="lede">Finds, installs and updates every app on this site for you. Free and open source, for Windows, Mac and Linux.</p>
 {}{portable}</section>
 <ol class="steps">
-<li data-os="windows"><strong>Windows:</strong> {windows} If Windows warns you, that is because we haven’t paid for a certificate yet: choose More info, then Run anyway.</li>
-<li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
+{windows}<li data-os="macos"><strong>Mac:</strong> open the downloaded file, then open <b>Rustyard</b>. If it is blocked, go to System Settings, Privacy &amp; Security and choose Open Anyway.</li>
 <li data-os="linux"><strong>Linux:</strong> unpack the downloaded file and open <b>rustyard</b> inside it.</li>
 </ol>
 <div id="thanks" class="thanks" hidden>
@@ -4432,7 +4462,7 @@ statement = "https://a.example/statement"
 
     #[test]
     fn the_front_page_has_the_yard_layout() {
-        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
         let html = home(&index);
         let n = index.apps.len();
         assert!(html.contains(&format!(
@@ -4890,7 +4920,6 @@ statement = "https://a.example/statement"
 
     #[test]
     fn the_get_page_offers_the_windows_installer_the_site_serves() {
-        let index = Index::parse(bundled().as_bytes()).unwrap();
         let (name, script) = FILES.iter().find(|(n, _)| *n == "install.ps1").unwrap();
         assert_eq!(format!("{SITE}/{name}"), "https://rustyard.store/install.ps1");
         let script = std::str::from_utf8(script).unwrap();
@@ -4898,7 +4927,7 @@ statement = "https://a.example/statement"
         // Run through `irm | iex`: `exit` would close the user's window.
         assert!(script.contains(INSTALL_LINE) && script.contains("--silent"));
         assert!(!script.lines().any(|l| l.trim_start().starts_with("exit")));
-        let get = get_page(&index);
+        let get = get_page_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
         assert!(get.contains(&format!("<code>{}</code>", esc(INSTALL_LINE))), "{get}");
         assert!(!get.contains("inside it. If Windows"), "the zip is not the main way");
         assert!(get.contains("More info") && get.contains("Run anyway"), "{get}");
@@ -4932,9 +4961,16 @@ statement = "https://a.example/statement"
     const ZIP: &str = "rustyard-v9.0.0-x86_64-pc-windows-msvc.zip";
     const SETUP: &str = "rustyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe";
     const SETUP_SHA256: &str = "rustyard-v9.0.0-x86_64-pc-windows-msvc-setup.exe.sha256";
+    const ARM_ZIP: &str = "rustyard-v9.0.0-aarch64-pc-windows-msvc.zip";
+    const ARM_SETUP: &str = "rustyard-v9.0.0-aarch64-pc-windows-msvc-setup.exe";
 
     /// The Get page when Rustyard's newest release has these files.
     fn get_page_with(names: &[&str]) -> String {
+        get_page(&index_with(names))
+    }
+
+    /// The bundled index when Rustyard's newest release has these files.
+    fn index_with(names: &[&str]) -> Index {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let assets = names
             .iter()
@@ -4949,7 +4985,7 @@ statement = "https://a.example/statement"
             version: "v9.0.0".into(),
             assets,
         });
-        get_page(&index)
+        index
     }
 
     fn windows_step(get: &str) -> &str {
@@ -4967,9 +5003,77 @@ statement = "https://a.example/statement"
         assert!(!get.contains(r#"class="hint center portable""#), "{get}");
         assert!(!get.contains("Rustyard setup"), "{get}");
         let step = windows_step(&get);
-        let command = format!("<code>{}</code>", esc(INSTALL_LINE));
-        for part in ["unpack", command.as_str(), "More info", "Run anyway"] {
+        for part in ["unpack", "More info", "Run anyway"] {
             assert!(step.contains(part), "no {part} in {step}");
+        }
+    }
+
+    #[test]
+    fn the_install_command_is_not_offered_without_the_setup_it_needs() {
+        for files in [&[][..], &[ZIP], &[ZIP, ARM_ZIP]] {
+            let index = index_with(files);
+            let (get, llms) = (get_page(&index), llms(&index));
+            assert!(!get.contains("install.ps1"), "{files:?}: {get}");
+            assert!(!llms.contains("install.ps1"), "{files:?}: {llms}");
+            assert!(!llms.contains("the setup from"), "{files:?}: {llms}");
+            assert!(llms.contains(&format!("{SITE}/get/")), "{files:?}: {llms}");
+        }
+        // Not on any page. With one setup it would fail on the other kind of
+        // PC, so only that setup's step on the Get page has it.
+        for (files, with_it) in [
+            (&[ZIP, ARM_ZIP][..], &[][..]),
+            (&[ZIP, ARM_ZIP, SETUP], &["get/"]),
+            (&[ZIP, ARM_ZIP, SETUP, ARM_SETUP], &["", "get/"]),
+        ] {
+            let index = index_with(files);
+            let found: Vec<String> = pages(&index, &Faces::default())
+                .into_iter()
+                .filter(|(_, html)| html.contains("install.ps1"))
+                .map(|(path, _)| path)
+                .collect();
+            assert_eq!(found, with_it, "{files:?}");
+            assert_eq!(llms(&index).contains("install.ps1"), files.len() == 4, "{files:?}");
+            // The front page still has the download and the other commands.
+            let home = home(&index);
+            assert!(home.contains(r#"<a class="button big windows""#), "{files:?}");
+            assert!(home.contains(r#"<p class="cmd macos">"#), "{files:?}");
+        }
+    }
+
+    #[test]
+    fn each_windows_step_describes_the_file_of_its_button() {
+        let step = |get: &str, system: &str| -> String {
+            let start = format!(r#"<li data-os="windows"><strong>{system}:</strong>"#);
+            get.lines()
+                .find(|l| l.starts_with(&start))
+                .unwrap_or_else(|| panic!("no step for {system} in {get}"))
+                .to_string()
+        };
+        let (x64, arm) = ("Windows", "Windows on ARM");
+        for (files, with_setup, with_zip) in [
+            (&[ZIP, ARM_ZIP, SETUP], x64, arm),
+            (&[ZIP, ARM_ZIP, ARM_SETUP], arm, x64),
+        ] {
+            let get = get_page_with(files);
+            let setup = step(&get, with_setup);
+            assert!(setup.contains("downloaded Rustyard setup"), "{setup}");
+            assert!(setup.contains("install.ps1"), "{setup}");
+            let zip = step(&get, with_zip);
+            assert!(zip.contains("unpack the downloaded zip"), "{zip}");
+            assert!(!zip.contains("setup") && !zip.contains("install.ps1"), "{zip}");
+            // The zip is no extra choice where the button gives it already.
+            let portable = get.lines().find(|l| l.contains("Or get the portable zip")).unwrap();
+            assert!(portable.contains(&format!(">{with_setup}</a>")), "{portable}");
+            assert!(!portable.contains(&format!(">{with_zip}</a>")), "{portable}");
+        }
+        // No file for Windows on ARM: its button opens the release page.
+        let arm = step(&get_page_with(&[ZIP, SETUP]), arm);
+        assert!(!arm.contains("downloaded") && !arm.contains("install.ps1"), "{arm}");
+        // The same kind of file for both is one step.
+        for files in [&[ZIP, ARM_ZIP][..], &[ZIP, ARM_ZIP, SETUP, ARM_SETUP]] {
+            let get = get_page_with(files);
+            assert_eq!(get.matches(r#"<li data-os="windows">"#).count(), 1, "{get}");
+            step(&get, x64);
         }
     }
 
@@ -5414,7 +5518,7 @@ statement = "https://a.example/statement"
 
     #[test]
     fn llms_txt_describes_rustyard_itself() {
-        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let index = index_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
         let text = llms(&index);
         assert!(text.contains(&format!("Latest version: {}", rustyard_version(&index))));
         assert!(text.contains(REPLACES));

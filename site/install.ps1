@@ -46,7 +46,11 @@
         Invoke-WebRequest -Uri "$url.sha256" -OutFile "$setup.sha256" -UseBasicParsing
 
         # sha256sum format: the hash, spaces, the file name. -ne ignores case.
-        $expected = ((Get-Content -Path "$setup.sha256" -Raw).Trim() -split '\s+')[0]
+        # An empty file reads as $null; the quotes make it ''.
+        $expected = ("$(Get-Content -Path "$setup.sha256" -Raw)".Trim() -split '\s+')[0]
+        if (-not $expected) {
+            throw 'The checksum file for the download is empty, so the setup cannot be checked. Nothing was installed. If a new version came out just now, try again.'
+        }
         $actual = (Get-FileHash -Path $setup -Algorithm SHA256).Hash
         if ($actual -ne $expected) {
             throw "The download does not match its checksum (expected $expected, got $actual). Nothing was installed. If a new version came out just now, try again."
