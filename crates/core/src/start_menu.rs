@@ -108,8 +108,8 @@ mod com {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::path::{Path, PathBuf};
     use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile,
-        STGM_READ,
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoIncrementMTAUsage, CoInitializeEx,
+        CoUninitialize, IPersistFile, STGM_READ,
     };
     use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
     use windows::core::{Interface, PCWSTR};
@@ -118,9 +118,22 @@ mod com {
         s.as_ref().encode_wide().chain([0]).collect()
     }
 
+    /// Keeps COM running until Rustyard ends. Otherwise it stops with the last
+    /// helper thread below, and a helper that starts meanwhile can get
+    /// CO_E_SERVER_STOPPING inside Explorer's code, which aborts the process.
+    fn keep_com_running() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            // SAFETY: needs no COM setup on this thread and leaves it without
+            // any. Best effort: on failure COM stops and starts as before.
+            let _ = unsafe { CoIncrementMTAUsage() };
+        });
+    }
+
     /// Run `f` on a thread of its own, so COM's per-thread setup never
     /// meets the one the window toolkit made.
     fn with_link<T: Send>(f: impl FnOnce(&IShellLinkW) -> windows::core::Result<T> + Send) -> Result<T> {
+        keep_com_running();
         std::thread::scope(|s| {
             s.spawn(|| {
                 // SAFETY: COM is initialised and released on this thread, and
@@ -263,6 +276,24 @@ mod tests {
 
         remove_own(&paths).unwrap();
         assert_eq!(own_state(&paths), Own::Missing);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A thread without COM of its own sees the process's shared apartment,
+    /// but only while something keeps that running.
+    #[cfg(windows)]
+    #[test]
+    fn com_keeps_running_after_a_shortcut() {
+        use windows::Win32::System::Com::{APTTYPE, APTTYPE_MTA, APTTYPEQUALIFIER, CoGetApartmentType};
+        let dir = crate::archive::tests::temp_dir("start menu com");
+        create(&dir.join("a.lnk"), &std::env::current_exe().unwrap(), "test").unwrap();
+        let (mut kind, mut qualifier) = (APTTYPE::default(), APTTYPEQUALIFIER::default());
+        // SAFETY: both out-pointers are valid locals.
+        let seen = unsafe { CoGetApartmentType(&mut kind, &mut qualifier) };
+        assert!(
+            seen.is_ok() && kind == APTTYPE_MTA,
+            "COM stopped with the helper: {seen:?}"
+        );
         std::fs::remove_dir_all(dir).ok();
     }
 }
