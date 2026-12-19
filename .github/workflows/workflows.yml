@@ -1,0 +1,33 @@
+name: Workflows
+
+# A tag can be moved to other code; a commit cannot. Dependabot keeps the
+# pinned commits current.
+on:
+  pull_request:
+    paths: [".github/workflows/**"]
+  push:
+    branches: [main]
+    paths: [".github/workflows/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  pinned:
+    name: Actions are pinned to commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find actions used by tag or branch
+        run: |
+          unpinned=$(grep -nE '^[[:space:]]*(-[[:space:]]+)?uses:' .github/workflows/*.yml \
+            | grep -vE 'uses:[[:space:]]+\./' \
+            | grep -vE '@[0-9a-f]{40}([[:space:]]|$)' || true)
+          if [ -n "$unpinned" ]; then
+            echo "::error::Pin these to a full commit SHA, with the version in a comment (# v1.2.3):"
+            echo "$unpinned"
+            exit 1
+          fi
+          echo "Every action is pinned to a commit."
