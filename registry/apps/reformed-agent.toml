@@ -1,0 +1,6 @@
+name = "Reformed Agent"
+repository = "https://github.com/yungSNAT/reformed-agent"
+icon = "https://raw.githubusercontent.com/yungSNAT/reformed-agent/HEAD/desktop/icons/128x128@2x.png"
+category = "development"
+binaries = ["reformed"]
+keywords = ["ai-agent", "hermes", "autonomous-agent", "mcp", "llm", "tui", "cli", "assistant"]

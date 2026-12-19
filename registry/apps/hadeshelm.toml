@@ -1,0 +1,8 @@
+name = "HadesHelm"
+repository = "https://github.com/yungSNAT/HadesHelm"
+category = "productivity"
+binaries = ["hadeshelm"]
+keywords = ["privacy", "australia", "data-brokers", "oaic", "privacy-act", "deletion", "cli"]
+
+[packages]
+homebrew = "yungSNAT/tap/hadeshelm"

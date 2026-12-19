@@ -1,0 +1,12 @@
+name = "ApollinaireASCII"
+repository = "https://github.com/yungSNAT/ApollinaireASCII"
+category = "terminal"
+alternatives_to = [
+  { name = "figlet", relation = "partial", notes = "Renders block lettering, static art and animations as plain ASCII text and supports FIGlet .flf fonts. Not a drop-in replacement for FIGlet's CLI flags; keep FIGlet if scripts rely on its exact command-line interface.", compared_on = "windows", checked = "2026-12-19" },
+]
+binaries = ["apollinaire"]
+keywords = ["ascii", "ascii-art", "banner", "figlet", "animation", "text-art", "terminal"]
+
+[packages]
+cargo = "apollinaire-ascii"
+cargo-binstall = "apollinaire-ascii"

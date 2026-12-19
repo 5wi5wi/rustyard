@@ -1,0 +1,8 @@
+name = "BigSister"
+repository = "https://github.com/yungSNAT/BigSister"
+category = "development"
+binaries = ["bigsister"]
+keywords = ["tokens", "ai-agents", "transcripts", "forensics", "cost", "cache", "otlp", "analytics"]
+
+[packages]
+homebrew = "yungSNAT/tap/bigsister"
