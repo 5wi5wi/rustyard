@@ -1,0 +1,5 @@
+name = "DrDebits"
+repository = "https://github.com/ryanduguid/DrDebits"
+category = "productivity"
+binaries = ["drdebits_build"]
+keywords = ["australian-tax", "accounting", "guardrails", "apes-110", "tpb", "compliance", "ai-safety", "audit"]
