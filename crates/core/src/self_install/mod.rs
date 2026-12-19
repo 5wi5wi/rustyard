@@ -286,7 +286,7 @@ pub fn uninstall_with(paths: &Paths, sys: &mut dyn System) -> Result<Vec<String>
     }
 
     if was_installed {
-        steps.push(delete_exe(&exe)?);
+        steps.push(delete_exe(&exe, paths.isolated)?);
     }
     remove_leftovers(&exe);
     let _ = fs::remove_dir(home);
@@ -321,27 +321,35 @@ fn remove_own_shortcut(paths: &Paths) -> Result<bool> {
     Ok(true)
 }
 
-fn delete_exe(exe: &Path) -> Result<String> {
+fn delete_exe(exe: &Path, isolated: bool) -> Result<String> {
     #[cfg(windows)]
     if std::env::current_exe().is_ok_and(|me| same_file(&me, exe)) {
-        return delete_running(exe);
+        return delete_running(exe, isolated);
     }
     fs::remove_file(exe).map_err(|e| Error::new(format!("Rustyard cannot delete {}: {e}", exe.display())))?;
+    #[cfg(not(windows))]
+    let _ = isolated;
     Ok(format!("Deleted {}.", exe.display()))
 }
 
 /// Windows cannot delete a running program, but can move it. It goes to
 /// Temp, and a hidden `cmd` deletes it once every Rustyard using it has closed.
 #[cfg(windows)]
-fn delete_running(exe: &Path) -> Result<String> {
+fn delete_running(exe: &Path, isolated: bool) -> Result<String> {
     let parked = std::env::temp_dir().join(format!("{PARKED_PREFIX}{}.exe", std::process::id()));
     let _ = fs::remove_file(&parked);
     fs::rename(exe, &parked)
         .map_err(|e| Error::new(format!("Rustyard cannot move {} out of the way: {e}", exe.display())))?;
+    // An isolated run never sweeps Temp, so no later run is sure to take it.
+    let then = if isolated {
+        "it stays there for you to delete"
+    } else {
+        "it goes at the next Rustyard install or uninstall"
+    };
     // About an hour of tries, two seconds apart: a GUI may still run this copy.
     Ok(match delete_later(&parked, 1800, 2) {
         Ok(_) => format!(
-            "Deleted {}. The copy that is running, {}, goes when the last Rustyard window closes. If a window stays open for more than an hour, or you sign out first, it goes at the next Rustyard install or uninstall.",
+            "Deleted {}. The copy that is running, {}, goes when the last Rustyard window closes. If a window stays open for more than an hour, or you sign out first, {then}.",
             exe.display(),
             parked.display()
         ),
@@ -356,19 +364,23 @@ fn delete_running(exe: &Path) -> Result<String> {
 const PARKED_PREFIX: &str = "rustyard-uninstalled-";
 
 /// A `cmd /d /c` line that tries `tries` times, `wait_secs` apart, to delete
-/// `file`, and stops once it is gone. None when the path holds `"` or `%`,
-/// which cmd would read as its own syntax.
+/// `file`, and stops once it is gone. `ping` is the full path of the program
+/// that waits. None when cmd cannot delete `file`: a path that is not Unicode,
+/// that holds `"` or `%`, which cmd would read as its own syntax, or that is
+/// longer than cmd can open.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(crate) fn delete_later_command(file: &Path, tries: u32, wait_secs: u32) -> Option<String> {
-    let p = file.to_string_lossy();
-    if p.contains(['"', '%']) {
+pub(crate) fn delete_later_command(file: &Path, ping: &Path, tries: u32, wait_secs: u32) -> Option<String> {
+    /// Windows' MAX_PATH, which counts the NUL at the end.
+    const MAX_PATH: usize = 260;
+    let (p, ping) = (file.to_str()?, ping.to_str()?);
+    if p.contains(['"', '%']) || ping.contains(['"', '%']) || p.encode_utf16().count() >= MAX_PATH {
         return None;
     }
     let pings = wait_secs.saturating_add(1);
     // `%i`, not `%%i`: this is a command line, not a batch file. Plain `exit`,
     // because `exit /b` does not break out of `for /l`.
     Some(format!(
-        "for /l %i in (1,1,{tries}) do @(if exist \"{p}\" (del /f /q \"{p}\" >nul 2>&1 & ping -n {pings} 127.0.0.1 >nul) else exit 0)"
+        "for /l %i in (1,1,{tries}) do @(if exist \"{p}\" (del /f /q \"{p}\" >nul 2>&1 & \"{ping}\" -n {pings} 127.0.0.1 >nul) else exit 0)"
     ))
 }
 
@@ -384,17 +396,12 @@ pub(crate) fn delete_later(file: &Path, tries: u32, wait_secs: u32) -> std::io::
 
     // Absolute, because `cmd` runs in another folder.
     let file = std::path::absolute(file)?;
-    let command = delete_later_command(&file, tries, wait_secs).ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "cmd cannot quote a path holding \" or %",
-        )
-    })?;
-    let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(std::iter::once(0)).collect() };
     let system = system_dir()?;
+    let command = delete_later_command(&file, &system.join("ping.exe"), tries, wait_secs)
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "cmd cannot delete this path"))?;
+    let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(std::iter::once(0)).collect() };
     let cmd = wide(system.join("cmd.exe").as_os_str());
-    // As the working folder, System32 leaves the caller's folder free and
-    // makes `cmd` find Windows' own ping.
+    // As the working folder, System32 leaves the caller's folder free.
     let folder = wide(system.as_os_str());
     let mut line = wide(format!("cmd /d /c {command}").as_ref());
     let startup = STARTUPINFOW {
@@ -479,6 +486,7 @@ fn remove_leftovers(exe: &Path) {
 #[cfg(windows)]
 pub fn install(paths: &Paths, version: &str, from: &Path) -> Result<Installed> {
     if paths.isolated {
+        // Temp is left alone: copies there may be another install's.
         install_with(paths, version, from, &mut Untouched(ISOLATED))
     } else {
         // Best effort: a copy an earlier uninstall could not delete goes now.
