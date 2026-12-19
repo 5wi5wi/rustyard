@@ -906,6 +906,6 @@ fn a_failed_test_here_is_a_note_and_nothing_more() {
     a.meta.tested = vec![test(h.platform, Outcome::Fails)];
     let p = plan(&a, &h, &Config::default(), &[]).unwrap();
     assert_eq!(p.notes.len(), 1);
-    assert!(p.notes[0].starts_with("Did not install or start in Rustyard's test on Linux x86-64"));
+    assert!(p.notes[0].starts_with("Did not install or start in Rustyard's install check on Linux x86-64"));
     assert!(unattended(&p), "auto-update still applies");
 }

@@ -311,8 +311,9 @@ impl App {
             .iter()
             .find(|r| r.platform == platform && r.describes(self))
     }
-    /// "Starts on Linux x86-64 and macOS ARM64; failed on Windows ARM64", from
-    /// the tests of the offered release. None when it was not tested.
+    /// "Installs and starts on Linux x86-64 and macOS ARM64; failed on Windows
+    /// ARM64", from the install checks of the offered release. None when it was
+    /// not checked.
     pub fn tested_summary(&self) -> Option<String> {
         use crate::compat::Outcome;
         let on = |outcome: Outcome| -> Vec<String> {
@@ -331,11 +332,14 @@ impl App {
             Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
             None => String::new(),
         };
-        let parts: Vec<String> = [(on(Outcome::Starts), "Starts on"), (on(Outcome::Fails), "Failed on")]
-            .into_iter()
-            .filter(|(l, _)| !l.is_empty())
-            .map(|(l, what)| format!("{what} {}", and(l)))
-            .collect();
+        let parts: Vec<String> = [
+            (on(Outcome::Starts), "Installs and starts on"),
+            (on(Outcome::Fails), "Failed on"),
+        ]
+        .into_iter()
+        .filter(|(l, _)| !l.is_empty())
+        .map(|(l, what)| format!("{what} {}", and(l)))
+        .collect();
         (!parts.is_empty()).then(|| {
             let mut s = parts.join("; ");
             if parts.len() == 2 {
@@ -637,7 +641,7 @@ mod tests {
         ];
         assert_eq!(
             app.tested_summary().unwrap(),
-            "Starts on macOS ARM64, Linux x86-64 and Linux ARM64; failed on Windows ARM64"
+            "Installs and starts on macOS ARM64, Linux x86-64 and Linux ARM64; failed on Windows ARM64"
         );
         app.meta.tested.truncate(1);
         assert_eq!(app.tested_summary().unwrap(), "Failed on Windows ARM64");

@@ -12,7 +12,7 @@ A public, read-only JSON API at `https://api.rustyard.store`. CORS is open to an
 | Endpoint | Returns |
 |---|---|
 | `GET /v1/search?q=&os=&category=&limit=` | Apps ranked by relevance. `os` (`windows`, `macos`, `linux`) ranks apps for that system first, `category` filters, `limit` is 1–100. |
-| `GET /v1/apps/{id}` | One app with its release files, SHA-256 digests and [compatibility tests](HOW-IT-WORKS.md#compatibility-tests). |
+| `GET /v1/apps/{id}` | One app with its release files, SHA-256 digests and [install checks](HOW-IT-WORKS.md#install-checks). |
 | `GET /v1/alternatives/{program}` | A program, by id, name or alias, with its Rust alternatives. |
 | `POST /mcp` | The [remote MCP server](MCP.md#remote-mcp-server). |
 

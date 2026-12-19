@@ -1342,10 +1342,16 @@ impl Rustyard {
         let test_here = app.tested_on(self.host.platform);
         match test_here.map(|r| r.outcome) {
             Some(Outcome::Starts) => {
-                chips = chips.push(pill(format!("Tested on {}", self.host.platform), Tone::Patina))
+                chips = chips.push(pill(
+                    format!("Installs and starts on {}", self.host.platform),
+                    Tone::Patina,
+                ))
             }
             Some(Outcome::Fails) => {
-                chips = chips.push(pill(format!("Failed our test on {}", self.host.platform), Tone::Warn))
+                chips = chips.push(pill(
+                    format!("Failed our install check on {}", self.host.platform),
+                    Tone::Warn,
+                ))
             }
             None => {}
         }

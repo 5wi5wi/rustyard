@@ -66,11 +66,11 @@ impl Report {
         let date = self.tested_at.get(..10).unwrap_or(&self.tested_at);
         match self.outcome {
             Outcome::Starts => format!(
-                "Installed and started in Rustyard's test on {} ({date}).",
+                "Installed and started in Rustyard's install check on {} ({date}).",
                 self.platform
             ),
             Outcome::Fails => format!(
-                "Did not install or start in Rustyard's test on {} ({date}){}. It may still work on your computer.",
+                "Did not install or start in Rustyard's install check on {} ({date}){}. It may still work on your computer.",
                 self.platform,
                 self.detail.as_deref().map(|d| format!(": {d}")).unwrap_or_default()
             ),
@@ -406,7 +406,7 @@ mod tests {
         let starts = report(MAC, "v1", Outcome::Starts).note();
         assert_eq!(
             starts,
-            "Installed and started in Rustyard's test on macOS ARM64 (2026-12-18)."
+            "Installed and started in Rustyard's install check on macOS ARM64 (2026-12-18)."
         );
         let mut fails = report(MAC, "v1", Outcome::Fails);
         fails.detail = Some("Library not loaded".into());

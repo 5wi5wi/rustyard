@@ -3608,7 +3608,13 @@ fn app_page(index: &Index, app: &App) -> String {
             .collect();
         fact("Works on", systems.join(", "));
         if let Some(tested) = app.tested_summary() {
-            fact("Tested by Rustyard", esc(&tested));
+            fact(
+                "Install check",
+                format!(
+                    r#"{}. <a {TO_REPO} href="{REPO}/blob/main/docs/HOW-IT-WORKS.md#install-checks" rel="noopener">What this checks</a>"#,
+                    esc(&tested)
+                ),
+            );
         }
         let managers: Vec<&str> = m.managers().iter().map(|m| m.label()).collect();
         if !managers.is_empty() {
