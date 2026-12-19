@@ -157,13 +157,14 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
             let mut failed = 0;
             let mut names_left = false;
             if apps {
-                let (mut notes, mut again) = (Vec::new(), Vec::new());
+                let (mut notes, mut again, mut first) = (Vec::new(), Vec::new(), Vec::new());
                 for r in receipts::load_all(&paths) {
                     match install::remove(&r, &paths, true) {
                         Ok(out) => {
                             let had_names = replace::has_names(&paths, &r);
-                            if let (_, Some(_)) = install::give_back_names(&r, &paths, false) {
+                            if let (_, Some(note)) = install::give_back_names(&r, &paths, false) {
                                 again.push((r.clone(), had_names));
+                                first.push(note);
                             }
                             say(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
                             for k in out.kept {
@@ -182,13 +183,20 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                 }
                 // Once more, as no later start of Rustyard repairs what is left,
                 // and a later app may have made the first note untrue.
+                let mut told = false;
                 for (r, had_names) in again {
                     let (left, note) = install::give_back_names(&r, &paths, false);
                     names_left |= left;
+                    let given_back = replace::uninstall_note(&paths, &r.name);
+                    // With no name left, what still fails is the same for every
+                    // app by now.
+                    if !left && note.is_some() && note != given_back && std::mem::replace(&mut told, true) {
+                        continue;
+                    }
                     // The first try may have taken out all it could.
-                    let given_back = || replace::uninstall_note(&paths, &r.name).filter(|_| had_names);
-                    notes.extend(note.or_else(given_back));
+                    notes.extend(note.or(given_back.filter(|_| had_names)));
                 }
+                notes.extend(replace::clear_lines(&paths, &first, &notes));
                 for (i, note) in notes.iter().enumerate() {
                     if !notes[..i].contains(note) {
                         say(note.clone());

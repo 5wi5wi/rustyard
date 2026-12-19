@@ -347,13 +347,19 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
 
 /// Whether the profile has the line that loads its script, or may have it.
 fn loads(p: &Profile) -> bool {
+    has_line(p).unwrap_or(true)
+}
+
+/// Whether the profile has Rustyard's line. Fails when it does not read.
+fn has_line(p: &Profile) -> std::io::Result<bool> {
     match fs::read(&p.file) {
         // PowerShell also reads UTF-16, which has a NUL beside each of these.
         Ok(mut text) => {
             text.retain(|b| *b != 0);
-            String::from_utf8_lossy(&text).contains(MARKER)
+            Ok(String::from_utf8_lossy(&text).contains(MARKER))
         }
-        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
     }
 }
 
@@ -474,19 +480,56 @@ fn gone(paths: &Paths, r: &Receipt) -> Vec<Takeover> {
 
 fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<bool> {
     let others = takeovers(paths);
-    // An earlier try may have removed the script, but not the line that loads
-    // it. The line stays while another app's names need it.
-    let stray: Vec<&Profile> = profiles
-        .iter()
-        .filter(|p| others.is_empty() && !generated(paths, p.family).exists() && loads(p))
-        .collect();
-    let mut changed = false;
-    let edited = edit_scripts(paths, profiles, |family, name, old| {
+    edit_scripts(paths, profiles, |family, name, old| {
         (!goes(gone, &others, family, name, old)).then(|| old.to_string())
-    });
-    let mut done = vec![edited.map(|c| changed = c)];
-    done.extend(stray.into_iter().map(|p| edit_profile(&p.file, None)));
-    all(done).map(|()| changed)
+    })
+}
+
+/// The end of `self uninstall --apps`. A try that removes a script but cannot
+/// change the profile that loads it finds nothing to do the next time, so this
+/// takes Rustyard's line out of each profile whose script is gone. `first` is
+/// what the first tries said and `said` what the user will read. What to add
+/// to that: one note for each profile that cannot be changed.
+pub fn clear_lines(paths: &Paths, first: &[String], said: &[String]) -> Vec<String> {
+    if paths.isolated {
+        return Vec::new();
+    }
+    let profiles: Vec<Profile> = profiles_here().into_iter().map(|(p, _)| p).collect();
+    clear_lines_in(paths, first, said, &profiles)
+}
+
+/// Safe beside a damaged receipt: its app's names need the script, not only the
+/// line, and `sync` writes both again once the receipt reads.
+fn clear_lines_in(paths: &Paths, first: &[String], said: &[String], profiles: &[Profile]) -> Vec<String> {
+    if !takeovers(paths).is_empty() {
+        return Vec::new();
+    }
+    let tells = |notes: &[String], why: &str| notes.iter().any(|n| n.contains(why));
+    let mut out = Vec::new();
+    for p in profiles.iter().filter(|p| !generated(paths, p.family).exists()) {
+        let line = has_line(p);
+        if matches!(line, Ok(false)) {
+            continue;
+        }
+        let Err(why) = edit_profile(&p.file, None) else {
+            continue;
+        };
+        let why = why.to_string();
+        // Nobody knows what a profile that does not read has. A first try only
+        // needed to change it when Rustyard had a script for it, and may have
+        // failed for another reason.
+        let file = p.file.display();
+        let tried = tells(first, &format!("{file}:")) || tells(first, &format!("{file} "));
+        if tells(said, &why) || (line.is_err() && !tried) {
+            continue;
+        }
+        let is = if line.is_ok() { "is" } else { "may be" };
+        out.push(format!(
+            "Rustyard's line {is} left in a shell profile, where it loads nothing now: {why}. \
+             When nothing blocks that file, remove the line yourself."
+        ));
+    }
+    out
 }
 
 /// Whether the entry `text` for `name` goes with `gone`, where one without a
