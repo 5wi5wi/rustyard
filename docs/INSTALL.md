@@ -50,7 +50,7 @@ The app and the Homebrew cask already include the same command, so install one o
 
 ## From source
 
-Rust 1.88 or later:
+Rust 1.89 or later:
 
 ```bash
 cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard

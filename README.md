@@ -78,7 +78,7 @@
 | **Debian, Ubuntu** | Debian 12+, Ubuntu 22.04+ · x86-64, ARM64 | `sudo apt install ./rustyard_*.deb` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
 | **Fedora, openSUSE** | Fedora, RHEL 10, openSUSE Tumbleweed, Leap 16 · x86-64, ARM64 | `sudo dnf install ./rustyard-*.rpm` from the [latest release](https://github.com/rustyardorg/rustyard/releases/latest) |
 | **Nix** | Linux x86-64 and ARM64, Apple silicon | `nix profile install github:rustyardorg/rustyard` |
-| **From source** | Rust 1.88 or later | `cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard` |
+| **From source** | Rust 1.89 or later | `cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard` |
 
 > [!TIP]
 > Every download, Windows and NixOS notes, updates and a prompt that lets an AI assistant install it: [Install and update](docs/INSTALL.md).

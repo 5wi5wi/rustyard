@@ -50,6 +50,11 @@ const QUERIES = [
   "PARTIAL rust",
   "  grep  ",
   "Ærlig søk ΟΔΟΣ",
+  "zelij",
+  "ripgerp",
+  "elastisearch",
+  "postmn",
+  "termnal",
 ];
 
 const [bin, site, web] = process.argv.slice(2);

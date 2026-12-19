@@ -5,6 +5,7 @@
 use crate::manifest::Relation;
 use crate::platform::Os;
 use crate::registry::{App, Index, normalize};
+use frizbee::{Config, Matcher};
 use std::collections::HashSet;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -130,15 +131,17 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
                     }
                 }
             }
-            if score == 0 {
-                return None;
-            }
-            if os.is_some_and(|o| app.supports(o)) {
-                score += 20;
-            }
-            Some(Hit { app, score, replaces })
+            (score > 0).then_some(Hit { app, score, replaces })
         })
         .collect();
+    if hits.is_empty() {
+        hits = misspelled(index, &q);
+    }
+    for hit in &mut hits {
+        if os.is_some_and(|o| hit.app.supports(o)) {
+            hit.score += 20;
+        }
+    }
     hits.sort_by(|a, b| {
         b.score
             .cmp(&a.score)
@@ -147,6 +150,67 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
             .then(a.app.manifest.name.cmp(&b.app.manifest.name))
     });
     hits
+}
+
+/// Apps whose name, program or replaced software is close to `q`, for when
+/// nothing matches it as typed: "zelij" finds zellij, "elastisearch" what
+/// replaces Elasticsearch. Below 70% of what `q` scores against itself,
+/// frizbee's matches on this registry were noise ("dicsord" finding vivid and
+/// servo).
+fn misspelled<'a>(index: &'a Index, q: &str) -> Vec<Hit<'a>> {
+    let len = q.chars().count();
+    if len < 4 {
+        return Vec::new();
+    }
+    let typos = if len < 7 { 1 } else { 2 };
+    let mut matcher = Matcher::new(q, &Config::default().max_typos(Some(typos)));
+    let perfect = matcher.match_one(q, 0).map_or(0, |m| i64::from(m.score));
+    index
+        .apps
+        .iter()
+        .filter_map(|app| {
+            let m = &app.manifest;
+            let names = [m.name.as_str(), app.id()]
+                .into_iter()
+                .chain(m.binaries.iter().map(String::as_str));
+            let own = closest(&mut matcher, perfect, names);
+            let replaced = m
+                .alternatives_to
+                .iter()
+                .map(|alt| {
+                    let inc = index.incumbent(alt.name());
+                    let names = std::iter::once(alt.name())
+                        .chain(inc.map(|i| i.name.as_str()))
+                        .chain(inc.into_iter().flat_map(|i| i.aliases.iter().map(String::as_str)));
+                    (closest(&mut matcher, perfect, names), alt)
+                })
+                .max_by_key(|(score, alt)| (*score, alt.relation() == Relation::Direct))
+                .filter(|(score, _)| *score > own);
+            match replaced {
+                Some((score, alt)) => Some(Hit {
+                    app,
+                    score,
+                    replaces: Some((index.incumbent_name(alt.name()).to_string(), alt.relation())),
+                }),
+                None => (own > 0).then_some(Hit {
+                    app,
+                    score: own,
+                    replaces: None,
+                }),
+            }
+        })
+        .collect()
+}
+
+/// The best score among `names`, or 0 when none comes within 70% of a
+/// perfect match.
+fn closest<'n>(matcher: &mut Matcher, perfect: i64, names: impl Iterator<Item = &'n str>) -> i64 {
+    names
+        .filter_map(|n| matcher.match_one(normalize(n), 0))
+        .map(|m| i64::from(m.score))
+        .filter(|&score| score * 10 >= perfect * 7)
+        .max()
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -256,6 +320,34 @@ mod tests {
         let idx = index();
         let h = search(&idx, "grep", None);
         assert!(h[0].replaces.is_some());
+    }
+
+    #[test]
+    fn misspelled_names_find_the_app() {
+        assert_eq!(top("zelij"), "zellij");
+        assert_eq!(top("ripgrp"), "ripgrep");
+        assert_eq!(top("ripgerp"), "ripgrep");
+        assert_eq!(top("helx"), "helix");
+        let idx = index();
+        assert!(search(&idx, "zelij", None)[0].replaces.is_none());
+    }
+
+    #[test]
+    fn a_misspelled_incumbent_finds_what_replaces_it() {
+        let idx = index();
+        let hits = search(&idx, "elastisearch", None);
+        let ids: Vec<&str> = hits.iter().take(2).map(|h| h.app.id()).collect();
+        assert!(ids.contains(&"meilisearch") && ids.contains(&"quickwit"), "{ids:?}");
+        assert_eq!(hits[0].replaces.as_ref().unwrap().0, "Elasticsearch");
+    }
+
+    #[test]
+    fn misspellings_do_not_change_what_already_matches() {
+        let idx = index();
+        let names: Vec<&str> = search(&idx, "zed", None).iter().map(|h| h.app.id()).collect();
+        assert!(!names.contains(&"zellij"), "{names:?}");
+        assert!(search(&idx, "zj", None).is_empty());
+        assert!(search(&idx, "qxqxqxqx", None).is_empty());
     }
 
     #[test]

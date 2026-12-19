@@ -124,7 +124,7 @@ const INSTALL: [InstallMethod; 11] = [
     },
     InstallMethod {
         os: None,
-        system: "From source (Rust 1.88+)",
+        system: "From source (Rust 1.89+)",
         how: "`cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard`",
         ready: true,
         waiting_for: "",
