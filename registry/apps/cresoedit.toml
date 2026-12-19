@@ -1,6 +1,7 @@
 name = "CresoEdit"
 repository = "https://github.com/cresohq/cresoedit"
 description = "Native code editor that runs Claude Code, Codex and other agent CLIs side by side, with review and undo for each agent's changes."
+icon = "https://raw.githubusercontent.com/cresohq/cresoedit/HEAD/assets/branding/app-icons/creso-sand.png"
 category = "development"
 binaries = ["cresoedit"]
 gui = true
