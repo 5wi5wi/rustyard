@@ -34,6 +34,9 @@ pub const CARD_RADIUS: f32 = 18.0;
 
 const SEARCH_RADIUS: f32 = 16.0;
 
+/// The room between a list and its scrollbar, so the bar never covers a row.
+pub const SCROLLBAR_GAP: f32 = 8.0;
+
 /// The logo orange, the same in both themes: it is a mark, not text.
 pub const ORANGE: Color = color!(0xfd5501);
 
@@ -168,6 +171,12 @@ pub fn muted(theme: &Theme) -> Color {
 
 pub fn faint(theme: &Theme) -> Color {
     forge(theme).meta
+}
+
+/// Work that has not started: quieter than work under way, still easy to read.
+pub fn pending(theme: &Theme) -> Color {
+    let f = forge(theme);
+    Color { a: 0.5, ..f.body }.mix_over(f.meta)
 }
 
 fn hovered(status: button::Status) -> bool {
@@ -946,5 +955,40 @@ pub fn featured(theme: &Theme) -> container::Style {
             radius: CARD_RADIUS.into(),
         },
         ..hero(theme)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn luminance(c: Color) -> f32 {
+        let lin = |v: f32| {
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+    }
+
+    fn contrast(a: Color, b: Color) -> f32 {
+        let (a, b) = (luminance(a), luminance(b));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    #[test]
+    fn pending_reads_well_on_a_dialog_yet_stays_quieter_than_work_under_way() {
+        for dark in [false, true] {
+            let t = theme(dark);
+            let paper = forge(&t).paper;
+            let pending = contrast(pending(&t), paper);
+            assert!(pending >= 4.5, "dark {dark}: {pending:.2}:1 is under WCAG AA");
+            assert!(
+                pending < contrast(muted(&t), paper),
+                "dark {dark}: as loud as a running step"
+            );
+        }
     }
 }
