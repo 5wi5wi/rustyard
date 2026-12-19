@@ -165,8 +165,11 @@ impl Rustyard {
         self.own_update = OwnUpdate::Running;
         self.own_run = Some(own::OwnRun::new());
         let (paths, platform) = (self.paths.clone(), self.host.platform);
+        let (url, index) = (self.config.registry_url.clone(), self.index.clone());
         watch(
             move |report| {
+                // The index in memory can be an hour old: go to the newest release.
+                let release = self_update::newest(&paths, &url, &index, &release);
                 self_update::update(
                     &release,
                     self_update::Edition::App,

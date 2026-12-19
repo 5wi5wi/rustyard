@@ -50,6 +50,24 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
 }
 
 /// The part of an asset name that marks the platform.
+/// The newest Rustyard to update to. The registry is fetched again first, so
+/// an update started from an index read hours ago goes to the latest
+/// release, not to one in between. If the fetch fails, `known` stands.
+pub fn newest(paths: &Paths, url: &str, index: &Index, known: &Release) -> Release {
+    let fresh = match crate::registry::sync(paths, url, index) {
+        Ok(crate::registry::SyncOutcome::Updated(i)) => i.rustyard,
+        _ => None,
+    };
+    later(fresh, known)
+}
+
+/// `fresh` when it is newer than `known`, otherwise `known`.
+fn later(fresh: Option<Release>, known: &Release) -> Release {
+    fresh
+        .filter(|r| version::is_newer(&r.version, &known.version))
+        .unwrap_or_else(|| known.clone())
+}
+
 fn target_part(platform: Platform) -> &'static str {
     match (platform.os, platform.arch) {
         (Os::Macos, _) => "macos-universal",
@@ -529,6 +547,16 @@ mod tests {
     use super::*;
     use crate::archive::tests::temp_dir;
     use crate::registry::bundled;
+
+    #[test]
+    fn an_update_goes_to_the_newest_release_not_the_one_known_before() {
+        let known = release("v0.30.0", "https://example.com/a");
+        let fresh = release("v0.38.5", "https://example.com/b");
+        assert_eq!(later(Some(fresh.clone()), &known), fresh);
+        assert_eq!(later(None, &known), known);
+        let older = release("v0.29.0", "https://example.com/c");
+        assert_eq!(later(Some(older), &known), known);
+    }
 
     fn release(version: &str, url: &str) -> Release {
         Release {
