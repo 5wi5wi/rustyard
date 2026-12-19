@@ -21,6 +21,7 @@
 <p align="center">
   <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/v/release/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=release" alt="Latest release"></a>
   <a href="https://github.com/rustyardorg/rustyard/stargazers"><img src="https://img.shields.io/github/stars/rustyardorg/rustyard?style=flat&colorA=1C1411&colorB=FD5501&label=stars" alt="GitHub stars"></a>
+  <a href="https://github.com/rustyardorg/rustyard/releases"><img src="https://img.shields.io/github/downloads/rustyardorg/rustyard/total?style=flat&colorA=1C1411&colorB=FD5501&label=downloads" alt="Total downloads"></a>
   <a href="https://rustyard.store/#apps"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Frustyard.store%2Fbadge%2Fapps.json&style=flat&labelColor=1C1411&color=FD5501" alt="Applications in the registry"></a>
   <a href="docs/MCP.md"><img src="https://img.shields.io/badge/MCP-local%20%2B%20remote-FD5501?style=flat&labelColor=1C1411" alt="MCP server, local and remote"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FD5501?style=flat&labelColor=1C1411" alt="MIT license"></a>
