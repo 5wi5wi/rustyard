@@ -47,6 +47,7 @@ impl Takeover {
 }
 
 const MARKER: &str = "# Rustyard: replaced program names";
+const CREATED: &str = "# Created by Rustyard, which deletes this file again when you undo every replace.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Family {
@@ -449,21 +450,29 @@ fn write(paths: &Paths, takeovers: &[Takeover], profiles: &[Profile]) -> Result<
 
 /// Set or remove Rustyard's one line, leaving everything else as it is.
 fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
-    let old = match fs::read(file) {
-        Ok(b) => String::from_utf8(b).map_err(|_| {
-            Error::new(format!(
-                "{} is not UTF-8 text, so Rustyard left it alone",
-                file.display()
-            ))
-        })?,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+    let (old, existed) = match fs::read(file) {
+        Ok(b) => {
+            let text = String::from_utf8(b).map_err(|_| {
+                Error::new(format!(
+                    "{} is not UTF-8 text, so Rustyard left it alone",
+                    file.display()
+                ))
+            })?;
+            (text, true)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (String::new(), false),
         Err(e) => return Err(e.into()),
     };
     if line.is_some_and(|l| old.lines().any(|x| x == l)) {
         return Ok(());
     }
-    let mut new: String = old.split_inclusive('\n').filter(|l| !l.contains(MARKER)).collect();
+    let ours = |l: &str| l.contains(MARKER) || (line.is_none() && l.trim_end() == CREATED);
+    let mut new: String = old.split_inclusive('\n').filter(|l| !ours(l)).collect();
     if let Some(l) = line {
+        if !existed {
+            new.push_str(CREATED);
+            new.push('\n');
+        }
         if !new.is_empty() && !new.ends_with('\n') {
             new.push('\n');
         }
@@ -473,10 +482,13 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
     if new == old {
         return Ok(());
     }
+    let created = old.lines().any(|l| l.trim_end() == CREATED);
     let symlink = fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_symlink());
-    if new.is_empty() && !symlink {
-        // Only Rustyard's line was in it. A symlink is kept and its target
-        // emptied below: the link belongs to someone's dotfiles setup.
+    if new.is_empty() && created && !symlink {
+        // Rustyard made this file and only its lines were in it. A profile
+        // that was there before stays, even empty: an empty .zshrc is how
+        // people turn off zsh's setup wizard. A symlink is kept and its
+        // target emptied below: the link belongs to someone's dotfiles setup.
         fs::remove_file(file)?;
         return Ok(());
     }
@@ -868,6 +880,32 @@ mod tests {
         edit_profile(&file, None).unwrap();
         assert!(!file.exists());
         edit_profile(&file, None).unwrap();
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_profile_that_was_there_stays_when_emptied() {
+        let dir = crate::archive::tests::temp_dir("replace-kept");
+        let file = dir.join(".zshrc");
+        fs::write(&file, "").unwrap();
+        edit_profile(&file, Some(&load_line(Family::Sh, &dir.join("x.sh")))).unwrap();
+        edit_profile(&file, None).unwrap();
+        assert_eq!(fs::read_to_string(&file).unwrap(), "");
+        fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_created_profile_stays_marked_when_its_line_changes() {
+        let dir = crate::archive::tests::temp_dir("replace-created-moved");
+        let file = dir.join(".zshrc");
+        edit_profile(&file, Some(&load_line(Family::Sh, &dir.join("x.sh")))).unwrap();
+        edit_profile(&file, Some(&load_line(Family::Sh, &dir.join("y.sh")))).unwrap();
+        let text = fs::read_to_string(&file).unwrap();
+        assert!(text.starts_with(CREATED));
+        assert_eq!(text.matches(CREATED).count(), 1);
+        assert_eq!(text.matches(MARKER).count(), 1);
+        edit_profile(&file, None).unwrap();
+        assert!(!file.exists());
         fs::remove_dir_all(dir).ok();
     }
 
