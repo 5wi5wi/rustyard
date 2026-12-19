@@ -106,8 +106,10 @@ pub fn this_program() -> Option<PathBuf> {
         .clone()
 }
 
-/// The Homebrew cask, by the name that needs no trusted tap.
-const CASK: &str = "rustyardorg/tap/rustyard";
+/// Our tap's cask, by its full name: Homebrew loads a tap's cask by its
+/// short name only once the user trusts the tap.
+const TAP_CASK: &str = "rustyardorg/tap/rustyard";
+const OFFICIAL_TAP: &str = "homebrew/cask";
 const FORMULA: &str = "rustyard-cli";
 const TAP_FORMULA: &str = "rustyardorg/tap/rustyard-cli";
 
@@ -162,12 +164,36 @@ impl Managed {
     }
 }
 
-/// Whether Homebrew installed the `rustyard` cask, which puts the app in
-/// /Applications and keeps the record of it in its Caskroom.
-fn homebrew_cask() -> bool {
+/// The Caskroom folder of the `rustyard` cask, when Homebrew installed it.
+/// Homebrew puts the app in /Applications and keeps the record of it there.
+fn homebrew_caskroom() -> Option<PathBuf> {
     pkgmgr::which("brew")
         .and_then(|brew| brew.parent()?.parent().map(|prefix| prefix.join("Caskroom").join(ID)))
-        .is_some_and(|dir| dir.is_dir())
+        .filter(|dir| dir.is_dir())
+}
+
+#[derive(Deserialize)]
+struct CaskReceipt {
+    source: CaskSource,
+}
+
+#[derive(Deserialize)]
+struct CaskSource {
+    tap: Option<String>,
+}
+
+/// The name `brew upgrade` needs for the cask in `caskroom`, from the tap
+/// Homebrew's install receipt says it came from.
+fn cask_name(caskroom: &Path) -> &'static str {
+    let tap = fs::read(caskroom.join(".metadata").join("INSTALL_RECEIPT.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<CaskReceipt>(&bytes).ok())
+        .and_then(|receipt| receipt.source.tap);
+    if tap.as_deref() == Some(OFFICIAL_TAP) {
+        ID
+    } else {
+        TAP_CASK
+    }
 }
 
 /// `<prefix>/opt/rustyard-cli/bin/rustyard` for a copy of the formula in
@@ -219,12 +245,14 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     let has = |name: &str| parts.iter().any(|p| p == name);
     Some(if parts.iter().any(|p| p.ends_with(".app")) {
         // Changing a file inside the bundle would break its signature.
-        if homebrew_cask() {
-            // The full name: Homebrew loads a tap's cask by its short name only
-            // once the user trusts the tap.
+        if let Some(caskroom) = homebrew_caskroom() {
             Managed {
                 admin: locked(exe),
-                ..Managed::through("Homebrew installed this copy.", Manager::HomebrewCask, CASK)
+                ..Managed::through(
+                    "Homebrew installed this copy.",
+                    Manager::HomebrewCask,
+                    cask_name(&caskroom),
+                )
             }
         } else {
             Managed::says("Download the new Rustyard.app and put it in place of this one.")
@@ -622,6 +650,29 @@ mod tests {
             None
         );
         assert_eq!(formula_link(Path::new("/home/a/.local/bin/rustyard")), None);
+    }
+
+    #[test]
+    fn upgrades_the_cask_from_the_tap_it_came_from() {
+        let dir = temp_dir("self-cask-receipt");
+        let receipt = dir.join(".metadata/INSTALL_RECEIPT.json");
+        fs::create_dir_all(receipt.parent().unwrap()).unwrap();
+        assert_eq!(cask_name(&dir), TAP_CASK);
+        let from =
+            |tap: &str| format!(r#"{{"homebrew_version":"7.0.21","source":{{"tap":"{tap}","version":"0.26.0"}}}}"#);
+        fs::write(&receipt, from("homebrew/cask")).unwrap();
+        assert_eq!(cask_name(&dir), "rustyard");
+        assert_eq!(
+            Manager::HomebrewCask.command_text(Task::Update, cask_name(&dir)),
+            "brew upgrade --cask rustyard"
+        );
+        fs::write(&receipt, from("rustyardorg/tap")).unwrap();
+        assert_eq!(cask_name(&dir), TAP_CASK);
+        fs::write(&receipt, "not json").unwrap();
+        assert_eq!(cask_name(&dir), TAP_CASK);
+        fs::write(&receipt, r#"{"source":{}}"#).unwrap();
+        assert_eq!(cask_name(&dir), TAP_CASK);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
