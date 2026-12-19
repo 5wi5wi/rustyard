@@ -19,19 +19,24 @@ name: New app check
 # runs only the base branch's code and treats what the pull request submits
 # as data: it never checks out the pull request. The jobs that read or run
 # the app's code get no key and no write access.
+#
+# A maintainer can check apps that are already listed again by adding the
+# `recheck` label to a pull request that changes their manifests.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths: ["registry/apps/**"]
 
 permissions: {}
 
+# Adding any other label must not cancel a check that is running.
 concurrency:
-  group: review-${{ github.event.pull_request.number }}
+  group: review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'recheck' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
   review:
+    if: github.event.action != 'labeled' || github.event.label.name == 'recheck'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -55,7 +60,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/submitted"
-          git fetch -q --depth=1 origin "refs/pull/$PR/head"
+          git fetch -q --depth=1 origin "$HEAD_SHA"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
             --jq '.[] | [.status, .filename] | @tsv' > "$RUNNER_TEMP/files.tsv"
           only_new=true
@@ -123,6 +128,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+          RUSTYARD_RECHECK: ${{ contains(github.event.pull_request.labels.*.name, 'recheck') }}
         run: |
           cargo build -q -p rustyard-core --bin rustyard-registry
           mkdir -p out

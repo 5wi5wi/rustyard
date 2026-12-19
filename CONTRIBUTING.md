@@ -201,7 +201,7 @@ Releases are automatic: the version, tag, signed binaries and every package chan
 
 ## Maintainers
 
-A pull request that only adds apps (and to `incumbents.toml` only programs those apps name in `alternatives_to`) merges itself once every [New app check](#how-a-new-app-is-checked) and CI pass. To stop that, add the `hold` label. A check that waits runs again on its own (the New app recheck workflow, hourly). The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal the `VIRUSTOTAL_API_KEY` secret; without them those checks ask for a maintainer. The source review runs at most 5 times a day for one contributor without write access and 100 times a day in all; past that it asks for a maintainer, and a maintainer's re-run is not counted.
+A pull request that only adds apps (and to `incumbents.toml` only programs those apps name in `alternatives_to`) merges itself once every [New app check](#how-a-new-app-is-checked) and CI pass. To stop that, add the `hold` label. To check a listed app again, open a pull request that changes its manifest and add the `recheck` label: the New app check then reviews it as if it were new, and the pull request waits for a maintainer. A check that waits runs again on its own (the New app recheck workflow, hourly). The source review needs the `ANTHROPIC_API_KEY` secret and VirusTotal the `VIRUSTOTAL_API_KEY` secret; without them those checks ask for a maintainer. The source review runs at most 5 times a day for one contributor without write access and 100 times a day in all; past that it asks for a maintainer, and a maintainer's re-run is not counted.
 
 [`registry/security.toml`](registry/security.toml) pulls releases and accepts upstream changes. A merge publishes a new index within minutes.
 

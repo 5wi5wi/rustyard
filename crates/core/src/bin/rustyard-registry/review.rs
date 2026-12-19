@@ -89,9 +89,10 @@ pub fn scan_file(file: &File, vt: &mut dyn Scanner, polls: u32) -> (Option<Strin
     (Some(sha), Verdict::Pending)
 }
 
-/// Why a submitted manifest needs a review: it is new, or it now points at
-/// another repository. `None` for any other change.
-pub fn reason(submitted: &Manifest, base: Option<&Manifest>) -> Option<String> {
+/// Why a submitted manifest needs a review: it is new, it now points at
+/// another repository, or a maintainer asked to check a listed app again
+/// (`recheck`). `None` for any other change.
+pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> Option<String> {
     let canon = |u: &str| u.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
     match base {
         None => Some("New app".into()),
@@ -100,6 +101,7 @@ pub fn reason(submitted: &Manifest, base: Option<&Manifest>) -> Option<String> {
             plain(&b.repository),
             plain(&submitted.repository)
         )),
+        Some(_) if recheck => Some("Listed app, checked again".into()),
         Some(_) => None,
     }
 }
@@ -410,6 +412,7 @@ pub fn review_one(
     vt: Option<&mut dyn Scanner>,
     gh: &mut dyn Lookups,
     now: u64,
+    recheck: bool,
 ) -> Option<AppReview> {
     let stem = submitted.file_stem()?.to_str()?;
     let failed = |what: String| AppReview {
@@ -430,7 +433,7 @@ pub fn review_one(
     let base = std::fs::read_to_string(dir.join("apps").join(format!("{stem}.toml")))
         .ok()
         .and_then(|t| Manifest::parse(&t, stem).ok());
-    let why = reason(&manifest, base.as_ref())?;
+    let why = reason(&manifest, base.as_ref(), recheck)?;
     let added = base.is_none();
     let title = format!("### `{}`\n\n", plain(&manifest.name));
     let resolved = match enrich(manifest, policy) {
@@ -647,13 +650,23 @@ mod tests {
     #[test]
     fn only_new_apps_and_moved_repositories_are_reviewed() {
         let a = manifest("https://github.com/a/tool");
-        assert_eq!(reason(&a, None).as_deref(), Some("New app"));
-        assert_eq!(reason(&a, Some(&manifest("https://github.com/A/tool/"))), None);
+        assert_eq!(reason(&a, None, false).as_deref(), Some("New app"));
+        assert_eq!(reason(&a, Some(&manifest("https://github.com/A/tool/")), false), None);
         assert!(
-            reason(&a, Some(&manifest("https://github.com/b/tool")))
+            reason(&a, Some(&manifest("https://github.com/b/tool")), false)
                 .unwrap()
                 .starts_with("Repository changed")
         );
+    }
+
+    #[test]
+    fn a_recheck_reviews_a_listed_app_again() {
+        let a = manifest("https://github.com/a/tool");
+        assert_eq!(
+            reason(&a, Some(&manifest("https://github.com/a/tool")), true).as_deref(),
+            Some("Listed app, checked again")
+        );
+        assert_eq!(reason(&a, None, true).as_deref(), Some("New app"));
     }
 
     #[derive(Default)]
