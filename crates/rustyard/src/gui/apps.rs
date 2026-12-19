@@ -22,6 +22,9 @@ fn wide<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::wid
 const CARD_HEIGHT: f32 = 272.0;
 const CARD_MIN: f32 = 280.0;
 const GAP: f32 = 18.0;
+/// The size and line height of the name and the "for X." line.
+const HEADING_SIZE: f32 = 21.0;
+const HEADING_LINE: f32 = 1.2;
 
 /// `s` cut to `n` characters, with an ellipsis where it was cut.
 fn clip(s: &str, n: usize) -> String {
@@ -36,14 +39,51 @@ fn clip(s: &str, n: usize) -> String {
         + "…"
 }
 
+/// How wide `s` is drawn as a heading of a card, on one line.
+fn heading_width(s: &str) -> f32 {
+    use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
+    <iced::Renderer as Renderer>::Paragraph::with_text(Text {
+        content: s,
+        bounds: iced::Size::INFINITE,
+        size: HEADING_SIZE.into(),
+        line_height: HEADING_LINE.into(),
+        font: style::SEMIBOLD,
+        align_x: Alignment::Default,
+        align_y: iced::alignment::Vertical::Top,
+        shaping: text::Shaping::default(),
+        wrapping: text::Wrapping::None,
+    })
+    .min_width()
+}
+
+/// `s` as a heading of a card, cut with an ellipsis where it is wider than
+/// `room`.
+fn fit_line(s: &str, room: f32) -> String {
+    let whole = heading_width(s);
+    if whole <= room {
+        return s.to_string();
+    }
+    let fits = |n: usize| heading_width(&clip(s, n)) <= room;
+    let most = s.chars().count().saturating_sub(1);
+    // Guess from the average letter, then step to the exact length.
+    let mut n = ((most as f32 * room / whole) as usize).clamp(1, most.max(1));
+    while n > 1 && !fits(n) {
+        n -= 1;
+    }
+    while n < most && fits(n + 1) {
+        n += 1;
+    }
+    clip(s, n)
+}
+
 /// How strongly a card's pixel top shows: five steps by how much of the
 /// app's code is Rust, as on the website.
 fn rust_shade(percent: u8) -> f32 {
-    match percent {
-        95.. => 0.6,
-        85..=94 => 0.46,
-        70..=84 => 0.34,
-        50..=69 => 0.24,
+    match registry::rust_step(percent) {
+        5 => 0.6,
+        4 => 0.46,
+        3 => 0.34,
+        2 => 0.24,
         _ => 0.15,
     }
 }
@@ -62,6 +102,10 @@ fn grid<'a>(cards: Vec<Element<'a, Message>>, cols: usize) -> Element<'a, Messag
     }
     out.into()
 }
+
+/// Room kept for a [`fit_box`] and the space before it on a card's line:
+/// "Partial" takes about 70, the space 8.
+const FIT_WIDTH: f32 = 80.0;
 
 /// "Direct" or "Partial" in an outlined box, as on a card of the website.
 fn fit_box<'a>(rel: Relation) -> Element<'a, Message> {
@@ -138,8 +182,8 @@ impl Rustyard {
     }
 
     /// An app on Discover, as a card of the website's catalog: the pixel
-    /// dissolve along the top, as strong as the app is Rust, the logo and
-    /// how closely it replaces, the name and what it is for, then its
+    /// dissolve along the top, as strong as the app is Rust, the logo, the
+    /// name, what it is for and how closely it replaces that, then its
     /// stars, its share of Rust and its one action.
     pub(super) fn card<'a>(
         &'a self,
@@ -150,20 +194,14 @@ impl Rustyard {
         let (old, rel) = replaces.unwrap_or_else(|| {
             let alts = &app.manifest.alternatives_to;
             let names: Vec<&str> = alts.iter().map(|a| self.index.incumbent_name(a.name())).collect();
-            let direct = alts.iter().all(|a| a.relation() == Relation::Direct);
-            (
-                names.join(", "),
-                if direct { Relation::Direct } else { Relation::Partial },
-            )
+            (names.join(", "), app.manifest.overall_relation())
         });
         let line = width - 44.0;
+        // About how many characters of the name fit.
         let big = (line / 12.2) as usize;
         let about = (3.0 * line / 8.2) as usize;
 
         let mut marks = column![].spacing(6).align_x(Alignment::End);
-        if !old.is_empty() {
-            marks = marks.push(fit_box(rel));
-        }
         if app.unofficial().is_some() {
             marks = marks.push(pill("Unofficial", Tone::Warn));
         }
@@ -175,9 +213,9 @@ impl Rustyard {
         }
         let heading = |s: String, faint: bool| {
             text(s)
-                .size(21)
+                .size(HEADING_SIZE)
                 .font(style::SEMIBOLD)
-                .line_height(1.2)
+                .line_height(HEADING_LINE)
                 .wrapping(text::Wrapping::None)
                 .style(move |t: &Theme| text::Style {
                     color: Some(if faint { style::faint(t) } else { style::heading(t) }),
@@ -185,7 +223,8 @@ impl Rustyard {
         };
         let mut what = column![heading(clip(&app.manifest.name, big), false)];
         if !old.is_empty() {
-            what = what.push(heading(clip(&format!("for {old}."), big), true));
+            let what_for = heading(fit_line(&format!("for {old}."), line - FIT_WIDTH), true);
+            what = what.push(row![what_for, fit_box(rel)].spacing(8).align_y(Alignment::Center));
         }
         let theme = self.theme();
         let mut meta = row![
@@ -253,58 +292,70 @@ impl Rustyard {
         .into()
     }
 
-    pub(super) fn local_swaps(&self) -> Option<Element<'_, Message>> {
+    /// The app suggested for each program found here: its first alternative
+    /// that runs on this system.
+    fn suggested(&self) -> Vec<(&App, Listed<'_>)> {
         let os = self.host.platform.os;
-        let found: Vec<(&str, &App, Relation, bool)> = self
-            .found
-            .as_ref()?
+        let fits = |app: &&App| app.manifest.kind == Kind::Application && app.supports(os);
+        self.found
             .iter()
+            .flatten()
             .filter_map(|f| {
                 f.alternatives.iter().find_map(|(id, rel, note)| {
-                    let app = self.index.app(id)?;
-                    (app.manifest.kind == Kind::Application && app.supports(os)).then_some((
-                        f.incumbent.as_str(),
-                        app,
-                        *rel,
-                        note.is_some(),
-                    ))
+                    let app = self.index.app(id).filter(fits)?;
+                    Some((app, (f, *rel, note.as_deref())))
                 })
             })
-            .collect();
-        if found.is_empty() {
-            return None;
-        }
-        // One row per app, however many of the tools here it stands in for
-        // (ripgrep for grep, ag and ack). Like Replace, a row shows the
-        // direct matches when there are any.
-        let mut entries: Vec<(String, &App, Relation, bool)> = Vec::new();
-        for (_, app, ..) in &found {
-            if entries.iter().any(|(_, a, ..)| a.id() == app.id()) {
-                continue;
+            .collect()
+    }
+
+    /// One row per suggested app, however many of the tools here it is
+    /// suggested for (ripgrep for grep, ag and ack): those tools, how it
+    /// relates to them, and whether any comes with a caveat.
+    pub(super) fn swap_rows(&self) -> Vec<(String, &App, Relation, bool)> {
+        let mut apps: Vec<(&App, Vec<Listed>)> = Vec::new();
+        for (app, listed) in self.suggested() {
+            match apps.iter_mut().find(|(a, _)| a.id() == app.id()) {
+                Some((_, all)) => all.push(listed),
+                None => apps.push((app, vec![listed])),
             }
-            let mine: Vec<_> = found.iter().filter(|(_, a, ..)| a.id() == app.id()).collect();
-            let rel = if mine.iter().any(|(_, _, r, _)| *r == Relation::Direct) {
-                Relation::Direct
-            } else {
-                Relation::Partial
-            };
-            let mine: Vec<_> = mine.into_iter().filter(|(_, _, r, _)| *r == rel).collect();
-            let names = mine.iter().map(|(inc, ..)| *inc).collect::<Vec<_>>().join(", ");
-            entries.push((names, *app, rel, mine.iter().any(|(.., caveat)| *caveat)));
         }
-        let todo: Vec<String> = entries
+        apps.into_iter()
+            .map(|(app, all)| {
+                let (rel, old) = stands_in(all);
+                let names: Vec<&str> = old.iter().map(|(f, ..)| f.incumbent.as_str()).collect();
+                let caveat = old.iter().any(|(.., note)| note.is_some());
+                (names.join(", "), app, rel, caveat)
+            })
+            .collect()
+    }
+
+    /// The apps "Replace all" installs: plain direct replacements only.
+    pub(super) fn replace_all(&self, rows: &[(String, &App, Relation, bool)]) -> Vec<String> {
+        let todo = rows
             .iter()
             // Partial ones, and those with a caveat, deserve a look one by one.
             .filter(|(_, a, rel, caveat)| *rel == Relation::Direct && !caveat && self.replaceable(a))
+            // A row covers what its app was suggested for; the names it takes
+            // over can belong to other programs.
+            .filter(|(_, a, ..)| self.standing(a.id()) == (Relation::Direct, None))
             .map(|(_, a, ..)| a.id().to_string())
-            .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()))
-            .collect();
+            .filter(|id| self.receipt(id).is_none() && !self.busy.contains_key(id.as_str()));
         // eza and lsd both stand in for ls: the first keeps it, and the other
         // is left for the user to replace or install on its own.
-        let todo = takeover::one_owner(todo.into_iter().map(|id| {
+        takeover::one_owner(todo.map(|id| {
             let names = self.old_names(&id);
             (id, names)
-        }));
+        }))
+    }
+
+    pub(super) fn local_swaps(&self) -> Option<Element<'_, Message>> {
+        let found = self.suggested().len();
+        if found == 0 {
+            return None;
+        }
+        let entries = self.swap_rows();
+        let todo = self.replace_all(&entries);
         let n = todo.len();
         // Say exactly what the button takes over, in the names typed today.
         let mut swaps: Vec<String> = todo
@@ -333,7 +384,7 @@ impl Rustyard {
         // Two rows here; the full list is on Oxidize.
         let shown = (cols * 2).min(entries.len());
         let mut head = row![
-            group_title(&match found.len() {
+            group_title(&match found {
                 1 => "1 tool on this computer has a Rust alternative.".to_string(),
                 n => format!("{n} tools on this computer have a Rust alternative."),
             })
@@ -342,7 +393,7 @@ impl Rustyard {
         .spacing(16)
         .align_y(Alignment::Center);
         head = head.push(
-            button(text(format!("See all {}", found.len())).size(14).font(style::SEMIBOLD))
+            button(text(format!("See all {found}")).size(14).font(style::SEMIBOLD))
                 .padding(0)
                 .style(style::link)
                 .on_press(Message::Nav(Page::Oxidize)),
@@ -1181,12 +1232,63 @@ mod tests {
         assert_eq!(clip("for a b", 6), "for a…");
     }
 
+    /// The app's own fonts, loaded as at its start.
+    fn load_fonts() {
+        let mut fonts = iced::advanced::graphics::text::font_system().write().unwrap();
+        for font in style::FONTS {
+            fonts.load_font(font.into());
+        }
+    }
+
+    /// Checks that `s` is cut to the longest start that fits in `room`.
+    fn assert_cut_to_fit(s: &str, room: f32) {
+        let cut = fit_line(s, room);
+        let start = cut.strip_suffix('…').expect("cut with an ellipsis");
+        assert!(s.starts_with(start), "{cut}");
+        assert!(heading_width(&cut) <= room, "{cut} is wider than {room}");
+        let kept = start.chars().count();
+        let longer = (kept + 2..).map(|n| clip(s, n)).find(|c| *c != cut).unwrap();
+        assert!(heading_width(&longer) > room, "{longer} fits too");
+    }
+
+    #[test]
+    fn a_program_name_that_fits_beside_the_box_stays_whole() {
+        load_fonts();
+        let room = 315.0 - 44.0 - FIT_WIDTH;
+        assert_eq!(fit_line("for Elasticsearch.", room), "for Elasticsearch.");
+    }
+
+    #[test]
+    fn a_line_of_wide_letters_is_cut_to_its_room() {
+        load_fonts();
+        for room in [156.0, 191.0, 216.0] {
+            assert_cut_to_fit("for Midnight Commander, WWWW MMMM.", room);
+            assert_cut_to_fit("for WWWWWWWWWWWWWWWWWWWWWWWW.", room);
+        }
+    }
+
+    #[test]
+    fn a_name_with_letters_outside_ascii_is_cut_between_letters() {
+        load_fonts();
+        assert_cut_to_fit("for Überschriftenprüfgerät, Ærlig Østers.", 191.0);
+    }
+
+    #[test]
+    fn a_line_with_almost_no_room_is_only_an_ellipsis() {
+        load_fonts();
+        for room in [-5.0, 0.0, 1.0] {
+            assert_eq!(fit_line("for Vim.", room), "…");
+        }
+        assert_eq!(fit_line("", 0.0), "");
+    }
+
     #[test]
     fn the_more_rust_the_stronger_a_cards_pixel_top() {
-        let steps: Vec<f32> = [10, 50, 70, 85, 95, 100].into_iter().map(rust_shade).collect();
-        assert!(steps.windows(2).all(|w| w[0] <= w[1]));
-        assert_eq!(steps[0], 0.15);
-        assert_eq!(steps[5], 0.6);
+        assert_eq!(
+            [100, 95, 94, 85, 84, 70, 69, 50, 49, 0].map(rust_shade),
+            [0.6, 0.6, 0.46, 0.46, 0.34, 0.34, 0.24, 0.24, 0.15, 0.15]
+        );
+        assert!(rust_shade(94) < rust_shade(95), "94% is a step below 95%");
     }
 
     #[test]

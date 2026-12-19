@@ -275,6 +275,26 @@ struct Rustyard {
     frames: u8,
 }
 
+/// A program found here that lists an app, how the app relates to it, and
+/// the note on that, if any.
+type Listed<'a> = (&'a Found, Relation, Option<&'a str>);
+
+/// The programs of `listing` that the app stands in for, and how it relates
+/// to them: those whose names it would take over or, when none has a
+/// command, the direct ones if there are any, else the partial ones.
+fn stands_in(mut listing: Vec<Listed<'_>>) -> (Relation, Vec<Listed<'_>>) {
+    let named = replace::relation(listing.iter().map(|(f, r, _)| (*r, f.commands.as_slice())));
+    let rel = named.unwrap_or_else(|| {
+        if listing.iter().any(|(_, r, _)| *r == Relation::Direct) {
+            Relation::Direct
+        } else {
+            Relation::Partial
+        }
+    });
+    listing.retain(|(f, r, _)| *r == rel && (named.is_none() || !f.commands.is_empty()));
+    (rel, listing)
+}
+
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// Discover results laid out at first. Keeps every frame (typing, scrolling,
@@ -935,26 +955,15 @@ impl Rustyard {
         replace::names(found)
     }
 
-    /// How `id` relates to the programs found here whose names it can take
-    /// over, and the note on them, if any. Direct counts first, as in
-    /// [`Rustyard::old_names`].
+    /// How `id` relates to the programs found here that it stands in for,
+    /// and the note on them, if any.
     fn standing(&self, id: &str) -> (Relation, Option<String>) {
-        let mine: Vec<(Relation, Option<&String>)> = self
-            .found
-            .iter()
-            .flatten()
-            .filter_map(|f| {
-                let (_, rel, note) = f.alternatives.iter().find(|(a, ..)| a == id)?;
-                Some((*rel, note.as_ref()))
-            })
-            .collect();
-        let rel = if mine.iter().any(|(r, _)| *r == Relation::Direct) {
-            Relation::Direct
-        } else {
-            Relation::Partial
-        };
-        let note = mine.iter().filter(|(r, _)| *r == rel).find_map(|(_, n)| n.cloned());
-        (rel, note)
+        let listing = self.found.iter().flatten().filter_map(|f| {
+            let (_, rel, note) = f.alternatives.iter().find(|(a, ..)| a == id)?;
+            Some((f, *rel, note.as_deref()))
+        });
+        let (rel, old) = stands_in(listing.collect());
+        (rel, old.iter().find_map(|(.., note)| note.map(str::to_string)))
     }
 
     /// The Replace dialog's row for `id`.
@@ -1272,6 +1281,141 @@ mod tests {
         let _ = app.view();
         app.notice = Some(("Installed.".into(), false));
         let _ = app.view();
+    }
+
+    /// An app that runs here, and two programs it replaces: one directly and
+    /// one partly, each with a note. `menu` is what the direct one is typed as.
+    fn replacing_two(menu: &[&str]) -> (Rustyard, String) {
+        let mut app = opened();
+        let os = app.host.platform.os;
+        let runs = |a: &&App| a.manifest.kind == Kind::Application && a.supports(os);
+        let id = app.index.apps.iter().find(runs).unwrap().id().to_string();
+        let found = |name: &str, commands: &[&str], rel, note: Option<&str>| Found {
+            incumbent: name.into(),
+            path: format!("/usr/bin/{name}"),
+            commands: commands.iter().map(|c| c.to_string()).collect(),
+            alternatives: vec![(id.clone(), rel, note.map(str::to_string))],
+            partial: Vec::new(),
+        };
+        app.found = Some(vec![
+            found("UniGetUI", menu, Relation::Direct, None),
+            found("winget", &["winget"], Relation::Partial, Some("Only installs.")),
+        ]);
+        (app, id)
+    }
+
+    #[test]
+    fn a_program_without_a_command_does_not_make_the_label_direct() {
+        let (app, id) = replacing_two(&[]);
+        assert_eq!(app.old_names(&id), ["winget"]);
+        assert_eq!(app.standing(&id), (Relation::Partial, Some("Only installs.".into())));
+        assert_eq!(app.takeover_row(&id, "x", false).recommended, Choice::Alongside);
+        let rows = app.swap_rows();
+        assert_eq!(rows.len(), 1);
+        let (old, _, rel, caveat) = &rows[0];
+        assert_eq!((old.as_str(), *rel, *caveat), ("winget", Relation::Partial, true));
+        assert!(app.replace_all(&rows).is_empty());
+    }
+
+    #[test]
+    fn direct_programs_with_commands_decide_the_label() {
+        let (app, id) = replacing_two(&["unigetui"]);
+        assert_eq!(app.old_names(&id), ["unigetui"]);
+        assert_eq!(app.standing(&id), (Relation::Direct, None));
+        assert_eq!(app.takeover_row(&id, "x", false).recommended, Choice::Redirect);
+        let rows = app.swap_rows();
+        let (old, _, rel, caveat) = &rows[0];
+        assert_eq!((old.as_str(), *rel, *caveat), ("UniGetUI", Relation::Direct, false));
+        assert_eq!(app.replace_all(&rows), [id]);
+    }
+
+    #[test]
+    fn programs_without_commands_are_still_named_direct_first() {
+        let (mut app, id) = replacing_two(&[]);
+        app.found.as_mut().unwrap()[1].commands.clear();
+        assert!(app.old_names(&id).is_empty());
+        let rows = app.swap_rows();
+        let (old, _, rel, caveat) = &rows[0];
+        assert_eq!((old.as_str(), *rel, *caveat), ("UniGetUI", Relation::Direct, false));
+        assert!(app.replace_all(&rows).is_empty(), "there is no name to take over");
+        app.found.as_mut().unwrap().remove(0);
+        assert_eq!(app.swap_rows()[0].2, Relation::Partial);
+    }
+
+    #[test]
+    fn a_row_covers_only_the_programs_its_app_was_suggested_for() {
+        let mut app = opened();
+        let os = app.host.platform.os;
+        let runs = |a: &&App| a.manifest.kind == Kind::Application && a.supports(os);
+        let mut ids = app.index.apps.iter().filter(runs).map(|a| a.id().to_string());
+        let (first, second) = (ids.next().unwrap(), ids.next().unwrap());
+        drop(ids);
+        let found = |name: &str, alternatives: &[(&String, Relation)]| Found {
+            incumbent: name.into(),
+            path: format!("/usr/bin/{name}"),
+            commands: vec![name.into()],
+            alternatives: alternatives
+                .iter()
+                .map(|(id, rel)| (id.to_string(), *rel, None))
+                .collect(),
+            partial: Vec::new(),
+        };
+        // The second app also replaces grep, but the first is suggested there.
+        app.found = Some(vec![
+            found("grep", &[(&first, Relation::Direct), (&second, Relation::Direct)]),
+            found("winget", &[(&second, Relation::Partial)]),
+        ]);
+        let rows = app.swap_rows();
+        let seen: Vec<_> = rows
+            .iter()
+            .map(|(old, a, rel, _)| (old.as_str(), a.id(), *rel))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("grep", first.as_str(), Relation::Direct),
+                ("winget", second.as_str(), Relation::Partial),
+            ]
+        );
+        assert_eq!(app.replace_all(&rows), [first]);
+    }
+
+    #[test]
+    fn replace_all_does_not_take_over_a_program_it_only_partly_replaces() {
+        let mut app = opened();
+        let os = app.host.platform.os;
+        let runs = |a: &&App| a.manifest.kind == Kind::Application && a.supports(os);
+        let mut ids = app.index.apps.iter().filter(runs).map(|a| a.id().to_string());
+        let (first, second) = (ids.next().unwrap(), ids.next().unwrap());
+        drop(ids);
+        let found = |name: &str, commands: &[&str], alternatives: &[(&String, Relation)]| Found {
+            incumbent: name.into(),
+            path: format!("/usr/bin/{name}"),
+            commands: commands.iter().map(|c| c.to_string()).collect(),
+            alternatives: alternatives
+                .iter()
+                .map(|(id, rel)| (id.to_string(), *rel, None))
+                .collect(),
+            partial: Vec::new(),
+        };
+        // The second app is suggested only for UniGetUI, which has no command,
+        // but the name it would take over is winget's.
+        app.found = Some(vec![
+            found("UniGetUI", &[], &[(&second, Relation::Direct)]),
+            found(
+                "winget",
+                &["winget"],
+                &[(&first, Relation::Direct), (&second, Relation::Partial)],
+            ),
+        ]);
+        let rows = app.swap_rows();
+        let (old, a, rel, _) = &rows[0];
+        assert_eq!(
+            (old.as_str(), a.id(), *rel),
+            ("UniGetUI", second.as_str(), Relation::Direct)
+        );
+        assert_eq!(app.old_names(&second), ["winget"]);
+        assert_eq!(app.replace_all(&rows), [first]);
     }
 
     #[test]

@@ -326,6 +326,16 @@ impl Manifest {
         github_repo(&self.repository)
     }
 
+    /// How the app relates to everything it replaces, taken together: direct
+    /// only when it is direct for every program.
+    pub fn overall_relation(&self) -> Relation {
+        if self.alternatives_to.iter().all(|a| a.relation() == Relation::Direct) {
+            Relation::Direct
+        } else {
+            Relation::Partial
+        }
+    }
+
     pub fn package(&self, m: Manager) -> Option<&str> {
         let listed = |m| {
             self.packages
@@ -482,6 +492,20 @@ category = "terminal"
         assert_eq!(m.github(), Some(("BurntSushi", "ripgrep")));
         assert_eq!(m.alternatives_to.len(), 3);
         assert_eq!(m.alternatives_to[0].relation(), Relation::Direct);
+    }
+
+    #[test]
+    fn an_app_is_direct_overall_only_when_it_is_for_every_program() {
+        let overall = |alternatives: &str| {
+            let text =
+                format!("name = \"x\"\nrepository = \"https://github.com/a/x\"\nalternatives_to = [{alternatives}]\n");
+            Manifest::parse(&text, "x").unwrap().overall_relation()
+        };
+        let partial = r#"{ name = "git", relation = "partial" }"#;
+        assert_eq!(overall(r#""grep", "ag""#), Relation::Direct);
+        assert_eq!(overall(&format!(r#""grep", {partial}"#)), Relation::Partial);
+        assert_eq!(overall(partial), Relation::Partial);
+        assert_eq!(overall(""), Relation::Direct);
     }
 
     #[test]

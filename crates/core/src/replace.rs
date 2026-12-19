@@ -84,23 +84,25 @@ fn launch_command(r: &Receipt, app: &App) -> Result<String> {
     )
 }
 
-/// The old names to take over, given how the app relates to each program
-/// found here and the names that program has. Partial alternatives only
-/// count when the app replaces nothing directly.
-pub fn names<'a>(found: impl Iterator<Item = (Relation, &'a [String])> + Clone) -> Vec<String> {
-    let of = |wanted: Relation| -> Vec<String> {
+/// How the app relates to the programs whose names [`names`] takes over;
+/// `None` when there are no names to take over.
+pub fn relation<'a>(found: impl Iterator<Item = (Relation, &'a [String])> + Clone) -> Option<Relation> {
+    [Relation::Direct, Relation::Partial].into_iter().find(|wanted| {
         found
             .clone()
-            .filter(|(rel, _)| *rel == wanted)
-            .flat_map(|(_, commands)| commands.iter().cloned())
-            .collect()
-    };
-    let direct = of(Relation::Direct);
-    if direct.is_empty() {
-        of(Relation::Partial)
-    } else {
-        direct
-    }
+            .any(|(rel, commands)| rel == *wanted && !commands.is_empty())
+    })
+}
+
+/// The old names to take over, given how the app relates to each program
+/// found here and the names that program has. Partial alternatives only
+/// count when no direct one has a name.
+pub fn names<'a>(found: impl Iterator<Item = (Relation, &'a [String])> + Clone) -> Vec<String> {
+    let wanted = relation(found.clone());
+    found
+        .filter(|(rel, _)| Some(*rel) == wanted)
+        .flat_map(|(_, commands)| commands.iter().cloned())
+        .collect()
 }
 
 pub fn can_take_over(r: &Receipt, app: &App) -> bool {
@@ -728,6 +730,24 @@ mod tests {
         let all = [(Relation::Partial, &git[..]), (Relation::Direct, &grep[..])];
         assert_eq!(names(all.iter().copied()), ["grep"]);
         assert_eq!(names(all[..1].iter().copied()), ["git"]);
+    }
+
+    #[test]
+    fn the_relation_is_that_of_the_names_taken_over() {
+        let (menu, winget, grep) = ([], ["winget".to_string()], ["grep".to_string()]);
+        // Found only in the app menu, so it has no name to take over.
+        let all = [(Relation::Direct, &menu[..]), (Relation::Partial, &winget[..])];
+        assert_eq!(relation(all.iter().copied()), Some(Relation::Partial));
+        assert_eq!(names(all.iter().copied()), ["winget"]);
+
+        let all = [(Relation::Partial, &winget[..]), (Relation::Direct, &grep[..])];
+        assert_eq!(relation(all.iter().copied()), Some(Relation::Direct));
+        assert_eq!(names(all.iter().copied()), ["grep"]);
+
+        let all = [(Relation::Direct, &menu[..])];
+        assert_eq!(relation(all.iter().copied()), None);
+        assert!(names(all.iter().copied()).is_empty());
+        assert_eq!(relation(all[..0].iter().copied()), None);
     }
 
     #[test]

@@ -15,7 +15,7 @@ use rustyard_core::manifest::{Kind, Relation, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Arch, Os, Platform};
 use rustyard_core::receipts::Verification;
-use rustyard_core::registry::{App, FEATURED, Incumbent, Index};
+use rustyard_core::registry::{App, FEATURED, Incumbent, Index, rust_step};
 use rustyard_core::{self_update, version};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -1495,24 +1495,14 @@ fn os_keys(app: &App) -> String {
 }
 
 fn card(index: &Index, app: &App) -> String {
-    let all_direct = app
-        .manifest
-        .alternatives_to
-        .iter()
-        .all(|a| a.relation() == Relation::Direct);
-    card_replacing(app, &replaces(index, app), all_direct)
+    let direct = app.manifest.overall_relation() == Relation::Direct;
+    card_replacing(app, &replaces(index, app), direct)
 }
 
 /// How strongly a card's pixel top is coloured: five steps by how much of
 /// the app's code is Rust, so the more Rust, the more orange.
-fn rust_shade(percent: u8) -> &'static str {
-    match percent {
-        95.. => "rust-5",
-        85..=94 => "rust-4",
-        70..=84 => "rust-3",
-        50..=69 => "rust-2",
-        _ => "rust-1",
-    }
+fn rust_shade(percent: u8) -> String {
+    format!("rust-{}", rust_step(percent))
 }
 
 /// A release tag as a card shows it: "v1.2.3" for a plain version, and the
@@ -1527,8 +1517,9 @@ fn card_version(tag: &str) -> String {
     }
 }
 
-/// A card that names `old` as what the app is for, with how closely it
-/// replaces them. crates/site-web swaps the names in `<s>` for the one a search
+/// A card that names `old` as what the app is for and, on the same line, how
+/// closely it replaces them: away from the share of Rust, which it says
+/// nothing about. crates/site-web swaps the names in `<s>` for the one a search
 /// matched and marks it partial or not, and the stylesheet shows the Direct
 /// or Partial badge to match.
 fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
@@ -1546,7 +1537,7 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
         .map(|v| format!(r#"<span class="ver">{}</span>"#, esc(&card_version(v))))
         .unwrap_or_default();
     format!(
-        r#"<a class="card {dissolve}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{fit}</span><span class="what"><strong>{name}{flag}</strong><span class="for">for {struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{rust}{ver}</span></a>
+        r#"<a class="card {dissolve}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}</span><span class="what"><strong>{name}{flag}</strong><span class="for">for {struck}{old}</s>. {fit}</span><span class="about">{about}</span></span><span class="meta">{stars}{rust}{ver}</span></a>
 "#,
         dissolve = rust_shade(app.meta.rust_percent),
         id = esc(app.id()),
@@ -2998,6 +2989,7 @@ fn pages(index: &Index) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustyard_core::manifest::Alternative;
     use rustyard_core::registry::bundled;
     use rustyard_core::search;
 
@@ -3367,6 +3359,74 @@ mod tests {
         assert!(
             (20_441..20_448).any(|day| ids(day) != today),
             "the picks change over a week"
+        );
+    }
+
+    /// A card for an app with `percent` Rust that replaces one program.
+    fn card_with(percent: u8, relation: Relation) -> String {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let mut app = index.apps.remove(0);
+        app.meta.rust_percent = percent;
+        app.manifest.alternatives_to = vec![Alternative::Detailed {
+            name: "Some Program".into(),
+            relation,
+            notes: None,
+            compared_on: None,
+            checked: None,
+        }];
+        card(&index, &app)
+    }
+
+    #[test]
+    fn a_cards_art_follows_its_rust_and_its_label_what_it_replaces() {
+        const DIRECT: &str = "for <s>Some Program</s>.";
+        const PARTIAL: &str = r#"for <s class="partial">Some Program</s>."#;
+        for (percent, relation, art, label) in [
+            (94, Relation::Direct, "rust-4", DIRECT),
+            (99, Relation::Partial, "rust-5", PARTIAL),
+            (99, Relation::Direct, "rust-5", DIRECT),
+            (94, Relation::Partial, "rust-4", PARTIAL),
+        ] {
+            let html = card_with(percent, relation);
+            let case = format!("{percent}% {relation:?}: {html}");
+            assert!(html.starts_with(&format!(r#"<a class="card {art}""#)), "{case}");
+            assert!(html.contains(&format!("<span>{percent}% Rust</span>")), "{case}");
+            assert!(html.contains(label), "{case}");
+        }
+    }
+
+    #[test]
+    fn the_fit_badge_stands_beside_the_program_it_is_about() {
+        let html = card_with(99, Relation::Partial);
+        let part = |from: &str, to: &str| {
+            let rest = html.split(from).nth(1).unwrap_or_else(|| panic!("{from}: {html}"));
+            rest.split(to).next().unwrap().to_string()
+        };
+        let top = part(r#"<span class="card-top">"#, r#"<span class="what">"#);
+        let line = part(r#"<span class="for">"#, r#"<span class="about">"#);
+        let meta = part(r#"<span class="meta">"#, "</a>");
+        assert!(
+            line.contains(r#"</s>. <span class="fit direct""#) && line.contains(r#"<span class="fit partial""#),
+            "{line}"
+        );
+        assert!(!top.contains("fit "), "{top}");
+        assert!(!meta.contains("fit "), "{meta}");
+    }
+
+    #[test]
+    fn an_alternatives_page_labels_a_card_for_its_own_program() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        let pages = pages(&index);
+        let card_on = |path: &str| {
+            let (_, html) = pages.iter().find(|(p, _)| p == path).unwrap();
+            let end = html.split(r#"data-id="wezterm""#).nth(1).expect("WezTerm is listed");
+            end.split("</a>").next().unwrap().to_string()
+        };
+        assert!(card_on("alternatives/terminal/").contains("for <s>"));
+        assert!(card_on("alternatives/tmux/").contains(r#"for <s class="partial">"#));
+        assert!(
+            card(&index, index.app("wezterm").unwrap()).contains(r#"for <s class="partial">"#),
+            "partial overall, because it is for one of them"
         );
     }
 

@@ -378,7 +378,8 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .empty p { margin: 0 auto; max-width: 46ch; }
 
 /* Cards: a pixel dissolve along the top in the colour of the category's
-   containers, the logo and how closely it replaces, then the name */
+   containers, the logo, the name, then what it is for and how closely it
+   replaces that */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
 .card {
   position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 40px 22px 22px; overflow: hidden;
@@ -400,14 +401,19 @@ a.stat:hover { background: var(--hover); color: var(--body); }
   flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 11px;
   border: 1px solid var(--edge); background: var(--surface); color: var(--body); font-size: 18px; font-weight: 600; object-fit: contain;
 }
-.fit { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); font-size: 13px; }
+/* Small type of its own within the large "for" line. The margins keep the
+   box from making that line taller than the others. */
+.fit {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; margin: -3px 0; padding: 0 9px;
+  border: 1px solid var(--edge); border-radius: 7px; background: var(--surface);
+  font-size: 13px; font-weight: 400; letter-spacing: normal; white-space: nowrap; vertical-align: middle;
+}
 .fit .mark { width: 7px; height: 7px; border: 1.5px solid currentColor; }
 .fit.direct { color: var(--good); }
 .fit.direct .mark { background: currentColor; }
 .fit.partial { color: var(--warn); display: none; }
 .card:has(.what s.partial) .fit.direct { display: none; }
 .card:has(.what s.partial) .fit.partial { display: inline-flex; }
-.card:has(.what s:empty) .fit { display: none; }
 .what { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .what strong, .what .for { display: block; font-size: 22px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .what strong { color: var(--head); }
