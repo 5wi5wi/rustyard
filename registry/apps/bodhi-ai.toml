@@ -9,10 +9,9 @@ alternatives_to = [
 ]
 
 [install.macos]
-# Defender flagged the 2026.12.11 DMG. An empty pattern prevents auto-detection
-# until a cleared or signed macOS build has been reviewed.
 type = "dmg"
-asset_pattern = ""
+asset_pattern = "Bodhi.AI_*_aarch64.dmg"
+arches = ["aarch64"]
 
 [install.windows]
 type = "exe"
