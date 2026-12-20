@@ -1,0 +1,10 @@
+name = "PlayForge"
+repository = "https://github.com/zheerkhalid/playforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/playforge/HEAD/docs/assets/playforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "PlayForge-*-portable-x64.zip"
+arches = ["x86_64"]

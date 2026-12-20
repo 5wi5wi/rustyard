@@ -1,0 +1,10 @@
+name = "HostForge"
+repository = "https://github.com/zheerkhalid/hostforge"
+category = "terminal"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/hostforge/HEAD/docs/assets/hostforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "HostForge-*-portable-x64.zip"
+arches = ["x86_64"]

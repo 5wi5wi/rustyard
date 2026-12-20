@@ -1,0 +1,10 @@
+name = "ArchiveForge"
+repository = "https://github.com/zheerkhalid/archiveforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/archiveforge/HEAD/docs/assets/archiveforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "ArchiveForge-*-portable-x64.zip"
+arches = ["x86_64"]

@@ -1,0 +1,10 @@
+name = "PDFKitForge"
+repository = "https://github.com/zheerkhalid/pdfkitforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/pdfkitforge/HEAD/docs/assets/pdfkitforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "PDFKitForge-*-portable-x64.zip"
+arches = ["x86_64"]

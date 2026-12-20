@@ -1,0 +1,10 @@
+name = "MacroForge"
+repository = "https://github.com/zheerkhalid/macroforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/macroforge/HEAD/docs/assets/macroforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "MacroForge-*-portable-x64.zip"
+arches = ["x86_64"]
