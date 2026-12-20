@@ -1,5 +1,5 @@
-//! cargo-deny on the app's dependencies: known vulnerabilities, yanked
-//! crates, and crates from outside crates.io.
+//! cargo-deny on the app's dependencies: serious known vulnerabilities and
+//! crates from outside crates.io.
 
 use crate::patches::Patches;
 use crate::{Check, DEPENDENCIES, Outcome, plain};
@@ -41,15 +41,24 @@ fn deny(src: &Path, config: &Path) -> Check {
 }
 
 /// cargo-deny's codes for a crate with an advisory or a yanked release.
-/// Those are about the app's own safety, so they are told rather than
-/// stopping the listing; a crate from outside crates.io still needs a look.
+/// Only a serious vulnerability is told; the rest do not concern the
+/// listing. A crate from outside crates.io still needs a look.
 const ADVISORY_CODES: [&str; 5] = ["vulnerability", "unmaintained", "unsound", "notice", "yanked"];
+
+/// A CVSS vector for a flaw reachable over the network that can expose or
+/// change data: the registry's rule for Vulnerable dependencies.
+fn serious(vector: &str) -> bool {
+    let part = |key: &str| vector.split('/').find_map(|p| p.strip_prefix(key));
+    let high = |keys: [&str; 4]| keys.iter().any(|k| part(k) == Some("H"));
+    part("AV:") == Some("N") && high(["C:", "I:", "VC:", "VI:"])
+}
 
 /// The check for cargo-deny's JSON lines on stderr and whether it succeeded.
 fn judge(stderr: &str, success: bool) -> Check {
     let mut errors = Vec::new();
     let mut only_advisories = true;
     let mut summary = false;
+    let mut passed_over = false;
     for line in stderr.lines() {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
             continue;
@@ -58,7 +67,14 @@ fn judge(stderr: &str, success: bool) -> Check {
             Some("summary") => summary = true,
             Some("diagnostic") if v["fields"]["severity"] == "error" => {
                 let f = &v["fields"];
-                if !f["code"].as_str().is_some_and(|c| ADVISORY_CODES.contains(&c)) {
+                let code = f["code"].as_str().unwrap_or_default();
+                if ADVISORY_CODES.contains(&code) {
+                    let vector = f["advisory"]["cvss"].as_str().unwrap_or_default();
+                    if code != "vulnerability" || !serious(vector) {
+                        passed_over = true;
+                        continue;
+                    }
+                } else {
                     only_advisories = false;
                 }
                 let message = f["message"].as_str().unwrap_or("an error");
@@ -81,20 +97,25 @@ fn judge(stderr: &str, success: bool) -> Check {
         } else {
             String::new()
         };
-        let found = format!("cargo-deny found {}: {}{more}.", count(errors.len()), shown.join("; "));
         return if only_advisories {
             Check::new(
                 DEPENDENCIES,
                 Outcome::Noted,
                 format!(
-                    "{found} This does not stop the listing. A release that still has a serious one 3 months after it was published is labelled Vulnerable dependencies."
+                    "cargo-deny found {}: {}{more}. This does not stop the listing. A release that still has one 3 months after it was published is labelled Vulnerable dependencies.",
+                    serious_count(errors.len()),
+                    shown.join("; ")
                 ),
             )
         } else {
-            Check::new(DEPENDENCIES, Outcome::Human, found)
+            Check::new(
+                DEPENDENCIES,
+                Outcome::Human,
+                format!("cargo-deny found {}: {}{more}.", count(errors.len()), shown.join("; ")),
+            )
         };
     }
-    if !success || !summary {
+    if !summary || !(success || passed_over) {
         let last = stderr
             .lines()
             .rev()
@@ -109,7 +130,7 @@ fn judge(stderr: &str, success: bool) -> Check {
     Check::new(
         DEPENDENCIES,
         Outcome::Pass,
-        "cargo-deny: no known vulnerabilities or yanked crates, and every crate is from crates.io.",
+        "cargo-deny: no serious known vulnerabilities, and every crate is from crates.io.",
     )
 }
 
@@ -120,7 +141,7 @@ fn with_patches(check: Check, p: &Patches) -> Check {
         return check;
     }
     let mut detail = if check.outcome == Outcome::Pass {
-        "cargo-deny: no known vulnerabilities or yanked crates.".to_string()
+        "cargo-deny: no serious known vulnerabilities.".to_string()
     } else {
         check.detail
     };
@@ -155,6 +176,14 @@ fn crates(n: usize) -> String {
     }
 }
 
+fn serious_count(n: usize) -> String {
+    if n == 1 {
+        "1 serious vulnerability".into()
+    } else {
+        format!("{n} serious vulnerabilities")
+    }
+}
+
 fn count(n: usize) -> String {
     if n == 1 {
         "1 problem".into()
@@ -174,20 +203,42 @@ mod tests {
         assert_eq!(judge(SUMMARY, true).outcome, Outcome::Pass);
     }
 
-    const VULN: &str = r#"{"fields":{"severity":"error","code":"vulnerability","message":"Buffer overflow in SmallVec::insert_many","advisory":{"id":"RUSTSEC-2021-0003"}},"type":"diagnostic"}"#;
+    const VULN: &str = r#"{"fields":{"severity":"error","code":"vulnerability","message":"Buffer overflow in SmallVec::insert_many","advisory":{"id":"RUSTSEC-2021-0003","cvss":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}},"type":"diagnostic"}"#;
+    const LOCAL: &str = r#"{"fields":{"severity":"error","code":"vulnerability","message":"Potential segfault in the time crate","advisory":{"id":"RUSTSEC-2020-0071","cvss":"CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"}},"type":"diagnostic"}"#;
+    const YANKED: &str = r#"{"fields":{"severity":"error","code":"yanked","message":"detected yanked crate (try `cargo update -p foo`)","advisory":null},"type":"diagnostic"}"#;
 
     #[test]
-    fn advisories_are_noted_without_stopping_the_listing() {
-        let warn = r#"{"fields":{"severity":"warning","message":"unmaintained"},"type":"diagnostic"}"#;
-        let c = judge(&format!("{VULN}\n{warn}\n{SUMMARY}"), false);
+    fn a_serious_vulnerability_is_noted_without_stopping_the_listing() {
+        let c = judge(&format!("{VULN}\n{LOCAL}\n{YANKED}\n{SUMMARY}"), false);
         assert_eq!(c.outcome, Outcome::Noted);
         assert!(
             c.detail.starts_with(
-                "cargo-deny found 1 problem: RUSTSEC-2021-0003: Buffer overflow in SmallVec::insert_many. "
+                "cargo-deny found 1 serious vulnerability: RUSTSEC-2021-0003: Buffer overflow in SmallVec::insert_many. "
             ),
             "{}",
             c.detail
         );
+    }
+
+    #[test]
+    fn other_advisories_and_yanked_crates_pass() {
+        let c = judge(&format!("{LOCAL}\n{YANKED}\n{SUMMARY}"), false);
+        assert_eq!(c.outcome, Outcome::Pass);
+        assert_eq!(
+            c.detail,
+            "cargo-deny: no serious known vulnerabilities, and every crate is from crates.io."
+        );
+    }
+
+    #[test]
+    fn only_a_network_flaw_with_high_impact_on_data_is_serious() {
+        assert!(serious("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:H/A:N"));
+        assert!(serious(
+            "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N"
+        ));
+        assert!(!serious("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:H"));
+        assert!(!serious("CVSS:3.1/AV:L/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"));
+        assert!(!serious(""));
     }
 
     #[test]

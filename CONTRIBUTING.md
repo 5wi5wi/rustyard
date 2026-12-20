@@ -69,14 +69,14 @@ The registry reads each release's `Cargo.lock` and compares it with the [RustSec
 
 ### How a new app is checked
 
-A pull request that adds an app, or points one at another repository, gets these checks. Each one passes (✅), waits (⏳), needs a maintainer (👀) or fails (❌). Provenance and Publisher are about where the app comes from, not what it does: when they cannot confirm it (➖), the app is still listed. Without a passing Provenance check it is labelled [Unverified build](#verified-build). Crates with known vulnerabilities or yanked releases are noted (⚠️) and do not stop the listing either.
+A pull request that adds an app, or points one at another repository, gets these checks. Each one passes (✅), waits (⏳), needs a maintainer (👀) or fails (❌). Provenance and Publisher are about where the app comes from, not what it does: when they cannot confirm it (➖), the app is still listed. Without a passing Provenance check it is labelled [Unverified build](#verified-build). A crate with a serious known vulnerability is noted (⚠️) and does not stop the listing either; other advisories and yanked crates are not reported.
 
 | Check | What it looks at | Passes when |
 | --- | --- | --- |
 | Provenance | Where each release file came from | GitHub attests the build, or GitHub Actions uploaded the file from a tag on the default branch |
 | Publisher | The account that owns the repository (new projects) | The account is at least 90 days old and has a track record: 10+ followers, or another repository of its own (not a fork) at least 90 days old |
 | VirusTotal | Each file (new projects) | No engine flags it, or at most two engines other than Microsoft Defender. Defender alone needs a maintainer |
-| Dependencies | `cargo-deny` on the source at the release tag, and each crate the app builds from a copy in its repository (`[patch]`, `[replace]` or `.cargo/config.toml`), compared with the crates.io release it says it is | Every crate is from crates.io or a copy of a crates.io release, and the source review reads what each copy changes. Known vulnerabilities and yanked crates are listed for you (⚠️) |
+| Dependencies | `cargo-deny` on the source at the release tag, and each crate the app builds from a copy in its repository (`[patch]`, `[replace]` or `.cargo/config.toml`), compared with the crates.io release it says it is | Every crate is from crates.io or a copy of a crates.io release, and the source review reads what each copy changes. Serious known vulnerabilities are listed for you (⚠️): reachable over the network, with high impact on the data the app handles |
 | Red flags | Fixed rules over the source: credential stores named in code that sends data out, request catchers (webhook.site and the like), build scripts or macros that reach the network or start a shell, scripts that run what they decode, long base64 or hex blobs | None of them matches |
 | Build match | The crate paths compiled into each downloaded program, read without running it | Every crate is in the source's `Cargo.lock`, so the programs were built from what the other checks read |
 | Source review | Unless another check failed, Claude reads the source at the release tag: build scripts, macros, install scripts, release workflows, code that uses the network, other programs or files, and what each copied crate changes | Nothing needs a maintainer |
