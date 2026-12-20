@@ -2051,6 +2051,21 @@ name = "GoBGP"
 commands = ["gobgpd", "gobgp"]
 
 [[incumbent]]
+id = "mqtt-explorer"
+name = "MQTT Explorer"
+maker = "Thomas Nordquist"
+aliases = ["MQTTExplorer"]
+apps = ["MQTT Explorer"]
+
+[[incumbent]]
+id = "mqttx"
+name = "MQTTX"
+maker = "EMQ"
+aliases = ["MQTT X"]
+commands = ["mqttx"]
+apps = ["MQTTX"]
+
+[[incumbent]]
 id = "docs-mcp-server"
 name = "Grounded Docs MCP Server"
 aliases = ["docs-mcp-server", "Grounded Docs"]

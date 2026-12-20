@@ -1,0 +1,21 @@
+name = "TopicBench"
+repository = "https://github.com/unipsycho/topicbench"
+description = "Free open-source MQTT explorer and monitor: multi-broker topic trees, search, publish, Sparkplug B decode."
+alternatives_to = [
+  { name = "mqtt-explorer", relation = "partial", notes = "Covers a live topic tree, wildcard subscribe, publish with QoS and retain, JSON and text payload inspect, search, retained-topic filter, and several brokers in one window. Missing: MQTT Explorer's per-topic history chart and JSON tree editor, and there is no macOS build. Keep MQTT Explorer on macOS or if you rely on that history view.", compared_on = "linux", checked = "2026-12-19" },
+  { name = "mqttx", relation = "partial", notes = "Covers MQTT 5, TLS and WebSocket, publish and subscribe, payload formatting, and Sparkplug B decode. Missing: MQTTX's script and flow editor, timed messages, MQTTX CLI, and macOS. Keep MQTTX if you use those scripts or need macOS.", compared_on = "linux", checked = "2026-12-19" },
+]
+category = "development"
+binaries = ["topicbench"]
+gui = true
+keywords = ["mqtt", "sparkplug", "iot", "broker"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "TopicBench-*-portable.zip"
+arches = ["x86_64"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "topicbench-linux-x64"
+arches = ["x86_64"]
