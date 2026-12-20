@@ -1,0 +1,15 @@
+name = "Tmail"
+repository = "https://github.com/jodaka/tmail"
+description = "A Gmail-inspired, keyboard-first terminal email client backed by the Himalaya CLI."
+category = "productivity"
+binaries = ["tmail"]
+alternatives_to = [
+  { name = "mutt", relation = "partial",
+    notes = "Full-screen terminal email client backed by the Himalaya CLI, which must be installed separately. Missing: Mutt's built-in protocols and local mailbox support, and its configuration and macro system. Keep Mutt if you rely on those or want a self-contained client. Compared from both projects' documentation, not by running them.",
+    compared_on = "macos",
+    checked = "2026-12-19" },
+  { name = "thunderbird", relation = "partial",
+    notes = "Terminal email client backed by the Himalaya CLI, which must be installed separately. Covers reading and composing mail through Himalaya, but not Thunderbird's GUI, calendars, chat, RSS feeds, newsgroups, add-ons or filters. Keep Thunderbird if you rely on those. Compared from both projects' documentation, not by running them.",
+    compared_on = "macos",
+    checked = "2026-12-19" },
+]
