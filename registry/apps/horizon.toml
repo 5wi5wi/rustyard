@@ -1,0 +1,12 @@
+name = "Horizon"
+repository = "https://github.com/horizon-rust/horizon"
+alternatives_to = [
+  { name = "minecraft", relation = "partial",
+    notes = "Plays Minecraft: Java Edition worlds and servers, but only with a Microsoft account that owns the game, and it builds its game files from your installed copy, so keep Minecraft installed. It has its own mod system: Fabric, Forge and NeoForge mods do not run. It is not made or approved by Mojang or Microsoft, and a server whose anticheat does not expect it may kick or ban you, so check a server's rules first. Compared from the project's documentation, not by running it.",
+    compared_on = "linux",
+    checked = "2026-12-20" },
+]
+category = "games"
+gui = true
+unofficial = "Minecraft"
+keywords = ["minecraft", "voxel", "sandbox", "launcher"]

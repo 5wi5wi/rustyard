@@ -2049,3 +2049,11 @@ commands = ["pkill"]
 id = "gobgp"
 name = "GoBGP"
 commands = ["gobgpd", "gobgp"]
+
+[[incumbent]]
+id = "minecraft"
+name = "Minecraft"
+maker = "Mojang"
+aliases = ["Minecraft Launcher", "Minecraft: Java Edition"]
+apps = ["Minecraft", "Minecraft Launcher"]
+
