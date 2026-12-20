@@ -2600,11 +2600,15 @@ fn search_data(index: &Index) -> String {
     data.to_string().replace('<', "\\u003c")
 }
 
-/// The words a query can name a feature by.
+/// The words a query can name a feature by, and the categories it is about,
+/// which pick the chips each category offers.
 fn search_feature(f: &Feature) -> Value {
     let mut feature = json!({ "id": f.id, "name": f.name });
     if !f.aliases.is_empty() {
         feature["aliases"] = json!(f.aliases);
+    }
+    if !f.applies_to.is_empty() {
+        feature["applies_to"] = json!(f.applies_to);
     }
     feature
 }
@@ -3066,6 +3070,7 @@ fn home(index: &Index) -> String {
     });
     let n = apps.len();
     let cats = categories(index);
+    let (features, picked) = feature_menu(index).unwrap_or_default();
     let mut body = format!(
         r##"<section class="hero" aria-labelledby="hero-title">
 <div class="hero-in wrap">
@@ -3089,7 +3094,7 @@ fn home(index: &Index) -> String {
 <div class="bar">
 <form class="filter" role="search" action="/#apps" method="get"><label class="sr" for="filter">Search the catalog</label>{search}<input id="filter" name="q" type="search" placeholder="Search apps, or a program you use" autocomplete="off"></form>
 <div class="chips os" role="group" aria-label="Works on"><button type="button" data-os="" aria-pressed="true" aria-label="Any system" title="Any system">{screen}</button><button type="button" data-os="windows" aria-pressed="false" aria-label="Windows" title="Windows">{windows}</button><button type="button" data-os="macos" aria-pressed="false" aria-label="Mac" title="Mac">{macos}</button><button type="button" data-os="linux" aria-pressed="false" aria-label="Linux" title="Linux">{linux}</button></div>
-<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
+{features}<label class="sort">Sort <select id="sort"><option value="" id="sort-default">Suggested</option><option value="stars">Most stars</option><option value="updated">Recently updated</option><option value="name">Name</option></select></label>
 </div>
 <div class="cats tiles" role="group" aria-label="Category"><button type="button" class="ink-orange" data-category="" aria-pressed="true"><strong>All apps</strong><span class="n">{all}</span></button>"##,
         rust_r = asset("art/rust-r.svg"),
@@ -3118,12 +3123,13 @@ fn home(index: &Index) -> String {
             app_count(*count)
         );
     }
+    let unknown = if picked.is_empty() { "" } else { UNKNOWN_LINE };
     let _ = write!(
         body,
         r#"</div>
-</div>
+{picked}</div>
 <p id="count" class="shown" aria-live="polite">{n} applications</p>
-<div class="grid" id="grid">
+{unknown}<div class="grid" id="grid">
 "#
     );
     for a in apps {
@@ -3157,6 +3163,53 @@ fn home(index: &Index) -> String {
         "",
         &body,
     )
+}
+
+/// Under the catalog's count, for apps left out because no claim speaks of a
+/// feature pressed. crates/site-web fills it in, and hides it only from
+/// sight while it is empty, so screen readers keep it as a live region.
+const UNKNOWN_LINE: &str = r#"<p id="unknown" class="unknown sr" aria-live="polite"><span></span> <button type="button" hidden>Show them too</button></p>
+"#;
+
+/// The Features menu in the catalog's bar, and the row under the categories
+/// that shows what was picked in it. The menu lists each feature some app is
+/// known to have, most known first, to narrow the catalog to apps known to
+/// have every one picked. That needs the search, so crates/site-web shows the
+/// menu once it has loaded, with the features the category picked offers and
+/// how many apps have each. `None` when no app is known to have a feature.
+fn feature_menu(index: &Index) -> Option<(String, String)> {
+    let features = api::offered_features(index, None, None);
+    if features.is_empty() {
+        return None;
+    }
+    let mut menu = String::from(
+        r#"<div id="features" class="feats" hidden><button type="button" id="features-button" class="feats-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="features-panel">Features<span id="features-n" class="n" hidden></span></button><div id="features-panel" class="feats-panel" role="dialog" aria-label="Filter by feature" hidden><input id="features-find" type="search" placeholder="Find a feature" autocomplete="off" aria-label="Find a feature"><div class="feats-list" role="group" aria-label="Features">"#,
+    );
+    for f in &features {
+        let words: Vec<String> = std::iter::once(&f.name)
+            .chain(&f.aliases)
+            .map(|w| w.to_lowercase())
+            .collect();
+        let _ = write!(
+            menu,
+            r#"<label data-feature="{}" data-words="{}"{}><input type="checkbox"><span class="name">{}</span><span class="n"></span></label>"#,
+            esc(&f.id),
+            esc(&words.join("|")),
+            f.description
+                .as_deref()
+                .map(|d| format!(r#" title="{}""#, esc(d)))
+                .unwrap_or_default(),
+            esc(&f.name)
+        );
+    }
+    let _ = write!(
+        menu,
+        r#"</div><p id="features-none" class="feats-note" hidden>No feature by that name here.</p><p id="features-full" class="feats-note" hidden>{}</p></div></div>"#,
+        esc(&rustyard_core::wording::too_many_features())
+    );
+    let picked = r#"<div id="features-picked" class="picked" role="group" aria-label="Features picked" hidden></div>
+"#;
+    Some((menu, picked.to_string()))
 }
 
 /// How closely an alternative matches, in the app's words: a drop-in, or
@@ -4741,8 +4794,22 @@ statement = "https://a.example/statement"
         let data: Value = serde_json::from_str(&search_data(&index)).unwrap();
         for f in data["features"].as_array().unwrap() {
             let keys: Vec<&str> = f.as_object().unwrap().keys().map(String::as_str).collect();
-            assert!(keys.iter().all(|k| ["id", "name", "aliases"].contains(k)), "{keys:?}");
+            assert!(
+                keys.iter().all(|k| ["id", "name", "aliases", "applies_to"].contains(k)),
+                "{keys:?}"
+            );
         }
+        let lsp = data["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == "lsp")
+            .unwrap();
+        assert_eq!(
+            lsp["applies_to"],
+            json!(["development", "productivity", "terminal"]),
+            "the catalog offers chips by category"
+        );
         let claims: Vec<&Value> = data["apps"]
             .as_array()
             .unwrap()
@@ -6142,6 +6209,93 @@ statement = "https://a.example/statement"
     fn claim_on_every_system(index: &mut Index) {
         let rg = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         rg.meta.features[0].os.clear();
+    }
+
+    fn feature_list(html: &str) -> Option<&str> {
+        let start = html.find(r#"<div class="feats-list""#)?;
+        Some(&html[start..start + html[start..].find("</div>")?])
+    }
+
+    #[test]
+    fn the_catalog_has_a_features_menu_with_each_feature_an_app_is_known_to_have() {
+        let index = index_with_claims();
+        let html = home(&index);
+        let at = |needle: &str| html.find(needle).unwrap();
+        assert!(
+            html.contains(r#"<div id="features" class="feats" hidden><button type="button" id="features-button""#),
+            "hidden until the search has loaded"
+        );
+        assert!(
+            at(r#"id="filter""#) < at(r#"id="features""#) && at(r#"id="features""#) < at(r#"<label class="sort">"#),
+            "in the bar, before the sort"
+        );
+        let list = feature_list(&html).expect("a list of features");
+        let known = api::offered_features(&index, None, None);
+        assert!(known.len() < index.features.len(), "a feature no app is known to have");
+        let ids: Vec<&str> = list
+            .split(r#"data-feature=""#)
+            .skip(1)
+            .map(|row| row.split('"').next().unwrap())
+            .collect();
+        assert_eq!(ids.len(), known.len());
+        let apps = |id: &str| known.iter().find(|f| f.id == id).unwrap().apps;
+        assert!(
+            ids.windows(2).all(|w| apps(w[0]) >= apps(w[1])),
+            "most known first: {ids:?}"
+        );
+        assert!(
+            list.contains(r#"data-feature="vim-keybindings" data-words="vim keybindings"#),
+            "{list}"
+        );
+        assert!(list.contains(r#"<input type="checkbox"><span class="name">Vim keybindings</span>"#));
+        assert!(
+            !html.contains("data-applies"),
+            "crates/site-web picks each category's features from the search data"
+        );
+        assert!(!html.contains("more-features") && !html.contains("aria-pressed=\"false\">Vim"));
+        assert!(at(r#"<div class="cats tiles""#) < at(r#"id="features-picked""#));
+        assert!(at(r#"id="features-picked""#) < at(r#"id="count""#));
+        assert!(
+            html.contains(&format!(
+                "applications</p>\n{UNKNOWN_LINE}<div class=\"grid\" id=\"grid\">"
+            )),
+            "the line about apps no claim speaks of sits under the count"
+        );
+        assert!(
+            UNKNOWN_LINE.starts_with(r#"<p id="unknown" class="unknown sr" aria-live="polite">"#),
+            "screen readers hear the line when it changes, so it is never hidden from them"
+        );
+    }
+
+    #[test]
+    fn the_catalog_has_no_features_menu_without_features() {
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        assert!(index.features.is_empty(), "registry/index.json has no features");
+        let html = home(&index);
+        assert!(!html.contains(r#"id="features""#) && !html.contains(r#"id="unknown""#));
+        assert!(html.contains(&format!(
+            "</button></div>\n</div>\n<p id=\"count\" class=\"shown\" aria-live=\"polite\">{} applications</p>\n<div class=\"grid\" id=\"grid\">",
+            index.apps.len()
+        )));
+        let mut unclaimed = index_with_claims();
+        for app in &mut unclaimed.apps {
+            app.meta.features.clear();
+        }
+        assert_eq!(
+            feature_menu(&unclaimed),
+            None,
+            "no menu for features no app is known to have"
+        );
+    }
+
+    #[test]
+    fn the_features_menu_escapes_names() {
+        let (menu, _) = feature_menu(&index_with_a_claim()).unwrap();
+        assert!(
+            menu.contains(r#"<span class="name">GPU &lt;rendering&gt;</span>"#),
+            "{menu}"
+        );
+        assert!(menu.contains(r#"data-words="gpu &lt;rendering&gt;"#), "{menu}");
     }
 
     #[test]

@@ -732,12 +732,15 @@ pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style
     }
 }
 
-/// A category filter: ink when chosen, paper otherwise.
+/// A category filter: ink when chosen, paper otherwise, faint when it
+/// cannot be pressed.
 pub fn filter(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
         let mut s = if active {
             plain(Some(f.ink), f.on_ink, Some(f.ink))
+        } else if status == button::Status::Disabled {
+            plain(None, faint(theme), Some(f.line))
         } else if hovered(status) {
             plain(Some(f.hover), theme.palette().text, Some(f.edge_hover))
         } else {

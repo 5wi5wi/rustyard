@@ -3,29 +3,37 @@ name: Site search
 # The front page of rustyard.store searches in the browser with
 # crates/site-web: crates/core/src/search.rs compiled to WebAssembly. This
 # checks that it ranks every test query like `rustyard search`, on the whole
-# index and on the data the front page carries. CI skips site/**, and the Site
-# workflow only deploys, so the check runs here.
+# index and on the data the front page carries, once on registry/index.json
+# and once with the claims in registry/claims attached, so the feature chips
+# are checked too. CI skips site/**, and the Site workflow only deploys, so
+# the check runs here.
 on:
   push:
     branches: [main]
     paths:
       - "site/**"
       - "crates/core/src/**"
+      - "crates/rustyard/src/cli.rs"
       - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/site-web/**"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
+      - "registry/features.toml"
+      - "registry/claims/**"
       - ".github/workflows/site-search.yml"
   pull_request:
     paths:
       - "site/**"
       - "crates/core/src/**"
+      - "crates/rustyard/src/cli.rs"
       - "Cargo.lock"
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/site-web/**"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
+      - "registry/features.toml"
+      - "registry/claims/**"
       - ".github/workflows/site-search.yml"
 
 permissions:
@@ -59,3 +67,9 @@ jobs:
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-web
       - name: Website search ranks like rustyard search
         run: node crates/site-web/tests/parity.mjs target/debug/rustyard "$RUNNER_TEMP/site" target/site-web
+      - name: Build the pages with the registry's claims
+        run: |
+          cargo run -q -p rustyard-core --bin rustyard-registry -- attach registry registry/index.json "$RUNNER_TEMP/features.json"
+          cargo run -q -p rustyard-core --features site --bin rustyard-site -- "$RUNNER_TEMP/features.json" "$RUNNER_TEMP/site-features" target/site-web
+      - name: Website feature search finds like rustyard search --need
+        run: node crates/site-web/tests/parity.mjs target/debug/rustyard "$RUNNER_TEMP/site-features" target/site-web "$RUNNER_TEMP/features.json"

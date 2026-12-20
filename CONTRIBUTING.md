@@ -90,7 +90,12 @@ Rustyard offers your latest stable release, the one GitHub marks as Latest, with
 
 ## Say what an app can do
 
-App pages on the site, in the app and in the API show what an app can do, such as GPU rendering or Vim keybindings, with the project's own words as proof. Search reads them too: words that name a feature rank apps known to have it higher and apps known to lack it lower, and `rustyard search --need` lists only apps known to have it. The features are listed in [`registry/features.toml`](registry/features.toml). What one app has goes in `registry/claims/<id>.toml`, where `<id>` is the app's id:
+App pages on the site, in the app and in the API show what an app can do, such as GPU rendering or Vim keybindings, with the project's own words as proof. Search uses the same data: words that name a feature rank apps known to have it higher, and `rustyard search --need` lists only those apps.
+
+- The features are listed in [`registry/features.toml`](registry/features.toml).
+- What one app has goes in `registry/claims/<id>.toml`, where `<id>` is the app's id.
+
+### Write a claim
 
 ```toml
 [gitignore-aware]
@@ -103,7 +108,7 @@ quote = "By default, ripgrep will respect gitignore rules and automatically skip
 | Field | What to write |
 | --- | --- |
 | `state` | `yes`, `partial`, `plugin` (with a plugin for the app), `planned` or `no` |
-| `source` | `extracted` for words read from the project's pages, by you or by an AI. `author` when you make the app. `upstream` for the project's own metadata, such as GitHub topics. `maintainer` is for Rustyard's maintainers |
+| `source` | `extracted` for words read from the project's pages, by you or by an AI. `author` when you make the app. `upstream` for the project's own metadata, such as its GitHub topics or description. `maintainer` is for Rustyard's maintainers |
 | `evidence` | An https page in the app's GitHub repository, or on a site listed in `sites`, at most 300 characters. Link to a commit rather than a branch, so the page still says the same later |
 | `quote` | The words on that page, word for word, on one line of at most 240 characters. Needed unless `source = "maintainer"` |
 | `checked` | The day a person opened the page and agreed, as `YYYY-MM-DD`. Leave it out otherwise |
@@ -111,18 +116,43 @@ quote = "By default, ripgrep will respect gitignore rules and automatically skip
 | `os` | Optional: the systems it holds on when not all (`windows`, `macos`, `linux`) |
 | `sites` | Optional, at the top of the file: the project's own sites that evidence may be on, such as `sites = ["https://wezterm.org"]`. Each is `https://` and a host with no path. Shared code hosts such as `https://github.com` are not the project's own site |
 
-The rules:
+Rules:
 
-- A feature with no claim is unknown. App pages show nothing for it, and search and `rustyard compare` say there is no claim yet. Unknown is never "no".
-- A `no` needs a quote where the project says so.
-- Quote the page exactly. Don't reword it, and don't quote a page of another project or a review.
-- The quote must say the app has the feature as its `description` in `features.toml` defines it, not something close to it.
-- A feature that is experimental, or off until you turn it on, is `partial`.
-- A feature you reach only through a separate program is `partial`, with a `note` that says so. A separate project is not a plugin: `plugin` is for plugins the app loads.
-- Claims with `source = "extracted"` are labelled "From the project's pages".
-- Claims drafted with AI are welcome when every quote is exact. They stay labelled "not checked" until a person opens each page and sets `checked`.
+- **Quote exactly.** Copy the words from the page; don't reword them, and don't quote another project or a review.
+- **Match the description.** The quote must say the app has the feature as its `description` in `features.toml` defines it, not something close to it.
+- **Unknown is never "no".** Leave a feature out when you don't know. A `no` needs a quote where the project says so.
+- **Partial, not yes,** for a feature that is experimental, off until you turn it on, or reached only through a separate program (add a `note`). `plugin` is only for plugins the app itself loads.
+- **AI-drafted claims are welcome** when every quote is exact. Every claim says "not checked" until a person opens its page and sets `checked`.
 
-To add a feature to the list, add a `[[feature]]` to `registry/features.toml`:
+### Draft claims from a README
+
+The registry tool can draft claims for you. It uses no AI: it looks for sentences in the app's README and GitHub topics that name a feature the way search reads them. It needs an index for the list of apps:
+
+```
+curl -sO https://rustyard.store/api/v1/index.json
+GITHUB_TOKEN=... cargo run -q -p rustyard-core --bin rustyard-registry -- suggest registry index.json <id>...
+```
+
+- It prints drafts as TOML, each with the heading its sentence is under. With no ids, it drafts for every app.
+- `--write` adds them to the end of `registry/claims/<id>.toml` without touching what is there, and writes nothing if the file would then fail the checks.
+- A draft is only `yes`, or `planned` for unchecked tasks (`- [ ]`) and roadmap sentences. It never drafts `no`, `partial` or `plugin`.
+- It skips features the app already has a claim for; sentences that say the app lacks or dropped a feature, or gets it from a plugin; experimental and paid features; sections about limits, comparisons and installing; code; READMEs that are not Markdown; and topics that don't say what the app does.
+
+**Drafts are a start, not claims.** About 3 in 10 use a feature's word in another sense, such as Markdown export for Markdown support. Open the page, read each sentence, fix the state and delete what is wrong before you commit.
+
+### Check the quotes
+
+```
+cargo run -q -p rustyard-core --bin rustyard-registry -- quotes registry [<id>...]
+```
+
+- It fetches each evidence page and looks for the quote, word for word, in the text a reader sees: no tags, images, link targets or Markdown marks.
+- It fails when a quote is not on its page, or the page is gone. A page it cannot fetch for another reason is listed apart and does not fail the check.
+- An `upstream` claim whose evidence is the repository itself (`https://github.com/<owner>/<repo>`) must quote one of its topics or words from its GitHub description.
+
+### Add a feature
+
+Add a `[[feature]]` to `registry/features.toml`:
 
 ```toml
 [[feature]]
@@ -133,7 +163,23 @@ applies_to = ["development", "productivity", "terminal"]   # leave it out for al
 description = "Reopens the windows, tabs and files you had open when you last quit."
 ```
 
-`applies_to` lists categories from `data`, `development`, `games`, `productivity`, `server`, `social`, `system` and `terminal`. The `description` is one plain line of at most 240 characters. An alias, a name or an id may not be the name, an alias or the maker of a program in [`registry/incumbents.toml`](registry/incumbents.toml), so searching for "vim" still finds what replaces Vim. Search reads names and aliases in every query, so each must be a phrase people type for this feature, not an ordinary word that also means other things: "task runner", not "tasks". A plural ending in "s" is read like its singular, and a long word ending in "ing" like its stem, so "split pane" and "split panes" are one alias; other plurals ("sql queries") need their own alias. An alias cannot be only a word search skips, such as "app", "with", "no" or "without", and cannot contain a word that says to replace something ("alternative", "alternatives", "instead", "replace", "replacement" or "replaces"), since search reads that as naming a program. Name a feature by what it is, not by what it lacks ("Telemetry-free", not "No telemetry"), so "Telemetry-free: No" still reads clearly. To see how a query reads, run `rustyard resolve <words>`, or use `resolve_features` on either [MCP server](docs/MCP.md#features) or [`/v1/resolve`](docs/API.md#read-words-as-features). A renamed feature keeps its old id in `renamed_from`; when the meaning changes, give it a new id instead. The Registry workflow checks both files; to check them yourself:
+- `applies_to` lists categories from `data`, `development`, `games`, `productivity`, `server`, `social`, `system` and `terminal`.
+- `description` is one plain line of at most 240 characters.
+- Name a feature by what it is, not what it lacks ("Telemetry-free", not "No telemetry"), so "Telemetry-free: No" still reads clearly.
+- A renamed feature keeps its old id in `renamed_from`. When the meaning changes, give it a new id instead.
+
+Search reads names and aliases in every query, so choose them with care:
+
+- Each alias is a phrase people type for this feature, not an ordinary word with other meanings: "task runner", not "tasks".
+- A plural ending in "s" and a long word ending in "ing" are read like their stem, so "split pane" and "split panes" are one alias. Other plurals ("sql queries") need their own.
+- No name, alias or id may be the name, an alias or the maker of a program in [`registry/incumbents.toml`](registry/incumbents.toml), so "vim" still finds what replaces Vim.
+- An alias cannot be only a word search skips, such as "app", "with", "no" or "without", and cannot contain a word about replacing ("alternative", "instead", "replace", "replacement", "replaces"), since search reads those as naming a program.
+
+To see how a query reads, run `rustyard resolve <words>`, or use `resolve_features` on either [MCP server](docs/MCP.md#features) or [`/v1/resolve`](docs/API.md#read-words-as-features).
+
+### Check your changes
+
+The Registry workflow checks both files. To check them yourself:
 
 ```
 cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry

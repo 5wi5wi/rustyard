@@ -501,6 +501,8 @@ pub const CHEVRON: &[&str] = &[
     "#....", "##...", ".##..", "..##.", "...##", "..##.", ".##..", "##...", "#....",
 ];
 
+pub const CHEVRON_DOWN: &[&str] = &["##.....##", ".##...##.", "..##.##..", "...###...", "....#...."];
+
 pub fn glyph(rows: &'static [&'static str], cell: f32) -> Glyph {
     Glyph { rows, cell }
 }

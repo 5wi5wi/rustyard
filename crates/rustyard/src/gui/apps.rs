@@ -222,8 +222,9 @@ fn for_row<'a>(old: &str, rel: Relation, line: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// What a card `width` wide says: its `logo` and the marks on the app, the
-/// name, what it is for, the description and the `meta` row.
+/// What a card `width` wide says: its `logo` and the marks on the app with
+/// the `notes` on the features asked for, each as shown and whole, the name,
+/// what it is for, the description and the `meta` row.
 fn card_body<'a>(
     app: &'a App,
     old: &str,
@@ -231,6 +232,7 @@ fn card_body<'a>(
     width: f32,
     logo: Element<'a, Message>,
     meta: Row<'a, Message>,
+    notes: Vec<(String, String)>,
 ) -> Element<'a, Message> {
     let line = width - 44.0;
     // About how many characters of the name fit.
@@ -248,6 +250,19 @@ fn card_body<'a>(
     }
     for mark in trust_marks(app) {
         marks = marks.push(mark);
+    }
+    for (shown, whole) in notes {
+        let tag = pill(shown.clone(), Tone::Neutral);
+        marks = marks.push(match shown == whole {
+            true => tag,
+            false => tooltip(
+                tag,
+                container(text(whole).size(12)).padding([7, 10]).style(style::hint),
+                tooltip::Position::Bottom,
+            )
+            .gap(6)
+            .into(),
+        });
     }
     let mut what = column![card_heading(clip(&app.manifest.name, big), false)];
     if !old.is_empty() {
@@ -311,13 +326,16 @@ fn filter_button<'a>(label: impl text::IntoFragment<'a>, active: bool, message: 
         .into()
 }
 
-fn empty_search<'a>(query: &str) -> Element<'a, Message> {
-    muted(format!(
+/// What a search that finds nothing says.
+pub(super) fn nothing_found(query: &str) -> String {
+    format!(
         "Nothing found for “{}”. Try what the software does, like “search” or “terminal”, or a program you use now.",
         query.trim()
-    ))
-    .size(14)
-    .into()
+    )
+}
+
+fn empty_search<'a>(query: &str) -> Element<'a, Message> {
+    muted(nothing_found(query)).size(14).into()
 }
 
 impl Rustyard {
@@ -388,7 +406,8 @@ impl Rustyard {
         }
         meta = meta.push(Space::new().width(FILL)).push(self.action(app));
         let logo = self.framed(app.id(), &app.manifest.name, 46.0);
-        let body = card_body(app, &old, rel, width, logo, meta);
+        let notes = self.coverage_parts(app, ((width - 44.0) / 9.0) as usize);
+        let body = card_body(app, &old, rel, width, logo, meta, notes);
         let art = pixels::dissolve(Ink::Orange, seed(app.id()))
             .cell(6.0)
             .corner(style::CARD_RADIUS)
@@ -547,17 +566,20 @@ impl Rustyard {
         if app.partial_rust() {
             name = name.push(partly_rust(app));
         }
+        let mut about = column![name].spacing(3);
+        if let Some(note) = self.coverage_note(app) {
+            about = about.push(muted(note).size(13));
+        }
         let line = row![
             self.framed(app.id(), &app.manifest.name, 36.0),
-            column![
-                name,
-                muted(clip(app.description(), ((self.page_width() - 300.0) / 7.2) as usize))
-                    .size(13.5)
-                    .wrapping(text::Wrapping::None)
-            ]
-            .spacing(3)
-            .width(FILL)
-            .clip(true),
+            about
+                .push(
+                    muted(clip(app.description(), ((self.page_width() - 300.0) / 7.2) as usize))
+                        .size(13.5)
+                        .wrapping(text::Wrapping::None)
+                )
+                .width(FILL)
+                .clip(true),
             container(self.stars(app.meta.stars)).width(64).align_x(Alignment::End),
             container(self.action(app)).width(96).align_x(Alignment::End),
         ]
@@ -1080,8 +1102,8 @@ impl Rustyard {
         let os = self.host.platform.os;
         let filters = self.search_filters;
         let active = filters.desktop || filters.current_os;
-        let (total, count, hits) = self.found(self.shown);
-        if total == 0 && !active {
+        let (total, count, hits, unknown) = self.found(self.shown);
+        if total == 0 && !active && self.need.is_empty() {
             return empty_search(&self.query);
         }
         let mut controls = row![
@@ -1112,13 +1134,16 @@ impl Rustyard {
             );
         }
         let controls = controls.wrap().vertical_spacing(6);
-        if count == 0 {
+        let filtered_out = || -> Element<'_, Message> {
+            muted("No results match these filters. Clear filters to see the full list.")
+                .size(14)
+                .into()
+        };
+        if count == 0 && self.need.is_empty() {
             let hint = if total == 0 {
                 empty_search(&self.query)
             } else {
-                muted("No results match these filters. Clear filters to see the full list.")
-                    .size(14)
-                    .into()
+                filtered_out()
             };
             return column![controls, hint].spacing(16).into();
         }
@@ -1126,28 +1151,45 @@ impl Rustyard {
             .into_iter()
             .map(|(app, replaces)| self.result_row(app, replaces))
             .collect();
+        let body: Element<'_, Message> = match (rows.is_empty(), total) {
+            (false, _) => list(rows, [2, 0]),
+            (true, 0) => muted(self.nothing_listed()).size(14).into(),
+            (true, _) => filtered_out(),
+        };
         column![
             group_title(&match count {
+                0 => format!("No results for “{}”", self.query.trim()),
                 1 => format!("1 result for “{}”", self.query.trim()),
                 n => format!("{n} results for “{}”", self.query.trim()),
             }),
+            self.feature_filters(),
             controls,
-            list(rows, [2, 0]),
+            body,
             self.more_button(count),
+            self.unknown_note(count.saturating_sub(unknown.listed), unknown),
         ]
         .spacing(16)
         .into()
     }
 
-    /// Total matches, filtered count and first `limit` filtered rows. Searches
-    /// only when the query or the index changed since the last frame.
-    fn found(&self, limit: usize) -> (usize, usize, Vec<(&App, Replaces)>) {
+    /// How many apps the query finds with the features pressed, how many of
+    /// them the search filters keep, the first `limit` of those, and the apps
+    /// no claim speaks of. Searches only when the query, the features or the
+    /// index changed since the last frame.
+    pub(super) fn found(&self, limit: usize) -> (usize, usize, Vec<(&App, Replaces)>, needs::Unknown) {
         let mut searched = self.searched.borrow_mut();
-        let fresh = searched
-            .as_ref()
-            .is_some_and(|s| s.query == self.query && std::ptr::eq(s.index.as_ptr(), Arc::as_ptr(&self.index)));
+        let fresh = searched.as_ref().is_some_and(|s| {
+            s.query == self.query
+                && s.need == self.need
+                && s.include_unknown == self.include_unknown
+                && std::ptr::eq(s.index.as_ptr(), Arc::as_ptr(&self.index))
+        });
         if !fresh {
-            let hits = search::search(&self.index, &self.query, Some(self.host.platform.os))
+            let found = search::find(&self.index, &self.list_query(&self.query, None, false));
+            let unknown = self.unknowns(&found);
+            let words_find = !found.hits.is_empty() || unknown.left_out > 0 || self.words_alone_find();
+            let hits = found
+                .hits
                 .into_iter()
                 .filter_map(|h| {
                     let at = self.index.apps.iter().position(|a| std::ptr::eq(a, h.app))?;
@@ -1156,11 +1198,16 @@ impl Rustyard {
                 .collect();
             *searched = Some(Searched {
                 query: self.query.clone(),
+                need: self.need.clone(),
+                include_unknown: self.include_unknown,
                 index: Arc::downgrade(&self.index),
                 hits,
+                unknown,
+                words_find,
             });
         }
-        let hits = &searched.as_ref().expect("searched just above").hits;
+        let searched = searched.as_ref().expect("searched just above");
+        let hits = &searched.hits;
         // Keep the cache independent of filter toggles and newly resolved install plans.
         let mut matching = hits
             .iter()
@@ -1175,11 +1222,35 @@ impl Rustyard {
         } else {
             hits.len()
         };
-        (hits.len(), count, shown)
+        (hits.len(), count, shown, searched.unknown)
     }
 
-    /// Every app, or a category's, in the order picked.
-    pub(super) fn browse(&self) -> Element<'_, Message> {
+    /// Whether the words of the search find any app, the features pressed
+    /// aside.
+    fn words_alone_find(&self) -> bool {
+        let mut q = self.list_query(&self.query, None, false);
+        q.need.clear();
+        q.include_unknown = false;
+        !search::find(&self.index, &q).hits.is_empty()
+    }
+
+    /// Whether the words of the search find any app, the features pressed
+    /// aside, as the last search found.
+    pub(super) fn words_find(&self) -> bool {
+        self.found(0);
+        self.searched.borrow().as_ref().is_none_or(|s| s.words_find)
+    }
+
+    /// The apps a category page lists, in order, and those no claim speaks
+    /// of. With features pressed they come as search finds them, the apps
+    /// known to have them all fully first; without, in the order picked.
+    pub(super) fn browsed(&self) -> (Vec<&App>, needs::Unknown) {
+        if !self.need.is_empty() {
+            let q = self.list_query("", self.category.as_deref(), self.desktop_only);
+            let found = search::find(&self.index, &q);
+            let unknown = self.unknowns(&found);
+            return (found.hits.into_iter().map(|h| h.app).collect(), unknown);
+        }
         let mut apps: Vec<&App> = self
             .index
             .apps
@@ -1191,6 +1262,12 @@ impl Rustyard {
             Sort::Recent => apps.sort_by(|a, b| b.meta.released_at.cmp(&a.meta.released_at)),
             Sort::Name => apps.sort_by_key(|a| a.manifest.name.to_lowercase()),
         }
+        (apps, needs::Unknown::default())
+    }
+
+    /// Every app, or a category's, in the order picked.
+    pub(super) fn browse(&self) -> Element<'_, Message> {
+        let (apps, unknown) = self.browsed();
         let count = apps.len();
         let title = self
             .category
@@ -1225,13 +1302,25 @@ impl Rustyard {
                     .style(|t: &Theme| text::Style {
                         color: Some(style::heading(t)),
                     }),
-                faint(format!("{count} apps")).size(16),
+                faint(match count {
+                    1 => "1 app".to_string(),
+                    n => format!("{n} apps"),
+                })
+                .size(16),
             ]
             .spacing(12)
             .align_y(Alignment::Center),
-            row![sorts, desktop, Space::new().width(FILL)]
-                .spacing(10)
-                .align_y(Alignment::Center),
+            row![
+                match self.need.is_empty() {
+                    true => Element::from(sorts),
+                    false => faint("Apps known to have them fully come first").size(13).into(),
+                },
+                desktop,
+                Space::new().width(FILL)
+            ]
+            .spacing(10)
+            .align_y(Alignment::Center),
+            self.feature_filters(),
         ]
         .spacing(14);
         let (cols, width) = self.columns();
@@ -1240,14 +1329,23 @@ impl Rustyard {
             .take(self.shown)
             .map(|a| self.card(a, None, width))
             .collect();
-        let body: Element<'_, Message> = if cards.is_empty() {
+        let body: Element<'_, Message> = if !cards.is_empty() {
+            grid(cards, cols)
+        } else if !self.need.is_empty() {
+            muted(self.nothing_listed()).size(14).into()
+        } else {
             muted("No desktop apps here yet. Turn off “Desktop apps only” to see the rest.")
                 .size(14)
                 .into()
-        } else {
-            grid(cards, cols)
         };
-        column![head, body, self.more_button(count)].spacing(22).into()
+        column![
+            head,
+            body,
+            self.more_button(count),
+            self.unknown_note(count - unknown.listed, unknown),
+        ]
+        .spacing(22)
+        .into()
     }
 
     fn back_label(&self) -> &'static str {
@@ -2029,15 +2127,19 @@ mod tests {
         app.query = "editor".into();
         *app.searched.borrow_mut() = Some(Searched {
             query: app.query.clone(),
+            need: Vec::new(),
+            include_unknown: false,
             index: Arc::downgrade(&app.index),
             hits: vec![(cli, None), (desktop, None)],
+            unknown: needs::Unknown::default(),
+            words_find: true,
         });
         app.search_filters.desktop = true;
-        let (total, count, rows) = app.found(1);
+        let (total, count, rows, _) = app.found(1);
         assert_eq!((total, count, rows.len()), (2, 1, 1));
         assert!(rows[0].0.manifest.gui);
         app.search_filters.desktop = false;
-        let (_, count, rows) = app.found(1);
+        let (_, count, rows, _) = app.found(1);
         assert_eq!(count, 2);
         assert!(!rows[0].0.manifest.gui);
     }
@@ -2122,6 +2224,52 @@ mod tests {
             .as_widget_mut()
             .operate(&mut tree, Layout::new(&node), renderer, &mut texts);
         (node, texts.0)
+    }
+
+    #[test]
+    fn a_result_row_shows_what_is_known_of_the_features_whole() {
+        let dir = std::env::temp_dir().join(format!("rustyard-gui-row-test-{}", std::process::id()));
+        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
+        app.index = Arc::new(crate::cli::tests::featured());
+        let _ = app.update(Message::Query("terminal".into()));
+        for f in ["splits", "vim-keybindings", "terminal-images"] {
+            let _ = app.update(Message::Need(f.into()));
+        }
+        let rio = app.index.app("rio").unwrap();
+        let note = app.coverage_note(rio).unwrap();
+        assert!(note.ends_with("unknown"), "{note}");
+        let renderer = software_renderer();
+        let width = 560.0;
+        let (_, texts) = lay_out(app.result_row(rio, None), Size::new(width, 400.0), &renderer);
+        let (_, at) = texts.iter().find(|(t, _)| *t == note).expect("the note is drawn");
+        let room = width - 8.0 - 96.0 - 14.0 - 64.0 - 14.0;
+        assert!(
+            at.x + at.width <= room,
+            "the note ends at {}, past the {room} its column has",
+            at.x + at.width
+        );
+        let needs = text_size(&note, 13.0, at.width);
+        assert!(
+            needs.width <= at.width + 0.5 && needs.height <= at.height + 0.5,
+            "the note needs {needs:?} and has {at:?}"
+        );
+    }
+
+    /// How much room `s` takes at `size`, wrapped at `width`.
+    fn text_size(s: &str, size: f32, width: f32) -> Size {
+        use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
+        let p = <iced::Renderer as Renderer>::Paragraph::with_text(Text {
+            content: s,
+            bounds: Size::new(width, f32::INFINITY),
+            size: size.into(),
+            line_height: text::LineHeight::default(),
+            font: style::UI,
+            align_x: Alignment::Default,
+            align_y: iced::alignment::Vertical::Top,
+            shaping: text::Shaping::default(),
+            wrapping: text::Wrapping::Word,
+        });
+        Size::new(p.min_width(), p.min_bounds().height)
     }
 
     #[test]
@@ -2326,7 +2474,15 @@ mod tests {
         let old: Vec<&str> = alts.iter().map(|a| index.incumbent_name(a.name())).collect();
         let logo = Space::new().width(46).height(46).into();
         let meta = row![Space::new().width(FILL)];
-        card_body(app, &old.join(", "), app.manifest.overall_relation(), width, logo, meta)
+        card_body(
+            app,
+            &old.join(", "),
+            app.manifest.overall_relation(),
+            width,
+            logo,
+            meta,
+            Vec::new(),
+        )
     }
 
     #[test]

@@ -31,22 +31,54 @@ The app and `rustyard search` search the registry on your computer, and rustyard
 
 ### Features
 
-Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". This is deterministic: the words are matched against the ids, names and aliases in [`registry/features.toml`](../registry/features.toml). No AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each with a link to the project's own page.
+Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". It matches the words against the names and aliases in [`registry/features.toml`](../registry/features.toml) by fixed rules; no AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each linking the project's own page.
 
-- Words are compared in lowercase, without punctuation. A plural ending in "s" reads like its singular, and a long word ending in "ing" like its stem: "split pane" and "split panes" both name Split panes, and "gpu render" names GPU rendering. Other plurals ("queries") do not.
-- The longest match wins: "gpu rendering" is one feature, not "gpu" and a stray word. When the same words also name a program, the program wins unless the feature takes more words. A query that is exactly a program's name ("visual studio code", "grep") reads no features.
-- A feature named in the words weighs as much as the words that named it, so "task runner for the terminal" is about task runners.
-- An app's claim decides whether it has a feature named among other words. Yes counts fully, and in part or with a plugin counts less. An app with no claim yet still matches the words typed for the feature one by one, as if no feature were named, or the feature by any of its names in its own description.
-- Apps known to lack a feature the words ask for, with a `no` or `planned` claim, rank lower, even when their description mentions it. They are still listed.
-- "without", "no", "not" or "non" before a feature asks to leave it out. "terminal without gpu" puts terminals known to have GPU rendering below those that match as well without it, but still lists them. When "no" is part of a feature's name or alias, as in "no telemetry", the words name that feature (Telemetry-free) instead.
-- One word that names a feature, such as "sixel", also finds apps known to have it and ranks them higher.
-- Words never leave an app out because of a feature. Only the filters below do.
+**How words are read**
 
-`rustyard search --need <feature>` (`need` in the API and MCP servers) is strict: it lists only apps known to have every needed feature, at least in part, those with all of them fully first. Unknown is never "no": an app with no claim yet for a needed feature is left out and counted after the results ("… more apps have no claim yet for Vim keybindings: unknown, not missing. Add --include-unknown to list them."), and `--include-unknown` lists those apps after the others. `--without <feature>` leaves out apps known to have it; apps with no claim yet stay. `--need` and `--without` cannot name the same feature. A name that is not a feature is refused with the closest ids, in an error that starts with `need:` or `without:`. A claim limited to some systems counts only on those: the app and the CLI read claims for your system, the API and the remote MCP server for `os` when it is given.
+- Case and punctuation don't matter. A plural ending in "s" reads like its singular ("split panes", "split pane"), and a long word ending in "ing" like its stem ("gpu render").
+- The longest match wins: "gpu rendering" is one feature. When words name both a program and a feature, the program wins unless the feature takes more words. A query that is just a program's name ("grep") reads no features.
+- "without", "no", "not" or "non" before a feature asks to leave it out ("terminal without ai"). A feature whose name starts with "no", such as "no telemetry" (Telemetry-free), is read as that feature.
 
-The CLI says what the words were read as before the results: "Ranking by features: Split panes. Use --need to require it." and, for features the words ask to leave out, "Ranking lower: AI assistant. Use --without to leave it out." Each result shows what is known of the features asked for, such as "2 of 3 features, Split panes partly, Images in the terminal unknown", "lacks Split panes" or "Vim keybindings planned". When `--need` and other words or filters leave nothing, it says "No app known to have Vim keybindings matches this search."
+**How features rank apps**
 
-`rustyard resolve <words>` shows how search reads words without searching, as `Features:`, `Left out:` and `Other words:` lines (`--json` for the record). `rustyard features` lists the features with how many apps are known to have each; `--category terminal` lists those for one category, and an empty `--category ""` lists all. `rustyard compare <app>...` puts 2 to 8 apps side by side, on the features given with `--feature` (or `--features`) or on every feature any of them has a claim for. It shows "–" where an app has no claim yet, and says below the table "– means unknown: no claim yet, not that the app lacks it." A claim is not checked until a person has opened its page and agreed, whoever drafted it. The table then says so by source, such as "Claims from the project's pages are not checked by a person yet."
+- A feature weighs as much as the words that named it, so "task runner for the terminal" is about task runners.
+- A `yes` claim counts fully, `partial` or `plugin` a little less.
+- A `no` or `planned` claim ranks the app lower, and so does having a feature the words leave out.
+- An app with no claim is ranked on its own words, as if no feature were named.
+- Words never leave an app out. Only the filters below do.
+
+### Filtering by feature
+
+| | Command line | App and website | API and MCP |
+| --- | --- | --- | --- |
+| Only apps known to have it | `--need <feature>` | Press its button | `need` |
+| Leave out apps known to have it | `--without <feature>` | | `without` |
+| Also list apps with no claim | `--include-unknown` | "Show them too" | `include_unknown` |
+
+- **Unknown is never "no".** An app with no claim for a needed feature is left out and counted: "21 more apps have no claim yet for Vim keybindings: unknown, not missing." Asking to include them lists them after the others.
+- Several needed features must all be there, and apps that fully have them come first. At most 10 at a time.
+- `--without` keeps apps with no claim. A feature cannot be both needed and left out.
+- A name that is not a feature is refused with the closest ids.
+- A claim limited to some systems counts only there: the app, the website and the CLI read claims for your system (or the one picked under "Works on"), the API and remote MCP server for `os`.
+- The app and the website offer only features some app in the list is known to have, most such apps first: on a category's page the apps in it, in search results the apps the words find. The website keeps the pressed features in its address (`need=splits`), so a filtered list can be shared.
+
+Every surface runs the same search code on your device, and CI checks that the website lists the same apps as the CLI.
+
+### What the results say
+
+- Before the results, the CLI says what the words were read as: "Ranking by features: Split panes. Use --need to require it." or "Ranking lower: AI assistant. Use --without to leave it out."
+- Each result says what is known of the features asked for: "2 of 3 features, Split panes partly, Images in the terminal unknown", "lacks Split panes" or "Vim keybindings planned". The app and website show only what is not fully known.
+- When needed features leave nothing: "No app is known to have Vim keybindings." or, with other words or filters, "No app known to have Vim keybindings matches this search."
+
+### Features on the command line
+
+| Command | What it does |
+| --- | --- |
+| `rustyard resolve <words>` | Shows how search reads the words, as `Features:`, `Left out:` and `Other words:`, without searching |
+| `rustyard features [--category <c>]` | Lists the features and how many apps are known to have each |
+| `rustyard compare <app>... [--features <f>,...]` | Puts 2 to 8 apps side by side, on the features given or every feature any of them has a claim for |
+
+All three take `--json`. In `compare`, "–" means no claim yet, not that the app lacks the feature. A claim stays "not checked" until a person has opened its page and agreed, whoever drafted it, and the table says so.
 
 ## Installation methods
 

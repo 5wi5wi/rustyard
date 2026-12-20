@@ -7,6 +7,7 @@ mod chrome;
 mod dialog;
 mod icons;
 mod library;
+mod needs;
 mod onboard;
 mod own;
 mod pixels;
@@ -153,12 +154,28 @@ struct Found {
     partial: Vec<String>,
 }
 
-/// Discover's results for `query` against `index`, as positions in its app
-/// list, so a frame does not search again.
+/// Discover's results for `query` and the features asked for against
+/// `index`, as positions in its app list, so a frame does not search again.
 struct Searched {
     query: String,
+    need: Vec<String>,
+    include_unknown: bool,
     index: std::sync::Weak<Index>,
     hits: Vec<(usize, Replaces)>,
+    unknown: needs::Unknown,
+    /// Whether the words alone find any app, asked only when the features
+    /// leave none.
+    words_find: bool,
+}
+
+/// The features offered as filters for a category, or for all apps, kept
+/// between frames.
+struct Offered {
+    text: String,
+    category: Option<String>,
+    index: std::sync::Weak<Index>,
+    /// Each feature's id, with how many of the apps are known to have it.
+    features: Vec<(String, usize)>,
 }
 
 /// The program a search hit replaces, and how closely.
@@ -183,6 +200,15 @@ enum Message {
     FilterInstalled(String),
     /// Show only one category on Discover, or all of them.
     Category(Option<String>),
+    /// Require this feature, by id, in the list shown, or stop requiring it.
+    Need(String),
+    ClearNeeds,
+    /// Also list apps no claim speaks of for a feature required.
+    IncludeUnknown(bool),
+    /// Open the Features menu, or close it.
+    ToggleFeatures,
+    /// The words typed to find a feature in the menu.
+    FindFeature(String),
     Open(String),
     Back,
     ToggleTech,
@@ -274,6 +300,7 @@ struct Rustyard {
     detail: Option<String>,
     query: String,
     searched: std::cell::RefCell<Option<Searched>>,
+    offered: std::cell::RefCell<Option<Offered>>,
     installed_query: String,
     /// The category Discover shows, or all.
     category: Option<String>,
@@ -331,6 +358,12 @@ struct Rustyard {
     walk: Option<onboard::Walk>,
     sort: Sort,
     desktop_only: bool,
+    /// Ids of the features every app listed must be known to have.
+    need: Vec<String>,
+    include_unknown: bool,
+    features_open: bool,
+    /// What was typed in the Features menu to find one.
+    feature_find: String,
     search_filters: SearchFilters,
     categories_open: bool,
     featured: usize,
@@ -945,6 +978,7 @@ impl Rustyard {
             detail: None,
             query: String::new(),
             searched: std::cell::RefCell::new(None),
+            offered: std::cell::RefCell::new(None),
             installed_query: String::new(),
             category: None,
             system_dark: None,
@@ -972,6 +1006,10 @@ impl Rustyard {
             walk: None,
             sort: Sort::Popular,
             desktop_only: false,
+            need: Vec::new(),
+            include_unknown: false,
+            features_open: false,
+            feature_find: String::new(),
             search_filters: SearchFilters::default(),
             categories_open: false,
             featured: 0,

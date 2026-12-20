@@ -522,7 +522,8 @@ pub fn parse_claims(text: &str, app: &Manifest, features: &[Feature]) -> Result<
     if errors.is_empty() { Ok(claims) } else { Err(errors) }
 }
 
-fn is_plain(text: &str, max: usize) -> bool {
+/// One line of at most `max` characters, with nothing that hides text.
+pub fn is_plain(text: &str, max: usize) -> bool {
     text.chars().count() <= max && !text.chars().any(|c| c.is_control() || hides_text(c))
 }
 

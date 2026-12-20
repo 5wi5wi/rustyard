@@ -410,6 +410,56 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .chips.os svg { width: 17px; height: 17px; }
 .chips.os .os { fill: currentColor; }
 .chips.os button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+/* The Features menu in the bar: a button like the sort's that opens a list
+   to tick features in, each with how many apps here are known to have it */
+.feats { position: relative; }
+.feats-button {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 32px 0 14px; font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--surface) linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 16px) 17px / 5px 5px no-repeat;
+  border: 1px solid var(--hair); border-radius: 9px; cursor: pointer;
+}
+.feats-button:hover { border-color: var(--edge-hover); }
+.feats-button[aria-expanded="true"] { border-color: var(--link); }
+.feats-button .n {
+  min-width: 20px; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center;
+  background: var(--orange); color: #fff; font-variant-numeric: tabular-nums;
+}
+.feats-panel {
+  position: absolute; z-index: 6; top: calc(100% + 6px); left: 0; width: 320px; max-width: calc(100vw - 32px); padding: 8px;
+  border: 1px solid var(--edge); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-panel);
+  animation: suggest-open 140ms ease-out;
+}
+.feats-panel input[type="search"] {
+  width: 100%; height: 36px; margin-bottom: 6px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--page); border: 1px solid var(--hair); border-radius: 9px;
+}
+.feats-panel input[type="search"]:focus { outline: 2px solid var(--link); outline-offset: 1px; }
+.feats-list { display: flex; flex-direction: column; max-height: min(340px, 55vh); overflow-y: auto; overscroll-behavior: contain; }
+.feats-list label { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; color: var(--head); font-size: 14px; cursor: pointer; }
+.feats-list label:hover { background: var(--hover); }
+.feats-list input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--orange); cursor: inherit; }
+.feats-list .name { flex: 1; min-width: 0; }
+.feats-list .n { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.feats-list label:has(input:checked) .name { color: var(--ink); font-weight: 500; }
+.feats-list label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+.feats-list label:has(input:disabled):hover { background: none; }
+.feats-note { margin: 6px 8px 2px; font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .feats-panel { animation: none; } }
+/* What was picked in the menu, under the categories: each takes itself off */
+.picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.picked button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 11px; font: inherit; font-size: 13.5px; color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--orange) 45%, var(--hair)); border-radius: 999px;
+  background: color-mix(in srgb, var(--orange) 8%, var(--card)); cursor: pointer;
+}
+.picked button span { font-size: 15px; line-height: 1; color: var(--muted); }
+.picked button:hover span { color: var(--ink); }
+.picked .clear { border-color: transparent; background: none; padding-left: 4px; color: var(--link); font-weight: 500; }
+.picked .clear:hover { color: var(--link-hover); text-decoration: underline; }
+.unknown { margin: -14px 0 0; font-size: 14px; color: var(--body); }
+.unknown button { padding: 0; border: 0; background: none; color: var(--link); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.unknown button:hover { color: var(--link-hover); }
+.what .cover { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
 .sort { display: inline-flex; align-items: center; gap: 8px; color: var(--body); font-size: 14px; }
 .sort select {
   height: 40px; padding: 0 30px 0 12px; font: inherit; font-size: 14px; color: var(--ink);
@@ -789,5 +839,5 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
 @media (prefers-reduced-motion: no-preference) {
   .card { transition: border-color 140ms ease-out, transform 200ms ease-out; }
   .card:hover { transform: translateY(-2px); }
-  .button, .star-split, .chips button, .tiles button, .ranked a, .swap, .programs a, .stat, .seg label { transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
+  .button, .star-split, .chips button, .tiles button, .feats-button, .picked button, .feats-list label, .ranked a, .swap, .programs a, .stat, .seg label { transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
 }

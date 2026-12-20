@@ -258,6 +258,7 @@ impl Rustyard {
                 self.shown = PAGE;
                 self.detail = None;
                 self.query.clear();
+                self.clear_needs();
                 if p == Page::Browse {
                     self.category = None;
                 }
@@ -283,6 +284,7 @@ impl Rustyard {
                 if self.page == Page::Browse && self.detail.is_none() && self.query.is_empty() {
                     self.categories_open = false;
                     self.page = Page::Discover;
+                    self.clear_needs();
                 } else {
                     self.categories_open = !self.categories_open;
                     if self.categories_open {
@@ -290,6 +292,7 @@ impl Rustyard {
                         self.category = None;
                         self.detail = None;
                         self.query.clear();
+                        self.clear_needs();
                         self.shown = PAGE;
                         return to_top();
                     }
@@ -360,6 +363,9 @@ impl Rustyard {
                 }
             }
             Message::Query(q) => {
+                if q.trim().is_empty() {
+                    self.clear_needs();
+                }
                 self.query = q;
                 self.shown = PAGE;
                 self.detail = None;
@@ -374,6 +380,7 @@ impl Rustyard {
                 ]);
             }
             Message::Category(c) => {
+                self.keep_needs_for(c.as_deref());
                 self.category = c;
                 self.shown = PAGE;
                 self.page = Page::Browse;
@@ -381,6 +388,17 @@ impl Rustyard {
                 self.query.clear();
                 return to_top();
             }
+            Message::Need(id) => self.toggle_need(id),
+            Message::ClearNeeds => {
+                self.clear_needs();
+                self.shown = PAGE;
+            }
+            Message::IncludeUnknown(on) => self.include_unknown = on,
+            Message::ToggleFeatures => {
+                self.features_open = !self.features_open;
+                self.feature_find.clear();
+            }
+            Message::FindFeature(words) => self.feature_find = words,
             Message::Open(id) => {
                 self.detail = Some(id.clone());
                 self.show_tech = false;
@@ -675,6 +693,8 @@ impl Rustyard {
                 match r {
                     Ok(Some(i)) => {
                         self.index = Arc::new(i);
+                        let category = self.list_category().map(str::to_string);
+                        self.keep_needs_for(category.as_deref());
                         self.refresh_updates();
                         self.plans.clear();
                         self.sync_status = "updated".into();
