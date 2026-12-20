@@ -326,6 +326,8 @@ pub fn sha256_file(path: &Path) -> Result<String> {
 pub(crate) mod tests {
     use super::*;
     use std::net::{TcpListener, TcpStream};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     pub(crate) type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
 
@@ -356,20 +358,24 @@ pub(crate) mod tests {
         Box::new(move |s| s.write_all(text.as_bytes()).unwrap())
     }
 
-    /// Plain HTTP, no proxy, and short waits: for the local test server.
+    /// Plain HTTP and no proxy, for the local test server. Waits long: a client
+    /// that gives up on a busy computer asks again, and gets the next reply.
     pub(crate) fn test_client() -> Client {
-        Client::builder()
-            .no_proxy()
-            .timeout(Duration::from_millis(400))
-            .build()
-            .unwrap()
+        client_that_waits(Duration::from_secs(30))
+    }
+
+    fn client_that_waits(timeout: Duration) -> Client {
+        Client::builder().no_proxy().timeout(timeout).build().unwrap()
     }
 
     fn get(url: &str) -> (Result<String>, Vec<u8>) {
-        let client = test_client();
+        get_with(&test_client(), url)
+    }
+
+    fn get_with(client: &Client, url: &str) -> (Result<String>, Vec<u8>) {
         let dir = crate::archive::tests::temp_dir("net");
         let dest = dir.join("file");
-        let r = download_with(&client, url, &dest, Duration::ZERO, &mut |_, _| {});
+        let r = download_with(client, url, &dest, Duration::ZERO, &mut |_, _| {});
         let bytes = std::fs::read(&dest).unwrap();
         std::fs::remove_dir_all(dir).ok();
         (r, bytes)
@@ -414,28 +420,40 @@ pub(crate) mod tests {
 
     #[test]
     fn a_stall_fails_but_a_slow_download_does_not() {
-        let (url, server) = serve(vec![
+        let ended = Arc::new(AtomicBool::new(false));
+        let ending = ended.clone();
+        let mut replies: Vec<Reply> = vec![Box::new(move |s| {
+            s.write_all(CUT.as_bytes()).unwrap();
+            // Open and silent for far longer than the client waits.
+            let (open, ending) = (s.try_clone().unwrap(), ending.clone());
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(20));
+                ending.store(true, Ordering::SeqCst);
+                drop(open);
+            });
+        })];
+        // Takes longer in all than the client waits for one read. Every further
+        // attempt gets it, so that a busy computer may lose one.
+        replies.extend((1..ATTEMPTS).map(|_| -> Reply {
             Box::new(|s| {
-                s.write_all(CUT.as_bytes()).unwrap();
-                // Stays open and silent while the next connection is served.
-                let open = s.try_clone().unwrap();
+                // In its own thread, so that a lost attempt does not keep the
+                // next one waiting.
+                let mut s = s.try_clone().unwrap();
                 std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_secs(3));
-                    drop(open);
+                    let mut sent = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 25\r\n\r\n");
+                    for _ in 0..25 {
+                        std::thread::sleep(Duration::from_millis(100));
+                        sent = sent.and_then(|()| s.write_all(b"x"));
+                    }
                 });
-            }),
-            Box::new(|s| {
-                s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n").unwrap();
-                for _ in 0..6 {
-                    std::thread::sleep(Duration::from_millis(150));
-                    s.write_all(b"x").unwrap();
-                }
-            }),
-        ]);
-        let (r, bytes) = get(&url);
+            })
+        }));
+        // Not joined, as it goes on waiting for the attempts nobody makes.
+        let (url, _server) = serve(replies);
+        let (r, bytes) = get_with(&client_that_waits(Duration::from_secs(2)), &url);
         r.unwrap();
-        assert_eq!(bytes, b"xxxxxx");
-        server.join().unwrap();
+        assert_eq!(bytes, [b'x'; 25]);
+        assert!(!ended.load(Ordering::SeqCst), "the stall ended by itself");
     }
 
     #[test]
