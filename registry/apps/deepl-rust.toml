@@ -1,0 +1,11 @@
+name = "DeepL Rust"
+repository = "https://github.com/Piwqust/deepl-rust"
+description = "An unofficial native desktop client for DeepL: select text in any app and press Ctrl+C+C to translate it."
+category = "productivity"
+alternatives_to = [
+  { name = "deepl", relation = "partial", notes = "Translates text, documents and screen areas and rewrites text with DeepL Write, through DeepL's official MCP server and your own free or Pro DeepL account. It is an unofficial client, so changes at DeepL can break it. Missing: glossaries and the MSI installer for teams. The macOS and Linux builds are new and have not been tried on real desktops yet. Keep the official app if you use glossaries or need support from DeepL. Compared from documentation and source code, not side by side.", compared_on = "windows", checked = "2026-12-19" },
+]
+unofficial = "DeepL"
+icon = "https://raw.githubusercontent.com/Piwqust/deepl-rust/HEAD/assets/deepl-rust.png"
+gui = true
+keywords = ["translator", "translation", "ocr", "writing"]
