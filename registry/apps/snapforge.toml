@@ -1,0 +1,10 @@
+name = "SnapForge"
+repository = "https://github.com/zheerkhalid/snapforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/snapforge/HEAD/docs/assets/snapforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "SnapForge-*-portable-x64.zip"
+arches = ["x86_64"]

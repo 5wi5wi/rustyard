@@ -1,0 +1,10 @@
+name = "ShredForge"
+repository = "https://github.com/zheerkhalid/shredforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/shredforge/HEAD/docs/assets/shredforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "ShredForge-*-portable-x64.zip"
+arches = ["x86_64"]

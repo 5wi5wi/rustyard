@@ -1,0 +1,10 @@
+name = "UnForge"
+repository = "https://github.com/zheerkhalid/unforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/unforge/HEAD/docs/assets/unforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "UnForge-*-portable-x64.zip"
+arches = ["x86_64"]

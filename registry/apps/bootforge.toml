@@ -1,0 +1,10 @@
+name = "BootForge"
+repository = "https://github.com/zheerkhalid/bootforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/bootforge/HEAD/docs/assets/bootforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "BootForge-*-portable-x64.zip"
+arches = ["x86_64"]

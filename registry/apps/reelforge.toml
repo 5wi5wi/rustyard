@@ -1,0 +1,10 @@
+name = "ReelForge"
+repository = "https://github.com/zheerkhalid/reelforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/reelforge/HEAD/docs/assets/reelforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "ReelForge-*-portable-x64.zip"
+arches = ["x86_64"]

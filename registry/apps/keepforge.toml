@@ -1,0 +1,10 @@
+name = "KeepForge"
+repository = "https://github.com/zheerkhalid/keepforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/keepforge/HEAD/docs/assets/keepforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "KeepForge-*-portable-x64.zip"
+arches = ["x86_64"]
