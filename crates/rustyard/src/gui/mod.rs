@@ -169,6 +169,7 @@ enum Message {
     Onboard(onboard::Act),
     Sort(Sort),
     DesktopOnly(bool),
+    FilterSearch(SearchFilters),
     ToggleCategories,
     /// Show the featured app at this place, or the next one when `None`.
     Feature(Option<usize>),
@@ -330,8 +331,26 @@ struct Rustyard {
     walk: Option<onboard::Walk>,
     sort: Sort,
     desktop_only: bool,
+    search_filters: SearchFilters,
     categories_open: bool,
     featured: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct SearchFilters {
+    desktop: bool,
+    current_os: bool,
+}
+
+impl Rustyard {
+    fn available_here(&self, app: &App) -> bool {
+        app.supports(self.host.platform.os) || matches!(self.plans.get(app.id()), Some(Ok(_)))
+    }
+
+    fn matches_search_filters(&self, app: &App) -> bool {
+        (!self.search_filters.desktop || app.manifest.gui)
+            && (!self.search_filters.current_os || self.available_here(app))
+    }
 }
 
 /// How a category page orders its apps.
@@ -953,6 +972,7 @@ impl Rustyard {
             walk: None,
             sort: Sort::Popular,
             desktop_only: false,
+            search_filters: SearchFilters::default(),
             categories_open: false,
             featured: 0,
         };
@@ -1458,6 +1478,51 @@ mod tests {
             Some(Message::FocusSearch)
         ));
         assert!(shortcut(press("f", Modifiers::empty())).is_none());
+    }
+
+    #[test]
+    fn search_filters_combine_and_clear_without_losing_the_query() {
+        let mut app = opened();
+        let mut candidate = app.index.apps[0].clone();
+        let os = app.host.platform.os;
+        candidate.meta.platforms.clear();
+        candidate.manifest.gui = false;
+        let _ = app.update(Message::Query("editor".into()));
+        assert!(app.matches_search_filters(&candidate));
+        let _ = app.update(Message::More);
+        let _ = app.update(Message::FilterSearch(SearchFilters {
+            desktop: true,
+            current_os: true,
+        }));
+        assert_eq!(app.shown, PAGE);
+        candidate.manifest.gui = true;
+        assert!(!app.matches_search_filters(&candidate));
+        let id = candidate.id().to_owned();
+        app.plans.insert(id.clone(), Err("no package".into()));
+        assert!(!app.matches_search_filters(&candidate));
+        let plan = Plan {
+            id: id.clone(),
+            name: candidate.manifest.name.clone(),
+            version: "1".into(),
+            action: Action::Package {
+                manager: Manager::Cargo,
+                package: id.clone(),
+                update: false,
+            },
+            verification: Verification::PackageManager,
+            notes: vec![],
+            elevated: false,
+        };
+        app.plans.insert(id.clone(), Ok(plan));
+        assert!(app.matches_search_filters(&candidate));
+        app.plans.remove(&id);
+        candidate.meta.platforms.push(os);
+        assert!(app.matches_search_filters(&candidate));
+        candidate.manifest.gui = false;
+        assert!(!app.matches_search_filters(&candidate));
+        let _ = app.update(Message::FilterSearch(SearchFilters::default()));
+        assert!(app.matches_search_filters(&candidate));
+        assert_eq!(app.query, "editor");
     }
 
     #[test]

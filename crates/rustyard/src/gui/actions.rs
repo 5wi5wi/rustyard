@@ -274,6 +274,11 @@ impl Rustyard {
                 self.shown = PAGE;
                 return to_top();
             }
+            Message::FilterSearch(filters) => {
+                self.search_filters = filters;
+                self.shown = PAGE;
+                return to_top();
+            }
             Message::ToggleCategories => {
                 if self.page == Page::Browse && self.detail.is_none() && self.query.is_empty() {
                     self.categories_open = false;

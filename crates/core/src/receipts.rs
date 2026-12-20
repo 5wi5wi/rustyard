@@ -148,46 +148,71 @@ fn file(paths: &Paths, id: &str) -> Result<PathBuf> {
 }
 
 pub fn load(paths: &Paths, id: &str) -> Option<Receipt> {
-    let text = std::fs::read_to_string(file(paths, id).ok()?).ok()?;
-    // A receipt stored under another app's name is not this app's.
-    toml::from_str::<Receipt>(&text).ok().filter(|r| r.id == id)
+    let path = file(paths, id).ok()?;
+    parse(&path, &std::fs::read(&path).ok()?)
+}
+
+fn decode(bytes: &[u8]) -> Option<Receipt> {
+    let receipt: Receipt = toml::from_str(std::str::from_utf8(bytes).ok()?).ok()?;
+    crate::manifest::is_valid_id(&receipt.id).then_some(receipt)
+}
+
+fn parse(path: &Path, bytes: &[u8]) -> Option<Receipt> {
+    let id = path.file_stem()?.to_str()?;
+    let receipt = decode(bytes)?;
+    (receipt.id == id || (cfg!(windows) && receipt.id.eq_ignore_ascii_case(id))).then_some(receipt)
+}
+
+/// Only suggest a filename from a complete receipt with a valid application ID.
+pub fn misfiled_hint(path: &Path) -> Option<String> {
+    let receipt = decode(&std::fs::read(path).ok()?)?;
+    let expected = format!("{}.toml", receipt.id);
+    if path.with_file_name(&expected).try_exists().unwrap_or(true) {
+        Some(format!(
+            "expected {expected}; do not overwrite it. Check which file to keep and move the extra copy outside the receipts folder"
+        ))
+    } else {
+        Some(format!("rename to {expected} if this is the original receipt"))
+    }
+}
+
+/// Read valid receipts and report unreadable, malformed or misfiled ones in
+/// one pass. A missing folder is empty. A listing error names the folder.
+pub fn scan(paths: &Paths) -> (Vec<Receipt>, Vec<PathBuf>) {
+    let dir = match std::fs::read_dir(&paths.receipts) {
+        Ok(dir) => dir,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Vec::new(), Vec::new()),
+        Err(_) => return (Vec::new(), vec![paths.receipts.clone()]),
+    };
+    let (mut valid, mut bad) = (Vec::new(), Vec::new());
+    for entry in dir {
+        let Ok(entry) = entry else {
+            bad.push(paths.receipts.clone());
+            continue;
+        };
+        let path = entry.path();
+        if path
+            .extension()
+            .is_some_and(|x| x == "toml" || (cfg!(windows) && x.eq_ignore_ascii_case("toml")))
+        {
+            match std::fs::read(&path).ok().and_then(|bytes| parse(&path, &bytes)) {
+                Some(r) => valid.push(r),
+                None => bad.push(path),
+            }
+        }
+    }
+    valid.sort_by_cached_key(|r| r.name.to_lowercase());
+    bad.sort();
+    bad.dedup();
+    (valid, bad)
 }
 
 pub fn load_all(paths: &Paths) -> Vec<Receipt> {
-    let Ok(dir) = std::fs::read_dir(&paths.receipts) else {
-        return Vec::new();
-    };
-    let mut v: Vec<Receipt> = dir
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().extension().is_some_and(|x| x == "toml"))
-        .filter_map(|e| toml::from_str(&std::fs::read_to_string(e.path()).ok()?).ok())
-        .collect();
-    v.sort_by_key(|a| a.name.to_lowercase());
-    v
+    scan(paths).0
 }
 
-/// The receipt files `load_all` skips because they cannot be read or do not
-/// parse, sorted. A missing folder has none; one that cannot be listed is
-/// itself what does not read.
 pub fn unreadable(paths: &Paths) -> Vec<PathBuf> {
-    let dir = match std::fs::read_dir(&paths.receipts) {
-        Ok(dir) => dir,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
-        Err(_) => return vec![paths.receipts.clone()],
-    };
-    let mut v: Vec<PathBuf> = dir
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
-        .filter(|p| {
-            std::fs::read_to_string(p)
-                .ok()
-                .and_then(|t| toml::from_str::<Receipt>(&t).ok())
-                .is_none()
-        })
-        .collect();
-    v.sort();
-    v
+    scan(paths).1
 }
 
 /// Returns where a receipt already there that did not read was kept: it may
@@ -205,10 +230,7 @@ fn keep_unreadable(file: &Path) -> Result<Option<PathBuf>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(io_at("read", file)(e)),
     };
-    let reads = std::str::from_utf8(&bytes)
-        .ok()
-        .is_some_and(|t| toml::from_str::<Receipt>(t).is_ok());
-    if reads {
+    if parse(file, &bytes).is_some() {
         return Ok(None);
     }
     crate::config::keep(file, &bytes)
@@ -274,8 +296,15 @@ mod tests {
         std::fs::write(paths.receipts.join("ripgrep.toml"), &old).unwrap();
         assert_eq!(load(&paths, "ripgrep").map(|r| r.sha256), Some(None));
         // A receipt filed under another app's name is not that app's.
-        std::fs::write(paths.receipts.join("mismatch.toml"), old).unwrap();
-        assert!(load(&paths, "mismatch").is_none());
+        let mismatch = paths.receipts.join("zed.toml");
+        std::fs::write(&mismatch, &old).unwrap();
+        assert!(load(&paths, "zed").is_none());
+        assert_eq!(load_all(&paths), vec![load(&paths, "ripgrep").unwrap()]);
+        assert_eq!(unreadable(&paths), vec![mismatch]);
+        let kept = save(&paths, &pkg).unwrap().expect("keep the misfiled receipt");
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), old);
+        assert_eq!(load(&paths, "zed").unwrap(), pkg);
+        assert!(unreadable(&paths).is_empty());
         std::fs::remove_dir_all(dir).ok();
     }
 

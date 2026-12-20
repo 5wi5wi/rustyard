@@ -376,8 +376,13 @@ fn unreadable_names(paths: &Paths) -> Option<String> {
     let s = if n == 1 { "" } else { "s" };
     let names: Vec<String> = files
         .iter()
-        .filter_map(|p| p.file_name())
-        .map(|f| f.to_string_lossy().into_owned())
+        .filter_map(|p| {
+            let name = p.file_name()?.to_string_lossy();
+            Some(match receipts::misfiled_hint(p) {
+                Some(hint) => format!("{name} ({hint})"),
+                None => name.into_owned(),
+            })
+        })
         .collect();
     (n > 0).then(|| {
         format!(

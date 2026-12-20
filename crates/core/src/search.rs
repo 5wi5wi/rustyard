@@ -1077,6 +1077,17 @@ mod tests {
     }
 
     #[test]
+    fn multiword_search_prefers_direct_in_either_manifest_order() {
+        let mut index = index();
+        index.apps.retain(|app| app.id() == "bandwhich");
+        for _ in 0..2 {
+            let hits = search(&index, "nethogs iftop", None);
+            assert_eq!(hits[0].replaces.as_ref().unwrap().1, Relation::Direct);
+            index.apps[0].manifest.alternatives_to.reverse();
+        }
+    }
+
+    #[test]
     fn finds_alternatives_from_spec() {
         assert_eq!(top("VS Code"), "zed");
         assert_eq!(top("vscode"), "zed");
