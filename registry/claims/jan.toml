@@ -1,0 +1,50 @@
+sites = ["https://jan.ai"]
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janhq/jan/blob/49a84bdeaebdfc0f36c00f252eb638f516a48432/README.md"
+quote = "Custom Assistants: Create specialized AI assistants for your tasks"
+
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janhq/jan/blob/49a84bdeaebdfc0f36c00f252eb638f516a48432/README.md"
+quote = "Local AI Models: Download and run LLMs (Llama, Gemma, Qwen, GPT-oss etc.) from HuggingFace"
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janhq/jan/blob/49a84bdeaebdfc0f36c00f252eb638f516a48432/README.md"
+quote = "Cloud Integration: Connect to GPT models via OpenAI, Claude models via Anthropic, Mistral, Groq, MiniMax, and others"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janhq/jan/blob/49a84bdeaebdfc0f36c00f252eb638f516a48432/README.md"
+quote = "Model Context Protocol: MCP integration for agentic capabilities"
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janhq/jan/blob/49a84bdeaebdfc0f36c00f252eb638f516a48432/README.md"
+quote = "OpenAI-Compatible API: Local server at localhost:1337 for other applications"
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://jan.ai/docs/desktop"
+quote = "macOS, Windows, and Linux apps with full offline support."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://jan.ai/docs/desktop"
+quote = "Install Jan on macOS, Windows, or Linux and chat with AI in minutes — no account needed."
+
+[no-telemetry]
+state = "partial"
+source = "extracted"
+evidence = "https://jan.ai/docs/desktop/privacy"
+quote = "Zero data collection until you say so."
+note = "Only if you agree at first launch; you can change it in Settings."

@@ -1,0 +1,75 @@
+sites = ["https://yazi-rs.github.io"]
+
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Built-in Support for Multiple Image Protocols: Also integrated with Überzug++ and Chafa, covering almost all terminals."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Theme System, Mouse Support, Drag and Drop, Trash Bin, Custom Layouts"
+
+[tabs]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Multi-Tab Support, Cross-directory selection"
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Yazi (means \"duck\") is a terminal file manager written in Rust, based on non-blocking async I/O."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://yazi-rs.github.io/docs/configuration/keymap"
+quote = "You can change Yazi's keybindings in your keymap.toml file, which consists of the following 8 layers:"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Built-in Code Highlighting and Image Decoding"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Concurrent Plugin System: UI plugins (rewriting most of the UI), functional plugins, custom previewer/preloader/spotter/fetcher; Just some pieces of Lua."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Concurrent Plugin System: UI plugins (rewriting most of the UI), functional plugins, custom previewer/preloader/spotter/fetcher; Just some pieces of Lua."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://yazi-rs.github.io/docs/configuration/overview"
+quote = "There are three configuration files for Yazi:"
+
+[git-integration]
+state = "plugin"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Visual Mode, File Chooser, Git Integration, Mount Manager"
+note = "Through the git.yazi plugin from the project's plugin repository."
+
+[fuzzy-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Integration with ripgrep, fd, fzf, zoxide, Rclone"
+note = "Through fzf, which you install separately."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sxyazi/yazi/blob/e4885b46f8c83b6e6eff722a85768a22d26abb6b/README.md"
+quote = "Scrollable Preview (for videos, PDFs, archives, code, directories, etc.)"

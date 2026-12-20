@@ -1,0 +1,47 @@
+sites = ["https://docs.astral.sh"]
+
+[package-manager]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/uv/blob/ddcca5d28fd71fe7c9a8848c5e1acbc192604e6b/README.md"
+quote = "Provides comprehensive project management, with a universal lockfile."
+
+[formatter]
+state = "partial"
+source = "extracted"
+evidence = "https://docs.astral.sh/uv/reference/cli/"
+quote = "Formats Python code using the Ruff formatter."
+note = "uv format runs Ruff, which uv fetches for you."
+
+[linter]
+state = "partial"
+source = "extracted"
+evidence = "https://docs.astral.sh/uv/reference/cli/"
+quote = "Currently, this type checks Python code using ty."
+note = "uv check runs the ty type checker, which finds type errors."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.astral.sh/uv/getting-started/installation/"
+quote = "To enable shell autocompletion for uv commands, run one of the following:"
+
+[machine-readable-output]
+state = "partial"
+source = "extracted"
+evidence = "https://docs.astral.sh/uv/reference/cli/"
+quote = "Display the dependency graph as JSON"
+note = "On some commands, such as uv tree."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.astral.sh/uv/getting-started/installation/"
+quote = "uv provides a Docker image at ghcr.io/astral-sh/uv"
+
+[auto-update]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/astral-sh/uv/blob/ddcca5d28fd71fe7c9a8848c5e1acbc192604e6b/README.md"
+quote = "If installed via the standalone installer, uv can update itself to the latest version:"
+note = "Only when installed with the standalone installer."

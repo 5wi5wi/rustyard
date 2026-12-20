@@ -1,0 +1,35 @@
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "Seamless integration with common S3-compatible applications and tools; current coverage is tracked in the S3 compatibility matrix."
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "Distributed Architecture: Scalable and fault-tolerant design suitable for large-scale deployments."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "Open your web browser and navigate to http://localhost:9001 to access the RustFS console."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "docker run -d -p 9000:9000 -p 9001:9001 -v $(pwd)/data:/data -v $(pwd)/logs:/logs rustfs/rustfs:latest"
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "RustFS supports mapping an OIDC claim containing role values into the existing authorization pipeline."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustfs/rustfs/blob/29d11858999fde61e2e0c19736c91706ca2ab9a6/README.md"
+quote = "No Telemetry / Full Compliance"

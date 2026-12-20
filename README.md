@@ -101,6 +101,9 @@ Everything it does also works in a terminal, and the [command-line edition](docs
 
 ```bash
 rustyard search vscode     # Rust alternatives to a program
+rustyard search --need gpu # only apps known to have GPU rendering
+rustyard features          # what apps can be searched and compared by
+rustyard compare zed helix # feature by feature
 rustyard install zed
 rustyard update --all
 rustyard oxidize           # programs on this computer that a Rust app can replace

@@ -1,0 +1,44 @@
+sites = ["https://mise.jdx.dev"]
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://mise.jdx.dev/mcp.html"
+quote = "mise mcp runs a Model Context Protocol server that lets an AI assistant read a project's tools, tasks, environment variables and config files, and run its tasks."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://mise.jdx.dev/plugins.html"
+quote = "Community plugins are in the mise-plugins organization and the vfox plugin index"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jdx/mise/blob/7758c1a1bfab2dc856608c04ba7281251279491a/README.md"
+quote = "manages a project's dev tools, environment variables, and tasks from one mise.toml that works across your shell, editor, and CI:"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://mise.jdx.dev/cli/completion.html"
+quote = "Prints a completion script for SHELL, or with --install writes it where that shell loads completions from."
+
+[task-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jdx/mise/blob/7758c1a1bfab2dc856608c04ba7281251279491a/README.md"
+quote = "Run tasks defined in mise.toml or as scripts in mise-tasks/, with dependencies, parallel execution, file watching, and the project's tools and environment already configured."
+
+[watch-mode]
+state = "partial"
+source = "extracted"
+evidence = "https://mise.jdx.dev/cli/watch.html"
+quote = "Run tasks and rerun them when files change"
+note = "Through watchexec, a separate program that mise can install."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://mise.jdx.dev/cli/self-update.html"
+quote = "Installs the newest stable release, or VERSION, from GitHub Releases and verifies its signature before replacing the running binary."

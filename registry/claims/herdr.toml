@@ -1,0 +1,61 @@
+sites = ["https://herdr.dev"]
+
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://herdr.dev/docs/configuration/"
+quote = "Applications and plugins integrate through the standard Kitty graphics protocol emitted in pane terminal output. Herdr renders these images by default in compatible outer terminals."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://herdr.dev/docs/configuration/"
+quote = "Herdr works without a config file. Add one when you want custom keys, themes, sidebar layouts, notifications, or advanced behavior."
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "run your agents, split panes, walk away."
+
+[multiplexing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "herdr keeps terminals running in a background server when you close the client or lose your SSH connection."
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "keep local work and saved ssh machines together, with a combined agent list and independent reconnects."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "one rust binary, no electron — runs in whatever terminal you already use."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://herdr.dev/docs/keyboard/"
+quote = "Every binding is configurable, including the prefix itself:"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "plugins — extend panes and workflows."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://herdr.dev/docs/configuration/"
+quote = "Herdr works without a config file. Add one when you want custom keys, themes, sidebar layouts, notifications, or advanced behavior."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/herdrdev/herdr/blob/fc0f99a5c54e40e60270c4f91c20ebaef03bb924/README.md"
+quote = "one rust binary, no electron — runs in whatever terminal you already use."

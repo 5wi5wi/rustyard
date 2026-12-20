@@ -1,17 +1,25 @@
 use clap::{Parser, Subcommand};
 use rustyard_core::config::Config;
+use rustyard_core::features::{CATEGORIES, Feature, Source};
 use rustyard_core::install::{self, Host, Installed, Progress};
-use rustyard_core::manifest::Relation;
+use rustyard_core::manifest::{Kind, Relation};
 use rustyard_core::paths::Paths;
 use rustyard_core::pkgmgr::{Manager, Task};
 use rustyard_core::platform::Os;
 use rustyard_core::receipts::{self, Method};
 use rustyard_core::registry::{self, Index};
+use rustyard_core::search::LicenseFamily;
 use rustyard_core::{Result, api, bail, oxidize, pathenv, replace, search, self_install, self_update, version};
+use std::collections::BTreeSet;
 use std::io::{IsTerminal, Write};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
+
+/// Features one search may need, or leave out.
+pub(crate) const MOST_NEEDED: usize = 10;
+pub(crate) const MOST_COMPARED_APPS: usize = 8;
+pub(crate) const MOST_COMPARED_FEATURES: usize = 30;
 const EDITION: self_update::Edition = if cfg!(feature = "gui") {
     self_update::Edition::App
 } else {
@@ -31,6 +39,57 @@ pub enum Command {
     Search {
         query: Vec<String>,
         /// Print the results as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+        /// Only desktop apps with a window.
+        #[arg(long, conflicts_with = "no_gui")]
+        gui: bool,
+        /// Only apps without a window: terminal tools, services and libraries.
+        #[arg(long)]
+        no_gui: bool,
+        /// Only apps Rustyard can install on this computer.
+        #[arg(long)]
+        os_only: bool,
+        /// Only this kind of project: application, library or framework.
+        #[arg(long, value_parser = parse_kind)]
+        kind: Option<Kind>,
+        /// Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...).
+        #[arg(long, value_parser = parse_license)]
+        license: Option<LicenseFamily>,
+        /// Only apps known to have this feature ("splits", "vi mode"). Repeat it or separate with commas.
+        #[arg(long, value_delimiter = ',')]
+        need: Vec<String>,
+        /// Leave out apps known to have this feature. Apps no claim speaks of stay.
+        #[arg(long, value_delimiter = ',')]
+        without: Vec<String>,
+        /// With --need, also list apps no claim speaks of for it, after the rest.
+        #[arg(long)]
+        include_unknown: bool,
+    },
+    /// Show how search reads words as features ("terminal with gpu and splits").
+    Resolve {
+        words: Vec<String>,
+        /// Print the reading as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+    },
+    /// List the features apps can be searched and compared by.
+    Features {
+        /// Only features for this category, such as terminal.
+        #[arg(long)]
+        category: Option<String>,
+        /// Print the features as JSON, for scripts and AI agents.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare 2 to 8 applications feature by feature.
+    Compare {
+        #[arg(required = true)]
+        apps: Vec<String>,
+        /// Only this feature. Repeat it or separate with commas.
+        #[arg(long, alias = "features", value_delimiter = ',')]
+        feature: Vec<String>,
+        /// Print the comparison as JSON, for scripts and AI agents.
         #[arg(long)]
         json: bool,
     },
@@ -537,20 +596,64 @@ pub fn run(cmd: Command) -> Result<()> {
     match cmd {
         Command::Gui | Command::SelfCmd(_) => unreachable!(),
         Command::Mcp => return crate::mcp::serve(ctx),
-        Command::Search { query, json } => {
-            let q = query.join(" ");
-            let installed = receipts::load_all(&ctx.paths);
-            let hits = search::search(&ctx.index, &q, Some(ctx.host.platform.os));
+        Command::Search {
+            query,
+            json,
+            gui,
+            no_gui,
+            os_only,
+            kind,
+            license,
+            need,
+            without,
+            include_unknown,
+        } => {
+            let index = &ctx.index;
+            for (flag, names) in [("--need", &need), ("--without", &without)] {
+                if names.len() > search::MOST_FEATURES {
+                    bail!("{flag} takes at most {} features", search::MOST_FEATURES);
+                }
+            }
+            let (need, without) = search::needs(index, &need, &without)
+                .map_err(|e| rustyard_core::Error::new(with_hint(e, "`rustyard features` lists them all.")))?;
+            let query = search::Query {
+                text: query.join(" "),
+                os: Some(ctx.host.platform.os),
+                filter: search::Filter {
+                    os: os_only.then_some(ctx.host.platform.os),
+                    gui: (gui || no_gui).then_some(gui),
+                    kind,
+                    license,
+                },
+                category: None,
+                need,
+                without,
+                include_unknown,
+            };
+            let found = search::find(index, &query);
             if json {
-                let items = hits.iter().map(|h| api::search_result(&ctx.index, h)).collect();
-                return print_json(&api::List::new(&ctx.index, items));
+                let items = found
+                    .hits
+                    .iter()
+                    .map(|h| api::found_result(index, h, &found, &query))
+                    .collect();
+                let mut v = serde_json::json!(api::List::new(index, items));
+                v["features"] = serde_json::json!(api::features_asked(index, &found, &query));
+                return print_json(&v);
             }
-            if hits.is_empty() {
-                println!("Nothing found for \"{q}\".");
+            let installed = receipts::load_all(&ctx.paths);
+            for line in ranking_lines(&found, &query) {
+                println!("{line}");
             }
-            for h in hits.iter().take(20) {
+            if found.hits.is_empty() {
+                println!("{}", nothing_found(index, &query));
+            }
+            for h in found.hits.iter().take(20) {
                 let a = h.app;
                 let mut tags = Vec::new();
+                if let Some(c) = api::found_result(index, h, &found, &query).coverage {
+                    tags.push(coverage_tag(index, &c));
+                }
                 if let Some((name, rel)) = &h.replaces {
                     tags.push(format!("{} for {name}", rel.label().to_lowercase()));
                 }
@@ -576,6 +679,45 @@ pub fn run(cmd: Command) -> Result<()> {
                     a.meta.stars,
                     tags.join(", ")
                 );
+            }
+            if let Some(line) = unknown_line(index, &found, &query) {
+                println!("{line}");
+            }
+        }
+        Command::Resolve { words, json } => {
+            let resolution = api::resolve(&ctx.index, &words.join(" "));
+            if json {
+                return print_json(&resolution);
+            }
+            for line in resolution_lines(&resolution) {
+                println!("{line}");
+            }
+        }
+        Command::Features { category, json } => {
+            let category = category
+                .as_deref()
+                .filter(|c| !c.trim().is_empty())
+                .map(category_named)
+                .transpose()
+                .map_err(rustyard_core::Error::new)?;
+            let features = api::features_for(&ctx.index, category);
+            if json {
+                return print_json(&api::List::new(&ctx.index, features));
+            }
+            for line in feature_table(&features) {
+                println!("{line}");
+            }
+        }
+        Command::Compare { apps, feature, json } => {
+            let apps = compared_apps(&ctx, &apps)?;
+            let ids = features_named(&ctx.index, &feature, "--feature", MOST_COMPARED_FEATURES)?;
+            let features: Vec<_> = ids.iter().filter_map(|id| ctx.index.feature(id)).collect();
+            let comparison = api::compare(&ctx.index, &apps, &features);
+            if json {
+                return print_json(&comparison);
+            }
+            for line in comparison_table(&comparison) {
+                println!("{line}");
             }
         }
         Command::Info { app, json } => {
@@ -637,6 +779,9 @@ pub fn run(cmd: Command) -> Result<()> {
                     }
                 }
                 Err(e) => println!("  {step}    {e}"),
+            }
+            for line in feature_lines(&ctx.index, a) {
+                println!("{line}");
             }
         }
         Command::Install { app, yes } => {
@@ -975,6 +1120,34 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
     }
 }
 
+/// The "Features" part of `rustyard info`: a feature a line with where the
+/// claim comes from, then the project's words and the page that says so.
+/// Empty when nothing is known.
+fn feature_lines(index: &Index, a: &registry::App) -> Vec<String> {
+    if a.meta.features.is_empty() {
+        return Vec::new();
+    }
+    let mut lines = vec!["  Features:".to_string()];
+    let plain = |text: &str| rustyard_core::api::clean(text, rustyard_core::features::TEXT_MAX);
+    for c in &a.meta.features {
+        let on = c.systems().map(|s| format!(", {s}")).unwrap_or_default();
+        lines.push(format!(
+            "    {}: {}{on} ({})",
+            plain(index.feature_name(&c.feature)),
+            c.state.label(),
+            c.provenance()
+        ));
+        if let Some(n) = &c.note {
+            lines.push(format!("      {}", plain(n)));
+        }
+        lines.push(match &c.quote {
+            Some(q) => format!("      \"{}\" {}", plain(q), plain(&c.evidence)),
+            None => format!("      {}", plain(&c.evidence)),
+        });
+    }
+    lines
+}
+
 fn truncate(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_string()
@@ -985,8 +1158,296 @@ fn truncate(s: &str, n: usize) -> String {
     }
 }
 
+/// Feature ids for what was typed after `flag`: ids, names or aliases.
+fn features_named(index: &Index, names: &[String], flag: &str, most: usize) -> Result<Vec<String>> {
+    if names.len() > most {
+        bail!("{flag} takes at most {most} features");
+    }
+    search::feature_ids(index, names)
+        .map_err(|e| rustyard_core::Error::new(format!("{e}. `rustyard features` lists them all.")))
+}
+
+/// One of [`CATEGORIES`], however it was capitalized.
+pub(crate) fn category_named(name: &str) -> std::result::Result<&'static str, String> {
+    let name = name.trim().to_lowercase();
+    CATEGORIES
+        .iter()
+        .find(|c| **c == name)
+        .copied()
+        .ok_or_else(|| format!("unknown category `{name}`: choose one of {}", CATEGORIES.join(", ")))
+}
+
+/// The applications to compare, each once.
+pub(crate) fn compared_apps<'a>(ctx: &'a Ctx, names: &[String]) -> Result<Vec<&'a registry::App>> {
+    let wrong = || format!("compare needs 2 to {MOST_COMPARED_APPS} different applications");
+    if names.len() > MOST_COMPARED_APPS {
+        bail!("{}", wrong());
+    }
+    let mut apps: Vec<&registry::App> = Vec::new();
+    for name in names {
+        let app = ctx.app(name)?;
+        if !apps.iter().any(|a| a.id() == app.id()) {
+            apps.push(app);
+        }
+    }
+    if apps.len() < 2 {
+        bail!("{}", wrong());
+    }
+    Ok(apps)
+}
+
+fn and_list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
+    let items: Vec<&str> = items.into_iter().collect();
+    match items.as_slice() {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+fn feature_names(index: &Index, ids: &[String]) -> String {
+    and_list(ids.iter().map(|id| index.feature_name(id)))
+}
+
+/// Says which features the words named, as they only rank and never filter.
+/// An error about features, with `hint` added when a name was unknown.
+pub(crate) fn with_hint(error: String, hint: &str) -> String {
+    match error.contains("unknown feature") {
+        true => format!("{error}. {hint}"),
+        false => error,
+    }
+}
+
+fn or_list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
+    let items: Vec<&str> = items.into_iter().collect();
+    match items.as_slice() {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} or {last}", rest.join(", ")),
+    }
+}
+
+/// What the words of a search were read as, when that ranks apps.
+fn ranking_lines(found: &search::Found, q: &search::Query) -> Vec<String> {
+    let names = |features: &[&Feature], skip: &[String]| -> Vec<String> {
+        features
+            .iter()
+            .filter(|f| !q.need.contains(&f.id) && !q.without.contains(&f.id) && !skip.contains(&f.id))
+            .map(|f| f.name.clone())
+            .collect()
+    };
+    let it = |n: usize| if n == 1 { "it" } else { "them" };
+    let mut lines = Vec::new();
+    let ranked = names(&found.read, &[]);
+    if !ranked.is_empty() {
+        lines.push(format!(
+            "Ranking by features: {}. Use --need to require {}.",
+            ranked.join(", "),
+            it(ranked.len())
+        ));
+    }
+    let lower = names(&found.read_without, &[]);
+    if !lower.is_empty() {
+        lines.push(format!(
+            "Ranking lower: {}. Use --without to leave {} out.",
+            lower.join(", "),
+            it(lower.len())
+        ));
+    }
+    lines
+}
+
+fn coverage_tag(index: &Index, c: &api::Coverage) -> String {
+    let names = |ids: &[String]| feature_names(index, ids);
+    let asked = c.has.len() + c.partly.len() + c.lacks.len() + c.planned.len() + c.unknown.len();
+    let has = c.has.len() + c.partly.len();
+    let plural = if asked == 1 { "" } else { "s" };
+    let mut parts = Vec::new();
+    if has > 0 {
+        parts.push(format!("{has} of {asked} feature{plural}"));
+    }
+    if !c.partly.is_empty() {
+        parts.push(format!("{} partly", names(&c.partly)));
+    }
+    if !c.lacks.is_empty() {
+        parts.push(format!("lacks {}", names(&c.lacks)));
+    }
+    if !c.planned.is_empty() {
+        parts.push(format!("{} planned", names(&c.planned)));
+    }
+    if !c.unknown.is_empty() {
+        parts.push(format!("{} unknown", names(&c.unknown)));
+    }
+    parts.join(", ")
+}
+
+fn nothing_found(index: &Index, q: &search::Query) -> String {
+    let text = q.text.trim();
+    if q.need.is_empty() {
+        return format!("Nothing found for \"{text}\".");
+    }
+    let needed = feature_names(index, &q.need);
+    let narrowed = !text.is_empty() || !q.without.is_empty() || q.filter != search::Filter::default();
+    match narrowed {
+        false => format!("No app is known to have {needed}."),
+        true => format!("No app known to have {needed} matches this search."),
+    }
+}
+
+fn unknown_line(index: &Index, found: &search::Found, q: &search::Query) -> Option<String> {
+    let more = if found.hits.is_empty() { "" } else { " more" };
+    let (apps, them) = match found.unknown_left_out {
+        0 => return None,
+        1 => (format!("1{more} app has"), "it"),
+        n => (format!("{n}{more} apps have"), "them"),
+    };
+    let ids: Vec<&str> = q
+        .need
+        .iter()
+        .filter_map(|id| index.feature(id))
+        .map(|f| f.name.as_str())
+        .collect();
+    Some(format!(
+        "{apps} no claim yet for {}: unknown, not missing. Add --include-unknown to list {them}.",
+        or_list(ids)
+    ))
+}
+
+fn resolution_lines(r: &api::Resolution) -> Vec<String> {
+    let features = |list: &[api::ResolvedFeature]| -> String {
+        let named: Vec<String> = list.iter().map(|f| format!("{} (\"{}\")", f.name, f.words)).collect();
+        named.join(", ")
+    };
+    let mut lines = Vec::new();
+    if !r.features.is_empty() {
+        lines.push(format!("Features: {}", features(&r.features)));
+    }
+    if !r.without.is_empty() {
+        lines.push(format!("Left out: {}", features(&r.without)));
+    }
+    if !r.other_words.is_empty() {
+        lines.push(format!("Other words: {}", r.other_words.join(", ")));
+    }
+    if lines.is_empty() {
+        lines.push("No features or other words found.".into());
+    }
+    lines
+}
+
+fn feature_table(features: &[api::FeatureRecord]) -> Vec<String> {
+    if features.is_empty() {
+        return vec!["No features are listed yet. `rustyard sync` gets the newest registry.".into()];
+    }
+    let name_width = features.iter().map(|f| f.name.chars().count()).max().unwrap_or(0);
+    let id_width = features.iter().map(|f| f.id.chars().count()).max().unwrap_or(0);
+    let mut lines: Vec<String> = features
+        .iter()
+        .map(|f| {
+            let apps = match f.apps {
+                1 => "1 app".to_string(),
+                n => format!("{n} apps"),
+            };
+            let aliases = truncate(&f.aliases.join(", "), 60);
+            let line = format!("{:<name_width$}  {:<id_width$}  {apps:>8}  {aliases}", f.name, f.id);
+            line.trim_end().to_string()
+        })
+        .collect();
+    lines.push(String::new());
+    lines.push("Counts are apps known to have the feature. Use one with `rustyard search --need <id>`.".into());
+    lines
+}
+
+fn comparison_table(c: &api::Comparison) -> Vec<String> {
+    if c.features.is_empty() {
+        return vec!["No claims about features of these apps yet: all unknown.".into()];
+    }
+    let rows: Vec<(&str, Vec<String>)> = c
+        .features
+        .iter()
+        .map(|f| (f.name.as_str(), f.cells.iter().map(cell_text).collect()))
+        .collect();
+    let first = rows.iter().map(|(name, _)| name.chars().count()).max().unwrap_or(0);
+    let widths: Vec<usize> = c
+        .apps
+        .iter()
+        .enumerate()
+        .map(|(i, a)| {
+            rows.iter()
+                .map(|(_, cells)| cells[i].chars().count())
+                .chain([a.name.chars().count()])
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    let line = |label: &str, cells: Vec<&str>| {
+        let mut s = format!("{label:<first$}");
+        for (cell, width) in cells.iter().zip(&widths) {
+            s.push_str(&format!("  {cell:<width$}"));
+        }
+        s.trim_end().to_string()
+    };
+    let mut lines = vec![line("", c.apps.iter().map(|a| a.name.as_str()).collect())];
+    for (name, cells) in &rows {
+        lines.push(line(name, cells.iter().map(String::as_str).collect()));
+    }
+    lines.push(String::new());
+    lines.extend(comparison_notes(c));
+    lines
+}
+
+fn cell_text(cell: &api::Cell) -> String {
+    let Some(state) = cell.state else {
+        return "–".into();
+    };
+    match cell.os.as_slice() {
+        [] => state.label().into(),
+        os => format!("{} ({})", state.label(), and_list(os.iter().map(|o| o.label()))),
+    }
+}
+
+/// What an empty cell means and where the claims come from.
+fn comparison_notes(c: &api::Comparison) -> Vec<String> {
+    let cells = || c.features.iter().flat_map(|f| &f.cells);
+    let mut notes = Vec::new();
+    if cells().any(|cell| cell.state.is_none()) {
+        notes.push("– means unknown: no claim yet, not that the app lacks it.".to_string());
+    }
+    let unchecked: BTreeSet<Source> = cells()
+        .filter_map(|cell| cell.evidence.as_ref())
+        .filter(|e| e.checked.is_none())
+        .map(|e| e.source)
+        .collect();
+    if !unchecked.is_empty() {
+        let from: Vec<String> = unchecked.iter().map(|s| lowercase_first(s.label())).collect();
+        notes.push(format!(
+            "Claims {} are not checked by a person yet.",
+            and_list(from.iter().map(String::as_str))
+        ));
+    }
+    notes.push("`rustyard info <app>` shows the project's own words and a link for each.".into());
+    notes
+}
+
+fn lowercase_first(s: &str) -> String {
+    let mut chars = s.chars();
+    chars
+        .next()
+        .map(|c| c.to_lowercase().chain(chars).collect())
+        .unwrap_or_default()
+}
+
+fn parse_kind(s: &str) -> std::result::Result<Kind, String> {
+    serde_json::from_value(serde_json::json!(s.to_lowercase()))
+        .map_err(|_| "expected application, library or framework".to_string())
+}
+
+fn parse_license(s: &str) -> std::result::Result<LicenseFamily, String> {
+    serde_json::from_value(serde_json::json!(s.to_lowercase()))
+        .map_err(|_| "expected permissive or copyleft".to_string())
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use rustyard_core::registry::bundled;
 
@@ -1039,6 +1500,394 @@ mod tests {
         };
         receipts::save(&paths, &r).unwrap();
         assert_eq!(id("rg"), "rg");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The bundled registry with "Tabs" known and ripgrep claiming two features.
+    fn claimed() -> Index {
+        use rustyard_core::features::{Claim, Feature, Source, State};
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        index.features = vec![Feature {
+            id: "tabs".into(),
+            name: "Tabs".into(),
+            aliases: Vec::new(),
+            applies_to: Vec::new(),
+            description: None,
+            renamed_from: Vec::new(),
+        }];
+        let rg = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        rg.meta.features = vec![
+            Claim {
+                feature: "tabs".into(),
+                state: State::Partial,
+                source: Source::Extracted,
+                evidence: "https://github.com/BurntSushi/ripgrep/blob/master/README.md".into(),
+                quote: Some("Searches in tabs.".into()),
+                checked: None,
+                note: None,
+                os: vec![Os::Linux, Os::Macos],
+            },
+            Claim {
+                feature: "splits".into(),
+                state: State::Yes,
+                source: Source::Maintainer,
+                evidence: "https://github.com/BurntSushi/ripgrep".into(),
+                quote: None,
+                checked: Some("2026-12-19".into()),
+                note: Some("Only in the terminal.".into()),
+                os: Vec::new(),
+            },
+        ];
+        index
+    }
+
+    #[test]
+    fn info_lists_features_with_the_projects_words_and_where_it_says_so() {
+        let index = claimed();
+        let rg = index.app("ripgrep").unwrap();
+        assert_eq!(
+            feature_lines(&index, rg),
+            [
+                "  Features:",
+                "    Tabs: Partly, macOS and Linux only (From the project's pages, not checked)",
+                "      \"Searches in tabs.\" https://github.com/BurntSushi/ripgrep/blob/master/README.md",
+                "    splits: Yes (From Rustyard's maintainers, checked 2026-12-19)",
+                "      Only in the terminal.",
+                "      https://github.com/BurntSushi/ripgrep",
+            ]
+        );
+        assert!(feature_lines(&index, index.app("bat").unwrap()).is_empty());
+    }
+
+    #[test]
+    fn info_json_carries_features_and_their_evidence() {
+        let index = claimed();
+        let v = serde_json::to_value(api::detail(&index, index.app("ripgrep").unwrap())).unwrap();
+        assert_eq!(v["features"][0]["id"], "tabs");
+        assert_eq!(v["features"][0]["name"], "Tabs");
+        assert_eq!(v["features"][0]["state"], "partial");
+        assert_eq!(v["features"][1]["state"], "yes");
+        assert_eq!(v["feature_evidence"][0]["source"], "extracted");
+        assert_eq!(v["feature_evidence"][0]["quote"], "Searches in tabs.");
+        assert_eq!(v["feature_evidence"][1]["checked"], "2026-12-19");
+    }
+
+    const FEATURES: &str = r#"
+[[feature]]
+id = "gpu-rendering"
+name = "GPU rendering"
+aliases = ["gpu", "gpu accelerated"]
+
+[[feature]]
+id = "splits"
+name = "Split panes"
+aliases = ["panes"]
+applies_to = ["terminal", "development"]
+
+[[feature]]
+id = "vim-keybindings"
+name = "Vim keybindings"
+aliases = ["vi mode", "vim mode"]
+applies_to = ["development"]
+
+[[feature]]
+id = "terminal-images"
+name = "Images in the terminal"
+aliases = ["sixel"]
+applies_to = ["terminal"]
+"#;
+
+    fn claim(feature: &str, state: rustyard_core::features::State) -> rustyard_core::features::Claim {
+        rustyard_core::features::Claim {
+            feature: feature.into(),
+            state,
+            source: Source::Extracted,
+            evidence: "https://github.com/example/example/blob/main/README.md".into(),
+            quote: Some("It does.".into()),
+            checked: None,
+            note: None,
+            os: Vec::new(),
+        }
+    }
+
+    /// The bundled registry with four features and claims for a few
+    /// terminals and editors. Nobody has checked any other app.
+    pub(crate) fn featured() -> Index {
+        use rustyard_core::features::{State, parse_features};
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        index.features = parse_features(FEATURES, &index.incumbents).unwrap();
+        let images_on_two = rustyard_core::features::Claim {
+            os: vec![Os::Linux, Os::Macos],
+            ..claim("terminal-images", State::Yes)
+        };
+        let checked_vim = rustyard_core::features::Claim {
+            source: Source::Maintainer,
+            checked: Some("2026-12-19".into()),
+            ..claim("vim-keybindings", State::Yes)
+        };
+        let claims = [
+            (
+                "alacritty",
+                vec![claim("gpu-rendering", State::Yes), claim("splits", State::No)],
+            ),
+            (
+                "wezterm",
+                vec![
+                    claim("gpu-rendering", State::Yes),
+                    claim("splits", State::Yes),
+                    images_on_two,
+                ],
+            ),
+            (
+                "rio",
+                vec![claim("gpu-rendering", State::Yes), claim("splits", State::Partial)],
+            ),
+            ("zed", vec![checked_vim]),
+            ("helix", vec![claim("vim-keybindings", State::Partial)]),
+        ];
+        for (id, list) in claims {
+            index.apps.iter_mut().find(|a| a.id() == id).unwrap().meta.features = list;
+        }
+        index
+    }
+
+    fn query(index: &Index, text: &str, need: &[&str], include_unknown: bool) -> search::Query {
+        search::Query {
+            text: text.into(),
+            need: search::feature_ids(index, need).unwrap(),
+            include_unknown,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn search_flags_take_repeats_and_commas() {
+        let cli = Cli::try_parse_from([
+            "rustyard",
+            "search",
+            "terminal",
+            "--need",
+            "gpu,vi mode",
+            "--need",
+            "splits",
+            "--without",
+            "sixel",
+            "--include-unknown",
+        ])
+        .unwrap();
+        let Some(Command::Search {
+            query,
+            need,
+            without,
+            include_unknown,
+            ..
+        }) = cli.command
+        else {
+            panic!("not a search");
+        };
+        assert_eq!(query, ["terminal"]);
+        assert_eq!(need, ["gpu", "vi mode", "splits"]);
+        assert_eq!(without, ["sixel"]);
+        assert!(include_unknown);
+        assert!(Cli::try_parse_from(["rustyard", "search", "--need", "splits"]).is_ok());
+    }
+
+    #[test]
+    fn features_are_named_by_id_name_or_alias_and_a_wrong_one_is_refused() {
+        let index = featured();
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            features_named(
+                &index,
+                &names(&["vi mode", "Split panes", "gpu-rendering", "vim mode"]),
+                "--need",
+                10
+            )
+            .unwrap(),
+            ["vim-keybindings", "splits", "gpu-rendering"]
+        );
+        let e = features_named(&index, &names(&["vim mod"]), "--need", 10)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("unknown feature `vim mod`") && e.contains("vim-keybindings"),
+            "{e}"
+        );
+        let e = features_named(&index, &names(&["gpu"; 11]), "--need", 10)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(e, "--need takes at most 10 features");
+    }
+
+    #[test]
+    fn rows_say_how_much_of_what_was_asked_each_app_has() {
+        let index = featured();
+        let q = query(&index, "terminal gpu sixel", &["splits"], true);
+        let found = search::find(&index, &q);
+        let tag = |id: &str| {
+            let hit = found.hits.iter().find(|h| h.app.id() == id).unwrap();
+            coverage_tag(&index, &api::found_result(&index, hit, &found, &q).coverage.unwrap())
+        };
+        assert_eq!(tag("wezterm"), "3 of 3 features");
+        assert_eq!(
+            tag("rio"),
+            "2 of 3 features, Split panes partly, Images in the terminal unknown"
+        );
+        assert_eq!(
+            tag("ripgrep"),
+            "Split panes, GPU rendering and Images in the terminal unknown"
+        );
+        assert!(found.hits.iter().all(|h| h.app.id() != "alacritty"), "it lacks splits");
+
+        let lacking = api::Coverage {
+            has: vec!["gpu-rendering".into()],
+            lacks: vec!["splits".into()],
+            planned: vec!["vim-keybindings".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            coverage_tag(&index, &lacking),
+            "1 of 3 features, lacks Split panes, Vim keybindings planned"
+        );
+    }
+
+    #[test]
+    fn features_read_from_the_words_rank_and_need_requires() {
+        let index = featured();
+        let q = query(&index, "terminal with gpu and panes", &["splits"], false);
+        let found = search::find(&index, &q);
+        assert_eq!(
+            ranking_lines(&found, &q),
+            ["Ranking by features: GPU rendering. Use --need to require it."]
+        );
+        let q = query(&index, "terminal without gpu", &[], false);
+        assert_eq!(
+            ranking_lines(&search::find(&index, &q), &q),
+            ["Ranking lower: GPU rendering. Use --without to leave it out."]
+        );
+        let q = query(&index, "terminal", &[], false);
+        assert!(ranking_lines(&search::find(&index, &q), &q).is_empty());
+    }
+
+    #[test]
+    fn apps_nobody_checked_are_counted_and_never_called_missing() {
+        let index = featured();
+        let q = query(&index, "", &["splits"], false);
+        let found = search::find(&index, &q);
+        let ids: Vec<&str> = found.hits.iter().map(|h| h.app.id()).collect();
+        assert_eq!(ids, ["wezterm", "rio"]);
+        let n = index.apps.len() - 3;
+        assert_eq!(
+            unknown_line(&index, &found, &q).unwrap(),
+            format!(
+                "{n} more apps have no claim yet for Split panes: unknown, not missing. Add --include-unknown to list them."
+            )
+        );
+
+        let q = query(&index, "ripgrep", &["splits", "vi mode"], false);
+        let found = search::find(&index, &q);
+        assert!(found.hits.is_empty());
+        assert_eq!(
+            nothing_found(&index, &q),
+            "No app known to have Split panes and Vim keybindings matches this search."
+        );
+        assert_eq!(
+            unknown_line(&index, &found, &q).unwrap(),
+            format!(
+                "{} apps have no claim yet for Split panes or Vim keybindings: unknown, not missing. Add --include-unknown to list them.",
+                found.unknown_left_out
+            )
+        );
+        let one = search::Found {
+            hits: Vec::new(),
+            read: Vec::new(),
+            read_without: Vec::new(),
+            unknown_left_out: 1,
+        };
+        assert_eq!(
+            unknown_line(&index, &one, &q).unwrap(),
+            "1 app has no claim yet for Split panes or Vim keybindings: unknown, not missing. Add --include-unknown to list it."
+        );
+        let q = query(&index, " ", &["vi mode"], false);
+        assert_eq!(nothing_found(&index, &q), "No app is known to have Vim keybindings.");
+        let filtered = search::Query {
+            filter: search::Filter {
+                kind: Some(Kind::Library),
+                ..search::Filter::default()
+            },
+            ..q.clone()
+        };
+        assert_eq!(
+            nothing_found(&index, &filtered),
+            "No app known to have Vim keybindings matches this search."
+        );
+        assert!(unknown_line(&index, &search::find(&index, &query(&index, "", &[], false)), &q).is_none());
+    }
+
+    #[test]
+    fn features_list_by_category() {
+        let index = featured();
+        assert_eq!(category_named(" Terminal "), Ok("terminal"));
+        assert!(category_named("terminals").unwrap_err().contains("development"));
+        let lines = feature_table(&api::features_for(&index, Some("terminal")));
+        assert_eq!(lines.len(), 5, "{lines:#?}");
+        assert_eq!(
+            lines[0],
+            "GPU rendering           gpu-rendering      3 apps  gpu, gpu accelerated"
+        );
+        assert_eq!(lines[1], "Split panes             splits             2 apps  panes");
+        assert_eq!(lines[2], "Images in the terminal  terminal-images     1 app  sixel");
+        assert!(lines[4].contains("rustyard search --need <id>"));
+        assert!(feature_table(&[])[0].starts_with("No features"));
+    }
+
+    #[test]
+    fn compare_shows_unknown_as_a_dash_and_says_where_claims_come_from() {
+        let index = featured();
+        let apps: Vec<_> = ["alacritty", "wezterm", "zed"]
+            .iter()
+            .map(|id| index.app(id).unwrap())
+            .collect();
+        assert_eq!(
+            comparison_table(&api::compare(&index, &apps, &[])),
+            [
+                "                        Alacritty  WezTerm                Zed",
+                "GPU rendering           Yes        Yes                    –",
+                "Split panes             No         Yes                    –",
+                "Vim keybindings         –          –                      Yes",
+                "Images in the terminal  –          Yes (Linux and macOS)  –",
+                "",
+                "– means unknown: no claim yet, not that the app lacks it.",
+                "Claims from the project's pages are not checked by a person yet.",
+                "`rustyard info <app>` shows the project's own words and a link for each.",
+            ]
+        );
+        let bat = index.app("bat").unwrap();
+        let none = api::compare(&index, &[bat, bat], &[]);
+        assert_eq!(
+            comparison_table(&none),
+            ["No claims about features of these apps yet: all unknown."]
+        );
+    }
+
+    #[test]
+    fn compare_takes_two_to_eight_different_apps() {
+        let dir = std::env::temp_dir().join(format!("rustyard-test-compare-{}", std::process::id()));
+        let mut ctx = Ctx::with_paths(Paths::under(dir.clone())).unwrap();
+        ctx.index = featured();
+        let names = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let ids = |n: &[&str]| -> Vec<String> {
+            compared_apps(&ctx, &names(n))
+                .unwrap()
+                .iter()
+                .map(|a| a.id().to_string())
+                .collect()
+        };
+        assert_eq!(ids(&["rg", "Alacritty", "ripgrep"]), ["ripgrep", "alacritty"]);
+        let wrong = |n: &[&str]| compared_apps(&ctx, &names(n)).unwrap_err().to_string();
+        assert!(wrong(&["rg", "ripgrep"]).contains("2 to 8 different"));
+        assert!(wrong(&["rg"; 9]).contains("2 to 8 different"));
+        assert!(wrong(&["rg", "no-such-app"]).contains("`no-such-app`"));
         std::fs::remove_dir_all(dir).ok();
     }
 }

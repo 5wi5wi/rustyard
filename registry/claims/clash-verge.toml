@@ -1,0 +1,32 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/clash-verge-rev/clash-verge-rev/blob/f5124177799182323174ea61ee2a0da6d10103bf/docs/README_en.md"
+quote = "Clean, polished UI with theme color controls, proxy group/tray icons, and CSS Injection"
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/clash-verge-rev/clash-verge-rev/blob/f5124177799182323174ea61ee2a0da6d10103bf/docs/README_en.md"
+quote = "Enhanced profile management (Merge and Script helpers) with configuration syntax hints"
+note = "Scripts are JavaScript that change proxy profiles."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/clash-verge-rev/clash-verge-rev/blob/f5124177799182323174ea61ee2a0da6d10103bf/docs/README_en.md"
+quote = "WebDAV-based backup and sync for configurations"
+note = "Configuration only, to a WebDAV server."
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/clash-verge-rev/clash-verge-rev/blob/f5124177799182323174ea61ee2a0da6d10103bf/docs/README_en.md"
+quote = "WebDAV-based backup and sync for configurations"
+note = "Configuration only, through a WebDAV server."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/clash-verge-rev/clash-verge-rev/blob/f5124177799182323174ea61ee2a0da6d10103bf/docs/README_en.md"
+quote = "Clash Verge Rev does not collect any user data; configuration and logs stay on your own device."

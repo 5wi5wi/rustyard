@@ -1,0 +1,13 @@
+sites = ["https://v2.tauri.app"]
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://v2.tauri.app/plugin/"
+quote = "More plugins and recipes built by the Tauri community."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://v2.tauri.app/develop/"
+quote = "tauri dev watches your src-tauri folder and its dependent crates in the workspace for changes, so your application is automatically rebuilt and restarted whenever you modify them."

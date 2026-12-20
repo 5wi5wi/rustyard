@@ -1,0 +1,29 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/casey/just/blob/a1d8e8490427309c487f080192fe9018d1babe4c/README.md"
+quote = "Command line completion scripts are available for most popular shells."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/casey/just/blob/a1d8e8490427309c487f080192fe9018d1babe4c/README.md"
+quote = "The --dump command can be used with --dump-format json to print a JSON representation of a justfile."
+
+[task-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/casey/just/blob/a1d8e8490427309c487f080192fe9018d1babe4c/README.md"
+quote = "just is a handy way to save and run project-specific commands."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/casey/just/blob/a1d8e8490427309c487f080192fe9018d1babe4c/README.md"
+quote = "just is available as a Docker image from the GitHub Container Registry."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/casey/just/blob/a1d8e8490427309c487f080192fe9018d1babe4c/README.md"
+quote = "Linux, macOS, Windows, and other reasonable unixes are supported with no additional dependencies."

@@ -42,6 +42,7 @@
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use rustyard_core::assets::{self, Filter, Resolution};
+use rustyard_core::features::{Claim, Feature};
 use rustyard_core::manifest::{Kind, Manifest, Source, is_valid_icon};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
@@ -64,13 +65,17 @@ mod review;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["validate", dir] => validate(Path::new(dir)).map(|(apps, inc, policy)| {
+        ["validate", dir] => validate(Path::new(dir)).and_then(|(apps, inc, policy)| {
+            let (features, claims) = features(Path::new(dir), &apps, &inc)?;
             println!(
-                "{} manifests, {} incumbents and {} blocks are valid.",
+                "{} manifests, {} incumbents, {} blocks, {} features and claims for {} applications are valid.",
                 apps.len(),
                 inc.len(),
-                policy.block.len()
+                policy.block.len(),
+                features.len(),
+                claims.len()
             );
+            Ok(())
         }),
         ["build", dir, out, rest @ ..] => match build_options(rest) {
             Some(o) => build(Path::new(dir), Path::new(out), &o),
@@ -242,8 +247,66 @@ fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<S
     };
     let ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
     errors.extend(policy.validate(&ids).into_iter().map(|p| format!("security.toml: {p}")));
+    if let Err(e) = features(dir, &manifests, &incumbents) {
+        errors.extend(e);
+    }
     if errors.is_empty() {
         Ok((manifests, incumbents, policy))
+    } else {
+        Err(errors)
+    }
+}
+
+type Claims = BTreeMap<String, Vec<Claim>>;
+
+/// `features.toml` and the claims in `claims/`, checked against the
+/// manifests. Both are optional, so test registries need neither.
+fn features(
+    dir: &Path,
+    manifests: &[Manifest],
+    incumbents: &[Incumbent],
+) -> Result<(Vec<Feature>, Claims), Vec<String>> {
+    let features = match std::fs::read_to_string(dir.join("features.toml")) {
+        Ok(t) => rustyard_core::features::parse_features(&t, incumbents)
+            .map_err(|e| e.into_iter().map(|e| format!("features.toml: {e}")).collect::<Vec<_>>())?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(vec![format!("features.toml: {e}")]),
+    };
+    let mut files: Vec<_> = match std::fs::read_dir(dir.join("claims")) {
+        Ok(entries) => entries.filter_map(|e| e.ok().map(|e| e.path())).collect(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(e) => return Err(vec![format!("claims: {e}")]),
+    };
+    files.sort();
+    let mut errors = Vec::new();
+    let mut claims = Claims::new();
+    for path in files {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let Some(id) = name.strip_suffix(".toml") else {
+            errors.push(format!("claims/{name}: only <app id>.toml files belong here"));
+            continue;
+        };
+        let Some(app) = manifests.iter().find(|m| m.id == id) else {
+            errors.push(format!("claims/{name}: no application `{id}` in apps/"));
+            continue;
+        };
+        let parsed = std::fs::read_to_string(&path)
+            .map_err(|e| vec![e.to_string()])
+            .and_then(|t| rustyard_core::features::parse_claims(&t, app, &features));
+        let today = &rfc3339(now_secs())[..10];
+        match parsed {
+            Ok(c) if c.is_empty() => errors.push(format!("claims/{name}: no claims")),
+            Ok(c) if c.iter().any(|c| c.checked.as_deref().is_some_and(|d| d > today)) => {
+                errors.push(format!("claims/{name}: a `checked` date is after today"))
+            }
+            Ok(c) => {
+                claims.insert(id.to_string(), c);
+            }
+            Err(e) => errors.extend(e.into_iter().map(|e| format!("claims/{name}: {e}"))),
+        }
+    }
+    if errors.is_empty() {
+        Ok((features, claims))
     } else {
         Err(errors)
     }
@@ -356,6 +419,7 @@ fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
             released_at: release.and_then(|r| r.published_at),
             assets: assets_kept,
             tested: Vec::new(),
+            features: Vec::new(),
             platforms,
             icon,
             unofficial: m.unofficial.clone(),
@@ -1223,6 +1287,7 @@ fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<(), Vec<Strin
         compat,
     } = *options;
     let (manifests, incumbents, policy) = validate(dir)?;
+    let (features, mut claims) = features(dir, &manifests, &incumbents)?;
     let compat = match compat {
         Some(p) => {
             let at = |e: String| vec![format!("{}: {e}", p.display())];
@@ -1271,6 +1336,7 @@ fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<(), Vec<Strin
     for a in &mut apps {
         assets::prune(&a.manifest, &mut a.meta.assets);
         a.meta.tested = tests_of(a, compat.as_ref());
+        a.meta.features = claims.remove(a.id()).unwrap_or_default();
     }
     apps.sort_by(|a, b| a.manifest.id.cmp(&b.manifest.id));
     let index = Index {
@@ -1280,6 +1346,7 @@ fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<(), Vec<Strin
         incumbents,
         rustyard,
         blocked: policy.block.clone(),
+        features,
     };
     index.validate().map_err(|e| vec![e.to_string()])?;
     let json = serde_json::to_string(&index).map_err(|e| vec![e.to_string()])?;

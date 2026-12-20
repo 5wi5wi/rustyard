@@ -4,9 +4,11 @@
 //! Read-only: it searches the registry and installs nothing.
 
 use crate::{
-    MAX_BODY, MAX_LIMIT, MAX_QUERY_CHARS, Response, SearchParams, find_alternatives, get_app, list_categories,
-    parse_os, search_apps,
+    MAX_BODY, MAX_COMPARE_APPS, MAX_COMPARE_FEATURES, MAX_FEATURES, MAX_LIMIT, MAX_QUERY_CHARS, Response, SearchParams,
+    apps_by_id, compare_apps, compared_ids, feature_category, find_alternatives, get_app, list_categories,
+    list_features, listed, parse_filter, parse_os, resolve_features, search_apps,
 };
+use rustyard_core::features::CATEGORIES;
 use rustyard_core::registry::Index;
 use serde_json::{Value, json};
 
@@ -116,26 +118,40 @@ fn tools() -> Value {
     };
     let text =
         |description: &str| json!({ "type": "string", "maxLength": MAX_QUERY_CHARS, "description": description });
+    let names = |most: usize, description: &str| {
+        json!({
+            "type": "array",
+            "items": { "type": "string", "maxLength": MAX_QUERY_CHARS },
+            "maxItems": most,
+            "description": description,
+        })
+    };
     json!([
         tool(
             "search_apps",
             "Search Rust applications",
-            "Search Rustyard's registry of applications written in Rust. Searching for a program the user already uses (\"vscode\", \"grep\", \"Postman\", \"tmux\") finds Rust applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Best match first.",
+            "Search Rustyard's registry of applications written in Rust. Searching for a program the user already uses (\"vscode\", \"grep\", \"Postman\", \"tmux\") finds Rust applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Words that name a feature (\"gpu\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, but leave no app out; `features.read` lists them, and `features.read_without` lists features the words ask to leave out (\"without ai\"), which rank lower. Few apps have claims yet, so prefer feature words in `query`, and use `need` only when the user insists. `need` is strict: only apps known to have every needed feature, at least in part, are kept; with `include_unknown`, apps no claim speaks of for a needed feature come after the rest. `features.unknown_left_out` counts the apps left out only because no claim speaks of them: unknown, not missing, so tell the user and offer `include_unknown`. With features asked, each item has `coverage`: the asked features it `has`, has `partly` (in part or with a plugin), `lacks`, has `planned`, or that are `unknown`. Best match first.",
             json!({
                 "type": "object",
                 "properties": {
-                    "query": text("A program to replace, an app name, a category or keywords."),
-                    "os": { "type": "string", "enum": ["windows", "macos", "linux"], "description": "Rank apps that run on this system higher." },
+                    "query": text("A program to replace, an app name, a category or keywords. Can be empty or left out when `need` is given."),
+                    "os": { "type": "string", "enum": ["windows", "macos", "linux"], "description": "Rank apps that run on this system higher, and read feature claims for it." },
                     "category": text("Only apps in this category (see list_categories)."),
+                    "os_only": { "type": "boolean", "description": "Only apps Rustyard can install on `os`, instead of ranking them first." },
+                    "gui": { "type": "boolean", "description": "true: only desktop apps with a window. false: only ones without a window, such as terminal tools, services and libraries." },
+                    "kind": { "type": "string", "enum": ["application", "library", "framework"], "description": "Only this kind of project." },
+                    "license": { "type": "string", "enum": ["permissive", "copyleft"], "description": "Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...)." },
+                    "need": names(MAX_FEATURES, "Features every app must be known to have, by id, name or alias (see list_features and resolve_features). Apps that have them all fully come first."),
+                    "without": names(MAX_FEATURES, "Features no app may be known to have, by id, name or alias. Apps no claim speaks of for them stay."),
+                    "include_unknown": { "type": "boolean", "description": "Also keep apps no claim speaks of for a needed feature, after the apps known to have them. Default false." },
                     "limit": { "type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "description": format!("Most results to return (default {DEFAULT_MCP_LIMIT}).") },
                 },
-                "required": ["query"],
             }),
         ),
         tool(
             "get_app",
             "Get an application",
-            "One application by its Rustyard id (from search_apps): description, what it replaces, platforms, license, page on rustyard.store, install command, and its release files with SHA-256 digests.",
+            "One application by its Rustyard id (from search_apps): description, what it replaces, platforms, license, page on rustyard.store, install command, and its release files with SHA-256 digests. `features` lists what the app is known to have or lack (state yes, partial, plugin, planned or no); a feature not listed is unknown, not missing. `feature_evidence` gives each claim's source, the page that says so and the project's own words from it; `checked` is null until a person has opened that page.",
             json!({
                 "type": "object",
                 "properties": { "id": text("Rustyard id, such as \"ripgrep\".") },
@@ -157,6 +173,46 @@ fn tools() -> Value {
             "List categories",
             "Categories in Rustyard's registry, with the number of applications in each. Use one as `category` in search_apps.",
             json!({ "type": "object", "properties": {} }),
+        ),
+        tool(
+            "list_features",
+            "List features",
+            "Features apps can have, such as \"GPU rendering\" or \"Vim keybindings\": id, name, aliases, the categories each is about (empty means all) and how many apps are known to have it. Use an id in `need` or `without` of search_apps, or in compare_apps.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "category": { "type": "string", "enum": CATEGORIES, "description": "Only features that apply to apps of this category." },
+                },
+            }),
+        ),
+        tool(
+            "resolve_features",
+            "Read words as features",
+            "How search reads words as features, without searching: the features they name, those they ask to leave out (\"without ai\"), and the other words. Deterministic: it matches feature ids, names and aliases from the registry and calls no other service. Use it to check what a user's words mean before searching with `need`.",
+            json!({
+                "type": "object",
+                "properties": { "text": text("Words such as \"terminal with gpu rendering and vi mode\".") },
+                "required": ["text"],
+            }),
+        ),
+        tool(
+            "compare_apps",
+            "Compare applications on features",
+            "Apps side by side on features. Each cell has the app's state for the feature (yes, partial, plugin, planned or no), the systems it holds on, and its evidence: the page that says so and the project's words. A null state means unknown: no claim yet, not that the app lacks it. A claim with `os` holds on those systems only and says nothing of others. Without `features`, compares every feature any of the apps has a claim for.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "apps": {
+                        "type": "array",
+                        "items": { "type": "string", "maxLength": MAX_QUERY_CHARS },
+                        "minItems": 2,
+                        "maxItems": MAX_COMPARE_APPS,
+                        "description": "Rustyard ids of the apps, such as [\"alacritty\", \"wezterm\"].",
+                    },
+                    "features": names(MAX_COMPARE_FEATURES, "Features by id, name or alias."),
+                },
+                "required": ["apps"],
+            }),
         ),
     ])
 }
@@ -181,14 +237,46 @@ fn text<'a>(args: &'a Value, key: &str, required: bool) -> Result<Option<&'a str
     }
 }
 
+fn flag(args: &Value, key: &str) -> Result<Option<bool>, Failure> {
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::Bool(b)) => Ok(Some(*b)),
+        Some(_) => Err(invalid(format!("`{key}` must be true or false"))),
+    }
+}
+
+fn list(args: &Value, key: &str, most: usize) -> Result<Vec<String>, Failure> {
+    let wrong = || invalid(format!("`{key}` must be a list of strings"));
+    match args.get(key) {
+        None | Some(Value::Null) => Ok(Vec::new()),
+        Some(Value::Array(items)) => {
+            let values = items
+                .iter()
+                .map(|v| v.as_str().ok_or_else(wrong))
+                .collect::<Result<Vec<_>, _>>()?;
+            listed(&values, &format!("`{key}`"), most).map_err(invalid)
+        }
+        Some(_) => Err(wrong()),
+    }
+}
+
 fn call(name: &str, args: &Value, data: Option<&Index>) -> Result<Value, Failure> {
     // Check the arguments before the data, so a wrong call is reported as
     // wrong even while the registry is unavailable.
     let call = match name {
         "search_apps" => {
-            let query = text(args, "query", true)?.unwrap_or_default();
+            let need = list(args, "need", MAX_FEATURES)?;
+            let query = text(args, "query", need.is_empty())?.unwrap_or_default();
             let os = parse_os(text(args, "os", false)?).map_err(invalid)?;
             let category = text(args, "category", false)?;
+            let filter = parse_filter(
+                os,
+                flag(args, "os_only")?.unwrap_or(false),
+                flag(args, "gui")?,
+                text(args, "kind", false)?,
+                text(args, "license", false)?,
+            )
+            .map_err(invalid)?;
             let limit = match args.get("limit") {
                 None | Some(Value::Null) => DEFAULT_MCP_LIMIT,
                 Some(v) => v
@@ -196,16 +284,26 @@ fn call(name: &str, args: &Value, data: Option<&Index>) -> Result<Value, Failure
                     .filter(|n| (1..=MAX_LIMIT as u64).contains(n))
                     .ok_or_else(|| invalid(crate::limit_error()))?,
             };
-            Call::Search {
+            Call::Search(SearchParams {
                 query,
                 os,
                 category,
+                filter,
+                need,
+                without: list(args, "without", MAX_FEATURES)?,
+                include_unknown: flag(args, "include_unknown")?.unwrap_or(false),
                 limit: limit as usize,
-            }
+            })
         }
         "get_app" => Call::App(text(args, "id", true)?.unwrap_or_default()),
         "find_alternatives" => Call::Alternatives(text(args, "program", true)?.unwrap_or_default()),
         "list_categories" => Call::Categories,
+        "list_features" => Call::Features(feature_category(text(args, "category", false)?).map_err(invalid)?),
+        "resolve_features" => Call::Resolve(text(args, "text", true)?.unwrap_or_default()),
+        "compare_apps" => Call::Compare {
+            apps: compared_ids(&list(args, "apps", MAX_COMPARE_APPS)?).map_err(invalid)?,
+            features: list(args, "features", MAX_COMPARE_FEATURES)?,
+        },
         _ => return Err(invalid(format!("Unknown tool: {name}"))),
     };
     let Some(index) = data else {
@@ -214,23 +312,10 @@ fn call(name: &str, args: &Value, data: Option<&Index>) -> Result<Value, Failure
         ));
     };
     Ok(match call {
-        Call::Search {
-            query,
-            os,
-            category,
-            limit,
-        } => {
-            let params = SearchParams {
-                query,
-                os,
-                category,
-                limit,
-            };
-            match search_apps(index, &params) {
-                Ok(v) => result(v),
-                Err(e) => failure(&e),
-            }
-        }
+        Call::Search(params) => match search_apps(index, &params) {
+            Ok(v) => result(v),
+            Err(e) => failure(&e),
+        },
         Call::App(id) => match get_app(index, id) {
             Some(app) => result(json!(app)),
             None => failure(&format!(
@@ -245,24 +330,36 @@ fn call(name: &str, args: &Value, data: Option<&Index>) -> Result<Value, Failure
             Err(e) => failure(&e),
         },
         Call::Categories => result(json!(list_categories(index))),
+        Call::Features(category) => result(json!(list_features(index, category.as_deref()))),
+        Call::Resolve(text) => match resolve_features(index, text) {
+            Ok(resolution) => result(json!(resolution)),
+            Err(e) => failure(&e),
+        },
+        Call::Compare { apps, features } => match apps_by_id(index, &apps) {
+            Ok(apps) => match compare_apps(index, &apps, &features) {
+                Ok(comparison) => result(json!(comparison)),
+                Err(e) => failure(&e),
+            },
+            Err(id) => failure(&format!(
+                "No application with id \"{id}\". Use search_apps to find the id."
+            )),
+        },
     })
 }
 
 enum Call<'a> {
-    Search {
-        query: &'a str,
-        os: Option<rustyard_core::platform::Os>,
-        category: Option<&'a str>,
-        limit: usize,
-    },
+    Search(SearchParams<'a>),
     App(&'a str),
     Alternatives(&'a str),
     Categories,
+    Features(Option<String>),
+    Resolve(&'a str),
+    Compare { apps: Vec<String>, features: Vec<String> },
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::tests::{call, index};
+    use crate::tests::{call, index, with_features};
     use crate::{MAX_BODY, Response};
     use serde_json::{Value, json};
 
@@ -313,8 +410,20 @@ mod tests {
             .collect();
         assert_eq!(
             names,
-            ["search_apps", "get_app", "find_alternatives", "list_categories"]
+            [
+                "search_apps",
+                "get_app",
+                "find_alternatives",
+                "list_categories",
+                "list_features",
+                "resolve_features",
+                "compare_apps"
+            ]
         );
+
+        let desktop = tool("search_apps", json!({ "query": "", "gui": true, "limit": 100 }));
+        let desktop = desktop["structuredContent"]["items"].as_array().unwrap();
+        assert!(!desktop.is_empty() && desktop.iter().all(|i| i["gui"] == true));
 
         let found = tool("search_apps", json!({ "query": "grep", "limit": 3 }));
         assert_eq!(found["structuredContent"]["items"][0]["id"], "ripgrep");
@@ -349,10 +458,33 @@ mod tests {
             ("search_apps", json!({ "query": "x", "limit": 0 })),
             ("search_apps", json!({ "query": "x", "limit": 101 })),
             ("search_apps", json!({ "query": "x", "limit": 2.5 })),
+            ("search_apps", json!({ "query": "x", "gui": "true" })),
+            ("search_apps", json!({ "query": "x", "kind": "plugin" })),
+            ("search_apps", json!({ "query": "x", "license": "proprietary" })),
+            ("search_apps", json!({ "query": "x", "os_only": true })),
             ("search_apps", json!({ "query": "x", "os": "beos" })),
             ("search_apps", json!({ "query": "x", "category": "a".repeat(201) })),
             ("search_apps", json!({ "query": "a".repeat(201) })),
+            ("search_apps", json!({ "query": "x", "need": "gpu" })),
+            ("search_apps", json!({ "query": "x", "need": [5] })),
+            ("search_apps", json!({ "query": "x", "need": vec!["gpu"; 11] })),
+            ("search_apps", json!({ "query": "x", "without": vec!["gpu"; 11] })),
+            ("search_apps", json!({ "query": "x", "need": ["a".repeat(201)] })),
+            ("search_apps", json!({ "query": "x", "include_unknown": "yes" })),
+            ("search_apps", json!({ "need": [] })),
             ("get_app", json!({})),
+            ("list_features", json!({ "category": "games-and-fun" })),
+            ("resolve_features", json!({})),
+            ("resolve_features", json!({ "text": "a".repeat(201) })),
+            ("compare_apps", json!({})),
+            ("compare_apps", json!({ "apps": "zed,helix" })),
+            ("compare_apps", json!({ "apps": ["zed"] })),
+            ("compare_apps", json!({ "apps": ["zed", "zed"] })),
+            ("compare_apps", json!({ "apps": vec!["zed"; 9] })),
+            (
+                "compare_apps",
+                json!({ "apps": ["zed", "helix"], "features": vec!["gpu"; 31] }),
+            ),
             ("search", json!({ "query": "x" })),
         ] {
             let v = rpc(4, "tools/call", json!({ "name": name, "arguments": args }));
@@ -361,6 +493,90 @@ mod tests {
         let v = rpc(5, "tools/call", json!({ "name": "search_apps", "arguments": "grep" }));
         assert_eq!(v["error"]["code"], -32602);
         assert_eq!(rpc(6, "resources/list", json!({}))["error"]["code"], -32601);
+    }
+
+    fn feature_tool(name: &str, args: Value) -> Value {
+        let body =
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": args } })
+                .to_string();
+        let req = crate::Request {
+            method: "POST",
+            url: "https://api.rustyard.store/mcp",
+            body: Some(body.as_bytes()),
+            protocol_version: None,
+        };
+        crate::handle(&req, Some(with_features())).value()["result"].clone()
+    }
+
+    #[test]
+    fn search_needs_features_and_says_what_it_understood() {
+        let found = feature_tool("search_apps", json!({ "need": ["gpu", "Split panes"] }));
+        let v = &found["structuredContent"];
+        let ids: Vec<&str> = v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids, ["wezterm", "rio"]);
+        assert_eq!(v["items"][1]["coverage"]["partly"], json!(["splits"]));
+        assert_eq!(
+            v["features"]["need"][1],
+            json!({ "id": "splits", "name": "Split panes" })
+        );
+        assert!(v["features"]["unknown_left_out"].as_u64().unwrap() > 0);
+
+        let wide = feature_tool(
+            "search_apps",
+            json!({ "query": "terminal", "need": ["splits"], "include_unknown": true, "without": ["ai"], "limit": 100 }),
+        );
+        let items = wide["structuredContent"]["items"].as_array().unwrap();
+        assert_eq!(items[0]["id"], "wezterm");
+        assert!(items.len() > 2 && items[2]["coverage"]["unknown"] == json!(["splits"]));
+        assert_eq!(
+            wide["structuredContent"]["features"]["without"][0]["id"],
+            "ai-assistant"
+        );
+
+        let typo = feature_tool("search_apps", json!({ "query": "x", "need": ["gpu-rendring"] }));
+        assert_eq!(typo["isError"], true);
+        assert!(typo["content"][0]["text"].as_str().unwrap().contains("gpu-rendering"));
+    }
+
+    #[test]
+    fn feature_tools_list_resolve_and_compare() {
+        let all = feature_tool("list_features", json!({}));
+        assert_eq!(all["structuredContent"]["items"].as_array().unwrap().len(), 4);
+        let dev = feature_tool("list_features", json!({ "category": "development" }));
+        assert_eq!(dev["structuredContent"]["items"].as_array().unwrap().len(), 3);
+
+        let read = feature_tool("resolve_features", json!({ "text": "editor with vim mode" }));
+        assert_eq!(read["structuredContent"]["features"][0]["id"], "vim-keybindings");
+        assert_eq!(read["structuredContent"]["other_words"], json!(["editor"]));
+
+        let compared = feature_tool(
+            "compare_apps",
+            json!({ "apps": ["zed", "helix", "zellij"], "features": ["vi mode"] }),
+        );
+        let cells = &compared["structuredContent"]["features"][0]["cells"];
+        assert_eq!(
+            (
+                cells[0]["state"].clone(),
+                cells[1]["state"].clone(),
+                cells[2]["state"].clone()
+            ),
+            (json!("yes"), json!("partial"), Value::Null)
+        );
+        let unknown = feature_tool("compare_apps", json!({ "apps": ["zed", "no-such-app"] }));
+        assert_eq!(unknown["isError"], true);
+        assert!(unknown["content"][0]["text"].as_str().unwrap().contains("no-such-app"));
+        assert_eq!(
+            feature_tool(
+                "compare_apps",
+                json!({ "apps": ["zed", "helix"], "features": ["vim-keys"] })
+            )["isError"],
+            true
+        );
     }
 
     #[test]

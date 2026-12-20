@@ -1,0 +1,36 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/README.md"
+quote = "ripgrep can be configured via a configuration file."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/FAQ.md"
+quote = "If you installed ripgrep through a package manager on a Unix system, then the shell completion files included in the release archive should have been installed for you automatically."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/crates/core/flags/defs.rs"
+quote = "Enable printing results in a JSON Lines format."
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/README.md"
+quote = "By default, ripgrep will respect gitignore rules and automatically skip hidden files/directories and binary files."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/README.md"
+quote = "ripgrep is a line-oriented search tool that recursively searches the current directory for a regex pattern."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/BurntSushi/ripgrep/blob/3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f/README.md"
+quote = "Linux and Windows binaries are static executables."
+os = ["linux", "windows"]

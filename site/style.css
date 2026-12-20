@@ -541,6 +541,21 @@ h1 .flag::before { width: 7px; height: 7px; }
 .replaces li > strong { margin-right: 10px; font-size: 16px; }
 .replaces p { margin: 6px 0 0; color: var(--body); font-size: 14px; }
 
+/* Features: the project's own words, a square for how far it has each one */
+.claims { list-style: none; padding: 0; margin: 0; border: 1px solid var(--edge); border-radius: 18px; background: var(--card); }
+.claims li { padding: 12px 18px; border-bottom: 1px solid var(--soft-line); }
+.claims li:last-child { border-bottom: 0; }
+.claims .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 14px; }
+.claims .row strong { font-size: 15px; }
+.claims li p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.claims li p.said { color: var(--body); font-size: 14px; }
+.claims .said a { color: var(--ink); }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--muted); }
+.state::before { content: ""; width: 8px; height: 8px; flex: none; box-sizing: border-box; border: 1.5px solid currentColor; }
+.state.yes { color: var(--good); }
+.state.yes::before { background: currentColor; }
+.state.partly { color: var(--warn); }
+
 /* Where the download comes from: one row per computer, then a key */
 .sources .lead { margin: 0 0 14px; color: var(--body); font-size: 15px; max-width: 70ch; }
 .sources ul { list-style: none; padding: 0; margin: 0; border: 1px solid var(--edge); border-radius: 18px; background: var(--card); }

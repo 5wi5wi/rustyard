@@ -15,11 +15,18 @@
       "get": {
         "operationId": "searchApps",
         "summary": "Search applications, or what they replace",
-        "description": "Searching for a program you use (\"vscode\", \"grep\", \"Postman\") finds the Rust applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `rustyard search`.",
+        "description": "Searching for a program you use (\"vscode\", \"grep\", \"Postman\") finds the Rust applications that replace it, with `alternative_to` set. Names, program names, categories and words from descriptions also match. Ranked the same way as `rustyard search`. Words that name a feature (\"gpu\", \"vi mode\") rank apps known to have it higher and apps known to lack it lower, and words that ask to leave one out (\"without ai\") rank apps known to have it lower. Words leave no app out. `need` is strict: only apps known to have every needed feature, at least in part, are kept. A feature no claim speaks of for an app is unknown, never a no.",
         "parameters": [
-          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "maxLength": 200 }, "example": "postman" },
-          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher.", "schema": { "$ref": "#/components/schemas/Os" } },
-          { "name": "category", "in": "query", "description": "Only apps in this category (see categories.json).", "schema": { "type": "string" } },
+          { "name": "q", "in": "query", "description": "A program to replace, an app name or keywords. Required unless `need` is given.", "schema": { "type": "string", "maxLength": 200 }, "example": "postman" },
+          { "name": "os", "in": "query", "description": "Rank apps that run on this system higher, and read feature claims for it.", "schema": { "$ref": "#/components/schemas/Os" } },
+          { "name": "category", "in": "query", "description": "Only apps in this category (see categories.json). `features.unknown_left_out` then counts only apps in it.", "schema": { "type": "string" } },
+          { "name": "os_only", "in": "query", "description": "Only apps Rustyard can install on `os`, instead of ranking them first. Needs `os`.", "schema": { "type": "boolean" } },
+          { "name": "gui", "in": "query", "description": "true: only desktop apps with a window. false: only ones without a window, such as terminal tools, services and libraries.", "schema": { "type": "boolean" } },
+          { "name": "kind", "in": "query", "description": "Only this kind of project.", "schema": { "type": "string", "enum": ["application", "library", "framework"] } },
+          { "name": "license", "in": "query", "description": "Only apps under this family of license: permissive (MIT, Apache-2.0, BSD...) or copyleft (GPL, AGPL, MPL...).", "schema": { "type": "string", "enum": ["permissive", "copyleft"] } },
+          { "name": "need", "in": "query", "description": "Features every app must be known to have, at least in part: ids, names or aliases from features.json, comma separated or repeated. Apps that have them all fully come first, then those with some only in part or with a plugin. Apps no claim speaks of for one are left out unless `include_unknown` is true. A feature cannot be in both `need` and `without`.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } }, "example": ["gpu-rendering", "vi mode"] },
+          { "name": "without", "in": "query", "description": "Features no app may be known to have, given like `need`. Apps no claim speaks of for them stay.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } } },
+          { "name": "include_unknown", "in": "query", "description": "Also keep apps no claim speaks of for a needed feature, after the apps known to have them.", "schema": { "type": "boolean", "default": false } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
         ],
         "responses": {
@@ -52,6 +59,54 @@
         "responses": {
           "200": { "description": "The program and its alternatives, best first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Incumbent" } } } },
           "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/features": {
+      "get": {
+        "operationId": "listFeaturesLive",
+        "summary": "Features apps can have, with the number of apps known to have each",
+        "description": "The same list as features.json, from the registry copy the search uses.",
+        "parameters": [
+          { "name": "category", "in": "query", "description": "Only features that apply to apps of this category.", "schema": { "type": "string", "enum": ["data", "development", "games", "productivity", "server", "social", "system", "terminal"] } }
+        ],
+        "responses": {
+          "200": { "description": "The features, in the order of the registry.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FeatureList" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/resolve": {
+      "get": {
+        "operationId": "resolveFeatures",
+        "summary": "How search reads words as features",
+        "description": "Reads the words by the ids, names and aliases in features.json, without searching. Deterministic: no other service is asked. A query that is exactly a program's name (\"visual studio code\", \"grep\") names no features.",
+        "parameters": [
+          { "name": "q", "in": "query", "description": "The words to read. Required unless `text` is given. Empty gives empty lists.", "schema": { "type": "string", "maxLength": 200 }, "example": "terminal with gpu rendering and vi mode without ai" },
+          { "name": "text", "in": "query", "description": "Another name for `q`, used when `q` is not given.", "schema": { "type": "string", "maxLength": 200 } }
+        ],
+        "responses": {
+          "200": { "description": "The features the words name, those they ask to leave out, and the other words.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Resolution" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/compare": {
+      "get": {
+        "operationId": "compareApps",
+        "summary": "Apps side by side on features",
+        "description": "Each cell has the app's state for the feature and where that claim comes from. A null state means unknown: no claim yet, not that the app lacks it. Without `features`, compares every feature any of the apps has a claim for.",
+        "parameters": [
+          { "name": "apps", "in": "query", "required": true, "description": "Rustyard ids, comma separated or repeated.", "style": "form", "explode": false, "schema": { "type": "array", "minItems": 2, "maxItems": 8, "items": { "type": "string", "maxLength": 200 } }, "example": ["alacritty", "wezterm"] },
+          { "name": "features", "in": "query", "description": "Feature ids, names or aliases, comma separated or repeated.", "style": "form", "explode": false, "schema": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 200 } } }
+        ],
+        "responses": {
+          "200": { "description": "The apps and one row per feature.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Comparison" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -88,6 +143,14 @@
         "responses": { "200": { "description": "All categories.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryList" } } } } }
       }
     },
+    "/api/v1/features.json": {
+      "servers": [{ "url": "https://rustyard.store" }],
+      "get": {
+        "operationId": "listFeatures",
+        "summary": "Features apps can have, with the number of apps known to have each",
+        "responses": { "200": { "description": "All features.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FeatureList" } } } } }
+      }
+    },
     "/api/v1/index.json": {
       "servers": [{ "url": "https://rustyard.store" }],
       "get": {
@@ -114,7 +177,7 @@
       },
       "App": {
         "type": "object",
-        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rust_percent", "partly_rust", "new_project", "archived", "repository", "packages", "page", "install"],
+        "required": ["id", "name", "kind", "gui", "description", "replaces", "platforms", "stars", "rust_percent", "partly_rust", "new_project", "archived", "repository", "packages", "page", "install", "keywords", "features"],
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -137,7 +200,52 @@
           "homepage": { "type": ["string", "null"] },
           "packages": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Package names by package manager (apt, homebrew-cask, winget, ...)." },
           "page": { "type": "string", "format": "uri", "description": "The page on rustyard.store." },
-          "install": { "type": "string", "description": "The command that installs it with Rustyard." }
+          "install": { "type": "string", "description": "The command that installs it with Rustyard." },
+          "keywords": { "type": "array", "items": { "type": "string" }, "description": "Words the app is also found by." },
+          "features": { "type": "array", "items": { "$ref": "#/components/schemas/HasFeature" }, "description": "Features the app is known to have or lack. A feature not listed is unknown, not missing." }
+        }
+      },
+      "FeatureState": {
+        "type": "string",
+        "enum": ["yes", "partial", "plugin", "planned", "no"],
+        "description": "yes: has it. partial: has part of it. plugin: with a plugin for the app. planned: the project plans it. no: the project says it does not have it."
+      },
+      "HasFeature": {
+        "type": "object",
+        "required": ["id", "name", "state", "os"],
+        "properties": {
+          "id": { "type": "string", "description": "Id in features.json." },
+          "name": { "type": "string" },
+          "state": { "$ref": "#/components/schemas/FeatureState" },
+          "os": { "type": "array", "items": { "$ref": "#/components/schemas/Os" }, "description": "The systems it holds on; empty means all." }
+        }
+      },
+      "FeatureEvidence": {
+        "type": "object",
+        "required": ["id", "source", "url"],
+        "properties": {
+          "id": { "type": "string", "description": "Id in features.json." },
+          "source": {
+            "type": "string",
+            "enum": ["maintainer", "author", "extracted", "upstream"],
+            "description": "extracted: words read from the project's own pages. author: the app's author. upstream: the project's own metadata, such as GitHub topics. maintainer: a Rustyard maintainer."
+          },
+          "url": { "type": "string", "format": "uri", "description": "The page that says so: in the app's repository or on one of its own sites." },
+          "quote": { "type": ["string", "null"], "description": "The words on that page, exactly." },
+          "checked": { "type": ["string", "null"], "format": "date", "description": "When a person opened the page and agreed. Null: the claim is not checked by a person yet." },
+          "note": { "type": ["string", "null"] }
+        }
+      },
+      "Feature": {
+        "type": "object",
+        "required": ["id", "name", "aliases", "applies_to", "apps"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" }, "description": "Other words for it." },
+          "applies_to": { "type": "array", "items": { "type": "string" }, "description": "The categories it is about; empty means all." },
+          "description": { "type": ["string", "null"] },
+          "apps": { "type": "integer", "description": "How many apps are known to have it, at least in part (yes, partial or plugin)." }
         }
       },
       "Replaces": {
@@ -157,7 +265,7 @@
           { "$ref": "#/components/schemas/App" },
           {
             "type": "object",
-            "required": ["binaries", "files", "tested"],
+            "required": ["binaries", "files", "tested", "feature_evidence"],
             "properties": {
               "binaries": { "type": "array", "items": { "type": "string" }, "description": "Programs it puts on PATH." },
               "files": {
@@ -189,6 +297,11 @@
                     "detail": { "type": ["string", "null"], "description": "Why it failed, as the installer or the program said it." }
                   }
                 }
+              },
+              "feature_evidence": {
+                "type": "array",
+                "description": "Where each claim in `features` comes from.",
+                "items": { "$ref": "#/components/schemas/FeatureEvidence" }
               }
             }
           }
@@ -204,6 +317,10 @@
                 "type": ["object", "null"],
                 "description": "Set when the app replaces the program searched for.",
                 "properties": { "name": { "type": "string" }, "relation": { "$ref": "#/components/schemas/Relation" } }
+              },
+              "coverage": {
+                "oneOf": [{ "$ref": "#/components/schemas/Coverage" }, { "type": "null" }],
+                "description": "What is known of the features the search asked for, for this app. Null when it asked for none."
               }
             }
           }
@@ -242,12 +359,97 @@
       },
       "SearchResponse": {
         "type": "object",
-        "required": ["schema", "generated_at", "query", "items"],
+        "required": ["schema", "generated_at", "query", "items", "features"],
         "properties": {
           "schema": { "const": 1 },
           "generated_at": { "type": "string", "format": "date-time", "description": "When the registry was built." },
           "query": { "type": "string" },
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResult" } }
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResult" } },
+          "features": { "$ref": "#/components/schemas/FeaturesAsked" }
+        }
+      },
+      "Coverage": {
+        "type": "object",
+        "description": "One app against the features a search asked for, by id. Each asked feature is in exactly one list.",
+        "required": ["has", "partly", "lacks", "planned", "unknown"],
+        "properties": {
+          "has": { "type": "array", "items": { "type": "string" }, "description": "Features the app is known to have." },
+          "partly": { "type": "array", "items": { "type": "string" }, "description": "Features it has only in part or with a plugin." },
+          "lacks": { "type": "array", "items": { "type": "string" }, "description": "Features it is known not to have." },
+          "planned": { "type": "array", "items": { "type": "string" }, "description": "Features it does not have yet but plans to." },
+          "unknown": { "type": "array", "items": { "type": "string" }, "description": "Features no claim speaks of for it yet: unknown, not missing." }
+        }
+      },
+      "FeatureRef": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": { "id": { "type": "string", "description": "Id in features.json." }, "name": { "type": "string" } }
+      },
+      "FeaturesAsked": {
+        "type": "object",
+        "description": "How the search used features.",
+        "required": ["read", "read_without", "need", "without", "include_unknown", "unknown_left_out"],
+        "properties": {
+          "read": { "type": "array", "items": { "$ref": "#/components/schemas/FeatureRef" }, "description": "Features the words name. Apps known to have them rank higher and apps known to lack them lower; none is required." },
+          "read_without": { "type": "array", "items": { "$ref": "#/components/schemas/FeatureRef" }, "description": "Features the words ask to leave out (\"terminal without ai\"). Apps known to have them rank lower; none is left out." },
+          "need": { "type": "array", "items": { "$ref": "#/components/schemas/FeatureRef" }, "description": "Features the search requires. Apps known to have every one come first; apps no claim speaks of for one are kept only with `include_unknown`." },
+          "without": { "type": "array", "items": { "$ref": "#/components/schemas/FeatureRef" }, "description": "Features no app found is known to have." },
+          "include_unknown": { "type": "boolean", "description": "Whether apps no claim speaks of for a needed feature were kept." },
+          "unknown_left_out": { "type": "integer", "minimum": 0, "description": "Apps left out only because no claim says whether they have a needed feature. Unknown, not missing: `include_unknown` lists them. Counts only apps that pass the other filters, `category` included." }
+        }
+      },
+      "ResolvedFeature": {
+        "type": "object",
+        "required": ["id", "name", "words"],
+        "properties": {
+          "id": { "type": "string", "description": "Id in features.json." },
+          "name": { "type": "string" },
+          "words": { "type": "string", "description": "The words that named it." }
+        }
+      },
+      "Resolution": {
+        "type": "object",
+        "required": ["features", "without", "other_words"],
+        "properties": {
+          "features": { "type": "array", "items": { "$ref": "#/components/schemas/ResolvedFeature" }, "description": "Features the words name." },
+          "without": { "type": "array", "items": { "$ref": "#/components/schemas/ResolvedFeature" }, "description": "Features the words ask to leave out (\"without ai\")." },
+          "other_words": { "type": "array", "items": { "type": "string" }, "description": "The other words that mean something. Search matches them against names, descriptions, keywords and what apps replace." }
+        }
+      },
+      "ComparedApp": {
+        "type": "object",
+        "required": ["id", "name", "page"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "page": { "type": "string", "format": "uri", "description": "The page on rustyard.store." }
+        }
+      },
+      "Cell": {
+        "type": "object",
+        "required": ["app", "state", "os", "evidence"],
+        "properties": {
+          "app": { "type": "string", "description": "Id of the app." },
+          "state": { "oneOf": [{ "$ref": "#/components/schemas/FeatureState" }, { "type": "null" }], "description": "Null: unknown, no claim yet, which is not the same as no." },
+          "os": { "type": "array", "items": { "$ref": "#/components/schemas/Os" }, "description": "The systems the claim holds on; empty means all." },
+          "evidence": { "oneOf": [{ "$ref": "#/components/schemas/FeatureEvidence" }, { "type": "null" }], "description": "Where the claim comes from. Null when there is no claim." }
+        }
+      },
+      "ComparedFeature": {
+        "type": "object",
+        "required": ["id", "name", "cells"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "cells": { "type": "array", "items": { "$ref": "#/components/schemas/Cell" }, "description": "One per app, in the order of `apps`." }
+        }
+      },
+      "Comparison": {
+        "type": "object",
+        "required": ["apps", "features"],
+        "properties": {
+          "apps": { "type": "array", "items": { "$ref": "#/components/schemas/ComparedApp" } },
+          "features": { "type": "array", "items": { "$ref": "#/components/schemas/ComparedFeature" } }
         }
       },
       "AppList": {
@@ -266,6 +468,15 @@
           "schema": { "const": 1 },
           "generated_at": { "type": "string", "format": "date-time" },
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/Incumbent" } }
+        }
+      },
+      "FeatureList": {
+        "type": "object",
+        "required": ["schema", "generated_at", "items"],
+        "properties": {
+          "schema": { "const": 1 },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Feature" } }
         }
       },
       "CategoryList": {

@@ -1,0 +1,43 @@
+sites = ["https://typst.app"]
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "Creates a PDF file at the desired path."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "A tightly integrated scripting system"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "Typst Universe is where the community shares templates and packages."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://typst.app/docs/reference/foundations/plugin/"
+quote = "Any Typst code can make use of a plugin simply by including a WebAssembly file and loading it."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "You can also watch source files and automatically recompile on changes."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "To stay up to date with future releases, you can simply run typst update."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/typst/typst/blob/1af45c6794f447ea298468aaf4fe651997987d3d/README.md"
+quote = "Docker users can run a prebuilt image with docker run ghcr.io/typst/typst:latest --help."

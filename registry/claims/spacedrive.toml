@@ -1,0 +1,54 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Use the CLI, skill, SDK, or MCP server with the agent you trust."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Extensions add specialized support only when you need it."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Range reads power mounts, transfers, previews, media playback, and video scrubbing without copying the whole file first."
+
+[duplicate-detection]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Fast duplicate detection. Sampled hashes find candidates quickly."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "No hosted account, no vendor control plane, no telemetry."
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Peer connections use Iroh and QUIC with end-to-end encryption."
+
+[peer-to-peer]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "Devices connect directly when they can and fall back to relays when they must."
+
+[auto-update]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "To let sd keep itself on the latest nightly:"
+note = "Only for the sd command-line tool's nightly builds."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "No hosted account, no vendor control plane, no telemetry."

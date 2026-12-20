@@ -1,0 +1,61 @@
+sites = ["https://docs.deno.com"]
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/"
+quote = "Code runs in a sandbox with no file, network, or environment access until you grant it."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/denoland/deno/blob/e619bfc68843e4f0b4333622a979e2e9d47ae4b8/README.md"
+quote = "is a JavaScript, TypeScript, and WebAssembly runtime with secure defaults and a great developer experience."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/reference/cli/completions/"
+quote = "You can use the output script to configure autocompletion for deno commands."
+
+[formatter]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/fundamentals/linting_and_formatting/"
+quote = "Deno ships a linter and a formatter in the deno binary."
+
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/fundamentals/linting_and_formatting/"
+quote = "Deno ships a linter and a formatter in the deno binary."
+
+[test-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/"
+quote = "The test runner is built in, so there's nothing to install:"
+
+[package-manager]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/"
+quote = "Pull in packages from npm or JSR with deno install"
+
+[task-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/reference/cli/task/"
+quote = "deno task provides a cross-platform way to define and execute custom commands specific to a codebase."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/getting_started/command_line_interface/"
+quote = "Add --watch and Deno reruns your program whenever a file it depends on changes."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.deno.com/runtime/reference/cli/upgrade/"
+quote = "Use this command without any options to upgrade Deno to the latest available version:"

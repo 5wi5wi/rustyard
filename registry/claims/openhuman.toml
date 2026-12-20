@@ -1,0 +1,30 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tinyhumansai/openhuman/blob/737e798ed9d649fa8f92b3440480c5ac536cf582/README.md"
+quote = "The agent uses a real browser and your desktop apps."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tinyhumansai/openhuman/blob/737e798ed9d649fa8f92b3440480c5ac536cf582/README.md"
+quote = "an agent loop with tools, MCP, skills, BYOK models and memory. OpenHuman has all of them, in a desktop app, a terminal app or a headless server."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/tinyhumansai/openhuman/blob/737e798ed9d649fa8f92b3440480c5ac536cf582/README.md"
+quote = "Local models (Ollama, LM Studio, MLX) and BYOK for 26 providers"
+note = "Through a runtime such as Ollama or LM Studio, which you install separately."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tinyhumansai/openhuman/blob/737e798ed9d649fa8f92b3440480c5ac536cf582/README.md"
+quote = "Local models (Ollama, LM Studio, MLX) and BYOK for 26 providers"
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tinyhumansai/openhuman/blob/737e798ed9d649fa8f92b3440480c5ac536cf582/README.md"
+quote = "Approval gate, sandboxed execution (OS jail or Docker), Privacy Mode for local-only runs, secrets in the OS keyring"

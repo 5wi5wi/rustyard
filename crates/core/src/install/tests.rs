@@ -343,6 +343,7 @@ fn updates_compare_versions() {
         incumbents: vec![],
         rustyard: None,
         blocked: vec![],
+        features: vec![],
     };
     let r = Receipt {
         id: "tool".into(),
@@ -412,6 +413,7 @@ fn package_installs_update_through_their_manager() {
         incumbents: vec![],
         rustyard: None,
         blocked: vec![],
+        features: vec![],
     };
     assert_eq!(updates(&index, std::slice::from_ref(&r)).len(), 1);
 

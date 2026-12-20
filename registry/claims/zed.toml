@@ -1,0 +1,97 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/themes.md"
+quote = "Zed comes with a number of built-in themes, with more themes available as extensions."
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/vim.md"
+quote = "Zed includes a Vim emulation layer."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/key-bindings.md"
+quote = "Zed's key binding system is fully customizable."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/getting-started.md"
+quote = "The command palette (Cmd+Shift+P) is your gateway to every action in Zed."
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/multibuffers.md"
+quote = "When in a multibuffer, it is often useful to use multiple cursors to edit every file simultaneously."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/configuring-languages.md"
+quote = "Tree-sitter handles syntax highlighting and structure-based features like the outline panel."
+
+[lsp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/configuring-languages.md"
+quote = "Language Server Protocol (LSP) provides semantic features: code completion, diagnostics, go-to-definition, and refactoring."
+
+[remote-development]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/remote-development.md"
+quote = "Remote Development lets you edit code on a remote server while running Zed locally."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/getting-started.md"
+quote = "Zed is an open-source code editor with built-in collaboration and AI tools."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/ai/use-a-local-model.md"
+quote = "Use local models when you run the model on your machine or on infrastructure you control."
+note = "Through a local model server such as llama.cpp, Ollama or LM Studio, which you install separately."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/ai/use-api-access.md"
+quote = "Use API access when a provider gives you an API key, API credits, top-ups, or usage billing."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/ai/mcp.md"
+quote = "Zed uses the Model Context Protocol to interact with context servers."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/extensions.md"
+quote = "Zed lets you add new functionality using user-defined extensions."
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/git.md"
+quote = "Zed has built-in Git support that lets you manage version control without leaving the editor."
+
+[no-telemetry]
+state = "no"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/docs/src/telemetry.md"
+quote = "Zed collects anonymous telemetry to understand usage patterns and diagnose issues."
+note = "Usage metrics and crash reports can be turned off in settings; hosted AI and collaboration need server-side telemetry."
+
+[collaboration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zed-industries/zed/blob/ea378e1a69fad0984c8507b5dfa1f3e126348d6c/README.md"
+quote = "Welcome to Zed, a high-performance, multiplayer code editor from the creators of Atom and Tree-sitter."

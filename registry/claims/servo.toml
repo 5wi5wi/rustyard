@@ -1,0 +1,15 @@
+sites = ["https://book.servo.org"]
+
+[mobile-app]
+state = "partial"
+source = "extracted"
+evidence = "https://book.servo.org/trying/getting-servoshell.html"
+quote = "Android (AArch64)"
+note = "A download of servoshell, Servo's test browser."
+
+[accessibility]
+state = "partial"
+source = "extracted"
+evidence = "https://book.servo.org/design-documentation/accessibility/index.html"
+quote = "While the system is being developed, the accessibility_enabled pref must be set in order to enable the accessibility code to run."
+note = "In development; off unless you turn on a preference."

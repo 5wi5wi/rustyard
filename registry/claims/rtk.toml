@@ -1,0 +1,25 @@
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rtk-ai/rtk/blob/a73d9bb7546d175c1fcf2cf3bc9a0dd3e1bd6caa/README.md"
+quote = "Hand big file reads to a cheaper model you choose. The file never enters your agent's context (Claude Code, with your API key)."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rtk-ai/rtk/blob/a73d9bb7546d175c1fcf2cf3bc9a0dd3e1bd6caa/README.md"
+quote = "One agent-agnostic file: start from a built-in, install one someone shared, or write and share your own."
+note = "Its extensions are called pipelines."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rtk-ai/rtk/blob/a73d9bb7546d175c1fcf2cf3bc9a0dd3e1bd6caa/README.md"
+quote = "JSON export for dashboards"
+
+[no-telemetry]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/rtk-ai/rtk/blob/a73d9bb7546d175c1fcf2cf3bc9a0dd3e1bd6caa/README.md"
+quote = "Telemetry is anonymous and off by default"
+note = "Only after you turn it on with rtk telemetry enable."

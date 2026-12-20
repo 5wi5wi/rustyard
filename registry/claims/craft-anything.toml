@@ -1,0 +1,38 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/README.md"
+quote = "Anthropic, OpenAI, OpenRouter, xAI (Grok, when XAI_API_KEY is set) and local OpenAI-compatible servers are available for questions and analysis (Settings → AI)."
+note = "For questions and analysis, with a provider you choose; building needs a coding agent such as Claude Code on your computer."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/README.md"
+quote = "320 tools, each one a CLI command and an MCP tool, so any agent can drive the same engine the app uses."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/README.md"
+quote = "Anthropic, OpenAI, OpenRouter, xAI (Grok, when XAI_API_KEY is set) and local OpenAI-compatible servers are available for questions and analysis (Settings → AI)."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/README.md"
+quote = "Anthropic, OpenAI, OpenRouter, xAI (Grok, when XAI_API_KEY is set) and local OpenAI-compatible servers are available for questions and analysis (Settings → AI)."
+note = "For questions and analysis, through a local OpenAI-compatible server you run separately."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/examples/wasm-plugin-wordcount/README.md"
+quote = "A Craft Anything plugin with one tool, count_words, written in Rust."
+note = "MCP servers, and WebAssembly components in builds with that option."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-anything/blob/7a7c4017adddccf4f41d9dfefa854d81c30f9e0f/README.md"
+quote = "parts of it run in the browser as WebAssembly."

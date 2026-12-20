@@ -1,0 +1,69 @@
+sites = ["https://docs.warp.dev", "https://www.warp.dev"]
+
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://www.warp.dev/blog/how-warp-works"
+quote = "we quickly pivoted to building in Rust and rendering directly on the GPU using Metal (Mac’s GPU API)."
+note = "The page describes the macOS renderer."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/appearance/themes/"
+quote = "Warp includes several themes (out-of-box) and also supports setting custom themes."
+
+[tabs]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/windows/tabs/"
+quote = "Organize terminal sessions with customizable tabs and groups, then pin important tabs and groups at the front of the tab list."
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/windows/split-panes/"
+quote = "The split panes feature lets you divide a tab into multiple rectangular panes, each of which is a unique terminal session."
+
+[shell-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/blocks/block-basics/"
+quote = "Blocks group your command and command output"
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/editor/vim/"
+quote = "Warp has its own implementation of Vim keybindings (also known as Vim mode) you can use."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/terminal/command-palette/"
+quote = "The Command Palette is Warp’s global search interface for quickly finding and launching Workflows, Notebooks, Prompts, keyboard shortcuts, file searches, settings, and other actions."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/warpdotdev/warp/blob/ba9667492417de0636f11299876a61b4303bc3f3/README.md"
+quote = "Use Warp's built-in coding agent, or bring your own CLI agent (Claude Code, Codex, Gemini CLI, and others)."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/agents/inference/bring-your-own-api-key/"
+quote = "Warp supports Bring Your Own API Key (BYOK) for users who want to connect agents to their own Anthropic, OpenAI, or Google API accounts."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.warp.dev/agents/capabilities/mcp/"
+quote = "MCP servers extend Warp’s local agents in a modular, flexible way by exposing custom tools or data sources through a standardized interface"
+
+[no-telemetry]
+state = "no"
+source = "extracted"
+evidence = "https://docs.warp.dev/support-and-community/privacy-and-security/privacy/"
+quote = "Warp collects high-level telemetry and usage data to discover product quality issues and guide feature prioritization."
+note = "Turning off Help improve Warp stops it; crash reports have their own setting."

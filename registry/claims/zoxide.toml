@@ -1,0 +1,12 @@
+[fuzzy-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/ajeetdsouza/zoxide/blob/155acd3c836306a662b02983e4b77bcfe3a5e9dd/README.md"
+quote = "is a command-line fuzzy finder, used by zoxide for completions / interactive selection."
+note = "Through fzf, which you install separately."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ajeetdsouza/zoxide/blob/155acd3c836306a662b02983e4b77bcfe3a5e9dd/contrib/completions/README.md"
+quote = "Shell completions for zoxide"

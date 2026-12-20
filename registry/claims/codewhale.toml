@@ -1,0 +1,93 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/docs/GUIDE.md"
+quote = "The interactive TUI has a few stable regions:"
+
+[custom-keybindings]
+state = "planned"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/docs/KEYBINDINGS.md"
+quote = "Global key chords are not yet user-configurable — tracked for a future release (#436, #437)."
+note = "Hotbar slot actions can already be configured."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Codewhale is an open-source coding agent, written in Rust, that you can use in a desktop app or in your terminal."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "any OpenAI-compatible endpoint, and local runtimes via Ollama, vLLM, or SGLang."
+note = "Through a local runtime such as Ollama, vLLM or SGLang, which you install separately."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "API keys added with /provider stay on your machine, and local models require no key."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Attach MCP servers, skills, plugins, and lifecycle hooks."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Headless single-task runner for scripts and CI"
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "In Ask, Accept Edits, and Auto-Review, commands run inside an OS sandbox where available: Seatbelt on macOS and bubblewrap on Linux (Windows has no OS sandbox yet)."
+os = ["macos", "linux"]
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Attach MCP servers, skills, plugins, and lifecycle hooks."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/docs/CONFIGURATION.md"
+quote = "codewhale reads configuration from a TOML file plus environment variables."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Local HTTP Runtime API for threads, events, approvals, and per-turn diffs"
+
+[no-telemetry]
+state = "no"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Aggregate telemetry is enabled by default"
+note = "On by default; turn it off with codewhale config set telemetry false."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Local web client on 127.0.0.1"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/docs/DOCKER.md"
+quote = "Codewhale publishes a multi-arch Linux image to GitHub Container Registry for each release."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/codewhale-hq/Codewhale/blob/52214924a2e2625dcebb2d4c58ecbc91b0523ca6/README.md"
+quote = "Upgrade in place with codewhale update."

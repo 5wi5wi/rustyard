@@ -67,6 +67,14 @@ pub struct Index {
     /// them and to warn about copies already installed. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked: Vec<Block>,
+    /// Features apps can have (`registry/features.toml`). Older clients
+    /// ignore it.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::features::lenient"
+    )]
+    pub features: Vec<crate::features::Feature>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -142,6 +150,14 @@ pub struct Meta {
     /// (`compat`). A failed test is a label only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tested: Vec<crate::compat::Report>,
+    /// What the app is known to have or lack, from
+    /// `registry/claims/<id>.toml`, in the order of [`Index::features`].
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::features::lenient"
+    )]
+    pub features: Vec<crate::features::Claim>,
 }
 
 pub const MIN_RUST_PERCENT: u8 = 30;
@@ -493,6 +509,15 @@ impl Index {
 
     pub fn incumbent_name<'a>(&'a self, alt: &'a str) -> &'a str {
         self.incumbent(alt).map(|i| i.name.as_str()).unwrap_or(alt)
+    }
+
+    pub fn feature(&self, id: &str) -> Option<&crate::features::Feature> {
+        self.features.iter().find(|f| f.id == id)
+    }
+
+    /// The feature's name, or its id when the index does not list it.
+    pub fn feature_name<'a>(&'a self, id: &'a str) -> &'a str {
+        self.feature(id).map(|f| f.name.as_str()).unwrap_or(id)
     }
 
     pub fn alternatives_for(&self, inc: &Incumbent) -> Vec<(&App, Relation, Option<&str>)> {

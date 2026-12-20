@@ -1,0 +1,71 @@
+sites = ["https://www.meilisearch.com"]
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Meilisearch is a search engine for fast, relevant full-text, semantic, and hybrid search."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Hybrid search: Combine the best of both semantic & full-text search to get the most relevant results"
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "RESTful API: integrate Meilisearch in your technical stack with our plugins and SDKs"
+
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Meilisearch ships a native MCP server at the /mcp route (experimental), so AI agents and MCP clients can search your indexes directly."
+note = "Experimental."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "The engine is open source under the MIT license, so you can also self-host it."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Run the open-source engine locally with Docker:"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "self-host a single binary with Docker, cURL, Homebrew, or APT"
+
+[clustering]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Replication & sharding: scale horizontally by distributing your data across multiple nodes"
+note = "Sharding is in the paid Enterprise Edition."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://www.meilisearch.com/docs/resources/self_hosting/data_backup/overview"
+quote = "Meilisearch offers two backup methods: snapshots for periodic safeguards and dumps for version migration."
+
+[prometheus-metrics]
+state = "partial"
+source = "extracted"
+evidence = "https://www.meilisearch.com/docs/reference/api/stats/get-prometheus-metrics"
+quote = "Return metrics for the engine in Prometheus format."
+note = "Experimental; turn it on first."
+
+[no-telemetry]
+state = "no"
+source = "extracted"
+evidence = "https://github.com/meilisearch/meilisearch/blob/39c216961cd83b8f4e29272c3a4455d6db32ae7f/README.md"
+quote = "Meilisearch collects anonymized user data to help us improve our product."
+note = "You can turn it off."

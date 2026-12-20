@@ -1,0 +1,17 @@
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/fd/blob/d5e53849ce96ee1dd8a9a8daa50942bc820d7811/README.md"
+quote = "Regular expression (default) and glob-based patterns."
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/fd/blob/d5e53849ce96ee1dd8a9a8daa50942bc820d7811/README.md"
+quote = "Ignores patterns from your .gitignore, by default."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/fd/blob/d5e53849ce96ee1dd8a9a8daa50942bc820d7811/README.md"
+quote = "Pre-built completion files are included in the release archives (.tar.gz/.zip) on the Releases page, in the autocomplete directory."

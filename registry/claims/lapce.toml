@@ -1,0 +1,43 @@
+sites = ["https://lap.dev"]
+
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "It is designed with Rope Science from the Xi-Editor, enabling lightning-fast computation, and leverages wgpu for rendering."
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "Modal editing support as first class citizen (Vim-like, and toggleable)"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://lap.dev/lapce/"
+quote = "Code syntax highlighting using Tree-sitter, much faster and better than regex based highlighting."
+
+[lsp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "Built-in LSP (Language Server Protocol) support to give you intelligent code features such as: completion, diagnostics and code actions"
+
+[remote-development]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "Built-in remote development support inspired by VSCode Remote Development."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "Plugins can be written in programming languages that can compile to the WASI format (C, Rust, AssemblyScript)"
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lapce/lapce/blob/96227ff23be7a9f9df05ba9d98f7c034210fcb66/README.md"
+quote = "Plugins can be written in programming languages that can compile to the WASI format (C, Rust, AssemblyScript)"

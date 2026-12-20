@@ -1,0 +1,80 @@
+sites = ["https://docs.helix-editor.com"]
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/themes.html"
+quote = "Create a file with the name of your theme as the file name"
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/README.md"
+quote = "it's primarily a terminal-based editor"
+
+[vim-keybindings]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/README.md"
+quote = "Vim-like modal editing"
+note = "The keys follow Kakoune's select-then-act model, so many differ from Vim's."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/remapping.html"
+quote = "Helix currently supports one-way key remapping through a simple TOML configuration file."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/keymap.html"
+quote = "Open command palette"
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/README.md"
+quote = "Multiple selections"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/README.md"
+quote = "Smart, incremental syntax highlighting and code editing via tree-sitter"
+
+[lsp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/helix-editor/helix/blob/ffcec2edeb996a0169ca50e5d3e707cf1a1fb4b4/README.md"
+quote = "Built-in language server support"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/configuration.html"
+quote = "To override global configuration parameters, create a config.toml file located in your config directory:"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/editor.html"
+quote = "The diff gutter option displays colored bars indicating whether a git diff represents that a line was added, removed or changed."
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/editor.html"
+quote = "Enables reading .gitignore files"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/pickers.html"
+quote = "Most pickers perform fuzzy matching using fzf syntax"
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://docs.helix-editor.com/pickers.html"
+quote = "Two exceptions are the global search picker, which uses regex, and the workspace symbol picker, which passes search terms to the language server."

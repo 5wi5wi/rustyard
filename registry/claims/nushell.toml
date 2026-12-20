@@ -1,0 +1,43 @@
+sites = ["https://www.nushell.sh"]
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/coloring_and_theming.html"
+quote = "The color configuration is defined in $env.config.color_config"
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/line_editor.html"
+quote = "Reedline allows you to edit text using three modes — Emacs, Vi and Helix."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/line_editor.html"
+quote = "Reedline keybindings are powerful constructs that let you build chains of events that can be triggered with a specific combination of keys."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/nushell/nushell/blob/9d9b5bd62f818f160df11c0e6cea6482fb7459d0/README.md"
+quote = "Nu supports plugins that offer additional functionality to the shell and follow the same structured data model that built-in commands use."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/"
+quote = "Nushell connects both by bringing a rich programming language and a full-featured shell together into one package."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/configuration.html"
+quote = "config.nu is typically used to override default Nushell settings, define (or import) custom commands, or run any other startup tasks."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://www.nushell.sh/book/loading_data.html"
+quote = "to json writes JSON, indented with two spaces."

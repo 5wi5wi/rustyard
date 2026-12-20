@@ -59,7 +59,7 @@ pub fn parse_os(os: &str) -> Option<Os> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustyard_core::registry;
+    use rustyard_core::{features, registry};
 
     fn bundled() -> Search {
         Search::from_index(Index::parse(registry::bundled().as_bytes()).unwrap())
@@ -75,6 +75,72 @@ mod tests {
         assert_eq!(hits[0]["score"], want[0].score);
         assert_eq!(hits[0]["replaces"], json!({ "name": "grep", "relation": "direct" }));
         assert_eq!(hits[0]["category"], json!(want[0].app.manifest.category));
+    }
+
+    const FEATURES: &str = include_str!("../../../registry/features.toml");
+
+    /// The bundled index with every feature and the claims of a few
+    /// editors and terminals.
+    fn with_claims() -> Index {
+        let mut index = Index::parse(registry::bundled().as_bytes()).unwrap();
+        index.features = features::parse_features(FEATURES, &index.incumbents).unwrap();
+        for (id, text) in [
+            ("zed", include_str!("../../../registry/claims/zed.toml")),
+            ("helix", include_str!("../../../registry/claims/helix.toml")),
+            ("alacritty", include_str!("../../../registry/claims/alacritty.toml")),
+        ] {
+            let app = index.apps.iter_mut().find(|a| a.id() == id).unwrap();
+            app.meta.features = features::parse_claims(text, &app.manifest, &index.features).unwrap();
+        }
+        index
+    }
+
+    /// The claims as the front page carries them: no quote, note or
+    /// evidence.
+    fn cut_down(index: &Index) -> String {
+        let mut data = serde_json::to_value(index).unwrap();
+        for app in data["apps"].as_array_mut().unwrap() {
+            let claims = app["meta"].get_mut("features").and_then(Value::as_array_mut);
+            for claim in claims.into_iter().flatten() {
+                let claim = claim.as_object_mut().unwrap();
+                claim.retain(|k, _| ["feature", "state", "source", "os"].contains(&k.as_str()));
+                claim.insert("evidence".into(), json!(""));
+            }
+        }
+        data.to_string()
+    }
+
+    #[test]
+    fn feature_words_rank_like_the_cli_search() {
+        let index = with_claims();
+        let site = Search::new(&cut_down(&index)).unwrap();
+        assert_eq!(site.index.features.len(), index.features.len());
+        assert_eq!(
+            site.index.app("zed").unwrap().meta.features.len(),
+            index.app("zed").unwrap().meta.features.len()
+        );
+        for q in [
+            "editor with vi mode",
+            "vi mode",
+            "terminal with gpu rendering",
+            "editor without telemetry",
+        ] {
+            let hits: Vec<Value> = serde_json::from_str(&site.run(q, "linux")).unwrap();
+            let want = search::search(&index, q, Some(Os::Linux));
+            let ids = |hits: &[Value]| -> Vec<(String, i64)> {
+                hits.iter()
+                    .map(|h| (h["id"].as_str().unwrap().to_owned(), h["score"].as_i64().unwrap()))
+                    .collect()
+            };
+            let want: Vec<(String, i64)> = want.iter().map(|h| (h.app.id().to_owned(), h.score)).collect();
+            assert_eq!(ids(&hits), want, "{q}");
+        }
+        let zed = |search: &Search| {
+            let hits: Vec<Value> = serde_json::from_str(&search.run("editor with vi mode", "linux")).unwrap();
+            hits.iter().position(|h| h["id"] == "zed")
+        };
+        assert_eq!(zed(&site), Some(0), "its claim ranks zed first");
+        assert_ne!(zed(&bundled()), Some(0));
     }
 
     #[test]

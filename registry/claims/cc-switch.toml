@@ -1,0 +1,36 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "Dark / Light / System theme, auto-launch, auto-updater"
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "i18n (Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Turkish, Russian, German)"
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "Pick a preset and enter your key to add a provider, or create a custom configuration."
+note = "Sets the provider and key for other AI coding tools, such as Claude Code and Codex."
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "Sync across devices via WebDAV (Jianguoyun, Nextcloud, Synology NAS, etc.) or S3-compatible storage"
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "One-click switching, system tray quick switching"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/farion1231/cc-switch/blob/f9b7253b182adb89e7e8196918e0faa25df4bc74/README.md"
+quote = "auto-launch, auto-updater, atomic writes"

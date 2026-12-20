@@ -1,0 +1,42 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "Ships with an interactive TUI (default) and a classic CLI mode."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "Choose between a lightweight, zero-dependency terminal interface or a feature-rich web dashboard."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "Exposes standard HTTP JSON endpoints (/api/v1/system, /api/v1/models) for integration into orchestrators, dashboards, and automated deployment pipelines."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "Output system profile and recommendations in raw JSON format"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "llmfit provides a multi-architecture Docker image (ghcr.io/alexsjones/llmfit) supporting both interactive CLI/TUI and headless Web UI / API server modes."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "Download a model, serve it, and measure real tok/s on your hardware"
+note = "Runs models only to benchmark them, through a local runtime such as Ollama, llama.cpp, MLX or LM Studio."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
+quote = "this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it."

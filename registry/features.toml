@@ -1,0 +1,487 @@
+# What applications can do. The site, the app and the API show these
+# features, and search reads them: words in a query that name a feature rank
+# apps known to have it higher, and `rustyard search --need` requires it. Each
+# application's claims about them are in claims/<app-id>.toml. A feature an
+# app has no claim for is unknown, never "no".
+#
+# Each [[feature]] has:
+#   id           lowercase words joined by dashes. Never change it: claims
+#                point to it. To rename, give the new id and list the old one
+#                in renamed_from. When the meaning changes, use a new id.
+#   name         the label people see, such as "GPU rendering".
+#   aliases      phrases people type when they look for it. Search reads them
+#                in every query, so each must mean this feature: not an
+#                ordinary word that also means other things ("task runner",
+#                not "tasks"), and never a phrase another feature already
+#                uses. A plural ending in "s" is read like its singular
+#                ("split panes", "split pane"), and a long word ending in
+#                "ing" like its stem, so one of them is enough.
+#                An alias cannot be only a word search skips, such as
+#                "app", "with", "no" or "without", nor say to replace
+#                something ("alternative", "instead"). Name a feature by
+#                what it is, not what it lacks ("Telemetry-free").
+#   applies_to   categories it makes sense in, only when that is not all of
+#                them: data, development, games, productivity, server,
+#                social, system, terminal.
+#   description  what having it means, on one plain line of at most 240
+#                characters.
+#
+# The id, name and aliases may never be the name, an alias or the maker of a
+# program in incumbents.toml ("vim mode", not "vim").
+#
+# Add a feature only when several apps could have it, not for one app's
+# speciality, and not for anything Rustyard already filters on (license,
+# operating system, GUI or not). `rustyard-registry validate registry`
+# checks the rules.
+
+# Look and rendering
+
+[[feature]]
+id = "gpu-rendering"
+name = "GPU rendering"
+aliases = ["gpu", "gpu accelerated", "gpu acceleration"]
+description = "Draws its interface with the GPU."
+
+[[feature]]
+id = "ligatures"
+name = "Font ligatures"
+aliases = ["ligature", "programming ligatures", "font ligature"]
+applies_to = ["development", "terminal"]
+description = "Joins character pairs such as -> and != into single symbols when the font has them."
+
+[[feature]]
+id = "terminal-images"
+name = "Images in the terminal"
+aliases = ["sixel", "kitty graphics protocol", "iterm2 image protocol", "inline images", "terminal graphics", "image protocol"]
+description = "Shows pictures inside the terminal through Sixel, the Kitty graphics protocol or iTerm2 inline images."
+
+[[feature]]
+id = "themes"
+name = "Themes"
+aliases = ["theme", "color schemes", "colour schemes", "color themes", "dark mode", "light mode", "custom colors"]
+description = "Lets you change its colors, with ready-made themes or your own."
+
+[[feature]]
+id = "accessibility"
+name = "Screen reader support"
+aliases = ["a11y", "screen reader", "screen readers"]
+description = "Works with screen readers and other assistive technology."
+
+[[feature]]
+id = "localization"
+name = "Translated interface"
+aliases = ["localized", "localised", "localisation", "i18n", "multilingual", "interface languages"]
+description = "Its menus and messages are available in languages other than English."
+
+# Windows, panes and sessions
+
+[[feature]]
+id = "tabs"
+name = "Tabs"
+aliases = ["tabbed", "tab bar", "multiple tabs"]
+description = "Keeps several documents, sessions or views open in tabs in one window."
+
+[[feature]]
+id = "splits"
+name = "Split panes"
+aliases = ["panes", "split view", "split screen", "tiling panes"]
+description = "Divides one window into side-by-side or stacked panes."
+
+[[feature]]
+id = "multiplexing"
+name = "Multiplexing"
+aliases = ["multiplexer", "terminal multiplexer", "detach", "reattach", "detachable sessions", "persistent sessions"]
+applies_to = ["development", "terminal"]
+description = "Keeps terminal sessions running in the background, so you can detach and reattach later or from another window."
+
+[[feature]]
+id = "shell-integration"
+name = "Shell integration"
+aliases = ["semantic prompts", "command blocks", "osc 133", "jump between commands"]
+applies_to = ["terminal"]
+description = "Knows where each command and its output start, so you can jump between them, copy one command's output or rerun it."
+
+[[feature]]
+id = "ssh-client"
+name = "SSH connections"
+aliases = ["ssh", "ssh client", "sftp", "remote shell", "ssh domains"]
+description = "Connects to other machines over SSH from inside the app."
+
+[[feature]]
+id = "tui"
+name = "Terminal interface"
+aliases = ["text user interface", "terminal user interface", "terminal ui", "text ui"]
+description = "Has a full-screen interface that runs inside the terminal, beyond plain commands."
+
+# Keyboard and editing
+
+[[feature]]
+id = "vim-keybindings"
+name = "Vim keybindings"
+aliases = ["vim mode", "vi mode", "vim keys", "vi keys", "vim bindings", "vi bindings", "modal editing", "hjkl"]
+description = "Can be driven with Vim-style keys and modes."
+
+[[feature]]
+id = "custom-keybindings"
+name = "Custom keybindings"
+aliases = ["keybindings", "keyboard shortcuts", "keymap", "custom shortcuts"]
+description = "Lets you change which keys do what."
+
+[[feature]]
+id = "command-palette"
+name = "Command palette"
+aliases = ["command menu", "ctrl shift p", "cmd shift p", "action search"]
+description = "Has a searchable list of every command, opened with one shortcut."
+
+[[feature]]
+id = "multiple-cursors"
+name = "Multiple cursors"
+aliases = ["multi cursor", "multicursor", "multiple selections", "multi selection"]
+applies_to = ["development", "productivity", "terminal"]
+description = "Edits text at several places at once."
+
+[[feature]]
+id = "syntax-highlighting"
+name = "Syntax highlighting"
+aliases = ["code highlighting", "code coloring", "colored code"]
+description = "Colors source code by its structure, such as keywords, strings and comments."
+
+[[feature]]
+id = "lsp"
+name = "Language server support"
+aliases = ["language server", "language server protocol", "language servers", "go to definition", "code intelligence"]
+applies_to = ["development", "productivity", "terminal"]
+description = "Talks to language servers for completion, errors, go to definition and renames in many languages."
+
+[[feature]]
+id = "remote-development"
+name = "Remote development"
+aliases = ["remote editing", "remote dev", "dev containers"]
+applies_to = ["development", "terminal"]
+description = "Edits and runs code on another machine or in a container while the interface stays on yours."
+
+[[feature]]
+id = "markdown"
+name = "Markdown"
+aliases = ["commonmark", "markdown preview", "markdown support", "gfm"]
+description = "Shows rendered Markdown, or edits it with a preview."
+
+[[feature]]
+id = "pdf"
+name = "PDF"
+aliases = ["pdf export", "export to pdf", "pdf viewer", "pdf support", "pdfs"]
+description = "Opens or exports PDF files."
+
+# AI
+
+[[feature]]
+id = "ai-assistant"
+name = "AI assistant"
+aliases = ["ai", "ai chat", "ai features", "ai powered", "artificial intelligence", "llm integration", "ai agent"]
+description = "Has a built-in AI assistant that answers questions or writes and changes things for you."
+
+[[feature]]
+id = "local-models"
+name = "Local AI models"
+aliases = ["local llm", "local llms", "offline ai", "on-device ai", "gguf", "run models locally", "local inference"]
+description = "Can run AI models on your own computer, so prompts do not leave it."
+
+[[feature]]
+id = "bring-your-own-key"
+name = "Your own AI key"
+aliases = ["byok", "own api key", "bring your own model", "any model", "choose model provider"]
+description = "Works with an API key or AI provider you choose, instead of only the maker's own service."
+
+[[feature]]
+id = "mcp"
+name = "MCP support"
+aliases = ["model context protocol", "mcp server", "mcp client", "mcp tools"]
+description = "Speaks the Model Context Protocol, as a server that gives AI agents tools or as a client that uses them."
+
+[[feature]]
+id = "headless"
+name = "Headless mode"
+aliases = ["non-interactive", "batch mode", "exec mode", "ci mode", "run without ui"]
+description = "Runs a task from start to end without an interactive interface, for scripts and CI."
+
+[[feature]]
+id = "sandboxing"
+name = "Sandboxing"
+aliases = ["sandbox", "sandboxed", "permission system", "restricted permissions"]
+description = "Runs code or commands in a restricted environment that limits which files, network and programs they can reach."
+
+# Extending and configuring
+
+[[feature]]
+id = "plugins"
+name = "Plugins"
+aliases = ["plugin", "plugin support", "add-ons", "addon", "plugin system", "extensible"]
+description = "Can be extended with plugins or extensions that other people write."
+
+[[feature]]
+id = "scripting"
+name = "Scripting"
+aliases = ["scriptable", "user scripts", "embedded scripting", "scripting language", "lua scripting"]
+description = "Can be automated or extended with code in a scripting language such as Lua."
+
+[[feature]]
+id = "config-file"
+name = "Config file"
+aliases = ["configuration file", "toml config", "yaml config", "plain text config"]
+description = "Keeps its settings in a text file you can edit, copy and put under version control."
+
+[[feature]]
+id = "shell-completions"
+name = "Shell completions"
+aliases = ["tab completion", "bash completion", "zsh completion", "fish completion"]
+description = "Ships completions so the shell can finish its commands and options when you press Tab."
+
+[[feature]]
+id = "machine-readable-output"
+name = "Machine-readable output"
+aliases = ["json output", "machine readable", "porcelain output", "structured output"]
+description = "Can print its results as JSON or another stable format that other programs can read."
+
+[[feature]]
+id = "rest-api"
+name = "REST API"
+aliases = ["http api", "web api", "json api", "openapi"]
+description = "Can be controlled by other programs over an HTTP API."
+
+[[feature]]
+id = "webassembly"
+name = "WebAssembly"
+aliases = ["wasm", "wasi", "web assembly"]
+description = "Runs, builds or is extended with WebAssembly modules, or runs in a browser as WebAssembly."
+
+# Development tools
+
+[[feature]]
+id = "git-integration"
+name = "Git integration"
+aliases = ["git support", "git aware", "git status", "git blame", "git gutter"]
+description = "Shows or works with Git state, such as changed lines, branches or blame."
+
+[[feature]]
+id = "gitignore-aware"
+name = "Respects .gitignore"
+aliases = ["gitignore", "ignore files", "respects gitignore", "skips ignored files"]
+applies_to = ["development", "productivity", "terminal"]
+description = "Skips the files your .gitignore and similar ignore files list."
+
+[[feature]]
+id = "formatter"
+name = "Code formatter"
+aliases = ["format code", "autoformat", "auto format", "code formatting"]
+applies_to = ["development"]
+description = "Rewrites source code into one consistent style."
+
+[[feature]]
+id = "linter"
+name = "Linter"
+aliases = ["lint", "linting", "static analysis", "code checks"]
+applies_to = ["development", "productivity"]
+description = "Finds mistakes and style problems in code or text without running it."
+
+[[feature]]
+id = "test-runner"
+name = "Test runner"
+aliases = ["run tests", "unit tests", "test framework"]
+applies_to = ["development"]
+description = "Finds and runs tests and reports which pass and fail."
+
+[[feature]]
+id = "package-manager"
+name = "Package manager"
+aliases = ["dependency manager", "lockfile"]
+applies_to = ["development"]
+description = "Installs and updates a project's dependencies and records the exact versions in a lockfile."
+
+[[feature]]
+id = "task-runner"
+name = "Task runner"
+aliases = ["command runner"]
+applies_to = ["development"]
+description = "Runs named project commands, such as build or deploy, that you define in a file."
+
+[[feature]]
+id = "watch-mode"
+name = "Watch mode"
+aliases = ["file watching", "live reload", "hot reload", "rerun on change", "auto reload"]
+description = "Notices when files change and rebuilds, reruns or reloads by itself."
+
+# Finding and handling files and data
+
+[[feature]]
+id = "fuzzy-search"
+name = "Fuzzy search"
+aliases = ["fuzzy finder", "fuzzy matching", "fuzzy find", "fuzzy filter"]
+description = "Finds things from a few typed letters, even when they are not next to each other."
+
+[[feature]]
+id = "regex"
+name = "Regular expressions"
+aliases = ["regular expression", "regexp", "regexes"]
+description = "Searches or replaces with regular expressions, not only plain text."
+
+[[feature]]
+id = "full-text-search"
+name = "Full-text search"
+aliases = ["full text search", "search engine", "text search", "typo tolerance", "search index"]
+description = "Searches the words inside documents or records, not only their names."
+
+[[feature]]
+id = "vector-search"
+name = "Vector search"
+aliases = ["semantic search", "similarity search", "embeddings", "nearest neighbor"]
+description = "Finds items by meaning, using embeddings, instead of by exact words."
+
+[[feature]]
+id = "file-preview"
+name = "File preview"
+aliases = ["preview pane", "file previews", "preview files", "previewer"]
+description = "Shows what a file contains, such as text, images or archives, without opening it in another app."
+
+[[feature]]
+id = "duplicate-detection"
+name = "Duplicate detection"
+aliases = ["duplicates", "find duplicates", "duplicate files", "duplicate finder", "remove duplicates", "dedupe files"]
+description = "Finds duplicate files or records for you to review or remove; a cache that stores data once inside the app does not count."
+
+[[feature]]
+id = "backups"
+name = "Backups"
+aliases = ["backup", "versioned backups", "restore files"]
+description = "Copies your data so you can restore earlier versions of it."
+
+[[feature]]
+id = "sql"
+name = "SQL queries"
+aliases = ["sql support", "query with sql", "sql interface", "sql queries"]
+applies_to = ["data", "development", "server", "terminal"]
+description = "Lets you ask questions of the data with SQL."
+
+# Privacy, sync and sharing
+
+[[feature]]
+id = "works-offline"
+name = "Works offline"
+aliases = ["offline", "offline first", "no internet needed", "local first", "local only"]
+description = "Its docs say its main features work offline, locally or without an internet connection."
+
+[[feature]]
+id = "no-account"
+name = "Works without an account"
+aliases = ["no account needed", "no account", "no sign up", "no signup", "no login", "no registration"]
+description = "Can be used fully without creating an account or signing in."
+
+[[feature]]
+id = "no-telemetry"
+name = "Telemetry-free"
+aliases = ["no telemetry", "no tracking", "privacy friendly", "no analytics"]
+description = "Sends no data about how you use it to its makers; partial means it sends such data only after you turn it on."
+
+[[feature]]
+id = "end-to-end-encryption"
+name = "End-to-end encryption"
+aliases = ["e2ee", "e2e encryption", "end to end encrypted"]
+description = "Encrypts data on your device so only you and the people you share with can read it, not the server in between."
+
+[[feature]]
+id = "sync"
+name = "Sync between devices"
+aliases = ["syncing", "cloud sync", "device sync", "synchronization", "synchronisation"]
+description = "Keeps your data or settings the same across several devices."
+
+[[feature]]
+id = "collaboration"
+name = "Real-time collaboration"
+aliases = ["collaborative editing", "co-editing", "pair programming", "shared sessions"]
+applies_to = ["data", "development", "productivity", "server", "social", "system", "terminal"]
+description = "Lets several people edit the same document or work in the same session at the same time; multiplayer games do not count."
+
+[[feature]]
+id = "peer-to-peer"
+name = "Peer-to-peer"
+aliases = ["p2p", "direct connection", "nat traversal", "hole punching", "mesh network"]
+description = "Connects devices directly to each other instead of through a central server."
+
+[[feature]]
+id = "self-hostable"
+name = "Self-hostable"
+aliases = ["self-hosted", "self host", "host it yourself", "on-premises", "on prem", "your own server"]
+description = "You can run its server part on your own machine instead of using the maker's service."
+
+# Running it as a service
+
+[[feature]]
+id = "web-ui"
+name = "Web interface"
+aliases = ["web ui", "web dashboard", "web admin", "admin panel", "web console"]
+description = "Can be used or managed from a page in your web browser."
+
+[[feature]]
+id = "container-image"
+name = "Container image"
+aliases = ["docker image", "oci image", "helm chart", "runs in a container"]
+description = "Ships an official container image, so you can run it with Docker, Podman or Kubernetes."
+
+[[feature]]
+id = "container-management"
+name = "Container management"
+aliases = ["containers", "manage containers", "manage kubernetes"]
+applies_to = ["development", "server", "system", "terminal"]
+description = "Shows or controls containers or Kubernetes resources."
+
+[[feature]]
+id = "s3-compatible"
+name = "S3-compatible"
+aliases = ["s3", "s3 api", "aws s3", "object storage", "s3 storage"]
+description = "Speaks the Amazon S3 API, either as storage that S3 tools can use or as a client of S3 buckets."
+
+[[feature]]
+id = "prometheus-metrics"
+name = "Prometheus metrics"
+aliases = ["metrics endpoint", "openmetrics", "prometheus exporter", "prometheus endpoint"]
+applies_to = ["data", "development", "server", "system"]
+description = "Exposes its metrics in the Prometheus format, for Prometheus and compatible tools to collect."
+
+[[feature]]
+id = "clustering"
+name = "Clustering"
+aliases = ["cluster", "high availability", "replication", "horizontal scaling", "sharding"]
+applies_to = ["data", "server"]
+description = "Runs across several machines that share the work and keep serving if one of them fails."
+
+[[feature]]
+id = "single-sign-on"
+name = "Single sign-on"
+aliases = ["sso", "oidc", "openid connect", "saml", "oauth login"]
+applies_to = ["data", "development", "productivity", "server", "social"]
+description = "Lets people sign in with an existing identity provider through OpenID Connect, SAML or similar."
+
+# On the desktop
+
+[[feature]]
+id = "system-tray"
+name = "Tray icon"
+aliases = ["tray", "tray icon", "menu bar icon", "menu bar app", "menubar"]
+description = "Sits in the system tray or macOS menu bar for quick access."
+
+[[feature]]
+id = "auto-update"
+name = "Updates itself"
+aliases = ["self update", "automatic updates", "built-in updater", "auto updates", "upgrade command"]
+description = "Can update itself to the newest version, by itself or with one command."
+
+[[feature]]
+id = "single-binary"
+name = "Single binary"
+aliases = ["single executable", "static binary", "no dependencies", "zero dependencies", "portable binary"]
+description = "Is one executable file that runs without installing a runtime or other dependencies."
+
+[[feature]]
+id = "mobile-app"
+name = "Mobile app"
+aliases = ["android", "ios", "android app", "ios app", "iphone app", "phone app"]
+description = "Has an app for Android or iOS as well."

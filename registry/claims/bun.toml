@@ -1,0 +1,45 @@
+sites = ["https://bun.com"]
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
+quote = "It ships as a single executable called bun."
+
+[package-manager]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
+quote = "The bun command-line tool also implements a test runner, script runner, and Node.js-compatible package manager."
+
+[test-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
+quote = "The bun command-line tool also implements a test runner, script runner, and Node.js-compatible package manager."
+
+[task-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
+quote = "The bun command-line tool also implements a test runner, script runner, and Node.js-compatible package manager."
+note = "Runs the scripts in package.json."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://bun.com/docs/runtime/watch-mode"
+quote = "When a file changes, Bun restarts the process with the same CLI arguments and environment variables as the initial run."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://bun.com/docs/installation"
+quote = "Bun provides a Docker image that supports both Linux x64 and arm64."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
+quote = "To upgrade to the latest version of Bun, run:"
+note = "With the bun upgrade command."

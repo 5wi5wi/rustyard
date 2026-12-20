@@ -10,6 +10,7 @@ use rustyard_core::api;
 use rustyard_core::assets::{self, Filter, Resolution};
 use rustyard_core::config::Config;
 use rustyard_core::credits::{self, PEOPLE, Person};
+use rustyard_core::features::{Claim, Feature, State};
 use rustyard_core::install::{self, Action, Host, Plan};
 use rustyard_core::manifest::{Kind, Relation, Source};
 use rustyard_core::pkgmgr::Manager;
@@ -1153,7 +1154,7 @@ fn questions(index: &Index, app: &App) -> Vec<(String, String)> {
 /// A short list of everything here, for tools that read text instead of pages.
 fn llms(index: &Index) -> String {
     let mut out = format!(
-        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on Rustyard\" badge for its README: `[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
+        "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on Rustyard\" badge for its README: `[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
         index.apps.len(),
         about = about_rustyard(index),
         people = credits::summary()
@@ -1218,6 +1219,10 @@ fn api_files(index: &Index, raw: &[u8]) -> rustyard_core::Result<Vec<(String, Ve
             json(&api::List::new(index, api::categories(index)))?,
         ),
         (
+            "api/v1/features.json".into(),
+            json(&api::List::new(index, api::features(index)))?,
+        ),
+        (
             "api/v1/openapi.json".into(),
             include_bytes!("../../../../site/openapi.json").to_vec(),
         ),
@@ -1262,7 +1267,7 @@ args = ["mcp"]</code></pre>
 <pre><code>GET {api}/v1/search?q=postman
 GET {api}/v1/alternatives/vscode
 GET {api}/v1/apps/ripgrep</code></pre>
-<p>Search ranks results the way Rustyard does: searching for a program you use finds what replaces it. <code>os</code> (<code>windows</code>, <code>macos</code>, <code>linux</code>), <code>category</code> and <code>limit</code> narrow the results. Queries are not logged.</p>
+<p>Search ranks results the way Rustyard does: searching for a program you use finds what replaces it, and with several words, apps that match more of them come first. <code>os</code> (<code>windows</code>, <code>macos</code>, <code>linux</code>) ranks apps for that system first. <code>category</code>, <code>os_only=true</code>, <code>gui</code> (<code>true</code> or <code>false</code>), <code>kind</code> (<code>application</code>, <code>library</code>, <code>framework</code>) and <code>license</code> (<code>permissive</code>, <code>copyleft</code>) narrow the results; <code>limit</code> caps them. Queries are not logged.</p>
 <h2>{px_list}Data files</h2>
 <p>The whole registry as JSON, rebuilt after every change. No key, no limit, any origin.</p>
 <ul>
@@ -1270,6 +1275,7 @@ GET {api}/v1/apps/ripgrep</code></pre>
 <li><code>/api/v1/apps/&lt;id&gt;.json</code>: one application with its release files and SHA-256 digests</li>
 <li><a href="{SITE}/api/v1/incumbents.json">/api/v1/incumbents.json</a>: programs Rustyard knows a replacement for</li>
 <li><a href="{SITE}/api/v1/categories.json">/api/v1/categories.json</a></li>
+<li><a href="{SITE}/api/v1/features.json">/api/v1/features.json</a>: features apps can have, with how many apps are known to have each</li>
 <li><a href="{SITE}/api/v1/index.json">/api/v1/index.json</a>: the registry index Rustyard itself reads</li>
 <li><a href="{SITE}/api/v1/openapi.json">/api/v1/openapi.json</a>: OpenAPI description of all of the above</li>
 </ul>
@@ -2526,7 +2532,7 @@ fn search_data(index: &Index) -> String {
         .iter()
         .map(|a| {
             let m = &a.manifest;
-            json!({
+            let mut app = json!({
                 "manifest": {
                     "id": m.id,
                     "name": m.name,
@@ -2546,7 +2552,11 @@ fn search_data(index: &Index) -> String {
                     "partial_rust": a.meta.partial_rust,
                     "new_project": a.meta.new_project,
                 },
-            })
+            });
+            if !a.meta.features.is_empty() {
+                app["meta"]["features"] = a.meta.features.iter().map(search_claim).collect();
+            }
+            app
         })
         .collect();
     let incumbents: Vec<Value> = index
@@ -2554,14 +2564,35 @@ fn search_data(index: &Index) -> String {
         .iter()
         .map(|i| json!({ "id": i.id, "name": i.name, "aliases": i.aliases, "maker": i.maker }))
         .collect();
-    json!({
+    let mut data = json!({
         "schema": index.schema,
         "generated_at": index.generated_at,
         "apps": apps,
         "incumbents": incumbents,
-    })
-    .to_string()
-    .replace('<', "\\u003c")
+    });
+    if !index.features.is_empty() {
+        data["features"] = index.features.iter().map(search_feature).collect();
+    }
+    data.to_string().replace('<', "\\u003c")
+}
+
+/// The words a query can name a feature by.
+fn search_feature(f: &Feature) -> Value {
+    let mut feature = json!({ "id": f.id, "name": f.name });
+    if !f.aliases.is_empty() {
+        feature["aliases"] = json!(f.aliases);
+    }
+    feature
+}
+
+/// What search reads of a claim. The evidence is required but not read, so
+/// it is left empty.
+fn search_claim(c: &Claim) -> Value {
+    let mut claim = json!({ "feature": c.feature, "state": c.state, "source": c.source, "evidence": "" });
+    if !c.os.is_empty() {
+        claim["os"] = json!(c.os);
+    }
+    claim
 }
 
 /// How many programs the front page lists under "Find by the program you use".
@@ -3117,6 +3148,60 @@ fn relation_badge(r: Relation) -> &'static str {
     }
 }
 
+/// What the app is known to have, one row per claim in the project's own
+/// words. Features without a claim are unknown and left out.
+fn feature_claims(index: &Index, app: &App) -> String {
+    if app.meta.features.is_empty() {
+        return String::new();
+    }
+    let mut out = format!(
+        "<section class=\"block\"><h2>{}Features</h2>\n<ul class=\"claims\">\n",
+        pixel("list")
+    );
+    for claim in &app.meta.features {
+        out.push_str(&feature_row(index, claim));
+    }
+    out.push_str("</ul></section>\n");
+    out
+}
+
+fn feature_row(index: &Index, claim: &Claim) -> String {
+    let class = match claim.state {
+        State::Yes => "yes",
+        State::Partial | State::Plugin => "partly",
+        State::Planned | State::No => "neutral",
+    };
+    let link = |text: &str| {
+        format!(
+            r#"<a href="{}" rel="nofollow noopener">{text}</a>"#,
+            esc(&claim.evidence)
+        )
+    };
+    let mut row = format!(
+        "<li><div class=\"row\"><strong>{}</strong><span class=\"state {class}\">{}</span></div>",
+        esc(index.feature_name(&claim.feature)),
+        esc(claim.state.label())
+    );
+    let https = claim.evidence.starts_with("https://");
+    if let Some(q) = &claim.quote {
+        let said = format!("\u{201c}{}\u{201d}", esc(q));
+        let said = if https { link(&said) } else { said };
+        let _ = write!(row, "<p class=\"said\">{said}</p>");
+    }
+    if let Some(n) = &claim.note {
+        let _ = write!(row, "<p>{}</p>", esc(n));
+    }
+    let mut about = format!("{}.", esc(&claim.provenance()));
+    if let Some(systems) = claim.systems() {
+        let _ = write!(about, " {}.", esc(&systems));
+    }
+    if claim.quote.is_none() && https {
+        let _ = write!(about, " {}", link("Source"));
+    }
+    let _ = writeln!(row, "<p>{about}</p></li>");
+    row
+}
+
 /// The file to hand someone on `platform`: something that opens with a
 /// double click if the project publishes it, else what Rustyard would pick.
 fn download(app: &App, platform: Platform) -> Option<String> {
@@ -3663,6 +3748,7 @@ fn app_page(index: &Index, app: &App) -> String {
         }
         body.push_str("</ul></section>\n");
     }
+    body.push_str(&feature_claims(index, app));
     if m.kind == Kind::Application {
         body.push_str(&sources(index, app));
     }
@@ -3725,6 +3811,16 @@ fn app_page(index: &Index, app: &App) -> String {
     }
     if let Some(l) = license(app) {
         facts["license"] = json!(l);
+    }
+    let has: Vec<&str> = app
+        .meta
+        .features
+        .iter()
+        .filter(|c| c.state == State::Yes && c.checked.is_some() && c.os.is_empty())
+        .map(|c| index.feature_name(&c.feature))
+        .collect();
+    if m.kind == Kind::Application && !has.is_empty() {
+        facts["featureList"] = json!(has);
     }
     let faq: Vec<Value> = qa
         .iter()
@@ -4543,6 +4639,108 @@ statement = "https://a.example/statement"
         let row = vscode.split("</a>").next().unwrap();
         assert!(row.contains("Zed"), "{row}");
         assert_eq!(html.matches(r#"<a class="swap""#).count(), SWAP_ROWS);
+    }
+
+    /// The bundled index with registry/features.toml and every claims file
+    /// for an app in it.
+    fn index_with_claims() -> Index {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let registry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry");
+        let text = std::fs::read_to_string(registry.join("features.toml")).unwrap();
+        index.features = rustyard_core::features::parse_features(&text, &index.incumbents).unwrap();
+        for app in &mut index.apps {
+            let file = registry.join(format!("claims/{}.toml", app.id()));
+            app.meta.features = match std::fs::read_to_string(file) {
+                Ok(text) => rustyard_core::features::parse_claims(&text, &app.manifest, &index.features).unwrap(),
+                Err(_) => Vec::new(),
+            };
+        }
+        index
+    }
+
+    #[test]
+    fn the_search_data_ranks_feature_words_like_the_whole_index() {
+        let index = index_with_claims();
+        let claimed = index.apps.iter().filter(|a| !a.meta.features.is_empty()).count();
+        assert!(claimed > 10, "{claimed} apps with claims");
+        assert!(
+            index
+                .apps
+                .iter()
+                .flat_map(|a| &a.meta.features)
+                .any(|c| !c.os.is_empty()),
+            "a claim limited to some systems"
+        );
+        let json = search_data(&index);
+        let carried: Index = serde_json::from_str(&json).expect("the search reads it as an index");
+        assert_eq!(carried.features.len(), index.features.len());
+        for (kept, full) in carried.apps.iter().zip(&index.apps) {
+            assert_eq!(kept.meta.features.len(), full.meta.features.len(), "{}", kept.id());
+        }
+        let queries = [
+            "terminal with gpu rendering and splits",
+            "editor with vi mode",
+            "notes app no telemetry",
+            "self hosted search engine",
+            "terminal without gpu",
+            "sixel",
+            "vi mode",
+            "s3 compatible storage",
+            "fast grep with regex",
+            "grep",
+            "",
+        ];
+        for os in [None, Some(Os::Linux), Some(Os::Macos), Some(Os::Windows)] {
+            for q in queries {
+                let ranked = |i: &Index| -> Vec<String> {
+                    search::search(i, q, os)
+                        .iter()
+                        .map(|h| format!("{} {} {:?}", h.app.id(), h.score, h.replaces))
+                        .collect()
+                };
+                assert_eq!(ranked(&carried), ranked(&index), "{q} on {os:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_search_data_leaves_out_what_search_does_not_read() {
+        let index = index_with_claims();
+        let data: Value = serde_json::from_str(&search_data(&index)).unwrap();
+        for f in data["features"].as_array().unwrap() {
+            let keys: Vec<&str> = f.as_object().unwrap().keys().map(String::as_str).collect();
+            assert!(keys.iter().all(|k| ["id", "name", "aliases"].contains(k)), "{keys:?}");
+        }
+        let claims: Vec<&Value> = data["apps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|a| a["meta"]["features"].as_array())
+            .flatten()
+            .collect();
+        assert!(!claims.is_empty());
+        for c in claims {
+            assert_eq!(c["evidence"], "");
+            for gone in ["quote", "note", "checked"] {
+                assert!(c.get(gone).is_none(), "{gone} in {c}");
+            }
+        }
+
+        let mut plain = index;
+        plain.features.clear();
+        for app in &mut plain.apps {
+            app.meta.features.clear();
+        }
+        let data: Value = serde_json::from_str(&search_data(&plain)).unwrap();
+        assert!(data.get("features").is_none(), "no features, no list");
+        assert!(
+            data["apps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|a| a["meta"].get("features").is_none()),
+            "no claims, no list"
+        );
     }
 
     #[test]
@@ -5774,6 +5972,138 @@ statement = "https://a.example/statement"
         assert_eq!(app["softwareVersion"], "1.2.3");
         assert_eq!(app["downloadUrl"], format!("{SITE}/get/"));
         assert!(app["description"].as_str().unwrap().contains(REPLACES));
+    }
+
+    const EVIDENCE: &str = "https://github.com/BurntSushi/ripgrep/blob/master/README.md";
+
+    /// The bundled index with one feature, which ripgrep says it has on
+    /// two systems, and no other claims.
+    fn index_with_a_claim() -> Index {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        index.features = vec![rustyard_core::features::Feature {
+            id: "gpu-rendering".into(),
+            name: "GPU <rendering>".into(),
+            aliases: vec!["gpu".into()],
+            applies_to: Vec::new(),
+            description: Some("Draws with the graphics card.".into()),
+            renamed_from: Vec::new(),
+        }];
+        for app in &mut index.apps {
+            app.meta.features.clear();
+        }
+        let ripgrep = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        ripgrep.meta.features = vec![Claim {
+            feature: "gpu-rendering".into(),
+            state: State::Yes,
+            source: rustyard_core::features::Source::Extracted,
+            evidence: EVIDENCE.into(),
+            quote: Some(r#"Uses the "GPU" & <wgpu>"#.into()),
+            checked: None,
+            note: None,
+            os: vec![Os::Macos, Os::Linux],
+        }];
+        index
+    }
+
+    fn features_section(html: &str) -> Option<&str> {
+        let start = html.find("Features</h2>")?;
+        let end = html[start..].find("</section>")?;
+        Some(&html[start..start + end])
+    }
+
+    #[test]
+    fn an_app_page_lists_its_claims_in_the_projects_words() {
+        let index = index_with_a_claim();
+        let html = app_page(&index, index.app("ripgrep").unwrap());
+        let block = features_section(&html).expect("a Features section");
+        let row = format!(
+            "<li><div class=\"row\"><strong>GPU &lt;rendering&gt;</strong><span class=\"state yes\">Yes</span></div>\
+             <p class=\"said\"><a href=\"{EVIDENCE}\" rel=\"nofollow noopener\">\u{201c}Uses the &quot;GPU&quot; &amp; &lt;wgpu&gt;\u{201d}</a></p>\
+             <p>From the project&#39;s pages, not checked. macOS and Linux only.</p></li>"
+        );
+        assert!(block.contains(&row), "{block}");
+        assert!(!block.contains("<wgpu>"), "unescaped quote: {block}");
+        let replaces = html.find("Replaces</h2>").unwrap();
+        let features = html.find("Features</h2>").unwrap();
+        assert!(replaces < features && features < html.find("App details</h2>").unwrap());
+
+        let feature_list = |html: &str| {
+            let graphs: Vec<Value> = html
+                .split("<script type=\"application/ld+json\">")
+                .skip(1)
+                .filter_map(|s| s.split("</script>").next())
+                .map(|s| serde_json::from_str(s).unwrap())
+                .collect();
+            graphs
+                .iter()
+                .flat_map(|g| g["@graph"].as_array().unwrap().clone())
+                .find(|v| v["@type"] == "SoftwareApplication")
+                .unwrap()["featureList"]
+                .clone()
+        };
+        assert_eq!(feature_list(&html), Value::Null, "not checked, and not on every system");
+        let mut checked = index.clone();
+        let claim = &mut checked
+            .apps
+            .iter_mut()
+            .find(|a| a.id() == "ripgrep")
+            .unwrap()
+            .meta
+            .features[0];
+        claim.checked = Some("2026-12-19".into());
+        assert_eq!(
+            feature_list(&app_page(&checked, checked.app("ripgrep").unwrap())),
+            Value::Null
+        );
+        claim_on_every_system(&mut checked);
+        let html = app_page(&checked, checked.app("ripgrep").unwrap());
+        assert_eq!(feature_list(&html), json!(["GPU <rendering>"]));
+    }
+
+    fn claim_on_every_system(index: &mut Index) {
+        let rg = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        rg.meta.features[0].os.clear();
+    }
+
+    #[test]
+    fn an_app_page_without_claims_has_no_features_section() {
+        let index = index_with_a_claim();
+        let app = index.apps.iter().find(|a| a.id() != "ripgrep").unwrap();
+        let html = app_page(&index, app);
+        assert!(features_section(&html).is_none(), "{html}");
+        assert!(!html.contains("featureList"));
+    }
+
+    #[test]
+    fn a_claim_that_is_not_yes_stays_out_of_the_feature_list() {
+        let mut index = index_with_a_claim();
+        let ripgrep = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        ripgrep.meta.features[0].state = State::Planned;
+        ripgrep.meta.features[0].quote = None;
+        ripgrep.meta.features[0].source = rustyard_core::features::Source::Maintainer;
+        ripgrep.meta.features[0].checked = Some("2026-12-19".into());
+        let html = app_page(&index, index.app("ripgrep").unwrap());
+        let block = features_section(&html).unwrap();
+        assert!(
+            block.contains(r#"<span class="state neutral">Planned</span>"#),
+            "{block}"
+        );
+        assert!(block.contains(&format!(
+            r#"From Rustyard&#39;s maintainers, checked 2026-12-19. macOS and Linux only. <a href="{EVIDENCE}" rel="nofollow noopener">Source</a>"#
+        )), "{block}");
+        assert!(!html.contains("featureList"));
+    }
+
+    #[test]
+    fn features_json_lists_the_vocabulary_with_app_counts() {
+        let index = index_with_a_claim();
+        let files: BTreeMap<String, Vec<u8>> = api_files(&index, bundled().as_bytes()).unwrap().into_iter().collect();
+        let list: Value = serde_json::from_slice(&files["api/v1/features.json"]).unwrap();
+        assert_eq!(list["schema"], 1);
+        assert_eq!(list["items"][0]["id"], "gpu-rendering");
+        assert_eq!(list["items"][0]["apps"], 1);
+        assert!(agents_page(&index).contains("/api/v1/features.json</a>"));
+        assert!(llms(&index).contains(&format!("({SITE}/api/v1/features.json)")));
     }
 
     #[test]

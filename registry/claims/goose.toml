@@ -1,0 +1,43 @@
+sites = ["https://goose-docs.ai"]
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aaif-goose/goose/blob/d7dcf763dfddd8e2fe123320fcee593c555406e6/README.md"
+quote = "goose is a general-purpose agent for coding, research, writing, automation, and data analysis."
+
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aaif-goose/goose/blob/d7dcf763dfddd8e2fe123320fcee593c555406e6/README.md"
+quote = "Load local models directly inside goose, without a separate model server"
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aaif-goose/goose/blob/d7dcf763dfddd8e2fe123320fcee593c555406e6/README.md"
+quote = "connect to over 85 providers, including Anthropic, OpenAI, Gemini, OpenRouter, and Amazon Bedrock."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aaif-goose/goose/blob/d7dcf763dfddd8e2fe123320fcee593c555406e6/README.md"
+quote = "Connect tools and data through the Model Context Protocol (MCP)."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://goose-docs.ai/docs/tutorials/headless-goose"
+quote = "Headless mode is goose's non-interactive execution environment, designed for automated scenarios where human intervention isn't available (or wanted)."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://goose-docs.ai/docs/getting-started/using-extensions"
+quote = "These extensions can be used to add new features, access data and resources, or integrate with other systems."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://goose-docs.ai/docs/guides/config-files"
+quote = "goose uses YAML configuration files to manage settings and extensions."

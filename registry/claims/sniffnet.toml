@@ -1,0 +1,18 @@
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GyulyVGC/sniffnet/blob/4b57a71586c60cf780ead00b9f87e42ef1f6e6e1/README.md"
+quote = "the wgpu default renderer used by iced"
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GyulyVGC/sniffnet/blob/4b57a71586c60cf780ead00b9f87e42ef1f6e6e1/README.md"
+quote = "choose the style that suits you best, with support for custom themes"
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GyulyVGC/sniffnet/blob/4b57a71586c60cf780ead00b9f87e42ef1f6e6e1/README.md"
+quote = "Translated in:"
+note = "The README lists about 30 languages."

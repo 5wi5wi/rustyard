@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/starship/starship/blob/0b9c6b0643738603475aed2a887e0be8e620d217/docs/config/README.md"
+quote = "Collection of color palettes that assign colors to user-defined names."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/starship/starship/blob/0b9c6b0643738603475aed2a887e0be8e620d217/docs/config/README.md"
+quote = "All configuration for starship is done in this TOML file:"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/starship/starship/blob/0b9c6b0643738603475aed2a887e0be8e620d217/docs/config/README.md"
+quote = "The git_status module shows symbols representing the state of the repo in your current directory."

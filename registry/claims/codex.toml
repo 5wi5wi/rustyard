@@ -1,0 +1,62 @@
+sites = ["https://developers.openai.com"]
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/openai/codex/blob/07dbaa63b2fbff7a0e8540b8ac07541613435d9f/README.md"
+quote = "Codex CLI is a coding agent from OpenAI that runs locally on your computer."
+
+[local-models]
+state = "partial"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/config-advanced"
+quote = "Codex can run against a local “open source” provider such as Ollama or LM Studio when you pass --oss"
+note = "Through a local model server such as Ollama or LM Studio, which you install separately."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/config-advanced"
+quote = "A model provider defines how Codex connects to a model (base URL, wire API, authentication, and optional HTTP headers). Choose a unique ID for custom providers."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/cli"
+quote = "Add local or remote MCP servers, authenticate when needed, and inspect the tools available to the current session before Codex uses them."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/cli"
+quote = "Use Codex interactively or call codex exec from repeatable workflows and pipelines."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/sandboxing"
+quote = "The sandbox determines which files and network resources commands can access."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/cli"
+quote = "Package repeatable instructions as skills, then add plugins to connect Codex to your team's tools and data without leaving the CLI."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/config-basic"
+quote = "Codex stores user-level configuration at ~/.codex/config.toml"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/cli"
+quote = "Generate completions for your shell, choose a syntax theme, and open longer prompts in the editor configured by VISUAL or EDITOR."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://developers.openai.com/codex/noninteractive"
+quote = "To consume Codex output in scripts, use JSON Lines output:"

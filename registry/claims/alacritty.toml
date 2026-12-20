@@ -1,0 +1,43 @@
+sites = ["https://alacritty.org"]
+
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alacritty/alacritty/blob/3eb15387addf2861e07fbc02c3aa628725199333/README.md"
+quote = "Alacritty - A fast, cross-platform, OpenGL terminal emulator"
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alacritty/alacritty/blob/3eb15387addf2861e07fbc02c3aa628725199333/docs/features.md"
+quote = "The vi mode allows moving around Alacritty's viewport and scrollback using the keyboard."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alacritty/alacritty/blob/3eb15387addf2861e07fbc02c3aa628725199333/CHANGELOG.md"
+quote = "Vi mode for regex search, copying text, and opening links"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://alacritty.org/config-alacritty.html"
+quote = "Alacritty's configuration file uses the TOML format."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://alacritty.org/config-alacritty.html"
+quote = "Multiple keybindings can be triggered by a single key press and will be executed in the order they are defined in."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://alacritty.org/config-alacritty.html"
+quote = "Colors are specified using their hexadecimal values with a # prefix: #RRGGBB"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alacritty/alacritty/blob/3eb15387addf2861e07fbc02c3aa628725199333/INSTALL.md"
+quote = "To get automatic completions for Alacritty's flags and arguments you can install the provided shell completions."

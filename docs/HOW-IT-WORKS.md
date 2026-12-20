@@ -3,6 +3,7 @@
 What happens between searching for an application and running it, and what Rustyard checks on the way. To install Rustyard itself, see the [README](../README.md#install).
 
 - [From the registry to your computer](#from-the-registry-to-your-computer)
+- [Search](#search)
 - [Installation methods](#installation-methods)
 - [Security](#security)
 - [Replace, or install a copy](#replace-or-install-a-copy)
@@ -20,9 +21,32 @@ registry/apps/*.toml ──(GitHub Actions, daily)──▶ index.json ──(on
    (declarative data)         releases, assets         attested            update, uninstall
 ```
 
-1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), that it has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous on all six target platforms, and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download only the gzipped file (GitHub serves release assets uncompressed), with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API for an application whose files are in the registry.
+1. **Registry.** Each application is a few lines of TOML in [`registry/apps`](../registry/apps). The `Registry` workflow validates every manifest, confirms the repository exists and that Rust is its largest language, or its second largest (listed as "Partly Rust", which Oxidize names but never suggests), that it has an open-source license, fetches its metadata and newest stable release, checks that release-asset matching is unambiguous on all six target platforms, checks the [feature claims](../CONTRIBUTING.md#say-what-an-app-can-do) in `registry/claims` against `registry/features.toml`, and publishes one compact `index.json`, plus a gzipped copy, with a build-provenance attestation. Clients download only the gzipped file (GitHub serves release assets uncompressed), with `If-None-Match`, so an unchanged registry costs one empty response and nobody's client calls the GitHub API for an application whose files are in the registry.
 2. **Resolution.** For your OS and CPU, Rustyard picks a release asset by naming conventions: Rust target triples (`x86_64-pc-windows-msvc`), aliases (`amd64`, `arm64`, `darwin`, `win64`, `apple-silicon`), and formats. It skips checksums, signatures, source archives and debug symbols. When it cannot establish compatibility (for example an asset that does not state its architecture), it refuses to guess; CI then fails until a maintainer adds an `asset_pattern`.
 3. **Installation.** Downloads go to a private staging directory, are checked against a checksum, extracted with path-traversal and symlink protection, and moved into place atomically. A receipt records every file Rustyard created. Uninstall removes those files, and only if they are inside Rustyard's own directories.
+
+## Search
+
+The app and `rustyard search` search the registry on your computer, and rustyard.store runs the same search code in your browser, compiled to WebAssembly. The [REST API](API.md) and both [MCP servers](MCP.md) use that code too, so every surface ranks alike. A program you already use ("vscode", "grep") finds what replaces it. Other words are matched against apps' names, programs, categories, keywords and descriptions, and apps that match more of them come first.
+
+### Features
+
+Search also reads features from the words, such as GPU rendering in "terminal with gpu rendering". This is deterministic: the words are matched against the ids, names and aliases in [`registry/features.toml`](../registry/features.toml). No AI model or other service is called. What an app has comes from its [claims](../CONTRIBUTING.md#say-what-an-app-can-do), each with a link to the project's own page.
+
+- Words are compared in lowercase, without punctuation. A plural ending in "s" reads like its singular, and a long word ending in "ing" like its stem: "split pane" and "split panes" both name Split panes, and "gpu render" names GPU rendering. Other plurals ("queries") do not.
+- The longest match wins: "gpu rendering" is one feature, not "gpu" and a stray word. When the same words also name a program, the program wins unless the feature takes more words. A query that is exactly a program's name ("visual studio code", "grep") reads no features.
+- A feature named in the words weighs as much as the words that named it, so "task runner for the terminal" is about task runners.
+- An app's claim decides whether it has a feature named among other words. Yes counts fully, and in part or with a plugin counts less. An app with no claim yet still matches the words typed for the feature one by one, as if no feature were named, or the feature by any of its names in its own description.
+- Apps known to lack a feature the words ask for, with a `no` or `planned` claim, rank lower, even when their description mentions it. They are still listed.
+- "without", "no", "not" or "non" before a feature asks to leave it out. "terminal without gpu" puts terminals known to have GPU rendering below those that match as well without it, but still lists them. When "no" is part of a feature's name or alias, as in "no telemetry", the words name that feature (Telemetry-free) instead.
+- One word that names a feature, such as "sixel", also finds apps known to have it and ranks them higher.
+- Words never leave an app out because of a feature. Only the filters below do.
+
+`rustyard search --need <feature>` (`need` in the API and MCP servers) is strict: it lists only apps known to have every needed feature, at least in part, those with all of them fully first. Unknown is never "no": an app with no claim yet for a needed feature is left out and counted after the results ("… more apps have no claim yet for Vim keybindings: unknown, not missing. Add --include-unknown to list them."), and `--include-unknown` lists those apps after the others. `--without <feature>` leaves out apps known to have it; apps with no claim yet stay. `--need` and `--without` cannot name the same feature. A name that is not a feature is refused with the closest ids, in an error that starts with `need:` or `without:`. A claim limited to some systems counts only on those: the app and the CLI read claims for your system, the API and the remote MCP server for `os` when it is given.
+
+The CLI says what the words were read as before the results: "Ranking by features: Split panes. Use --need to require it." and, for features the words ask to leave out, "Ranking lower: AI assistant. Use --without to leave it out." Each result shows what is known of the features asked for, such as "2 of 3 features, Split panes partly, Images in the terminal unknown", "lacks Split panes" or "Vim keybindings planned". When `--need` and other words or filters leave nothing, it says "No app known to have Vim keybindings matches this search."
+
+`rustyard resolve <words>` shows how search reads words without searching, as `Features:`, `Left out:` and `Other words:` lines (`--json` for the record). `rustyard features` lists the features with how many apps are known to have each; `--category terminal` lists those for one category, and an empty `--category ""` lists all. `rustyard compare <app>...` puts 2 to 8 apps side by side, on the features given with `--feature` (or `--features`) or on every feature any of them has a claim for. It shows "–" where an app has no claim yet, and says below the table "– means unknown: no claim yet, not that the app lacks it." A claim is not checked until a person has opened its page and agreed, whoever drafted it. The table then says so by source, such as "Claims from the project's pages are not checked by a person yet."
 
 ## Installation methods
 
@@ -113,6 +137,11 @@ An application Rustyard installed through a package manager shows up on the Upda
 ```
 rustyard                  # open the app
 rustyard search vscode
+rustyard search terminal file manager --no-gui --license permissive
+rustyard search editor --need "vi mode"   # only apps known to have Vim keybindings
+rustyard resolve terminal with gpu and splits   # how search reads the words
+rustyard features --category terminal     # features to search by
+rustyard compare zed helix lapce          # side by side, feature by feature
 rustyard install zed
 rustyard update --all
 rustyard auto-update ripgrep     # off by default; --off to undo
@@ -124,7 +153,7 @@ rustyard uninstall zed
 rustyard list
 rustyard oxidize
 rustyard replace eza
-rustyard search grep --json      # also info and list: records for scripts and agents
+rustyard search grep --json      # also info, list, resolve, features and compare: records for scripts and agents
 rustyard mcp                     # MCP server on stdin and stdout, for AI agents
 ```
 
@@ -141,7 +170,7 @@ brew install rustyardorg/tap/rustyard-cli            # Homebrew, macOS and Linux
 
 ### For AI agents
 
-`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_installed`, `oxidize`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
+`rustyard mcp` speaks the Model Context Protocol (JSON-RPC, one message per line) on stdin and stdout. Its tools are `search`, `info`, `list_features`, `resolve_features`, `compare_apps`, `list_installed`, `oxidize`, `install`, `update` and `uninstall`. Installing uses the same plan and checks as the CLI, and the same fresh look at the registry first, with more rules for agents:
 
 - When the client can ask the user (MCP elicitation), Rustyard asks with the same facts the CLI prompt shows. Only an explicit yes counts; a declined, empty or failed answer changes nothing. Once a client says it can ask, it cannot switch that off later in the session. A client that cannot ask relies on its own approval of the tool call.
 - It refuses unverified downloads, system installers (MSI, setup `.exe`, PKG, DEB, RPM) and anything that needs administrator rights, and returns the command for the user to run.
@@ -156,7 +185,9 @@ Agents that cannot run programs use the public data instead:
 ```
 index.json ──(Site workflow)──▶ rustyard.store/api/v1/*.json ──▶ api.rustyard.store (Cloudflare Worker)
                                  index, apps, incumbents,           /v1/search, /v1/apps/<id>,
-                                 categories, openapi.json           /v1/alternatives/<program>, /mcp
+                                 categories, features,              /v1/alternatives/<program>,
+                                 openapi.json                       /v1/features, /v1/resolve,
+                                                                    /v1/compare, /mcp
 ```
 
 The Worker is Rust compiled to WebAssembly: `worker/` is a thin shell around `crates/api`, which answers with `crates/core`'s own search and records, so the API ranks exactly like `rustyard search`. It reads only `index.json`, holds it in memory, installs nothing and does not log queries.

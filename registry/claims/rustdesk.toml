@@ -1,0 +1,50 @@
+sites = ["https://rustdesk.com"]
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/client/"
+quote = "General - Service Control, Theme, Hardware Codec, Audio, Recording and Language"
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/client/"
+quote = "General - Service Control, Theme, Hardware Codec, Audio, Recording and Language"
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/"
+quote = "P2P connection with end-to-end encryption based on NaCl."
+
+[peer-to-peer]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/"
+quote = "P2P connection with end-to-end encryption based on NaCl."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustdesk/rustdesk/blob/7e4f03952b6a94a96690de212b2e7c5411bd232f/README.md"
+quote = "You can use our rendezvous/relay server, set up your own, or write your own rendezvous/relay server."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/"
+quote = "Works on Windows, macOS, Linux, iOS, Android, Web."
+
+[container-image]
+state = "partial"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/self-host/rustdesk-server-oss/docker/"
+quote = "sudo docker image pull rustdesk/rustdesk-server"
+note = "The image is for RustDesk's self-hosted server, a separate program, not the desktop client."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://rustdesk.com/docs/en/"
+quote = "Works on Windows, macOS, Linux, iOS, Android, Web."

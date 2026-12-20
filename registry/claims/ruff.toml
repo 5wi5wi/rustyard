@@ -1,0 +1,41 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/README.md"
+quote = "An extremely fast Python linter and code formatter, written in Rust."
+
+[formatter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/README.md"
+quote = "An extremely fast Python linter and code formatter, written in Rust."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/README.md"
+quote = "Ruff can be configured through a pyproject.toml, ruff.toml, or .ruff.toml file"
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/docs/configuration.md"
+quote = "By default, Ruff will also skip any files that are omitted via .ignore, .gitignore, .git/info/exclude, and global gitignore files"
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/docs/linter.md"
+quote = "Lint files in the current directory and re-lint on change."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/docs/configuration.md"
+quote = "possible values: concise, full, json, json-lines, junit, grouped, github, gitlab, pylint, rdjson, azure, sarif"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/astral-sh/ruff/blob/a93ee3b8918fc3f2e6844574cf6f0927a916850a/docs/configuration.md"
+quote = "Ruff supports autocompletion for most shells."

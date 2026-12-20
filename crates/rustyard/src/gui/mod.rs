@@ -153,6 +153,17 @@ struct Found {
     partial: Vec<String>,
 }
 
+/// Discover's results for `query` against `index`, as positions in its app
+/// list, so a frame does not search again.
+struct Searched {
+    query: String,
+    index: std::sync::Weak<Index>,
+    hits: Vec<(usize, Replaces)>,
+}
+
+/// The program a search hit replaces, and how closely.
+type Replaces = Option<(String, Relation)>;
+
 #[derive(Debug, Clone)]
 enum Message {
     Onboard(onboard::Act),
@@ -261,6 +272,7 @@ struct Rustyard {
     page: Page,
     detail: Option<String>,
     query: String,
+    searched: std::cell::RefCell<Option<Searched>>,
     installed_query: String,
     /// The category Discover shows, or all.
     category: Option<String>,
@@ -889,6 +901,7 @@ impl Rustyard {
             page: Page::Discover,
             detail: None,
             query: String::new(),
+            searched: std::cell::RefCell::new(None),
             installed_query: String::new(),
             category: None,
             system_dark: None,

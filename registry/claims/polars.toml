@@ -1,0 +1,11 @@
+[sql]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pola-rs/polars/blob/4d5208aa6e71725ce542d64366d66b5ba4a79b12/README.md"
+quote = "Write your queries with the DataFrame API, in SQL, or mix both: they run through the same optimizer and the same engine."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pola-rs/polars/blob/4d5208aa6e71725ce542d64366d66b5ba4a79b12/README.md"
+quote = "Extensible: extend Polars natively with custom code through I/O and Expression plugins"

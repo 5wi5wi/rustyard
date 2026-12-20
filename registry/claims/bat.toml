@@ -1,0 +1,29 @@
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/bat/blob/486090bdb6aa222eef5fe41dc5d7b10315ba0ba2/README.md"
+quote = "bat supports syntax highlighting for a large number of programming and markup languages"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/bat/blob/486090bdb6aa222eef5fe41dc5d7b10315ba0ba2/README.md"
+quote = "bat communicates with git to show modifications with respect to the index"
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/bat/blob/486090bdb6aa222eef5fe41dc5d7b10315ba0ba2/README.md"
+quote = "Use bat --list-themes to get a list of all available themes for syntax highlighting."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/bat/blob/486090bdb6aa222eef5fe41dc5d7b10315ba0ba2/README.md"
+quote = "bat can also be customized with a configuration file."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sharkdp/bat/blob/486090bdb6aa222eef5fe41dc5d7b10315ba0ba2/README.md"
+quote = "Furthermore, shell completions are also available by running:"
