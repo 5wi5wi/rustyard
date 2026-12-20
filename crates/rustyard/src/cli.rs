@@ -319,18 +319,38 @@ fn installed_id(paths: &Paths, index: &Index, name: &str, os: Os) -> String {
     resolve(index, name, os).map_or_else(|_| name.to_string(), |a| a.id().to_string())
 }
 
-fn confirm(question: &str, yes: bool) -> bool {
+/// The user's answer. Fails when nobody can give one, as a script would take
+/// "no" for done.
+fn confirm(question: &str, yes: bool) -> Result<bool> {
     if yes {
-        return true;
+        return Ok(true);
     }
     if !std::io::stdin().is_terminal() {
-        eprintln!("{question} Refusing without confirmation; pass --yes.");
-        return false;
+        bail!("{question} Refusing without confirmation; pass --yes.");
     }
     print!("{question} [y/N] ");
     let _ = std::io::stdout().flush();
     let mut s = String::new();
-    std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim().to_lowercase().as_str(), "y" | "yes")
+    Ok(std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim().to_lowercase().as_str(), "y" | "yes"))
+}
+
+/// Counts the updates that failed, after saying why, so that the rest still run.
+#[derive(Default)]
+struct Failed(usize);
+
+impl Failed {
+    fn add(&mut self, name: &str, why: &rustyard_core::Error) {
+        self.0 += 1;
+        // `eprintln!` would end Rustyard when nobody reads its errors.
+        let _ = writeln!(std::io::stderr(), "{name}: {why}");
+    }
+
+    fn check(self) -> Result<()> {
+        if self.0 > 0 {
+            bail!("{} app(s) could not be updated; see above.", self.0);
+        }
+        Ok(())
+    }
 }
 
 fn progress(p: Progress) {
@@ -383,7 +403,7 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
         bail!("Rustyard {VERSION} → {new}. {}", m.sentence());
     }
     println!("Rustyard {VERSION} → {new}");
-    if !confirm("Update Rustyard?", yes) {
+    if !confirm("Update Rustyard?", yes)? {
         return Ok(());
     }
     let Some(exe) = exe else {
@@ -429,7 +449,7 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     if plan.elevated {
         println!("  The system will ask for an administrator password.");
     }
-    if !confirm(&format!("{verb} {}?", app.manifest.name), yes) {
+    if !confirm(&format!("{verb} {}?", app.manifest.name), yes)? {
         return Ok(false);
     }
     let Installed { receipt: r, note } = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
@@ -685,7 +705,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 "  The old program stays installed. Undo with `rustyard restore {}`.",
                 app.id()
             );
-            if confirm(&question, yes) {
+            if confirm(&question, yes)? {
                 println!("{}", replace::apply(&ctx.paths, app, &names, mode)?);
             }
         }
@@ -759,6 +779,7 @@ pub fn run(cmd: Command) -> Result<()> {
         Command::Update { auto: true, .. } => {
             ctx.sync(true);
             let installed = receipts::load_all(&ctx.paths);
+            let mut failed = Failed::default();
             for u in install::updates(&ctx.index, &installed) {
                 if !ctx.config.auto_update.contains(&u.id) {
                     continue;
@@ -772,7 +793,7 @@ pub fn run(cmd: Command) -> Result<()> {
                                 println!("{} updated to {}.", r.name, version::display(&r.version));
                                 warn_of(note);
                             }
-                            Err(e) => eprintln!("{}: {e}", u.name),
+                            Err(e) => failed.add(&u.name, &e),
                         }
                     }
                     Ok(_) => println!(
@@ -781,13 +802,14 @@ pub fn run(cmd: Command) -> Result<()> {
                         version::display(&u.latest),
                         u.id
                     ),
-                    Err(e) => eprintln!("{}: {e}", u.name),
+                    Err(e) => failed.add(&u.name, &e),
                 }
             }
             if ctx.config.auto_update.contains(self_update::ID) && self_update::available(&ctx.index, VERSION).is_some()
             {
                 update_self(&ctx, true, true)?;
             }
+            failed.check()?;
         }
         Command::Update { app, all, yes, .. } => {
             ctx.sync(true);
@@ -838,11 +860,13 @@ pub fn run(cmd: Command) -> Result<()> {
             if selected.is_empty() {
                 println!("Nothing to update.");
             }
+            let mut failed = Failed::default();
             for u in selected {
                 if let Err(e) = install_one(&ctx, &u.id, yes, "Update") {
-                    eprintln!("{}: {e}", u.name);
+                    failed.add(&u.name, &e);
                 }
             }
+            failed.check()?;
         }
         Command::Uninstall { app, yes } => {
             let id = ctx.installed_id(&app);
@@ -852,7 +876,7 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Method::Package { manager, package } = &r.method {
                 println!("  Command: {}", manager.command(Task::Remove, package)?.display());
             }
-            if !confirm(&format!("Uninstall {}?", version::titled(&r.name, &r.version)), yes) {
+            if !confirm(&format!("Uninstall {}?", version::titled(&r.name, &r.version)), yes)? {
                 return Ok(());
             }
             let out = install::uninstall(&r, &ctx.paths, true)?;

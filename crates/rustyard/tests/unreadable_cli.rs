@@ -307,6 +307,75 @@ fn an_unattended_update_leaves_a_package_managers_app_to_the_user() {
     assert_eq!(home.read("receipts/eza.toml"), before);
 }
 
+/// Homebrew is not on PATH, so bat and fd cannot be updated. eza can, in
+/// between, unless nobody is there to approve it.
+#[test]
+fn an_update_that_fails_still_tries_every_app_and_ends_with_1() {
+    for (args, calls, failed) in [
+        (
+            &["update", "--all", "--yes"][..],
+            &["install --locked eza", "install --list"][..],
+            2,
+        ),
+        (&["update", "--all"], &[], 3),
+        (&["update", "--auto"], &[], 2),
+        (&["update", "bat", "--yes"], &[], 1),
+    ] {
+        let home = Home::new("update-fails", "cargo");
+        for (id, manager) in [("bat", "homebrew"), ("eza", "cargo"), ("fd", "homebrew")] {
+            home.write(&format!("receipts/{id}.toml"), &receipt(id, manager));
+        }
+        home.write(
+            "config.toml",
+            &format!("{OFFLINE}auto_update = [\"bat\", \"eza\", \"fd\"]\n"),
+        );
+
+        let out = home.run(args);
+
+        let case = format!("{args:?}: {}", said(&out));
+        assert_eq!(out.status.code(), Some(1), "{case}");
+        assert_eq!(home.calls(), calls, "{case}");
+        let missing = stderr(&out).matches("which is not available on this computer").count();
+        assert_eq!(missing, failed.min(2), "{case}");
+        if failed > 1 {
+            let summary = format!("error: {failed} app(s) could not be updated; see above.");
+            assert!(stderr(&out).contains(&summary), "{case}");
+        }
+    }
+}
+
+/// A script would take 0 for done, and nothing was.
+#[test]
+fn a_question_nobody_can_answer_ends_with_1() {
+    for (args, installed) in [
+        (&["install", "eza"][..], false),
+        (&["replace", "eza"], false),
+        (&["replace", "eza"], true),
+        (&["update", "eza"], true),
+        (&["uninstall", "eza"], true),
+    ] {
+        let home = Home::new("no-answer", "cargo");
+        home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+        std::fs::create_dir_all(home.0.join("cache")).unwrap();
+        home.write("cache/index.json", &registry_with_a_cargo_package());
+        home.add_stub("ls");
+        if installed {
+            home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+        }
+
+        let out = home.run(args);
+
+        let case = format!("{args:?}, installed: {installed}: {}", said(&out));
+        assert_eq!(out.status.code(), Some(1), "{case}");
+        assert!(
+            stderr(&out).contains("Refusing without confirmation; pass --yes."),
+            "{case}"
+        );
+        assert!(home.calls().is_empty(), "{case}");
+        assert_eq!(home.0.join("receipts/eza.toml").exists(), installed, "{case}");
+    }
+}
+
 /// The app and its receipt are gone, so an uninstall worked, and it says what
 /// it could not clean up. The next start does that once the script is free.
 #[test]

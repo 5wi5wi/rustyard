@@ -128,6 +128,8 @@ rustyard search grep --json      # also info and list: records for scripts and a
 rustyard mcp                     # MCP server on stdin and stdout, for AI agents
 ```
 
+A command that fails ends with exit code 1. `rustyard update --all` and `rustyard update --auto` try every app first, then end with 1 if one failed. Where nobody can answer, such as in a script, a command that has to ask also ends with 1; pass `--yes`.
+
 The app has every command. For a terminal, a server or a container there is also a command-line edition: the same `rustyard` built without the window, so it needs no GPU or display libraries. Each release has it as `rustyard-cli-v<version>-<target>.tar.gz` for macOS and Linux on x86-64 and ARM64. The Linux build is static (built for musl, named `-unknown-linux-static`), so it needs no particular glibc and runs on Alpine too. Install it with:
 
 ```
