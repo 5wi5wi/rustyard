@@ -246,6 +246,15 @@ fn code_hidden(page: &str) -> (String, Vec<String>) {
     let mut prose = String::new();
     let mut lines = page.split_inclusive('\n');
     while let Some(line) = lines.next() {
+        if opens_comment(line) {
+            let mut comment = line.to_string();
+            while !comment.contains("-->") {
+                let Some(line) = lines.next() else { break };
+                comment.push_str(line);
+            }
+            prose.push_str(&without_comment(&comment));
+            continue;
+        }
         let Some(mark) = fence(line.trim()) else {
             prose.push_str(line);
             continue;
@@ -267,6 +276,25 @@ fn code_hidden(page: &str) -> (String, Vec<String>) {
     }
     text.push_str(&spans_hidden(&prose, &mut code));
     (text, code)
+}
+
+/// Whether `line` starts an HTML comment that reads as a block of its own:
+/// up to it, a fence inside is part of the comment, not code.
+fn opens_comment(line: &str) -> bool {
+    let indent = line.len() - line.trim_start_matches(' ').len();
+    indent <= 3 && line[indent..].starts_with("<!--")
+}
+
+/// `comment`, which starts with an HTML comment, with the comment gone but
+/// its lines kept, and what follows it on its last line.
+fn without_comment(comment: &str) -> String {
+    let body = &comment[comment.find("<!--").map_or(0, |at| at + 4)..];
+    let (hidden, rest) = match body.find("-->") {
+        Some(end) => (&body[..end], &body[end + 3..]),
+        None => (body, ""),
+    };
+    let lines: String = hidden.chars().filter(|c| *c == '\n').collect();
+    lines + rest
 }
 
 /// The text with each code span as a mark: a run of backticks up to the
@@ -1856,6 +1884,28 @@ aliases = ["plugin", "plugin system"]
             squash(&readable(page)),
             "Title Bold and em with code, a link and . item one a task a b"
         );
+    }
+
+    #[test]
+    fn a_comment_that_holds_a_fence_ends_where_it_says() {
+        let page = "# Install\n\n<!-- ## Cargo\n\n```bash\ncargo install redlib\n``` -->\n\n\
+                    # Configuration\n\nYou can also configure Redlib with a configuration file named `redlib.toml`.\n\n\
+                    ```toml\nREDLIB_DEFAULT_WIDE = \"on\"\n```\n\nText after <!-- a\nnote --> the note.\n";
+        let text = squash(&readable(page));
+        assert!(!text.contains("Cargo") && !text.contains("cargo install"), "{text}");
+        assert!(text.contains("Text after the note."), "{text}");
+        assert!(quote_on_page(
+            "You can also configure Redlib with a configuration file named redlib.toml.",
+            page,
+            "https://github.com/redlib-org/redlib/blob/0/README.md",
+        ));
+        assert_eq!(page.lines().count(), readable(page).lines().count(), "lines are kept");
+        let headings: Vec<String> = blocks(page)
+            .into_iter()
+            .filter(|b| b.kind == Kind::Heading)
+            .map(|b| b.text)
+            .collect();
+        assert_eq!(headings, ["Install", "Configuration"]);
     }
 
     #[test]

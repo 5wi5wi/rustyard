@@ -9,3 +9,9 @@ state = "yes"
 source = "extracted"
 evidence = "https://github.com/redlib-org/redlib/blob/ba116c1186f6b0f9d45f0ae50c827e13eb2f5ea2/README.md"
 quote = "Container images for Redlib are available at quay.io, with support for amd64, arm64, and armv7 platforms."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/redlib-org/redlib/blob/ba116c1186f6b0f9d45f0ae50c827e13eb2f5ea2/README.md"
+quote = "You can also configure Redlib with a configuration file named redlib.toml."
