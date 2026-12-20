@@ -2895,8 +2895,8 @@ fn today() -> u64 {
 
 /// How many of the newest apps from contributors the store window picks from.
 const CONTRIBUTED_POOL: usize = 8;
-/// How many of the store window's apps come from contributors: one a row.
-const CONTRIBUTED_SHOWN: usize = 2;
+/// How many of the store window's apps come from contributors.
+const CONTRIBUTED_SHOWN: usize = 1;
 
 /// `shown` of the most starred all-Rust apps with a logo and a program they
 /// replace, leaving out `skip`, a different few each `day`, most starred first.
@@ -2926,8 +2926,8 @@ fn draw<T>(pool: &mut Vec<T>, shown: usize, mut seed: u64) {
 /// A store window app, and who added it when that was someone outside the team.
 type Pick<'a> = (&'a App, Option<&'a str>);
 
-/// Today's store window: popular apps, and in the middle of each row one of
-/// the newest apps from contributors.
+/// Today's store window: popular apps, and one of the newest apps from
+/// contributors in a place that changes by day.
 fn store_picks<'a>(index: &'a Index, added: &[(&'a str, &'a str)], day: u64) -> Vec<Pick<'a>> {
     let mut fresh: Vec<(&App, &str)> = added
         .iter()
@@ -2942,8 +2942,10 @@ fn store_picks<'a>(index: &'a Index, added: &[(&'a str, &'a str)], day: u64) -> 
         .into_iter()
         .map(|a| (a, None))
         .collect();
-    for (slot, (app, login)) in [1, 4].into_iter().zip(fresh) {
-        picks.insert(slot.min(picks.len()), (app, Some(login)));
+    let mut seed = day.rotate_left(29);
+    for (app, login) in fresh {
+        let slot = (splitmix64(&mut seed) % (picks.len() + 1) as u64) as usize;
+        picks.insert(slot, (app, Some(login)));
     }
     picks
 }
@@ -5197,7 +5199,7 @@ statement = "https://a.example/statement"
     }
 
     #[test]
-    fn the_store_window_crowns_a_contributors_app_in_each_row() {
+    fn the_store_window_crowns_one_contributors_app_in_a_place_that_changes_by_day() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
         let added: Vec<(&str, &str)> = index
             .apps
@@ -5207,15 +5209,24 @@ statement = "https://a.example/statement"
             .take(3)
             .map(|a| (a.id(), "someone"))
             .collect();
+        let crowned = |day| -> Vec<usize> {
+            store_picks(&index, &added, day)
+                .iter()
+                .enumerate()
+                .filter(|(_, (_, by))| by.is_some())
+                .map(|(i, _)| i)
+                .collect()
+        };
+        let places: BTreeSet<usize> = (20_440..20_470)
+            .map(|day| {
+                let at = crowned(day);
+                assert_eq!(at.len(), 1, "one crowned app on day {day}");
+                at[0]
+            })
+            .collect();
+        assert!(places.len() > 3, "the crowned app moves around: {places:?}");
         let picks = store_picks(&index, &added, 20_440);
         assert_eq!(picks.len(), POPULAR_SHOWN);
-        let crowned: Vec<usize> = picks
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, by))| by.is_some())
-            .map(|(i, _)| i)
-            .collect();
-        assert_eq!(crowned, [1, 4], "the middle of each row of three");
         let ids: BTreeSet<&str> = picks.iter().map(|(a, _)| a.id()).collect();
         assert_eq!(ids.len(), POPULAR_SHOWN, "no app twice");
         assert_eq!(
@@ -5225,8 +5236,8 @@ statement = "https://a.example/statement"
         );
         assert!(store_picks(&index, &[], 20_440).iter().all(|(_, by)| by.is_none()));
         let html = popular(&index, 1, &added, 20_440);
-        assert_eq!(html.matches(r#"<img class="crown""#).count(), 2);
-        assert_eq!(html.matches(r#"<span class="sr">, added by someone</span>"#).count(), 2);
+        assert_eq!(html.matches(r#"<img class="crown""#).count(), 1);
+        assert_eq!(html.matches(r#"<span class="sr">, added by someone</span>"#).count(), 1);
     }
 
     #[test]
