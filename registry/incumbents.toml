@@ -2051,6 +2051,12 @@ name = "GoBGP"
 commands = ["gobgpd", "gobgp"]
 
 [[incumbent]]
+id = "docs-mcp-server"
+name = "Grounded Docs MCP Server"
+aliases = ["docs-mcp-server", "Grounded Docs"]
+commands = ["docs-mcp-server"]
+
+[[incumbent]]
 id = "deepl"
 name = "DeepL"
 aliases = ["DeepL Translate", "DeepL for Windows"]

@@ -1,0 +1,12 @@
+name = "RefDesk"
+repository = "https://github.com/Bijay-Shre-stha/refdesk"
+description = "Crawls documentation sites into a local full-text index and serves it to AI coding assistants through a read-only MCP server."
+category = "development"
+alternatives_to = [
+  { name = "docs-mcp-server", relation = "partial", notes = "Crawls documentation sites into a local index and serves full-text search over them to MCP clients, from one program that needs no Node.js or Docker. Missing: vector search, GitHub repositories, npm and PyPI packages, local folders, PDF and Office files, the web UI and the HTTP endpoint. MCP clients can search but not add or refresh documentation; that is done from the command line. Keep docs-mcp-server if you need any of those. Full-text search was compared by running both, the rest from their documentation.", compared_on = "windows", checked = "2026-12-20" },
+]
+binaries = ["refdesk"]
+keywords = ["docs", "crawler", "offline"]
+
+[packages]
+cargo = "refdesk"
