@@ -1,0 +1,68 @@
+sites = ["https://flectar.com"]
+
+[works-offline]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/README.md"
+quote = "Your mailbox and calendar are stored locally, so your synced data stays useful without a connection."
+
+[tabs]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#tabs"
+quote = "Keep several places open at once with browser-style tabs."
+
+[themes]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#appearance"
+quote = "choose a light or dark theme, select a built-in color palette or create a custom one"
+
+[full-text-search]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#search"
+quote = "Every word has to match, in the subject, the sender and recipients, or the text, and a word also finds the longer words it starts."
+
+[end-to-end-encryption]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#flectar-mail-sync"
+quote = "Everything is end-to-end encrypted before it leaves a device, so not even Flectar Mail can read it"
+
+[sync]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#flectar-mail-sync"
+quote = "Flectar Mail Sync keeps your accounts, preferences, signatures, profiles, templates, blocked senders, snoozes, reply reminders and scheduled messages the same on all your devices."
+
+[system-tray]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#new-mail-notifications"
+quote = "With Keep running in system tray on, the tray icon shows the count too on Windows and Linux, so it stays in sight while the window is closed."
+os = ["windows", "linux"]
+
+[backups]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#storage-and-backups"
+quote = "From the same page, you can export verified database snapshots or transfer connected-account setup and preferences through a backup."
+
+[file-preview]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/docs/features.md#calendar-contacts-and-files"
+quote = "The Files view browses JMAP and WebDAV storage, searches mail attachments, keeps files offline, and previews PDFs, images and text."
+
+[localization]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/CONTRIBUTING.md#translations"
+quote = "Releases require complete Spanish and Russian translations"
+
+[mobile-app]
+state = "yes"
+source = "author"
+evidence = "https://github.com/flectar/mail/blob/2e1f2305feb85214cbef7fb5c08279bcf2ffbc14/README.md"
+quote = "Windows, macOS, Linux, Android, iOS (sideloaded)"

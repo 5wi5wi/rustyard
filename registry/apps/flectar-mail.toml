@@ -1,0 +1,25 @@
+name = "Flectar Mail"
+repository = "https://github.com/flectar/mail"
+description = "A lightweight, native client for email, calendars and contacts, with about 20 MB of private memory at idle. Renders email in Rust, with no WebView."
+icon = "https://raw.githubusercontent.com/flectar/mail/HEAD/resources/app-icon/flectar-mail-masked-512.png"
+category = "productivity"
+gui = true
+keywords = ["imap", "jmap", "smtp", "pop3", "caldav", "carddav", "openpgp", "gmail", "inbox"]
+alternatives_to = [
+  { name = "thunderbird", relation = "partial",
+    notes = "Covers mail from Gmail, Outlook and Microsoft 365 or any IMAP, POP3, SMTP and JMAP service, with CalDAV calendars and CardDAV contacts. It lacks add-ons, chat, RSS feeds, newsgroups and S/MIME. OpenPGP works on desktop only, through GnuPG. Its email renderer is new, so complex messages may not render correctly yet. Keep Thunderbird if you rely on those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-20" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "flectar-mail-*-windows-*-setup.exe"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "flectar-mail-*-macos-*.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "flectar-mail-*-linux-*.AppImage"
