@@ -1,0 +1,9 @@
+name = "BoltTorrent"
+repository = "https://github.com/Piwqust/BoltTorrent"
+category = "productivity"
+alternatives_to = [
+  { name = "qbittorrent", relation = "partial", notes = "Follows qBittorrent's features, imports its torrents and speaks its Web API, so tools such as Sonarr and Radarr can connect. Missing: a Linux build and the BitTorrent fast extension (BEP 6). It is a new project. Keep qBittorrent on Linux, or if you want a client with a long track record. Compared from documentation, not side by side.", compared_on = "windows", checked = "2026-12-19" },
+]
+icon = "https://raw.githubusercontent.com/Piwqust/BoltTorrent/HEAD/crates/bolttorrent_services/icons/icon.png"
+gui = true
+keywords = ["bittorrent", "magnet", "seeding", "rss"]
