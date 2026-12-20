@@ -1,5 +1,6 @@
 name = "Jiandu"
 repository = "https://github.com/bigduu/Jiandu"
+icon = "https://raw.githubusercontent.com/bigduu/Jiandu/HEAD/assets/jiandu-icon.png"
 description = "Local memory for AI agents. A stdio MCP server stores and searches notes across sessions, projects and shared workspaces on disk."
 category = "development"
 binaries = ["jiandu"]

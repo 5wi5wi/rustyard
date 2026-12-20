@@ -1,5 +1,6 @@
 name = "Nova"
 repository = "https://github.com/bigduu/Nova"
+icon = "https://raw.githubusercontent.com/bigduu/Nova/HEAD/assets/nova-app-icon.png"
 description = "MCP server for desktop automation on macOS and Windows. Gives an MCP client access to native accessibility controls, screenshots, OCR, mouse and keyboard input."
 category = "development"
 binaries = ["nova"]

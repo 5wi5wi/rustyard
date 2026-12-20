@@ -1,5 +1,6 @@
 name = "Bodhi AI"
 repository = "https://github.com/bigduu/Bodhi-AI"
+icon = "https://raw.githubusercontent.com/bigduu/Bodhi-AI/HEAD/src-tauri/icons/128x128@2x.png"
 description = "Desktop AI agent for project folders. Review file changes and command approvals in chat. Downloads Bamboo and Lotus Next on first launch and uses a model you configure."
 category = "productivity"
 gui = true
