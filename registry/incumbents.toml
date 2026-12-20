@@ -2051,6 +2051,31 @@ name = "GoBGP"
 commands = ["gobgpd", "gobgp"]
 
 [[incumbent]]
+id = "minidlna"
+name = "MiniDLNA"
+aliases = ["ReadyMedia"]
+commands = ["minidlnad", "minidlna"]
+apps = ["MiniDLNA", "ReadyMedia"]
+
+[[incumbent]]
+id = "universal-media-server"
+name = "Universal Media Server"
+aliases = ["UMS"]
+apps = ["Universal Media Server"]
+
+[[incumbent]]
+id = "gerbera"
+name = "Gerbera"
+aliases = ["MediaTomb"]
+commands = ["gerbera"]
+apps = ["Gerbera"]
+
+[[incumbent]]
+id = "serviio"
+name = "Serviio"
+apps = ["Serviio", "Serviio Console"]
+
+[[incumbent]]
 id = "minecraft"
 name = "Minecraft"
 maker = "Mojang"

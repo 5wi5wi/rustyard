@@ -1,0 +1,33 @@
+name = "RustDLNA"
+repository = "https://github.com/omwardhanM/RustDLNA"
+category = "server"
+icon = "https://raw.githubusercontent.com/omwardhanM/RustDLNA/HEAD/assets/icon-256.png"
+gui = true
+binaries = ["rustdlna"]
+keywords = ["dlna", "upnp", "media-server", "streaming", "subtitles", "lan", "ssdp"]
+
+alternatives_to = [
+  { name = "minidlna", relation = "partial", notes = "Lightweight zero-transcoding LAN DLNA/UPnP server with a desktop GUI and sidecar subtitles. Missing: headless system daemon/service mode, HTTP status page, and FFmpeg-based media metadata indexing (artist, album, genre). Keep MiniDLNA for headless Linux/NAS servers.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "universal-media-server", relation = "partial", notes = "Serves local media and sidecar subtitles over LAN via DLNA/UPnP with no Java runtime or transcoding overhead. Missing: on-the-fly transcoding, web UI, media metadata scraping, and renderer controls. Keep Universal Media Server if your TV needs transcoding.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "gerbera", relation = "partial", notes = "Portable desktop GUI DLNA/UPnP server without database or config-file setup. Missing: headless daemon mode, web UI, transcoding, metadata extraction, and customizable virtual layouts. Keep Gerbera for headless servers or advanced virtual organization.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "serviio", relation = "partial", notes = "Zero-transcoding LAN DLNA/UPnP server with a lightweight desktop GUI. Missing: on-the-fly transcoding, online feeds/plugins, web console, and metadata scraping. Keep Serviio if you need transcoding or online sources.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "plex", relation = "partial", notes = "Lightweight zero-transcoding local LAN DLNA/UPnP server with a native desktop GUI. Missing: transcoding, remote streaming, user accounts, web UI, and dedicated mobile/TV apps. Keep Plex if you need those features.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "jellyfin", relation = "partial", notes = "Lightweight zero-transcoding local LAN DLNA/UPnP server with no database or server setup. Missing: transcoding, metadata scraping, web/mobile client apps, plugins, and remote access. Keep Jellyfin if you need a full media center.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "emby", relation = "partial", notes = "Serves local media and sidecar subtitles over LAN via DLNA/UPnP without transcoding or setup. Missing: transcoding, dedicated client apps, remote access, and library metadata features.", compared_on = "linux", checked = "2026-12-20" },
+]
+
+[packages]
+cargo = "rustdlna"
+cargo-binstall = "rustdlna"
+
+[install.windows]
+type = "binary"
+asset_pattern = "RustDLNA_*_Windows_*.exe"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "RustDLNA_*_macOS_*.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "RustDLNA_*_*.AppImage"
