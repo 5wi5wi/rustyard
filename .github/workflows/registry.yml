@@ -87,6 +87,9 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A new project's new release without the Verified build badge is
+          # offered once VirusTotal has scanned it.
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
         run: |
           gh release download registry -p index.json -O previous.json || rm -f previous.json

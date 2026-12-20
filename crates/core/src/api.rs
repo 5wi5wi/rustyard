@@ -42,6 +42,14 @@ pub struct AppRecord {
     /// Under 1,000 stars, and under 100 or under six months old: Rustyard does not check
     /// its releases, and few people use it yet.
     pub new_project: bool,
+    /// Every file Rustyard downloads came from GitHub Actions in the app's
+    /// own repository: attested by GitHub, or uploaded from a tag on the
+    /// default branch. `false` when at least one did not, `None` when it
+    /// installs only through package managers or was not looked up yet.
+    pub verified_build: Option<bool>,
+    /// Crates in the offered release with a serious vulnerability that was
+    /// public at least 90 days before it came out.
+    pub advisories: Vec<crate::registry::Advisory>,
     pub archived: bool,
     pub repository: String,
     pub homepage: Option<String>,
@@ -373,6 +381,8 @@ pub fn record(index: &Index, app: &App) -> AppRecord {
         partly_rust: app.partial_rust(),
         unofficial: app.unofficial().map(|u| clean(u, 64)),
         new_project: app.new_project(),
+        verified_build: meta.verified_build,
+        advisories: meta.advisories.clone(),
         archived: meta.archived,
         repository: m.repository.clone(),
         homepage: meta.homepage.clone().filter(|h| !h.is_empty()),

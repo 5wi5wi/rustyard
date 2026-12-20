@@ -3524,6 +3524,7 @@ dependencies = [
  "libc",
  "lzma-rust2",
  "reqwest",
+ "semver",
  "serde",
  "serde_json",
  "sha2",

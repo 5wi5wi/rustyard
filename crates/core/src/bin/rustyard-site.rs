@@ -2431,6 +2431,27 @@ fn flags(app: &App) -> String {
             esc(&note)
         );
     }
+    if let Some(note) = app.verified_build_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag ok" title="{}">Verified build</span>"#,
+            esc(&note)
+        );
+    }
+    if let Some(note) = app.unverified_build_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag" title="{}">Unverified build</span>"#,
+            esc(&note)
+        );
+    }
+    if let Some(note) = app.advisories_note() {
+        let _ = write!(
+            flag,
+            r#" <span class="flag" title="{}">Vulnerable dependencies</span>"#,
+            esc(&note)
+        );
+    }
     flag
 }
 
@@ -2510,12 +2531,15 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
 const DROP_IN_LEAD: &str = r#"<span class="lead" title="Same job, same way of working.">Drop-in for </span>"#;
 const SIMILAR_LEAD: &str = r#"<span class="lead" title="Covers much of the same, but works its own way.">Like </span>"#;
 
-/// Unofficial and New project as quiet words in a card's footer, each
-/// explained on hover.
+/// Unofficial, New project, how it was built and vulnerable dependencies
+/// as quiet words in a card's footer, each explained on hover.
 fn footer_labels(app: &App) -> String {
     [
         app.unofficial_note().map(|n| ("Unofficial", n)),
         app.new_project_note().map(|n| ("New", n)),
+        app.verified_build_note().map(|n| ("Verified build", n)),
+        app.unverified_build_note().map(|n| ("Unverified build", n)),
+        app.advisories_note().map(|n| ("Vulnerable dependencies", n)),
     ]
     .into_iter()
     .flatten()
@@ -5567,6 +5591,48 @@ statement = "https://a.example/statement"
             .find("<p class=\"callout new\">New project: 12 stars, on GitHub since November 2026.")
             .unwrap();
         assert!(note < rustdesk.find("class=\"downloads\"").unwrap());
+    }
+
+    #[test]
+    fn a_verified_build_is_labelled_on_its_page_and_card() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let plain = pages(&index, &Faces::default());
+        assert!(plain.iter().all(|(_, html)| !html.contains("Verified build")));
+        let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
+        app.meta.verified_build = Some(true);
+        let pages = pages(&index, &Faces::default());
+        let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
+        assert!(
+            rustdesk.contains("<span class=\"flag ok\" title=\"Verified build: every file"),
+            "{rustdesk}"
+        );
+        assert!(
+            pages
+                .iter()
+                .any(|(_, html)| html.contains(r#"<span class="note" title="Verified build: every file"#)),
+            "no card shows it"
+        );
+    }
+
+    #[test]
+    fn an_unverified_build_and_vulnerable_dependencies_are_labelled() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
+        app.meta.verified_build = Some(false);
+        app.meta.advisories = vec![rustyard_core::registry::Advisory {
+            id: "RUSTSEC-2026-0001".into(),
+            krate: "ringbuf".into(),
+            version: "0.4.8".into(),
+        }];
+        let pages = pages(&index, &Faces::default());
+        let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
+        assert!(rustdesk.contains(">Unverified build</span>"), "{rustdesk}");
+        assert!(!rustdesk.contains(">Verified build</span>"));
+        assert!(
+            rustdesk.contains("ringbuf 0.4.8 (RUSTSEC-2026-0001)")
+                && rustdesk.contains(">Vulnerable dependencies</span>"),
+            "{rustdesk}"
+        );
     }
 
     #[test]

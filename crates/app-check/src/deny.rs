@@ -40,9 +40,15 @@ fn deny(src: &Path, config: &Path) -> Check {
     }
 }
 
+/// cargo-deny's codes for a crate with an advisory or a yanked release.
+/// Those are about the app's own safety, so they are told rather than
+/// stopping the listing; a crate from outside crates.io still needs a look.
+const ADVISORY_CODES: [&str; 5] = ["vulnerability", "unmaintained", "unsound", "notice", "yanked"];
+
 /// The check for cargo-deny's JSON lines on stderr and whether it succeeded.
 fn judge(stderr: &str, success: bool) -> Check {
     let mut errors = Vec::new();
+    let mut only_advisories = true;
     let mut summary = false;
     for line in stderr.lines() {
         let Ok(v) = serde_json::from_str::<serde_json::Value>(line) else {
@@ -52,6 +58,9 @@ fn judge(stderr: &str, success: bool) -> Check {
             Some("summary") => summary = true,
             Some("diagnostic") if v["fields"]["severity"] == "error" => {
                 let f = &v["fields"];
+                if !f["code"].as_str().is_some_and(|c| ADVISORY_CODES.contains(&c)) {
+                    only_advisories = false;
+                }
                 let message = f["message"].as_str().unwrap_or("an error");
                 let text = match f["advisory"]["id"].as_str() {
                     Some(id) => format!("{id}: {message}"),
@@ -72,11 +81,18 @@ fn judge(stderr: &str, success: bool) -> Check {
         } else {
             String::new()
         };
-        return Check::new(
-            DEPENDENCIES,
-            Outcome::Human,
-            format!("cargo-deny found {}: {}{more}.", count(errors.len()), shown.join("; ")),
-        );
+        let found = format!("cargo-deny found {}: {}{more}.", count(errors.len()), shown.join("; "));
+        return if only_advisories {
+            Check::new(
+                DEPENDENCIES,
+                Outcome::Noted,
+                format!(
+                    "{found} This does not stop the listing. A release that still has a serious one 3 months after it was published is labelled Vulnerable dependencies."
+                ),
+            )
+        } else {
+            Check::new(DEPENDENCIES, Outcome::Human, found)
+        };
     }
     if !success || !summary {
         let last = stderr
@@ -158,15 +174,30 @@ mod tests {
         assert_eq!(judge(SUMMARY, true).outcome, Outcome::Pass);
     }
 
+    const VULN: &str = r#"{"fields":{"severity":"error","code":"vulnerability","message":"Buffer overflow in SmallVec::insert_many","advisory":{"id":"RUSTSEC-2021-0003"}},"type":"diagnostic"}"#;
+
     #[test]
-    fn errors_are_listed_for_a_maintainer() {
-        let vuln = r#"{"fields":{"severity":"error","code":"vulnerability","message":"Buffer overflow in SmallVec::insert_many","advisory":{"id":"RUSTSEC-2021-0003"}},"type":"diagnostic"}"#;
+    fn advisories_are_noted_without_stopping_the_listing() {
         let warn = r#"{"fields":{"severity":"warning","message":"unmaintained"},"type":"diagnostic"}"#;
-        let c = judge(&format!("{vuln}\n{warn}\n{SUMMARY}"), false);
+        let c = judge(&format!("{VULN}\n{warn}\n{SUMMARY}"), false);
+        assert_eq!(c.outcome, Outcome::Noted);
+        assert!(
+            c.detail.starts_with(
+                "cargo-deny found 1 problem: RUSTSEC-2021-0003: Buffer overflow in SmallVec::insert_many. "
+            ),
+            "{}",
+            c.detail
+        );
+    }
+
+    #[test]
+    fn a_crate_from_elsewhere_needs_a_maintainer() {
+        let git = r#"{"fields":{"severity":"error","code":"source-not-allowed","message":"detected 'git' source"},"type":"diagnostic"}"#;
+        let c = judge(&format!("{VULN}\n{git}\n{SUMMARY}"), false);
         assert_eq!(c.outcome, Outcome::Human);
         assert_eq!(
             c.detail,
-            "cargo-deny found 1 problem: RUSTSEC-2021-0003: Buffer overflow in SmallVec::insert_many."
+            "cargo-deny found 2 problems: RUSTSEC-2021-0003: Buffer overflow in SmallVec::insert_many; detected 'git' source."
         );
     }
 

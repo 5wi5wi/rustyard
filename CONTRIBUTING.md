@@ -51,29 +51,38 @@ GITHUB_TOKEN=... cargo run -p rustyard-core --bin rustyard-registry -- check reg
 
 A repository is **established** when it has 1,000+ stars, or 100+ stars and is at least 6 months old. Every other app is a **New project**:
 
-- CI scans its files on VirusTotal when it is submitted, so you don't have to. We don't list a file Microsoft Defender flags, even as a likely false positive, until it is cleared or signed. Later releases are not scanned.
+- CI scans its files on VirusTotal when it is submitted, so you don't have to. A file several engines flag is not listed. A file only Microsoft Defender flags goes to a maintainer, because one engine alone is often wrong.
+- Without the [Verified build](#verified-build) badge, each later release is offered only once VirusTotal has scanned its files and found them clean. Until then, which is at most a day, Rustyard keeps offering the previous release.
 - Each later release is compared with the one before: if its files were made less verifiably (a person uploaded them where GitHub Actions did before, or GitHub stopped attesting them), Rustyard keeps offering the previous release until a maintainer accepts it.
 - Rustyard labels it New project. Before installing, it shows people its stars, age, publisher, when the release came out if that was this week, and a link to the file on VirusTotal.
 - The label goes away once the repository is established.
 
-Tip: attest your release files with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance). Rustyard then tells people the file was built by GitHub Actions in your repository, and the provenance check passes for it.
+### Verified build
+
+Rustyard shows a **Verified build** badge on an app whose every downloaded file came from GitHub Actions in its own repository: GitHub attests the file's build, or GitHub Actions uploaded it from a tag on the default branch. The registry checks each new release, so the badge follows the release Rustyard offers. An app without it is still listed, labelled **Unverified build**: nothing shows its files were built from the source the checks read.
+
+To get it, build your release files in GitHub Actions and attest them with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance). Rustyard then also tells people the file was built by GitHub Actions in your repository.
+
+### Vulnerable dependencies
+
+The registry reads each release's `Cargo.lock` and compares it with the [RustSec advisory database](https://rustsec.org). Rustyard labels the app **Vulnerable dependencies** when the release uses a crate with a serious vulnerability (one reachable over the network that can expose or change data) that was public at least 3 months before the release came out. Most apps use some crate with a recent advisory, so newer ones are left out: the label is for a project that had time to update and did not. Update the crates and make a new release to remove it.
 
 ### How a new app is checked
 
-A pull request that adds an app, or points one at another repository, gets these checks. Each one passes (✅), waits (⏳), needs a maintainer (👀) or fails (❌).
+A pull request that adds an app, or points one at another repository, gets these checks. Each one passes (✅), waits (⏳), needs a maintainer (👀) or fails (❌). Provenance and Publisher are about where the app comes from, not what it does: when they cannot confirm it (➖), the app is still listed. Without a passing Provenance check it is labelled [Unverified build](#verified-build). Crates with known vulnerabilities or yanked releases are noted (⚠️) and do not stop the listing either.
 
 | Check | What it looks at | Passes when |
 | --- | --- | --- |
 | Provenance | Where each release file came from | GitHub attests the build, or GitHub Actions uploaded the file from a tag on the default branch |
 | Publisher | The account that owns the repository (new projects) | The account is at least 90 days old and has a track record: 10+ followers, or another repository of its own (not a fork) at least 90 days old |
-| VirusTotal | Each file (new projects) | No engine flags it |
-| Dependencies | `cargo-deny` on the source at the release tag, and each crate the app builds from a copy in its repository (`[patch]`, `[replace]` or `.cargo/config.toml`), compared with the crates.io release it says it is | No known vulnerability or yanked crate, every crate is from crates.io or a copy of a crates.io release, and the source review reads what each copy changes |
+| VirusTotal | Each file (new projects) | No engine flags it, or at most two engines other than Microsoft Defender. Defender alone needs a maintainer |
+| Dependencies | `cargo-deny` on the source at the release tag, and each crate the app builds from a copy in its repository (`[patch]`, `[replace]` or `.cargo/config.toml`), compared with the crates.io release it says it is | Every crate is from crates.io or a copy of a crates.io release, and the source review reads what each copy changes. Known vulnerabilities and yanked crates are listed for you (⚠️) |
 | Red flags | Fixed rules over the source: credential stores named in code that sends data out, request catchers (webhook.site and the like), build scripts or macros that reach the network or start a shell, scripts that run what they decode, long base64 or hex blobs | None of them matches |
 | Build match | The crate paths compiled into each downloaded program, read without running it | Every crate is in the source's `Cargo.lock`, so the programs were built from what the other checks read |
 | Source review | Unless another check failed, Claude reads the source at the release tag: build scripts, macros, install scripts, release workflows, code that uses the network, other programs or files, and what each copied crate changes | Nothing needs a maintainer |
 | Sandbox run | The Linux x86-64 programs, run with `--help`, `--version` and no arguments, with no network and fake credentials (SSH keys, cloud and browser logins, wallets) in the home folder. It names each address a program tries to reach and each host name it looks up, and keeps the traces as the run's `sandbox-traces` artifact for 7 days | No network, no other programs, no startup files, and the fake credentials stay untouched |
 
-The checks read the source and download the files; none of them builds your code, and only the sandbox runs it. A pull request that only adds apps and passes every check merges once CI passes. It may also add the programs those apps replace to `registry/incumbents.toml`. One that changes a listed app, or changes or removes a program already in `incumbents.toml`, always waits for a maintainer.
+The checks read the source and download the files; none of them builds your code, and only the sandbox runs it. A pull request that only adds apps, with every check passed, ⚠️ or ➖, merges once CI passes. It may also add the programs those apps replace to `registry/incumbents.toml`. One that changes a listed app, or changes or removes a program already in `incumbents.toml`, always waits for a maintainer.
 
 ### Releases
 

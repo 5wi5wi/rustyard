@@ -61,6 +61,9 @@ pub struct Check {
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Pass,
+    /// Told to people who install the app, such as a crate with a known
+    /// vulnerability. It does not stop the listing.
+    Noted,
     /// Runs again with the check it waits for.
     Wait,
     Human,

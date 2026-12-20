@@ -733,6 +733,12 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(n) = a.partial_rust_note() {
                 println!("  {n}");
             }
+            for n in [a.verified_build_note(), a.unverified_build_note(), a.advisories_note()]
+                .into_iter()
+                .flatten()
+            {
+                println!("  {n}");
+            }
             println!("  Repository: {}", a.manifest.repository);
             if let Some(v) = &a.meta.latest_version {
                 println!("  Latest:     {}", version::display(v));

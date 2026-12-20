@@ -34,6 +34,18 @@ const STUB: &str = "#!/bin/sh\n\
     if [ \"$1\" = list ]; then echo 'eza 99.0.0'; fi\n\
     exit 0\n";
 
+/// Where `name` is on this test's own `PATH`. The program under test runs
+/// with only the stubs on its `PATH`, and the tool is not in `/bin` on every
+/// system (Nix's build sandbox has only `/bin/sh`).
+fn tool(name: &str) -> String {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join(name))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| panic!("{name} is not on PATH"))
+        .display()
+        .to_string()
+}
+
 struct Home(PathBuf);
 
 impl Drop for Home {
@@ -426,10 +438,13 @@ fn uninstalling_rustyard_with_its_apps_clears_the_names_last() {
     std::fs::remove_file(&script).unwrap();
     std::fs::create_dir(&script).unwrap();
     std::fs::write(script.join("keep"), "").unwrap();
-    home.extend_stub(if cfg!(windows) {
-        "if \"%~2\"==\"ripgrep\" rmdir /s /q \"%~dp0..\\replace.ps1\"\r\n"
+    home.extend_stub(&if cfg!(windows) {
+        "if \"%~2\"==\"ripgrep\" rmdir /s /q \"%~dp0..\\replace.ps1\"\r\n".to_string()
     } else {
-        "if [ \"$2\" = ripgrep ]; then /bin/rm -r \"${0%/*}/../replace.sh\"; fi\n"
+        format!(
+            "if [ \"$2\" = ripgrep ]; then {} -r \"${{0%/*}}/../replace.sh\"; fi\n",
+            tool("rm")
+        )
     });
 
     let out = home.run(&["self", "uninstall", "--apps"]);
@@ -613,10 +628,13 @@ fn a_second_try_still_tells_of_a_damaged_receipt() {
         home.write("receipts/other.toml", GARBAGE);
         let other = if cfg!(windows) { "replace.sh" } else { "replace.ps1" };
         std::fs::create_dir(home.0.join(other)).unwrap();
-        home.extend_stub(if cfg!(windows) {
-            "if \"%~2\"==\"ripgrep\" rmdir \"%~dp0..\\replace.sh\"\r\n"
+        home.extend_stub(&if cfg!(windows) {
+            "if \"%~2\"==\"ripgrep\" rmdir \"%~dp0..\\replace.sh\"\r\n".to_string()
         } else {
-            "if [ \"$2\" = ripgrep ]; then /bin/rmdir \"${0%/*}/../replace.ps1\"; fi\n"
+            format!(
+                "if [ \"$2\" = ripgrep ]; then {} \"${{0%/*}}/../replace.ps1\"; fi\n",
+                tool("rmdir")
+            )
         });
 
         let out = home.run(&["self", "uninstall", "--apps"]);
@@ -720,10 +738,13 @@ fn uninstalling_every_app_tells_of_each_apps_own_names() {
             "while [ \"$2\" = bat ] && [ ! -e \"${0%/*}/go\" ]; do :; done\n"
         });
         if freed {
-            home.extend_stub(if cfg!(windows) {
-                "if \"%~2\"==\"ripgrep\" for /d %%d in (\"%~dp0..\\replace.tmp*\") do rmdir \"%%d\"\r\n"
+            home.extend_stub(&if cfg!(windows) {
+                "if \"%~2\"==\"ripgrep\" for /d %%d in (\"%~dp0..\\replace.tmp*\") do rmdir \"%%d\"\r\n".to_string()
             } else {
-                "if [ \"$2\" = ripgrep ]; then /bin/rmdir \"${0%/*}\"/../replace.tmp*; fi\n"
+                format!(
+                    "if [ \"$2\" = ripgrep ]; then {} \"${{0%/*}}\"/../replace.tmp*; fi\n",
+                    tool("rmdir")
+                )
             });
         }
         let child = home

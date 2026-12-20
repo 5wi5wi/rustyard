@@ -84,6 +84,16 @@ pub struct App {
     pub meta: Meta,
 }
 
+/// A RustSec advisory for a crate an app uses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Advisory {
+    /// `RUSTSEC-YYYY-NNNN`.
+    pub id: String,
+    #[serde(rename = "crate")]
+    pub krate: String,
+    pub version: String,
+}
+
 /// Data derived from GitHub by the registry builder.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -142,6 +152,17 @@ pub struct Meta {
     /// uploaded, rather than a person.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uploaded_by_actions: Vec<String>,
+    /// Every file Rustyard downloads for the offered release is attested by
+    /// GitHub, or GitHub Actions uploaded it from a tag on the default
+    /// branch: the Verified build badge. `None` when nothing is downloaded,
+    /// or GitHub has not been asked yet. Older clients ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_build: Option<bool>,
+    /// Crates in the offered release's `Cargo.lock` with a serious RustSec
+    /// vulnerability that was public at least 90 days before the release came
+    /// out. Older clients ignore it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub advisories: Vec<Advisory>,
     /// Where to give money to the project, from its GitHub funding file
     /// (`FUNDING.yml`). Rustyard only links to them. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -273,6 +294,55 @@ impl App {
     }
     pub fn new_project(&self) -> bool {
         self.meta.new_project
+    }
+    /// Shown as the Verified build badge.
+    pub fn verified_build(&self) -> bool {
+        self.meta.verified_build == Some(true)
+    }
+    pub fn verified_build_note(&self) -> Option<String> {
+        let (owner, repo) = self.manifest.github()?;
+        self.verified_build()
+            .then(|| format!("Verified build: every file Rustyard downloads came from GitHub Actions in {owner}/{repo}, not from someone's own computer."))
+    }
+    /// Shown as the Unverified build label: the registry looked, and at
+    /// least one downloaded file has no proof of where it was built.
+    pub fn unverified_build_note(&self) -> Option<String> {
+        let (owner, repo) = self.manifest.github()?;
+        (self.meta.verified_build == Some(false)).then(|| {
+            format!(
+                "Unverified build: nothing shows that the files Rustyard downloads were built from the source in {owner}/{repo}. \
+                 They may have been built and uploaded from someone's own computer."
+            )
+        })
+    }
+    /// Shown as the Vulnerable dependencies label.
+    pub fn advisories_note(&self) -> Option<String> {
+        if self.meta.advisories.is_empty() {
+            return None;
+        }
+        let mut crates: Vec<(String, Vec<&str>)> = Vec::new();
+        for a in &self.meta.advisories {
+            let name = format!("{} {}", a.krate, a.version);
+            match crates.iter_mut().find(|(n, _)| *n == name) {
+                Some((_, ids)) => ids.push(&a.id),
+                None => crates.push((name, vec![&a.id])),
+            }
+        }
+        let list = crates
+            .iter()
+            .map(|(name, ids)| format!("{name} ({})", ids.join(", ")))
+            .collect::<Vec<_>>()
+            .join("; ");
+        let release = self
+            .meta
+            .latest_version
+            .as_deref()
+            .map(|v| format!("{} came", crate::version::display(v)))
+            .unwrap_or_else(|| "This release came".to_string());
+        Some(format!(
+            "Vulnerable dependencies: {release} out with crates that had a serious known vulnerability, \
+             public for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
+        ))
     }
     pub fn new_project_note(&self) -> Option<String> {
         self.new_project().then(|| {

@@ -11,9 +11,12 @@ name: New app check
 #   within daily limits.
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
-# - verdict: one comment with every check. When every check passes and the
-#   pull request only adds apps, and to registry/incumbents.toml only the
-#   programs they replace, it merges once CI passes.
+# - verdict: one comment with every check. When every check passes, or only
+#   Provenance and Publisher could not confirm where the app comes from, or
+#   Dependencies only noted crates with advisories, and
+#   the pull request only adds apps, and to registry/incumbents.toml only the
+#   programs they replace, it merges once CI passes. Such an app is listed
+#   without the Verified build badge, which the Registry workflow sets.
 #
 # pull_request_target gives pull requests from forks the keys, so every job
 # runs only the base branch's code and treats what the pull request submits
