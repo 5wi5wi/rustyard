@@ -671,7 +671,9 @@ fn written_path(call: &str) -> Option<String> {
         | "linkat" | "rename" | "renameat" | "renameat2" | "chmod" | "fchmodat" | "truncate" => true,
         _ => false,
     };
-    if !writes {
+    // `mkdir -p` asks for each parent, and a folder that is already there is
+    // left as it was. An AppImage's runtime does this for `/tmp`.
+    if !writes || (matches!(name, "mkdir" | "mkdirat") && call.contains("= -1 EEXIST")) {
         return None;
     }
     let mut strings = Vec::new();
@@ -897,6 +899,21 @@ memfd_create("x", MFD_CLOEXEC) = 4
                 "wrote outside its own folders: /etc/cron.d/x".into(),
                 "created an anonymous in-memory file (memfd_create)".into(),
             ]
+        );
+    }
+
+    #[test]
+    fn a_folder_that_is_already_there_is_not_a_write() {
+        let trace = r#"
+execve("/app/tool", ["/app/tool", "--help"], 0x7ffd) = 0
+mkdir("/tmp", 0755) = -1 EEXIST (File exists)
+mkdir("/tmp/appimage_extracted_64bf", 0755) = 0
+mkdirat(AT_FDCWD, "/usr", 0755) = -1 EEXIST (File exists)
+mkdir("/etc/x", 0755) = -1 EROFS (Read-only file system)
+"#;
+        assert_eq!(
+            sandbox_findings(trace, APP, HOME),
+            ["wrote outside its own folders: /etc/x"]
         );
     }
 
