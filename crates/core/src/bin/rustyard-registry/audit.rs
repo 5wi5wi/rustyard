@@ -14,9 +14,10 @@ pub enum Outcome {
     /// Found something people are told about, such as a crate with a known
     /// vulnerability. It does not stop the listing.
     Noted,
-    /// Where the app comes from could not be confirmed. That does not stop
-    /// the listing: without proof of its build it goes without the Verified
-    /// build badge.
+    /// Something that cannot show harm could not be confirmed, such as where
+    /// the app comes from or a sandbox run with no Linux program. That does
+    /// not stop the listing: without proof of its build it is labelled
+    /// Unverified build.
     Unproven,
     /// Not yet: the check runs again on its own at `until`.
     Wait,
@@ -131,9 +132,10 @@ pub struct Verdict {
     pub until: Option<String>,
 }
 
-/// Checks of who made the app and how its files got onto GitHub, not of
-/// what they do. When one cannot decide, the app is still listed.
-const ORIGIN: [&str; 2] = [super::review::PROVENANCE, super::review::PUBLISHER];
+/// Checks of who made the app and whether its files were built from its
+/// source, not of what they do. When one cannot decide, the app is still
+/// listed, labelled Unverified build when the build is not proven.
+const ORIGIN: [&str; 3] = [super::review::PROVENANCE, super::review::PUBLISHER, BUILD];
 
 /// Marks the workflow's comment, so a later run edits it instead of adding one.
 pub const MARKER: &str = "<!-- rustyard-review -->";
@@ -798,11 +800,8 @@ mod tests {
             }],
         });
         let v = verdict(vec![downloads], parts, true).unwrap();
-        assert_eq!(
-            v.outcome,
-            Outcome::Human,
-            "a build that does not match still needs a maintainer"
-        );
+        assert_eq!(v.outcome, Outcome::Unproven, "a build that does not match is listed");
+        assert!(v.comment.contains("| Build match | ➖"), "{}", v.comment);
     }
 
     #[test]

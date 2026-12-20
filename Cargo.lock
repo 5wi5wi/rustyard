@@ -3523,6 +3523,7 @@ dependencies = [
  "image",
  "libc",
  "lzma-rust2",
+ "percent-encoding",
  "reqwest",
  "semver",
  "serde",

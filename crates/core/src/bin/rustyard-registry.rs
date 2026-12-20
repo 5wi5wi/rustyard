@@ -1029,7 +1029,7 @@ fn sandbox_report(review: &Path, runs: &Path, out: &Path) -> Result<(), Vec<Stri
         let check = |o, d: String| audit::Check::new(audit::SANDBOX, o, d);
         let c = if target.linux.is_none() {
             if target.downloads {
-                check(audit::Outcome::Human, "No Linux x86-64 build to run.".into())
+                check(audit::Outcome::Unproven, "No Linux x86-64 build to run.".into())
             } else {
                 check(
                     audit::Outcome::Pass,
@@ -1089,7 +1089,7 @@ fn sandbox_check(dir: &Path) -> audit::Check {
         );
     }
     if started.is_empty() {
-        return check(Outcome::Human, "None of its programs started in the sandbox.".into());
+        return check(Outcome::Unproven, "None of its programs started in the sandbox.".into());
     }
     started.sort();
     started.dedup();
@@ -1725,6 +1725,13 @@ mod tests {
         let (same, changed) = reuse(manifests, previous.clone(), &Policy::default());
         assert_eq!(same, previous[2..]);
         assert_eq!(changed.len(), 2);
+    }
+
+    #[test]
+    fn a_sandbox_that_started_nothing_does_not_stop_the_listing() {
+        let c = sandbox_check(Path::new("/nonexistent/rustyard-sandbox-runs"));
+        assert_eq!(c.outcome, audit::Outcome::Unproven);
+        assert_eq!(c.detail, "None of its programs started in the sandbox.");
     }
 
     fn registry(name: &str, apps: &[(&str, &str)]) -> std::path::PathBuf {

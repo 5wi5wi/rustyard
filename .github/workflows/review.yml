@@ -12,8 +12,9 @@ name: New app check
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
 # - verdict: one comment with every check. When every check passes, or only
-#   Provenance and Publisher could not confirm where the app comes from, or
-#   Dependencies only noted crates with advisories, and
+#   Provenance, Publisher or Build match could not confirm where the app
+#   comes from, the sandbox had nothing to run, or Dependencies only noted
+#   crates with a serious advisory, and
 #   the pull request only adds apps, and to registry/incumbents.toml only the
 #   programs they replace, it merges once CI passes. Such an app is listed
 #   without the Verified build badge, which the Registry workflow sets.

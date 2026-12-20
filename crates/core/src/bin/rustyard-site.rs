@@ -3681,6 +3681,14 @@ fn app_page(index: &Index, app: &App) -> String {
             esc(&note)
         );
     }
+    for fix in app.fixes() {
+        let _ = writeln!(
+            body,
+            "<p class=\"callout warn\">{} <a href=\"{}\" rel=\"noopener\">Open an issue</a> to ask its makers to fix it.</p>",
+            esc(&fix.note),
+            esc(&fix.issue)
+        );
+    }
     body.push_str("<div class=\"get-app\">\n");
     body.push_str(&buttons(app));
     body.push_str(&star(app));
@@ -5633,6 +5641,11 @@ statement = "https://a.example/statement"
                 && rustdesk.contains(">Vulnerable dependencies</span>"),
             "{rustdesk}"
         );
+        let issues = rustdesk
+            .matches("<a href=\"https://github.com/rustdesk/rustdesk/issues/new?title=")
+            .count();
+        assert_eq!(issues, 2, "{rustdesk}");
+        assert!(rustdesk.find("Open an issue").unwrap() < rustdesk.find("class=\"downloads\"").unwrap());
     }
 
     #[test]

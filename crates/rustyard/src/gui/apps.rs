@@ -1420,6 +1420,23 @@ impl Rustyard {
                     .style(style::tint(Tone::Warn)),
             );
         }
+        for fix in app.fixes() {
+            about = about.push(
+                container(
+                    row![
+                        text(fix.note).size(13).width(FILL),
+                        button(text("Open issue").size(13))
+                            .padding([6, 14])
+                            .style(style::secondary)
+                            .on_press(Message::Url(fix.issue)),
+                    ]
+                    .spacing(12)
+                    .align_y(Alignment::Center),
+                )
+                .padding([6, 10])
+                .style(style::tint(Tone::Warn)),
+            );
+        }
         if let Some(r) = test_here.filter(|r| r.outcome == Outcome::Fails) {
             about = about.push(
                 container(text(r.note()).size(13))

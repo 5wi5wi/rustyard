@@ -84,6 +84,29 @@ pub struct App {
     pub meta: Meta,
 }
 
+/// A label on an app that its makers can clear.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fix {
+    pub label: &'static str,
+    /// What the label means, as [`App::unverified_build_note`] and the
+    /// other notes say it.
+    pub note: String,
+    /// GitHub's form for a new issue in the app's repository, filled in.
+    pub issue: String,
+}
+
+const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md";
+
+/// GitHub's form for a new issue, with its title and body filled in.
+fn new_issue(owner: &str, repo: &str, title: &str, body: &str) -> String {
+    use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+    format!(
+        "https://github.com/{owner}/{repo}/issues/new?title={}&body={}",
+        utf8_percent_encode(title, NON_ALPHANUMERIC),
+        utf8_percent_encode(body, NON_ALPHANUMERIC)
+    )
+}
+
 /// A RustSec advisory for a crate an app uses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Advisory {
@@ -343,6 +366,67 @@ impl App {
             "Vulnerable dependencies: {release} out with crates that had a serious known vulnerability, \
              public for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
         ))
+    }
+    /// The labels the app's makers can clear, each with an issue to open in
+    /// their repository that says how.
+    pub fn fixes(&self) -> Vec<Fix> {
+        let Some((owner, repo)) = self.manifest.github() else {
+            return Vec::new();
+        };
+        let page = format!("{}/apps/{}/", crate::api::SITE, self.id());
+        let release = self
+            .meta
+            .latest_version
+            .as_deref()
+            .map_or("the latest release", crate::version::display)
+            .to_string();
+        let mut fixes = Vec::new();
+        if let Some(note) = self.unverified_build_note() {
+            let body = format!(
+                "[Rustyard]({page}) labels {name} **Unverified build**: nothing shows that the files of {release} were built from the source in this repository.\n\n\
+                 Building the release files in GitHub Actions and attesting them with \
+                 [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance) fixes it. \
+                 GitHub then records which workflow run built each file, and anyone can check it with `gh attestation verify`. \
+                 Rustyard checks each new release and shows a **Verified build** badge instead.\n\n\
+                 More: {CONTRIBUTING}#verified-build",
+                name = self.manifest.name,
+            );
+            fixes.push(Fix {
+                label: "Unverified build",
+                note,
+                issue: new_issue(owner, repo, "Attest the release files' build provenance", &body),
+            });
+        }
+        if let Some(note) = self.advisories_note() {
+            let list: String = self
+                .meta
+                .advisories
+                .iter()
+                .map(|a| {
+                    format!(
+                        "- `{} {}`: [{id}](https://rustsec.org/advisories/{id}.html)\n",
+                        a.krate,
+                        a.version,
+                        id = a.id
+                    )
+                })
+                .collect();
+            let body = format!(
+                "[Rustyard]({page}) labels {name} **Vulnerable dependencies**: {release} uses crates with a serious known vulnerability \
+                 (reachable over the network, with high impact on the data the app handles) that was public for at least 3 months before the release:\n\n\
+                 {list}\n\
+                 The app is not always affected. Updating the crates (`cargo update`, or a newer version in `Cargo.toml`) and making a new release removes the label. \
+                 `cargo audit` lists the same advisories.\n\n\
+                 More: {CONTRIBUTING}#vulnerable-dependencies",
+                name = self.manifest.name,
+            );
+            fixes.push(Fix {
+                label: "Vulnerable dependencies",
+                note,
+                issue: new_issue(owner, repo, "Update crates with known vulnerabilities", &body),
+            });
+        }
+        fixes
     }
     pub fn new_project_note(&self) -> Option<String> {
         self.new_project().then(|| {
@@ -703,6 +787,52 @@ mod tests {
         app.meta.stars = 1;
         app.meta.created_at = Some("2026-02-11T08:00:00Z".into());
         app
+    }
+
+    #[test]
+    fn each_label_its_makers_can_clear_opens_an_issue_in_their_repository() {
+        let mut app = new_project();
+        assert!(app.fixes().is_empty());
+        app.meta.latest_version = Some("v1.2.0".into());
+        app.meta.verified_build = Some(false);
+        app.meta.advisories = vec![Advisory {
+            id: "RUSTSEC-2024-0001".into(),
+            krate: "url".into(),
+            version: "2.1.0".into(),
+        }];
+        let fixes = app.fixes();
+        assert_eq!(
+            fixes.iter().map(|f| f.label).collect::<Vec<_>>(),
+            ["Unverified build", "Vulnerable dependencies"]
+        );
+        assert_eq!(Some(fixes[1].note.clone()), app.advisories_note());
+        let issue = &fixes[1].issue;
+        let (form, query) = issue.split_once('?').unwrap();
+        assert_eq!(form, "https://github.com/someone/tool/issues/new");
+        let field = |key: &str| {
+            let value = query.split('&').find_map(|p| p.strip_prefix(key)).unwrap();
+            percent_encoding::percent_decode_str(value)
+                .decode_utf8()
+                .unwrap()
+                .into_owned()
+        };
+        assert_eq!(field("title="), "Update crates with known vulnerabilities");
+        let body = field("body=");
+        assert!(
+            body.contains(
+                "- `url 2.1.0`: [RUSTSEC-2024-0001](https://rustsec.org/advisories/RUSTSEC-2024-0001.html)\n"
+            ),
+            "{body}"
+        );
+        assert!(
+            body.starts_with(&format!("[Rustyard](https://rustyard.store/apps/{}/)", app.id())),
+            "{body}"
+        );
+        assert!(body.contains("1.2.0 uses crates"), "{body}");
+        assert!(!query.contains(' ') && !query.contains('\n'));
+
+        app.manifest.repository = "https://codeberg.org/someone/tool".into();
+        assert!(app.fixes().is_empty());
     }
 
     #[test]
