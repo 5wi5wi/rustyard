@@ -1,0 +1,11 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Byron/dua-cli/blob/7d6341390da970f56225d659dbfbe1be66598f10/README.md"
+quote = "The interactive interface can be localized via the standard POSIX locale environment variables, in the usual order of precedence LC_ALL > LC_MESSAGES > LANG."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Byron/dua-cli/blob/7d6341390da970f56225d659dbfbe1be66598f10/README.md"
+quote = "dua can read an optional configuration file from your OS-specific config directory:"

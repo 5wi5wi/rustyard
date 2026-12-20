@@ -1,0 +1,23 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ikatson/rqbit/blob/f23bacdddcc5318caa813418b8eb1b1d7307faaa/README.md"
+quote = "Shell completions"
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ikatson/rqbit/blob/f23bacdddcc5318caa813418b8eb1b1d7307faaa/README.md"
+quote = "Has HTTP API and Web UI, and can be used as a library."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ikatson/rqbit/blob/f23bacdddcc5318caa813418b8eb1b1d7307faaa/README.md"
+quote = "Has HTTP API and Web UI, and can be used as a library."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ikatson/rqbit/blob/f23bacdddcc5318caa813418b8eb1b1d7307faaa/README.md"
+quote = "Docker images are published at ikatson/rqbit"

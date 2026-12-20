@@ -1,0 +1,29 @@
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qdrant/qdrant/blob/f3b7a4fba9f7876d436d11018c106e1f2f14e926/README.md"
+quote = "Qdrant provides a REST API with an OpenAPI 3.0 specification, enabling client generation for virtually any framework or programming language."
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qdrant/qdrant/blob/f3b7a4fba9f7876d436d11018c106e1f2f14e926/README.md"
+quote = "Qdrant supports dense vectors for semantic similarity, sparse vectors for full-text search, and multivector search for objects with multiple embeddings or late interaction models like ColBERT."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qdrant/qdrant/blob/f3b7a4fba9f7876d436d11018c106e1f2f14e926/README.md"
+quote = "Qdrant (read: quadrant) is a vector similarity search engine and vector database."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qdrant/qdrant/blob/f3b7a4fba9f7876d436d11018c106e1f2f14e926/README.md"
+quote = "Web UI provides a visual way to interact with your data and monitor the health of your deployment."
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qdrant/qdrant/blob/f3b7a4fba9f7876d436d11018c106e1f2f14e926/README.md"
+quote = "Scale horizontally with sharding and replication, and update or resize collections with zero downtime."

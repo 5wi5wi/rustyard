@@ -1,0 +1,6 @@
+[works-offline]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/hanami117/kotora/blob/4373a5c39a79e366d7d047977244c9abf8053593/README.md"
+quote = "Changes go to a visible sync queue, so they work offline and conflicts are shown, not hidden."
+note = "Edits to progress, score and status are queued and work offline; syncing and airing data need a connection."

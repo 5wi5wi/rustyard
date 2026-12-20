@@ -1,0 +1,17 @@
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/YashwanthKamireddi/Skykeep/blob/bd47a5cfaa82c0cac673c592e7f0b6c4d5a131f9/README.md"
+quote = "Notes, Reminders, Calendar, Contacts, Drive and Photos, each with its own window and launcher icon, reading a local library so they open instantly and work offline."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/YashwanthKamireddi/Skykeep/blob/bd47a5cfaa82c0cac673c592e7f0b6c4d5a131f9/README.md"
+quote = "Reminder and event alerts ring from the tray, as your phone's would."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/YashwanthKamireddi/Skykeep/blob/bd47a5cfaa82c0cac673c592e7f0b6c4d5a131f9/README.md"
+quote = "Your iPhone's iCloud, on Windows, Linux and Android."

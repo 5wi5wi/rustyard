@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lsd-rs/lsd/blob/b612cd0f255d961bf9d5de4de4bffc20c1421b5d/README.md"
+quote = "In order to tailor lsd to your specific needs you can create any of the following three files and make adjustments as you see fit."

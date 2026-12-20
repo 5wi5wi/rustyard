@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/deckcraft/blob/f2a99ed8e3e3a8b9ad895ed28561eadcf8ce7d74/README.md"
+quote = "Automate: 200+ commands with undo, all scriptable from the CLI, a JSON control channel and an MCP server for AI agents."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/deckcraft/blob/f2a99ed8e3e3a8b9ad895ed28561eadcf8ce7d74/README.md"
+quote = "Web (WebAssembly)"

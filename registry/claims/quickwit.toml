@@ -1,0 +1,17 @@
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/quickwit-oss/quickwit/blob/9666eb3427ab6a8364ddbcf647f44a5ef51bc499/README.md"
+quote = "RESTful API"
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/quickwit-oss/quickwit/blob/9666eb3427ab6a8364ddbcf647f44a5ef51bc499/README.md"
+quote = "Full-text search and aggregation queries"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/quickwit-oss/quickwit/blob/9666eb3427ab6a8364ddbcf647f44a5ef51bc499/README.md"
+quote = "Sub-second search on cloud storage (Amazon S3, Azure Blob Storage, Google Cloud Storage, …)"

@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/ApollinaireASCII/blob/5fe0d6d6646c983db3353696e7712393ae12af5f/README.md"
+quote = "apollinaire edit: an interactive editor for .txt and .json files, with typing, mouse drawing, a chosen brush, frames, playback and undo, on Windows, macOS and Linux; apollinaire play for playback."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/ApollinaireASCII/blob/5fe0d6d6646c983db3353696e7712393ae12af5f/README.md"
+quote = "A small JavaScript loader starts WebAssembly; standalone HTML exports include a small JavaScript text player so each file works on its own."

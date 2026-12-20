@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/veeso/termscp/blob/ea49b7acbe3e72dd28c7740454af18704629c6ee/README.md"
+quote = "Themes"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/veeso/termscp"
+quote = "tui"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/veeso/termscp/blob/ea49b7acbe3e72dd28c7740454af18704629c6ee/README.md"
+quote = "Termscp is a feature rich terminal file transfer and explorer, with support for SCP/SFTP/FTP/Kube/S3/Google Cloud Storage (GCS)/WebDAV."

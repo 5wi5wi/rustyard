@@ -1,0 +1,43 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Light and dark themes cover the app and terminals together."
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Split a tab to run agents and a shell side by side."
+
+[multiplexing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Runner’s background service (runnerd) keeps the terminals live so you can reconnect later."
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Browse files, preview Markdown and review Git changes beside the agent that made them."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Use --json for structured output."
+
+[peer-to-peer]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Direct connections work without a Runner account or invite."
+note = "Direct device pairing is through the iOS app, which is in public beta."
+
+[mobile-app]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/yicheng47/runner/blob/a056b1f66d6e4f7ffbdb17ac037a887081e5a48a/README.md"
+quote = "Join the Runner for iOS public beta on TestFlight →"
+note = "The iOS app is a public beta on TestFlight."

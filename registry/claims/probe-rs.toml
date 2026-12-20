@@ -1,0 +1,6 @@
+[config-file]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/probe-rs/probe-rs/blob/4dd8f6251a5f6e794c7059f56612797573469a3f/README.md"
+quote = "If you are looking for a more extended debugging experience, please have a look at cargo-embed which provides support for GDB, RTT, and config files."
+note = "Config files come only through cargo-embed, a separate tool in the toolset that is to be phased out."

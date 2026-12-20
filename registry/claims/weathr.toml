@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Veirt/weathr"
+quote = "tui"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Veirt/weathr/blob/7d403a0c4039aca37ff4609ffe613e39552307f2/README.md"
+quote = "The config file location depends on your platform:"

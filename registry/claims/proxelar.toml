@@ -1,0 +1,35 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/proxelar/blob/4c0537165d80a486dc009497f4bbfeeeb6163ebe/README.md"
+quote = "The TUI's colors are configurable via CA_DIR/config.toml, where CA_DIR is the state directory resolved as described above."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/emanuele-em/proxelar"
+quote = "tui"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/proxelar/blob/4c0537165d80a486dc009497f4bbfeeeb6163ebe/README.md"
+quote = "Portable addons use a versioned proxelar-addon.json manifest with semantic versioning, declared hooks/native-code requirements, and SHA-256 coverage for every package file."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/proxelar/blob/4c0537165d80a486dc009497f4bbfeeeb6163ebe/README.md"
+quote = "Lua scripting — on_request and on_response hooks can rewrite, block, short-circuit, or mock traffic."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/proxelar/blob/4c0537165d80a486dc009497f4bbfeeeb6163ebe/README.md"
+quote = "Four interfaces — TUI, plain terminal output, browser GUI, or a headless REST API."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/proxelar/blob/4c0537165d80a486dc009497f4bbfeeeb6163ebe/README.md"
+quote = "Proxelar is a single-binary MITM proxy for developers who need to see and change what an app is doing on the wire without running a full security suite."

@@ -1,0 +1,5 @@
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/str4d/rage/blob/39ca692d9aa5d1b58cde5ac4786115fbf1a884f6/README.md"
+quote = "Hardware PIV tokens such as YubiKeys are supported through the age-plugin-yubikey plugin."

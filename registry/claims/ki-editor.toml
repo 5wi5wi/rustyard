@@ -1,0 +1,5 @@
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ki-editor/ki-editor/blob/e0b59a24c2346f0e15e643b5a839c8caa340b8c6/README.md"
+quote = "Multi-cursor combinatoric modal editor."

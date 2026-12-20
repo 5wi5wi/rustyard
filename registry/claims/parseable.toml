@@ -1,0 +1,11 @@
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/parseablehq/parseable"
+quote = "self-hosted"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/parseablehq/parseable/blob/2c640c8fe853654b9ac4b5813aef5953c24bd387/README.md"
+quote = "Use native observability features like alerting, dashboards, anomaly detection, APM, PromQL & SQL - all within a single binary."

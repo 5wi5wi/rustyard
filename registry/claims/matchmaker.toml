@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Squirreljetpack/matchmaker"
+quote = "tui"
+
+[fuzzy-search]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Squirreljetpack/matchmaker"
+quote = "fuzzy-search"

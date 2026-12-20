@@ -1,0 +1,5 @@
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chmln/sd/blob/44febdf86343c653255ae4f20f5e1882dad6be17/README.md"
+quote = "Painless regular expressions. sd uses regex syntax that you already know from JavaScript and Python."

@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/omwardhanM/RustDLNA/blob/955115cbe31c666ac45824c69b7b000b42a0568d2eaaac68429309957e47d5c5/README.md"
+quote = "Clean, Modern Desktop UI: Native, responsive interface with Paper Light (default) and Obsidian Dark themes, adjustable UI scaling, expandable folder trees, live activity logs, and system tray controls."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/omwardhanM/RustDLNA/blob/955115cbe31c666ac45824c69b7b000b42a0568d2eaaac68429309957e47d5c5/README.md"
+quote = "Clean, Modern Desktop UI: Native, responsive interface with Paper Light (default) and Obsidian Dark themes, adjustable UI scaling, expandable folder trees, live activity logs, and system tray controls."

@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erkamyaman/sleepytoken/blob/4baa549b79d6bc497eae571e49b82038ee5b9807/README.md"
+quote = "Add --config <file> to any command to use a config file other than ~/.sleepytoken/config.toml."

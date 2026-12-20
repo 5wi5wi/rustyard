@@ -1,0 +1,35 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "The interface accent (selection, focus, active tools, primary buttons) is a preference: green, blue, purple, orange or any hex colour, with each theme deriving readable shades from it."
+
+[accessibility]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "Screen readers can navigate by section heading."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "Every design below was built entirely through FigCraft's command API, the same one the MCP server exposes to agents, and exported at 2x by FigCraft's own renderer."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "Runs in the browser: the whole engine and UI compile to WebAssembly."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "Frames, auto layout, components and variants, vector networks, styles, variables and prototypes, in a native app that opens instantly and works offline."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/figcraft/blob/0d4c94433ffcdebc8d2199fcd68d95dc490a2641/README.md"
+quote = "FigCraft works offline: it has no account and no telemetry, and it contacts no server until you share or join a file."

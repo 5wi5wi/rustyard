@@ -1,0 +1,18 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/adileo/squirreldisk/blob/1f13a1487d90df8572a543507533a788207b2e5c/README.md"
+quote = "Seven colour themes, optional sound effects, and an adjustable chart depth."
+
+[s3-compatible]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/adileo/squirreldisk/blob/1f13a1487d90df8572a543507533a788207b2e5c/README.md"
+quote = "Scan any machine you can reach over SSH, or S3 buckets, Google Drive, Dropbox, FTP and many more cloud services through rclone."
+note = "S3 buckets are reached through rclone, a separate program the app installs."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/adileo/squirreldisk/blob/1f13a1487d90df8572a543507533a788207b2e5c/README.md"
+quote = "SquirrelDisk updates itself when a new version comes out."

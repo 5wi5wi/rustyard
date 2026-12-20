@@ -1,0 +1,5 @@
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/agent-of-empires/agent-of-empires/blob/3740c0a4c28b7eab0390f0dd9db2150be4621889/README.md"
+quote = "It runs locally, drives the agent CLIs you already use, and needs no account or hosted service: no platform can reprice it or lock you in."

@@ -1,0 +1,12 @@
+[localization]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/bigduu/Nova/blob/b13ae3914eb6902dc086d0bb05092fe1927771f4/README.md"
+quote = "Set language = \"en\" or \"zh\" under [desktop] to override the system language."
+note = "Only the Nova.app panel (a development preview) has English and Chinese interface languages."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bigduu/Nova/blob/b13ae3914eb6902dc086d0bb05092fe1927771f4/README.md"
+quote = "Control macOS, Windows and Linux desktops through MCP."

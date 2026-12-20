@@ -1,0 +1,5 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zizmorcore/zizmor/blob/e2af5f8da2f2e3820c8b21b3dadeb4f4267e545d/README.md"
+quote = "zizmor is a static analysis tool for CI/CD systems."

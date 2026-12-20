@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ClementTsang/bottom/blob/939a1aee6b55743108c471ac793db6234731fe8e/README.md"
+quote = "Custom and built-in colour themes"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/ClementTsang/bottom"
+quote = "tui"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ClementTsang/bottom/blob/939a1aee6b55743108c471ac793db6234731fe8e/README.md"
+quote = "Customizable behaviour that can be controlled with command-line options or a config file, such as:"

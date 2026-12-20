@@ -1,0 +1,47 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "Images are rendered using the best supported graphics protocol of your terminal (sixel, kitty, or iTerm2), falling back to Unicode halfblocks otherwise."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Squirreljetpack/fist"
+quote = "tui"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "Custom actions can be added in actions.toml and from files in actions/."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "fs :tool check checks your configuration files and installed menu actions for errors."
+
+[fuzzy-search]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Squirreljetpack/fist"
+quote = "fuzzy-search"
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "The default mode treats the given queries as regexes (as opposed to the filter input, which does not)."
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "Choose a view type based on what you feel like: the contents of a directory, a recursive search, a full-text search, recent files and folders, or something else."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/fist/blob/e6f4e5a5b218ddbe13a8af3c89ad3a6d441e1ec4/README.md"
+quote = "If you're coming from a GUI, the mouse support, rich/interactive previews and context menu should all be familiar."

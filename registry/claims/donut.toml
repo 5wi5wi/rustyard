@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/donutbrowser/donutbrowser/blob/432b40844dae94c9c402604aadbb31a1548836c3/README.md"
+quote = "AI agents connect over the Model Context Protocol (MCP)."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/donutbrowser/donutbrowser/blob/432b40844dae94c9c402604aadbb31a1548836c3/README.md"
+quote = "Start a profile from the local REST API, then connect to it over the Chrome DevTools Protocol (CDP)."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/donutbrowser/donutbrowser/blob/432b40844dae94c9c402604aadbb31a1548836c3/README.md"
+quote = "No account is necessary."

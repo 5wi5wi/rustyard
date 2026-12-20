@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/unhappychoice/gittype/blob/a57b487a1345e14e3bb8df0d1463d4a6508820c7/README.md"
+quote = "🎨 15+ Themes: Built-in themes with Dark/Light modes + custom theme support"

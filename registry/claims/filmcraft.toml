@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/filmcraft/blob/c4e987c11c3b06e9f2d337421b6697ce7bb081d0/README.md"
+quote = "The UI, the CLI, a JSON control channel and an MCP server all dispatch the same commands, so Claude or any agent can cut, trim, grade, mix and export exactly the way a person does."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/filmcraft/blob/c4e987c11c3b06e9f2d337421b6697ce7bb081d0/README.md"
+quote = "The web: the same engine and UI run in the browser via WebAssembly (apps/filmcraft-web, see docs/web.md); every release ships it as filmcraft-web-<version>.zip."

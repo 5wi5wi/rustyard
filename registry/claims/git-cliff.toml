@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/git-cliff/blob/39ddd9234954db36a1eedcba2233392c1d07b619/README.md"
+quote = "The changelog template can be customized with a configuration file to match the desired format."

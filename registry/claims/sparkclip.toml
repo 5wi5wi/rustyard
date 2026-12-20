@@ -1,0 +1,5 @@
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rostikowb/sparkclip/blob/0197cf462b307202190ed388573ed36e937c33f2/README.md"
+quote = "Silent, Honest Auto-Updates — Checks GitHub Releases once every 24h with no intrusive popups: just a subtle dot on ⚙, an in-app What's New changelog, Skip this version, and SHA-256 verification before updating."

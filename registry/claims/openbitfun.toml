@@ -1,0 +1,23 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/openBitFun/OpenBitFun/blob/ad298766d4a9e89f55ced1da4f5e31d633c5aa3d/README.md"
+quote = "Remote workspaces & offline dispatch: Work directly over SSH, Docker, or WSL, dispatch long jobs to an always-on machine, or share configured models across your online devices."
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/openBitFun/OpenBitFun/blob/ad298766d4a9e89f55ced1da4f5e31d633c5aa3d/README.md"
+quote = "End-to-end encrypted: Control traffic is encrypted end to end, sessions and files stay on your own machines, and synced settings never leak secrets."
+
+[peer-to-peer]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/openBitFun/OpenBitFun/blob/ad298766d4a9e89f55ced1da4f5e31d633c5aa3d/README.md"
+quote = "Zero setup: Sign in with the same account on each device to connect automatically over OpenBitFun Link (direct P2P on the same network, hole-punched or relayed elsewhere)—no server to deploy."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/openBitFun/OpenBitFun/blob/ad298766d4a9e89f55ced1da4f5e31d633c5aa3d/README.md"
+quote = "2.0 Native Mobile (iOS / Android / HarmonyOS): Shares the same NSH UI as desktop — see the mobile guide (legacy 1.x mobile clients remain in OpenBitFun-Mobile)."

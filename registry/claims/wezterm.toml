@@ -1,0 +1,11 @@
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wezterm/wezterm/blob/e832d45d26b047f17f607a567294bc98e1cbcf2e/README.md"
+quote = "A GPU-accelerated cross-platform terminal emulator and multiplexer written by @wez and implemented in Rust"
+
+[multiplexing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wezterm/wezterm/blob/e832d45d26b047f17f607a567294bc98e1cbcf2e/README.md"
+quote = "A GPU-accelerated cross-platform terminal emulator and multiplexer written by @wez and implemented in Rust"

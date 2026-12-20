@@ -1,0 +1,11 @@
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shadowsocks/shadowsocks-rust/blob/5ba1f03a5fc2b5a3d9923322896c0fba3278ff74/README.md"
+quote = "SIP003 Plugins"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shadowsocks/shadowsocks-rust/blob/5ba1f03a5fc2b5a3d9923322896c0fba3278ff74/README.md"
+quote = "In shadowsocks-rust, we also have an extended configuration file format, which is able to define more than one server."

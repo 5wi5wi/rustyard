@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Lissy93/AdGuardian-Term"
+quote = "tui"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Lissy93/AdGuardian-Term/blob/d5a237f7e38156d6f10a25e7349c882508dbeca1/.github/README.md"
+quote = "Easy and Lightweight: AdGuardian can be run either with a super tiny Docker image, or directly with the zero-dependency executable"

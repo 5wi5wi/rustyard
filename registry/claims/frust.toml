@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/frust-rs/frust/blob/7e41b86a7ec507f9329aa621ed37724d5ce7bd0f/README.md"
+quote = "An embedded MCP server for AI agents and an embedded DAP server for editor debuggers, both driving the same sessions the workbench shows."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/frust-rs/frust/blob/7e41b86a7ec507f9329aa621ed37724d5ce7bd0f/README.md"
+quote = "Design systems ship as sibling plugin crates built entirely on the public frust::authoring toolkit, the same seam a third-party design system uses: frust-glyph, frust-material (Material 3), frust-cupertino, frust-shadcn, and frust-beui."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/frust-rs/frust/blob/7e41b86a7ec507f9329aa621ed37724d5ce7bd0f/README.md"
+quote = "The one frust::app! line default-constructs the root and binds it to every platform at once: the Android JNI exports, the iOS C-ABI exports, the browser's wasm entry and the desktop frust_main."

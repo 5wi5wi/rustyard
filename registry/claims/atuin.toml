@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/atuinsh/atuin/blob/718cfb6fcddef3610fa24981468ac5b78a8f08ac/README.md"
+quote = "Run atuin resume to pick up where you left off, or ask your agent to look up past work through Atuin’s MCP server."
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/atuinsh/atuin/blob/718cfb6fcddef3610fa24981468ac5b78a8f08ac/README.md"
+quote = "Sync is optional and end-to-end encrypted."

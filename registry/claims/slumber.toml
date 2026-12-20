@@ -1,0 +1,5 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/LucasPickering/slumber/blob/4a847a87002fad225980ae423a9074c8724d15ac/README.md"
+quote = "Slumber is a TUI (terminal user interface) HTTP client."

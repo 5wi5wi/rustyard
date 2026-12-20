@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yamafaktory/jql/blob/fe5dc8063a385e0e90d187c600b66fe0e60accfa/README.md"
+quote = "Eat JSON as input, process, output JSON back"

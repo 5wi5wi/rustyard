@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/longbridge/longbridge-terminal"
+quote = "tui"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/longbridge/longbridge-terminal/blob/46ea11cbeb0fb167a7bbc4536e61bc914efc8f59/README.md"
+quote = "Enable tab-completion for longbridge commands and flags in your shell:"

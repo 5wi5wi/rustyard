@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/norbertojr/rustyRemote/blob/e8bff7115bcb1a801a835b2a92b57bdf81f2fd6e/README.md"
+quote = "Dracula theme and light theme."
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/norbertojr/rustyRemote/blob/e8bff7115bcb1a801a835b2a92b57bdf81f2fd6e/README.md"
+quote = "SSH in a terminal tab, with saved passwords."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/norbertojr/rustyRemote/blob/e8bff7115bcb1a801a835b2a92b57bdf81f2fd6e/README.md"
+quote = "Automatic updates from this repository's Releases."

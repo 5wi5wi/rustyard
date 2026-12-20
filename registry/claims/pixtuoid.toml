@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pixtuoid/pixtuoid/blob/23d92f9305c261e6c6f0ad609858286287d0709b/README.md"
+quote = "Press t to preview every theme live, and the look where the terminal draws the cutaway; your pick is saved."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/pixtuoid/pixtuoid"
+quote = "tui"

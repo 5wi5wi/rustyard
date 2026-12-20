@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/ilai-deutel/kibi"
+quote = "tui"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ilai-deutel/kibi/blob/d42f6e34c7d0ea717aacc64cb2f2da4171f7b2b4/README.md"
+quote = "A configurable text editor with UTF-8 support, incremental search, syntax highlighting, line numbers and more, written in less than 1024 lines[^1] of Rust with minimal dependencies."

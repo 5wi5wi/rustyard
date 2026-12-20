@@ -1,0 +1,5 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/altsem/gitu/blob/0c47761c3a93227aef3d1670a4f9242f2968cef4/README.md"
+quote = "A terminal user interface for Git."

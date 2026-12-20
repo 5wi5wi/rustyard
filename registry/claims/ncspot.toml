@@ -1,0 +1,11 @@
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hrkfdn/ncspot/blob/5a58037e4ad6f2c071de14d69de08b3a354edd23/README.md"
+quote = "Vim keybindings out of the box"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hrkfdn/ncspot/blob/5a58037e4ad6f2c071de14d69de08b3a354edd23/README.md"
+quote = "A configuration file can be provided."

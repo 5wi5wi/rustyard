@@ -1,0 +1,11 @@
+[duplicate-detection]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/harry0703/MangoDisk/blob/2db64eee81c4e2680ca49eb761bd0ac8def035a5/README.md"
+quote = "MangoDisk compares file contents to find exact duplicates, even when filenames differ."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/harry0703/MangoDisk/blob/2db64eee81c4e2680ca49eb761bd0ac8def035a5/README.md"
+quote = "Keep an eye on your system from the menu bar, taskbar, system tray, or a floating desktop window."

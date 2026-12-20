@@ -1,0 +1,11 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Zackriya-Solutions/meetily/blob/82e72c28362254831c2bdf3bf6f4af3111196ba8/README.md"
+quote = "Meetily is a privacy-first AI meeting assistant that runs entirely on your local machine."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Zackriya-Solutions/meetily/blob/82e72c28362254831c2bdf3bf6f4af3111196ba8/README.md"
+quote = "Flexible: Works offline and supports multiple meeting platforms."

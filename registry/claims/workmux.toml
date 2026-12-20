@@ -1,0 +1,44 @@
+[splits]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "Automatically set up your preferred tmux pane layout (editor, shell, watchers, etc.)"
+note = "Panes are created in tmux (or Zellij) windows; workmux sets up the layout, the multiplexer draws it."
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "Run agents on a remote server over SSH while others stay local"
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "Opens a TUI dashboard showing all active AI agents across all tmux sessions."
+
+[syntax-highlighting]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "When delta is installed, hunks are rendered with syntax highlighting for better readability."
+note = "Only when the separate delta program is installed."
+
+[sandboxing]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "workmux can run agents inside containers (Docker/Podman/Apple Container) or Lima VMs, isolating them from your host."
+note = "Opt-in: off until sandbox is enabled in the config."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "This creates a .workmux.yaml file to customize your workflow (pane layouts, setup commands, file operations, etc.)."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/raine/workmux/blob/9176eef43d1d60e4c351cf44bc160d0aa7b8af59/README.md"
+quote = "Generates shell completion script for the specified shell."

@@ -1,0 +1,24 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/sayglyph/blob/a612427cb86e2b8034a0f7642890d34d10deb5e7/README.md"
+quote = "Command line and MCP server for scripts and AI assistants; transcribes audio files too."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/sayglyph/blob/a612427cb86e2b8034a0f7642890d34d10deb5e7/README.md"
+quote = "After the one-time model download, Sayglyph works offline."
+
+[container-image]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/sayglyph/blob/a612427cb86e2b8034a0f7642890d34d10deb5e7/README.md"
+quote = "A container image (ghcr.io/damiendrash/sayglyph) runs the server without the desktop app."
+note = "The container image runs only the MCP server, not the dictation desktop app."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/sayglyph/blob/a612427cb86e2b8034a0f7642890d34d10deb5e7/README.md"
+quote = "A menu bar app with guided set-up for the three macOS permissions (microphone, input monitoring, accessibility); on Windows and Linux it lives in the system tray and asks only for what the system needs."

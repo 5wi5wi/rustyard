@@ -1,0 +1,29 @@
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octomind/blob/f15e5704fdc3131a10687d2e0d84de9617a52d64/README.md"
+quote = "Use Octomind Cloud or your own key (OpenRouter, Anthropic, OpenAI, DeepSeek, Ollama, and more), pick a model per role, and cap spend per request and per session."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octomind/blob/f15e5704fdc3131a10687d2e0d84de9617a52d64/README.md"
+quote = "Octomind gives any LLM the tools to work in a repository — read and edit files, run shells, search code, delegate to sub-agents — through MCP."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octomind/blob/f15e5704fdc3131a10687d2e0d84de9617a52d64/README.md"
+quote = "Over budget, a terminal session asks y/N; a non-interactive run stops with exit code 75."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octomind/blob/f15e5704fdc3131a10687d2e0d84de9617a52d64/README.md"
+quote = "Agent Plugins (plugin.json + skills + mcp.json) from taps, .agents/plugins/, or ~/.config/agents/plugins/; project AGENTS.md loads at session start"
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octomind/blob/f15e5704fdc3131a10687d2e0d84de9617a52d64/README.md"
+quote = "Pass --schema schema.json to constrain the final response to a JSON Schema (requires a model with structured-output support)."

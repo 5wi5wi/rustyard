@@ -1,0 +1,17 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rathole-org/rathole/blob/a292f7ed5402f840415fc6a53827da2f34337856/README.md"
+quote = "rathole can automatically determine to run in the server mode or the client mode, according to the content of the configuration file, if only one of [server] and [client] block is present, like the example in Quickstart."
+
+[rest-api]
+state = "planned"
+source = "extracted"
+evidence = "https://github.com/rathole-org/rathole/blob/a292f7ed5402f840415fc6a53827da2f34337856/README.md"
+quote = "HTTP API is WIP."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rathole-org/rathole/blob/a292f7ed5402f840415fc6a53827da2f34337856/README.md"
+quote = "Hot Reload Services can be added or removed dynamically by hot-reloading the configuration file."

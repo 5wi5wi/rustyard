@@ -1,0 +1,48 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "🤖 AI Assistant - Ask questions and import CSV files with a local model or your own API key, and connect AI agents such as Claude, ChatGPT or Cursor through MCP"
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "🤖 AI Assistant - Ask questions and import CSV files with a local model or your own API key, and connect AI agents such as Claude, ChatGPT or Cursor through MCP"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "🧩 Extensible - Powerful addon system for custom functionality"
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "To populate development with existing data, use the supported backup/export and restore flow."
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "For automatic brokerage syncing (30+ institutions, read-only) and encrypted multi-device sync, there's Wealthfolio Connect — an optional subscription that covers the real cost of the brokerage data connections."
+note = "Through the optional Wealthfolio Connect subscription."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "📱 Cross-Platform - Desktop (Windows, macOS, Linux), iOS, Android, and self-hosted Docker/web"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "You can either pull the official Docker image or build it yourself locally."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wealthfolio/wealthfolio/blob/7daea715996b50cb2fa4fe435ee7f5c8afa4d0f6/README.md"
+quote = "📱 Cross-Platform - Desktop (Windows, macOS, Linux), iOS, Android, and self-hosted Docker/web"

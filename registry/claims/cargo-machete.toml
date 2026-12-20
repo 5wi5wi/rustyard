@@ -1,0 +1,11 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bnjbvr/cargo-machete/blob/679a7de36f4215f0c03343a5fffc7aa54a307fdb/README.md"
+quote = "The tool can emit output a JSON object with the result of the analysis, for the consumption of other programs, using the --json flag."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bnjbvr/cargo-machete/blob/679a7de36f4215f0c03343a5fffc7aa54a307fdb/README.md"
+quote = "A docker image for cargo machete."

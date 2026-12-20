@@ -1,0 +1,5 @@
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ekzhang/sshx/blob/3604e8ec5ce0e741bd4a7de2e339b980ca8a2d40/README.md"
+quote = "End-to-end encryption with Argon2 and AES."

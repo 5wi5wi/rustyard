@@ -1,0 +1,17 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/cyst/blob/9360facb8c95cba00725a27c69b55949ea55b33f/README.md"
+quote = "It lists and manages systemd units across both system and user scopes, locally or on a remote host over SSH."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Squirreljetpack/cyst"
+quote = "tui"
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Squirreljetpack/cyst/blob/9360facb8c95cba00725a27c69b55949ea55b33f/README.md"
+quote = "--json produces structured output (list-units, list-timers)."

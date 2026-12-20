@@ -1,0 +1,23 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/deepl-rust/blob/977a994913c84af6b9184be168a30037374ebb95/README.md"
+quote = "DeepL Rust defaults to English and embeds complete compile-time translations (core/locales/, 478 strings including localized language names, plural rules, tray menus, and Windows dialogs) matching the official DeepL desktop app."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/deepl-rust/blob/977a994913c84af6b9184be168a30037374ebb95/README.md"
+quote = "Documents & Image OCR — Drag & drop DOCX, PPTX, XLSX, PDF, HTML, TXT, PNG, JPEG, and more."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/deepl-rust/blob/977a994913c84af6b9184be168a30037374ebb95/README.md"
+quote = "All translations run against DeepL's official MCP endpoint using your own DeepL account."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/deepl-rust/blob/977a994913c84af6b9184be168a30037374ebb95/README.md"
+quote = "DeepL Rust lives in the menu bar (no Dock icon until its window is open)."

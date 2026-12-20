@@ -1,0 +1,36 @@
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "Using an AI agent? rustunnel ships an MCP server: one-click setup for Cursor (then add your API token):"
+note = "Provided by the separate rustunnel-mcp binary that ships with rustunnel."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "Create /etc/rustunnel/server.toml with the content below."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "All tunnel-running commands (http, tcp, udp, p2p, start) and token create accept a --json flag."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "The dashboard port exposes a REST API for programmatic access to tunnels, tokens, captured requests, and tunnel history."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "You can self-host or use our managed service."
+
+[prometheus-metrics]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/joaoh82/rustunnel/blob/e5865dc631ef3933c9d3aebbf6cfe5550c76bd56/README.md"
+quote = "Expose local services through a public server over encrypted WebSocket connections with TLS termination, HTTP/TCP proxying, a live dashboard, Prometheus metrics, and audit logging."

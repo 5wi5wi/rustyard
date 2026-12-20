@@ -1,0 +1,12 @@
+[no-account]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/nightbluees/RustKicket/blob/e3001dfa29f7300c23fe12cdfbdb1e414ef78893/README.md"
+quote = "No account needed."
+note = "Watching streams and reading chat need no account; sending chat messages and the Kick follow list need an optional sign-in."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/nightbluees/RustKicket/blob/e3001dfa29f7300c23fe12cdfbdb1e414ef78893/README.md"
+quote = "No telemetry."

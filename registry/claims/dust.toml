@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bootandy/dust/blob/09f8f43d21d5706baa62375c966fbe33c29a38f1/README.md"
+quote = "Dust has a config file where the above options can be set."

@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SylphxAI/anymd/blob/d0dff2477856691bc23215ebcba516aef02d997e/README.md"
+quote = "PDF, Word, PowerPoint, Excel, EPUB, HTML and web pages, images (OCR), audio and video (metadata, subtitles, transcripts)."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SylphxAI/anymd/blob/d0dff2477856691bc23215ebcba516aef02d997e/README.md"
+quote = "A fast Rust MCP server and CLI that runs on your machine."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SylphxAI/anymd/blob/d0dff2477856691bc23215ebcba516aef02d997e/README.md"
+quote = "Local-first: documents never leave your machine unless you pass a URL, and even then only that URL is fetched."

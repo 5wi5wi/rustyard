@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/saikatnjm/apiferry/blob/0fca56d3314ba0f5891ed19e2a8140936db804d2/README.md"
+quote = "Extras: mock servers, monitors, published API documentation, and a built-in MCP server so AI assistants can read and send your requests (AI / MCP)."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/saikatnjm/apiferry/blob/0fca56d3314ba0f5891ed19e2a8140936db804d2/README.md"
+quote = "Use it alone on your computer, or run one small server and share every collection with your whole team."
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/saikatnjm/apiferry/blob/0fca56d3314ba0f5891ed19e2a8140936db804d2/README.md"
+quote = "Sign-in: passwords, single sign-on (Google, Microsoft, Okta and others), LDAP / Active Directory, two-step codes (sign-in)."

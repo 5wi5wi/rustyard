@@ -1,0 +1,13 @@
+[webassembly]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Esubaalew/run/blob/9d5af0798ef29c0032270d7b8c7da722ccce07bb/README.md"
+quote = "Run 2.0 is an experimental extension that adds WASI 0.2 component support."
+note = "WASI component support is in Run 2.0, an experimental opt-in extension."
+
+[self-hostable]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Esubaalew/run/blob/9d5af0798ef29c0032270d7b8c7da722ccce07bb/README.md"
+quote = "Registry Server - Self-hosted component registry"
+note = "Only the component registry of the experimental Run 2.0 can be self-hosted; its default is the maker's registry."

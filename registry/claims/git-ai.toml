@@ -1,0 +1,17 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/git-ai-project/git-ai/blob/118f1084f47b0c8553773a4c1ad0cb7d14ab2f33/README.md"
+quote = "Example JSON output"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/git-ai-project/git-ai/blob/118f1084f47b0c8553773a4c1ad0cb7d14ab2f33/README.md"
+quote = "Git AI blame is a drop-in replacement for git blame that shows AI attribution for each line."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/git-ai-project/git-ai/blob/118f1084f47b0c8553773a4c1ad0cb7d14ab2f33/README.md"
+quote = "💻 Local-first — Works offline, no login required."

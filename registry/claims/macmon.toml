@@ -1,0 +1,5 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/vladkens/macmon"
+quote = "tui"

@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/LargeModGames/spotatui"
+quote = "tui"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/LargeModGames/spotatui/blob/13a5df39ca9c4a247b8ca620696cd13871d2a381/README.md"
+quote = "Lua plugins for commands, keys, popups and themes."

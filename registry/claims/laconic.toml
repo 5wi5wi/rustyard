@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/Laconic/blob/a9a01fb3e7faf0c90f8d7650fbca4e440447b57b/README.md"
+quote = "laconic-check mcp serves lint and preserve as MCP tools over standard input and output, with nothing else to install."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/Laconic/blob/a9a01fb3e7faf0c90f8d7650fbca4e440447b57b/README.md"
+quote = "lint and preserve also run in a browser, compiled to WebAssembly, at yungsnat.github.io/Laconic, built from main."
+
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/Laconic/blob/a9a01fb3e7faf0c90f8d7650fbca4e440447b57b/README.md"
+quote = "lint and preserve also run in a browser, compiled to WebAssembly, at yungsnat.github.io/Laconic, built from main."

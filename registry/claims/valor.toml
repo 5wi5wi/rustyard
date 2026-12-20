@@ -1,0 +1,12 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/harsheye/valor/blob/3a3037e05758d4b59eb56c9f433b717e5ae94b71/README.md"
+quote = "Window themes & skin bundles — token-based themes (JSON) you can install or author yourself, including the bundled Netflix-, YouTube-, and VLC-inspired packs in assets/skins/."
+
+[system-tray]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/harsheye/valor/blob/3a3037e05758d4b59eb56c9f433b717e5ae94b71/README.md"
+quote = "Background tray hosting — enable Run in background (and optional Launch at login) so Valor Share stays online in the system tray / menu bar even after closing the window."
+note = "The tray icon appears only after Run in background is turned on."

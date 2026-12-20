@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/obs-rust/obs-studio/blob/5ff63d4da1ba79c97a3bc821b6ca74285b2d8a83/README.md"
+quote = "Built for automation & AI agents: Interactive WebSocket v5 reference & live console, local MCP server with typed tools, runnable examples, and a searchable LLM corpus."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/obs-rust/obs-studio/blob/5ff63d4da1ba79c97a3bc821b6ca74285b2d8a83/README.md"
+quote = "It is built to stay backwards compatible with OBS Studio's libobs C ABI so existing plug-ins keep working as-is."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/obs-rust/obs-studio/blob/5ff63d4da1ba79c97a3bc821b6ca74285b2d8a83/README.md"
+quote = "Drop-in safe compatibility: Preserves the libobs C ABI, obs-websocket v5 protocol, and Lua/Python scripting APIs, migrating your existing scenes and profiles safely beside upstream OBS."

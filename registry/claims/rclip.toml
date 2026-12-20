@@ -1,0 +1,11 @@
+[vector-search]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/yurijmikhalevich/rclip"
+quote = "semantic-search"
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yurijmikhalevich/rclip/blob/35bb1881704cf81b8b04225ca38bed2d84fd99cf/README.md"
+quote = "Your images, queries, and index stay on your machine, and rclip sends no telemetry."

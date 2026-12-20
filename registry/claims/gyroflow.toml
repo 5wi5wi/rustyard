@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gyroflow/gyroflow/blob/0534e6aa909246e1d36069886085db9811af0dc9/README.md"
+quote = "Modern responsive user interface with Dark and Light theme"
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gyroflow/gyroflow/blob/0534e6aa909246e1d36069886085db9811af0dc9/README.md"
+quote = "Cross-platform - works on Windows/Linux/Mac/Android/iOS"

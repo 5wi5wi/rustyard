@@ -1,0 +1,24 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mountain-loop/yaak/blob/cacf23d29a1d7b7c0320a4e9d775416ee8550c92/README.md"
+quote = "Pick from built-in themes or build your own."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mountain-loop/yaak/blob/cacf23d29a1d7b7c0320a4e9d775416ee8550c92/README.md"
+quote = "Create plugins to extend authentication, template tags, or the UI."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mountain-loop/yaak/blob/cacf23d29a1d7b7c0320a4e9d775416ee8550c92/README.md"
+quote = "Yaak is an offline-first API client designed to stay out of your way while giving you everything you need when you need it."
+
+[sync]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/mountain-loop/yaak/blob/cacf23d29a1d7b7c0320a4e9d775416ee8550c92/README.md"
+quote = "Mirror workspaces to your filesystem for versioning in Git or syncing with Dropbox."
+note = "Syncs only by mirroring workspaces to files that a separate tool such as Dropbox or Git syncs."

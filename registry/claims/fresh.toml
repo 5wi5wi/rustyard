@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sinelaw/fresh/blob/4a6f68583e66aa95afb6da65d83cadf78a55392e/README.md"
+quote = "Browse and apply color themes instantly."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sinelaw/fresh/blob/4a6f68583e66aa95afb6da65d83cadf78a55392e/README.md"
+quote = "Standard keybindings, full mouse support, menus, and a command palette — everything works the way you'd expect, right out of the box."
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sinelaw/fresh/blob/4a6f68583e66aa95afb6da65d83cadf78a55392e/README.md"
+quote = "Select and edit multiple occurrences simultaneously — the same workflow you know from graphical editors."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sinelaw/fresh/blob/4a6f68583e66aa95afb6da65d83cadf78a55392e/README.md"
+quote = "Command Palette & Fuzzy Finder"

@@ -1,0 +1,11 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Automattic/harper/blob/2d242eb1695b72121b0a03dc5e86ddedb9ecedbd/README.md"
+quote = "Harper is even small enough to load via WebAssembly."
+
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Automattic/harper/blob/2d242eb1695b72121b0a03dc5e86ddedb9ecedbd/README.md"
+quote = "Harper is an English grammar checker designed to be just right."

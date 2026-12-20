@@ -1,0 +1,36 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/elio-fm/elio/blob/547b68284d02af68ced0ea55d9a883ef8524d251/README.md"
+quote = "Inline images — rendered directly in supported terminals"
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/elio-fm/elio/blob/547b68284d02af68ced0ea55d9a883ef8524d251/README.md"
+quote = "Theming — full palette and file-class control via theme.toml"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/elio-fm/elio"
+quote = "tui"
+
+[pdf]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/elio-fm/elio/blob/547b68284d02af68ced0ea55d9a883ef8524d251/README.md"
+quote = "Documents such as PDFs, ebooks, Office files, OpenDocument files, and Apple Pages"
+note = "Rendered PDF previews need the separate poppler tools; without them elio shows less."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/elio-fm/elio/blob/547b68284d02af68ced0ea55d9a883ef8524d251/README.md"
+quote = "Fuzzy find — find folders and files quickly"
+
+[duplicate-detection]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/elio-fm/elio/blob/547b68284d02af68ced0ea55d9a883ef8524d251/README.md"
+quote = "Duplicate Finder — find and safely manage files with identical contents"

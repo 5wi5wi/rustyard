@@ -1,0 +1,5 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ruffle-rs/ruffle/blob/2fb92854aeba117f799db562d3abdeca98b8a362/README.md"
+quote = "Ruffle targets both the desktop and the web using WebAssembly."

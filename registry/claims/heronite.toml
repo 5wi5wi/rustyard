@@ -1,0 +1,30 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/RafaelGoulartB/Heronite/blob/113680b33877e6e4d50f33778220611127e2af34/README.md"
+quote = "Themes: eight layouts (Shelves, Spotlight, Cinema, Grid, Wheel, and more), with your own covers, colours, fonts, and menus."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/RafaelGoulartB/Heronite/blob/113680b33877e6e4d50f33778220611127e2af34/README.md"
+quote = "Command palette: Ctrl K opens any page, action, or game."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/RafaelGoulartB/Heronite/blob/113680b33877e6e4d50f33778220611127e2af34/README.md"
+quote = "Sandbox (Linux): run untrusted games without network or access to your home folder."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/RafaelGoulartB/Heronite/blob/113680b33877e6e4d50f33778220611127e2af34/README.md"
+quote = "Install desktop themes, console themes, metadata sources and extensions made by the community from inside Heronite, or build your own and share them in heronite-addons."
+
+[backups]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/RafaelGoulartB/Heronite/blob/113680b33877e6e4d50f33778220611127e2af34/README.md"
+quote = "Saves and backups: Ludusavi save backups after each session (and, if you choose, every 15 minutes to 2 hours while you play), and scheduled Collection backups."
+note = "Backups are made with Ludusavi, a separate program."

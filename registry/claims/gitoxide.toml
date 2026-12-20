@@ -1,0 +1,5 @@
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GitoxideLabs/gitoxide/blob/ce69d0ef3d62955012c820bcc4f0399ce70df8b1/README.md"
+quote = ".gitignore and .gitattributes"

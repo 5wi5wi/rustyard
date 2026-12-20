@@ -1,0 +1,37 @@
+[machine-readable-output]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "Command-line Client: connect, disconnect and check status from the terminal, with MFA and JSON output, for headless machines and scripts"
+note = "JSON output is in the separate Defguard command-line client, not the core server."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "Integrations: webhooks and REST API"
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "Defguard is a self-hosted secure remote access platform that combines WireGuard VPN, identity and access management, multi-factor authentication, and network access control in a single solution."
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "SSO & Directories: internal OIDC provider for SSO, external OIDC (Google, Microsoft, custom), LDAP/AD sync, remote enrollment, user self-service"
+
+[system-tray]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "Desktop Client: Windows, macOS and Linux app with multiple instances and locations, a tray mode and live configuration sync (Business)"
+note = "Tray mode is in the separate Defguard desktop client, not the core server."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DefGuard/defguard/blob/b6322f7eb4cb797d3b4c91eb7b4e7ca3d02fd919/README.md"
+quote = "Mobile Client: redesigned iOS and Android app that works in MFA flows both as a factor and as a connecting client"

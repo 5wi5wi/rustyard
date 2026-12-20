@@ -1,0 +1,5 @@
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oxipng/oxipng/blob/9c2238201818c30dfadd51bdeba4acf5b48e4b52/README.md"
+quote = "A Docker image is availlable at ghcr.io/oxipng/oxipng for linux/amd64 and linux/arm64."

@@ -1,0 +1,24 @@
+[lsp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Muvon/octocode/blob/093a500efb873422498aad19fdfef7c7d607e803/README.md"
+quote = "To enable LSP tools, install a language server and add --with-lsp to the server command, for example:"
+note = "LSP tools are off until you install a language server and pass --with-lsp."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octocode/blob/093a500efb873422498aad19fdfef7c7d607e803/README.md"
+quote = "Octocode is a Rust CLI and MCP server for exploring codebases."
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octocode/blob/093a500efb873422498aad19fdfef7c7d607e803/README.md"
+quote = "Indexing respects .gitignore and .noindex."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Muvon/octocode/blob/093a500efb873422498aad19fdfef7c7d607e803/README.md"
+quote = "Find code by intent with hybrid vector and keyword search, plus configurable reranking."

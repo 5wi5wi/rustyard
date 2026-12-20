@@ -1,0 +1,47 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Light & Dark Themes - Beautiful themes with runtime switching; custom Ferrite accent color (Settings / Welcome) for headings, selection, tabs, and chrome"
+
+[tabs]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Multi-Window (v0.3.1) - Ctrl+Shift+N opens a second window with its own tab strip; window layout and per-window tabs are restored on restart"
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Split View - Side-by-side raw editor and rendered preview with resizable divider; both panes are fully editable; optional live scroll sync (minimap Sync / 2-way controls)"
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Multi-Cursor Editing - Ctrl+Click to add multiple cursors; type, delete, and navigate at all positions simultaneously"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Syntax Highlighting - Full-file syntax highlighting for 100+ languages (Rust, Python, JavaScript, Go, TypeScript, PowerShell, and more)"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "WYSIWYG Markdown Editing - Edit markdown with live preview, one-click block switching between headings, paragraphs, lists, and table cells in rendered mode, click-to-edit formatting, and syntax highlighting."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Export & Print - Export to PDF or themed HTML (options dialog, Mermaid as SVG); print preview opens a temp PDF in the in-app viewer; copy as HTML"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/OlaProeis/Ferrite/blob/80ec9783c3c1c5efb9e21b2e0f9424c4701f58df/README.md"
+quote = "Git Integration - Visual status indicators (modified, added, untracked, ignored) with auto-refresh on save, focus, and file changes"

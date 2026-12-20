@@ -1,0 +1,11 @@
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xremap/xremap/blob/4bb5a84c0d7fac33725e4550ab2afbaa4b08b64e/README.md"
+quote = "Remap any key combination to another, even to a key sequence."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xremap/xremap/blob/4bb5a84c0d7fac33725e4550ab2afbaa4b08b64e/README.md"
+quote = "A configuration file has 3 parts: modmap, keymap and Configuration options. modmap and keymap are described below."

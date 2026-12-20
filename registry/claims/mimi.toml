@@ -1,0 +1,5 @@
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yuxino/Mimi/blob/a901d846b6d0b334aee17289d5bcda65e07c81c8/README.md"
+quote = "下载安装：在下载页选择对应系统的安装包。macOS 13+ 按 Apple 芯片或 Intel 选择 DMG，Windows x64 选 EXE，Linux x86_64 选 AppImage 或 DEB；Android 10+ 看安装说明。"

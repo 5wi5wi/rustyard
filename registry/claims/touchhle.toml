@@ -1,0 +1,5 @@
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/touchHLE/touchHLE/blob/ca1de89c578e79746f33c1332e28efd106c334ba/README.md"
+quote = "It runs on modern desktop operating systems and Android, and is written in Rust."

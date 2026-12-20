@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pimalaya/himalaya/blob/4a408ddc8f6c53de2b8412d679d7613b908ad4af/README.md"
+quote = "REPL and MCP server running commands over connections kept for the session"
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pimalaya/himalaya/blob/4a408ddc8f6c53de2b8412d679d7613b908ad4af/README.md"
+quote = "JSON output of every command, described by himalaya json-schema, for scripts, frontends and agents"

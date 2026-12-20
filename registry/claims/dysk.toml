@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Canop/dysk/blob/8a7eb1f73f853d0774866d64ce95b8e957b0696c/README.md"
+quote = "You can output the table as CSV too."

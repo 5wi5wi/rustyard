@@ -1,0 +1,30 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/athasdev/athas/blob/33d6bc29f4bc1dfebac6efc18a338c9a1b2b5735/README.md"
+quote = "Work locally, use Docker or SSH, or connect a sandbox from E2B, Daytona, or Boat."
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/athasdev/athas/blob/33d6bc29f4bc1dfebac6efc18a338c9a1b2b5735/README.md"
+quote = "The native editor includes language servers, Vim bindings, database viewers, and collaboration tools."
+
+[lsp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/athasdev/athas/blob/33d6bc29f4bc1dfebac6efc18a338c9a1b2b5735/README.md"
+quote = "The native editor includes language servers, Vim bindings, database viewers, and collaboration tools."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/athasdev/athas/blob/33d6bc29f4bc1dfebac6efc18a338c9a1b2b5735/README.md"
+quote = "Use Athas Agent with your own API key or a local model."
+
+[sandboxing]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/athasdev/athas/blob/33d6bc29f4bc1dfebac6efc18a338c9a1b2b5735/README.md"
+quote = "Work locally, use Docker or SSH, or connect a sandbox from E2B, Daytona, or Boat."
+note = "Sandboxing comes from Docker or from external sandbox providers (E2B, Daytona, Boat), not from Athas itself."

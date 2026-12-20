@@ -1,0 +1,5 @@
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/HadesHelm/blob/4d31c9e3b758f535bc0fd7ea2c79b43b5018ba92/README.md"
+quote = "Nothing from HadesHelm itself: it makes no network connections and you send each letter yourself."

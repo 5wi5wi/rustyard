@@ -1,0 +1,29 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skim-rs/skim/blob/bb071dcce4b36094d75db0323ff71354267e74b2/README.md"
+quote = "Skim comes with several built-in color schemes that you can use as a starting point:"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skim-rs/skim/blob/bb071dcce4b36094d75db0323ff71354267e74b2/README.md"
+quote = "Specify the bindings with comma separated pairs (no space allowed). For example:"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skim-rs/skim/blob/bb071dcce4b36094d75db0323ff71354267e74b2/README.md"
+quote = "It's a powerful fuzzy finder designed to make your workflow faster and more efficient."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skim-rs/skim/blob/bb071dcce4b36094d75db0323ff71354267e74b2/README.md"
+quote = "--regex: use the query as regular expression to match the data source"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skim-rs/skim/blob/bb071dcce4b36094d75db0323ff71354267e74b2/README.md"
+quote = "Skim provides a single executable called sk."

@@ -1,0 +1,5 @@
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/facebookincubator/fastmod/blob/f38a9da7c4afac8b1835b03e1c4bde02e04b45f6/README.md"
+quote = "fastmod uses the ignore crate to walk the given directory hierarchy using multiple threads in parallel while respecting .gitignore."

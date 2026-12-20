@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/agavra/tuicr/blob/7ccce6b850847b96bf230d76705003ace822cd34/README.md"
+quote = "All options, keybindings, the theme list, local themes, Home Manager settings and .tuicrignore: docs/CONFIG.md."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/agavra/tuicr"
+quote = "tui"
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/agavra/tuicr/blob/7ccce6b850847b96bf230d76705003ace822cd34/README.md"
+quote = "A code review TUI with vim keybindings: review any diff like a GitHub pull request, right from your terminal."

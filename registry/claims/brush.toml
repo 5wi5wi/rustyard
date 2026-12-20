@@ -1,0 +1,6 @@
+[syntax-highlighting]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/reubeno/brush/blob/542727c603a8ba6ec71adc93f2c34957f8b678dc/README.md"
+quote = "Syntax highlighting. Live, as you type, one setting away: brush --enable-highlighting or syntax-highlighting = true under [ui] in brush's TOML config file."
+note = "Highlighting is off until turned on with --enable-highlighting or syntax-highlighting = true in the config."

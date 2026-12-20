@@ -1,0 +1,6 @@
+[works-offline]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/j178/prek/blob/841c38a755fa24d3cf3567c0917a59e954f8480a/README.md"
+quote = "The prek-only repo: builtin mode provides offline, zero-setup hooks, including native deny-pattern and require-pattern alternatives for common pygrep checks."
+note = "Only the builtin hooks repo is described as offline; other hooks are fetched from repositories."

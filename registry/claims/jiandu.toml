@@ -1,0 +1,5 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bigduu/Jiandu/blob/3b9099653038d7c75b2a541f7b9891bb0fc32b02/README.md"
+quote = "One MCP tool, 23 actions: query, get, write, merge, revisions, rebuild, Dream orientation snapshots and more, behind a single memory tool."

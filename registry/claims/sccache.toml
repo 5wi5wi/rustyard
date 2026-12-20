@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mozilla/sccache/blob/86d5bf9249cbc04027bb2a79968202b34603a4cb/README.md"
+quote = "You can also configure this in the sccache config file:"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mozilla/sccache/blob/86d5bf9249cbc04027bb2a79968202b34603a4cb/README.md"
+quote = "S3"

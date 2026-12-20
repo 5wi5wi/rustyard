@@ -1,0 +1,5 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/flxzt/rnote/blob/8f2c599d1a8111b7b47cb4276012bb534309f3ab/README.md"
+quote = "It is targeted at students, teachers and those who own a drawing tablet and provides features like Pdf and picture import and export, an infinite canvas and an adaptive UI for big and small screens."

@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/kmon/blob/2ce6dcadf3ed1e419681050625952437b0e20cd2/README.md"
+quote = "kmon uses the colors of the terminal as default but the highlighting color could be specified with -c, --color option."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/kmon/blob/2ce6dcadf3ed1e419681050625952437b0e20cd2/README.md"
+quote = "Press '?' while running the terminal UI to see key bindings."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/kmon/blob/2ce6dcadf3ed1e419681050625952437b0e20cd2/README.md"
+quote = "-E, --regex option can be used for searching modules by regular expression."

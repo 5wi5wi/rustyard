@@ -1,0 +1,42 @@
+[themes]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "You can use custom themes for syntax highlighting (see here for more info):"
+note = "Themes change only the syntax highlighting colours in the preview, not the whole interface."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "scooter is an interactive find-and-replace terminal UI app."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "This section can be used to override the default keymappings."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "You can use custom themes for syntax highlighting (see here for more info):"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "By default, scooter looks for a TOML configuration file at:"
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "When searching through files, scooter respects both .gitignore and .ignore files."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thomasschafer/scooter/blob/c5df58ee7d3f68d031704ca76a6d48c8d0656f36/README.md"
+quote = "Search with either a fixed string or a regular expression, enter a replacement, and interactively toggle which instances you want to replace."

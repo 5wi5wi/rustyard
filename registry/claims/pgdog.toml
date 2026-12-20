@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pgdogdev/pgdog/blob/e17c4aa4be426e80af2eeffd8037a3b30f8d2c3c/README.md"
+quote = "PgDog requires 2 configuration files to operate:"
+
+[prometheus-metrics]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pgdogdev/pgdog/blob/e17c4aa4be426e80af2eeffd8037a3b30f8d2c3c/README.md"
+quote = "PgDog exposes both the standard PgBouncer-style admin database, an OpenMetrics endpoint and can push metrics to an OTEL endpoint."

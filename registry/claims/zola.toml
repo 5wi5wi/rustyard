@@ -1,0 +1,17 @@
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/getzola/zola/blob/9e243b4e303ef706175d7a9bb1310710d7eca2d3/README.md"
+quote = "Syntax highlighting"
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/getzola/zola/blob/9e243b4e303ef706175d7a9bb1310710d7eca2d3/README.md"
+quote = "Live reload"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/getzola/zola/blob/9e243b4e303ef706175d7a9bb1310710d7eca2d3/README.md"
+quote = "A fast static site generator in a single binary with everything built-in."

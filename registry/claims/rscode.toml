@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rokartur/rscode/blob/b14bbf90ad65566065180b381dacdd256ac24755/README.md"
+quote = "Built-in extensions: languages, themes, Git, Markdown, npm · 89 verified, 1 with gaps, 6 left out"
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rokartur/rscode/blob/b14bbf90ad65566065180b381dacdd256ac24755/README.md"
+quote = "Editor features: find, folding, suggest, hover, multi-cursor · 57 verified, 0 with gaps, 3 left out"
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rokartur/rscode/blob/b14bbf90ad65566065180b381dacdd256ac24755/README.md"
+quote = "Left out on purpose: AI features, Microsoft services, telemetry, remote and tunnels, by decision (port/notes.md), and upstream's test infrastructure and the Electron process, IPC and DOM layers the native app replaces."

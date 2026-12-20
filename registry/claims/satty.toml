@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Satty-org/Satty/blob/6a110fda4ba2bbf3a54e7a1d78dd20c8023e2fac/README.md"
+quote = "The search order for configuration files is:"

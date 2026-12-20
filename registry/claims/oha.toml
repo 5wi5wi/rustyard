@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/hatoo/oha"
+quote = "tui"
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hatoo/oha/blob/16aef81ac5f0069e806bf793ca943c5789f1a9b7/README.md"
+quote = "oha prints JSON summary output when --output-format json option is set."

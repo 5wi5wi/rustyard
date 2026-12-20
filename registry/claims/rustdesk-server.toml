@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustdesk/rustdesk-server/blob/691a45e851f68fd7144d5936990a7f7eab9278b4/README.md"
+quote = "hbbs and hbbr can be configured with command-line flags, environment variables, or an .env / config file."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustdesk/rustdesk-server/blob/691a45e851f68fd7144d5936990a7f7eab9278b4/README.md"
+quote = "Self-host your own RustDesk server, it is free and open source."

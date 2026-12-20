@@ -1,0 +1,5 @@
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anordal/shellharden/blob/8340e9dbcfb824374f7942056f46f4e37f91db17/README.md"
+quote = "The default mode of operation is like cat, but with syntax highlighting in foreground colors and suggestive changes in background colors:"

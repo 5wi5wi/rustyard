@@ -1,0 +1,18 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kucherenko/jscpd/blob/bc8f3cbc3c523ebf6ef8225ad4b4c3b77d06917b/README.md"
+quote = "Rust engine, self-contained binary, AI-ready with an MCP server and a token-efficient reporter."
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kucherenko/jscpd/blob/bc8f3cbc3c523ebf6ef8225ad4b4c3b77d06917b/README.md"
+quote = "Git blame with side-by-side author comparison (--blame --reporters console-full)"
+
+[vector-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/kucherenko/jscpd/blob/bc8f3cbc3c523ebf6ef8225ad4b4c3b77d06917b/README.md"
+quote = "jscpd turns every function into a vector and reports two functions as a semantic clone when each is the other's closest match and their vectors are similar enough."
+note = "Experimental, opt-in with --semantic, and needs a downloaded embedding model or an embeddings API."

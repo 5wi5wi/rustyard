@@ -1,0 +1,18 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lasantosr/intelli-shell/blob/d7ed15373ba9c00ec41c46ec2529cdf8adcfe8d3/README.md"
+quote = "Highly Configurable: Tailor search modes, keybindings, themes, and even search-ranking algorithms"
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lasantosr/intelli-shell/blob/d7ed15373ba9c00ec41c46ec2529cdf8adcfe8d3/README.md"
+quote = "Remote REPL Session: Work in remote environments over SSH with stateful command proxying and local TUI completions"
+
+[ai-assistant]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/lasantosr/intelli-shell/blob/d7ed15373ba9c00ec41c46ec2529cdf8adcfe8d3/README.md"
+quote = "AI-Powered Commands: Generate, fix, and import commands effortlessly using local or remote LLMs"
+note = "AI features are optional and must be enabled and configured with an LLM provider first."

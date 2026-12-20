@@ -1,0 +1,23 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tangency-labs/solidcraft/blob/4bab1f1394250178e147abae2ce528d082c8216f/README.md"
+quote = "Drawings: views, sections, dimensions, balloons and title blocks, out to PDF, SVG, PNG or DXF."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tangency-labs/solidcraft/blob/4bab1f1394250178e147abae2ce528d082c8216f/README.md"
+quote = "AI agents: a built-in MCP server and an Agent chat panel for the agent or model you choose."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tangency-labs/solidcraft/blob/4bab1f1394250178e147abae2ce528d082c8216f/README.md"
+quote = "Plugins: add commands, importers and themes, sandboxed in WebAssembly."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tangency-labs/solidcraft/blob/4bab1f1394250178e147abae2ce528d082c8216f/README.md"
+quote = "Scripting: every action is a command you can script from the CLI or Python."

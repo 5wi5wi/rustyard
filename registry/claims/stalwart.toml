@@ -1,0 +1,29 @@
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/stalwartlabs/stalwart/blob/711a43325094162de8aec4ad58bd404d1018ddf8/README.md"
+quote = "Sieve scripting language with support for all registered extensions."
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/stalwartlabs/stalwart/blob/711a43325094162de8aec4ad58bd404d1018ddf8/README.md"
+quote = "Full-text search available in 17 languages using the built-in search engine or via Meilisearch, ElasticSearch, OpenSearch, PostgreSQL or mySQL backends."
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/stalwartlabs/stalwart/blob/711a43325094162de8aec4ad58bd404d1018ddf8/README.md"
+quote = "Pluggable storage backends with RocksDB, FoundationDB, PostgreSQL, mySQL, SQLite, S3-Compatible, Azure and Redis support."
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/stalwartlabs/stalwart/blob/711a43325094162de8aec4ad58bd404d1018ddf8/README.md"
+quote = "Built with fault tolerance and high availability in mind, recovers from hardware or software failures with minimal operational impact."
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/stalwartlabs/stalwart/blob/711a43325094162de8aec4ad58bd404d1018ddf8/README.md"
+quote = "LDAP, OIDC, SQL or built-in authentication backend support."

@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/JakWai01/lurk/blob/64a01ebbc71b450ba88f8e41b759aeadd4fcf4fd/README.md"
+quote = "Supports JSON output for further processing via e.g. jq"

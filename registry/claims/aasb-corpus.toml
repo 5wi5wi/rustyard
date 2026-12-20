@@ -1,0 +1,18 @@
+[pdf]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/ryanduguid/aasb-corpus/blob/f6178680da0a1574f586c2cca905d5188f696ed4/README.md"
+quote = "Extract local AASB PDFs into page records and search them through a Rust CLI and SQLite FTS5 index."
+note = "Reading PDFs (extract) is a maintainer step built with --features extract; the released binaries and a default build leave it out."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ryanduguid/aasb-corpus/blob/f6178680da0a1574f586c2cca905d5188f696ed4/README.md"
+quote = "It accepts the initialize handshake of MCP revisions 2025-11-25, 2025-06-18 and 2024-11-05, and refuses JSON-RPC batches, so it does not offer 2025-03-26, which requires them."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ryanduguid/aasb-corpus/blob/f6178680da0a1574f586c2cca905d5188f696ed4/README.md"
+quote = "No command uploads documents, calls a model provider or downloads content; only stale makes network requests, one HEAD request for each source URL."

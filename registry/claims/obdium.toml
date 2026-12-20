@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/provrb/obdium/blob/d27529b1f35131c45f3955b92af00f69c82724b5/README.md"
+quote = "The leading modern open-source app for car diagnostics, now with a built-in MCP server."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/provrb/obdium/blob/d27529b1f35131c45f3955b92af00f69c82724b5/README.md"
+quote = "OBDium is a fast, modern and extensible Rust-based diagnostic tool for interfacing with OBD-II systems via ELM327 serial adapters fully offline."

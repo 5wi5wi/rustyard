@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mongodb/kingfisher/blob/1973bb71b03825ab14aae369d8caaf8dc16d6024/README.md"
+quote = "Kingfisher supports human-readable output plus TOON, JSON, JSONL, SARIF, BSON, and HTML reports."

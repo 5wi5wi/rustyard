@@ -1,0 +1,17 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qarmin/czkawka/blob/69f2ea7aecddce0a5d327046117f98bfe24fe504/README.md"
+quote = "Multilingual - support multiple languages like Polish, English or Italian"
+
+[duplicate-detection]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qarmin/czkawka/blob/69f2ea7aecddce0a5d327046117f98bfe24fe504/README.md"
+quote = "Duplicates - Finds duplicates based on file name, size or hash"
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/qarmin/czkawka/blob/69f2ea7aecddce0a5d327046117f98bfe24fe504/README.md"
+quote = "Cedinia - Android touch friendly GUI frontend for Czkawka Core, built with Slint."

@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gitui-org/gitui/blob/d7214eccb3cac52ce3f8d9ca18f218671821eeee/README.md"
+quote = "However, you can customize everything to your liking: See Themes."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gitui-org/gitui/blob/d7214eccb3cac52ce3f8d9ca18f218671821eeee/README.md"
+quote = "Responsive terminal UI"

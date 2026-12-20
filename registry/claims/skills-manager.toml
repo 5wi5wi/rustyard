@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xingkongliang/skills-manager/blob/7d604ba0b94fd22e2b9e4ca1078dde75c2c6cdc8/README.md"
+quote = "Flexible app settings — Configure repo path, sync mode, theme, text size, language, tray behavior, proxy, Git remote, update checks, and the order agents appear throughout the app — all in one place."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xingkongliang/skills-manager/blob/7d604ba0b94fd22e2b9e4ca1078dde75c2c6cdc8/README.md"
+quote = "Snapshot versions are restorable at any time."
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xingkongliang/skills-manager/blob/7d604ba0b94fd22e2b9e4ca1078dde75c2c6cdc8/README.md"
+quote = "Backup & multi-device sync — Connect a private GitHub repository with one sign-in (or any Git remote), and the app backs your library up automatically and keeps all connected devices in sync."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/xingkongliang/skills-manager/blob/7d604ba0b94fd22e2b9e4ca1078dde75c2c6cdc8/README.md"
+quote = "Flexible app settings — Configure repo path, sync mode, theme, text size, language, tray behavior, proxy, Git remote, update checks, and the order agents appear throughout the app — all in one place."

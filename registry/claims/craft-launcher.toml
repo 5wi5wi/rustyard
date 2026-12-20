@@ -1,0 +1,17 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-launcher/blob/8430211c6a1f6f55f198ebddcf8909a7c849ac19/README.md"
+quote = "Auto, the default, follows the system or browser language; Settings → Language picks one and switches at once, and the choice is kept between runs."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-launcher/blob/8430211c6a1f6f55f198ebddcf8909a7c849ac19/README.md"
+quote = "Web (WebAssembly)"
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/craft-launcher/blob/8430211c6a1f6f55f198ebddcf8909a7c849ac19/README.md"
+quote = "It is a small native app that can sit in your menu bar or system tray."

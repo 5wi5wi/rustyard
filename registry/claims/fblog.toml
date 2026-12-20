@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/brocode/fblog/blob/8ed7955bec4aab8945adec3f9ae92a93cbb7ec41/README.md"
+quote = "fblog reads its configuration from a file called fblog.toml, which is located"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/brocode/fblog/blob/8ed7955bec4aab8945adec3f9ae92a93cbb7ec41/README.md"
+quote = "shell completions"

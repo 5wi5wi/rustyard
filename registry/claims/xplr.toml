@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sayanarijit/xplr/blob/e91f74b1e99cce7e1de06174ee0e6383237f92ed/README.md"
+quote = "xplr is a terminal UI based file explorer that aims to increase our terminal productivity by being a flexible, interactive orchestrator for the ever growing awesome command-line utilities that work with the file-system."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sayanarijit/xplr/blob/e91f74b1e99cce7e1de06174ee0e6383237f92ed/README.md"
+quote = "Rather, it aims to integrate them all and expose an intuitive, scriptable, keyboard controlled, real-time visual interface, also being an ideal candidate for further integration, enabling you to achieve insane terminal productivity."

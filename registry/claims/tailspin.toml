@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bensadeh/tailspin/blob/0888e04fddac8b10a78dc4a8a9e4f75132e7d95b/README.md"
+quote = "Create a theme.toml in ~/.config/tailspin (on Windows: %APPDATA%\\tailspin) to customize highlight groups."

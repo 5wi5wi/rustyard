@@ -1,0 +1,5 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pemistahl/grex/blob/99cc347707375e00514f938b76d885a201dfc110/README.md"
+quote = "This library can be compiled to WebAssembly (WASM) which allows to use grex in any JavaScript-based project, be it in the browser or in the back end running on Node.js."

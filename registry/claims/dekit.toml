@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pvolok/dekit/blob/7476ee2ff7d251652b52ffcbe9a529274e3b8944/README.md"
+quote = "Watch and control tasks in a terminal UI"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pvolok/dekit/blob/7476ee2ff7d251652b52ffcbe9a529274e3b8944/README.md"
+quote = "Define your project's tasks in a config file"

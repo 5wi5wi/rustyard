@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jacek-kurlit/pik/blob/c78b9a7aea96c1f294d51cb087174a54763ea7ae/README.md"
+quote = "Ready-to-use snippets live in recipes.md: themes (Gruvbox, Catppuccin, Nord, terminal colors), readline and vim key mappings, macOS ignore paths, nerd font icons and a compact fullscreen layout."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/jacek-kurlit/pik"
+quote = "tui"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jacek-kurlit/pik/blob/c78b9a7aea96c1f294d51cb087174a54763ea7ae/README.md"
+quote = "You may set your preferences in config.toml file located in:"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jacek-kurlit/pik/blob/c78b9a7aea96c1f294d51cb087174a54763ea7ae/README.md"
+quote = "Pik allows to fuzzy search processes by:"

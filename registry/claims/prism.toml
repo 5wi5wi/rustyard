@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/FortoGraphy/prism-download-manager/blob/79916ec5301fed888f890aac2273a8762827da86/README.md"
+quote = "All of it in a calm, liquid-glass interface with dark and light themes."

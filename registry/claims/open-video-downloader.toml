@@ -1,0 +1,5 @@
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jely2002/youtube-dl-gui/blob/c402ee39c0eabab68934c48f8b787ff37a1577b0/README.md"
+quote = "Automatic updates: both the app and yt-dlp are kept up to date automatically."

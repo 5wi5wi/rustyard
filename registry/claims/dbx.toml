@@ -1,0 +1,61 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "CodeMirror 6 with SQL syntax highlighting, metadata-aware autocomplete, Cmd+Enter execution, selected SQL execution, SQL formatting, diagnostics, and 9 editor themes."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "CodeMirror 6 with SQL syntax highlighting, metadata-aware autocomplete, Cmd+Enter execution, selected SQL execution, SQL formatting, diagnostics, and 9 editor themes."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "Desktop, Docker, CLI, built-in AI assistant, and MCP Server."
+
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "DBX provides a separate Rust-powered MCP server that lets AI coding agents query databases using connections configured in DBX."
+note = "The MCP server is a separate program (@dbx-app/mcp-server), installed apart from the DBX app."
+
+[sandboxing]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "Signed & sandboxed — every plugin package is signature-verified before install; plugin UI runs sandboxed with its own sidecar process"
+note = "Only plugin UI runs sandboxed; the README does not say what the sandbox restricts."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "Extend DBX with signed, sandboxed plugins from the built-in store — S3, Kubernetes, LDAP, and more. Build your own with the Go / TypeScript SDK."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "File preview — drag & drop Parquet, CSV, JSON to preview instantly (powered by DuckDB)"
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "For scheduled backups after closing the desktop app or browser, see Background Database Backups, including Windows/macOS/Linux startup and persistent container backup volumes."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "Native app on macOS, Windows, and Linux. Self-host via Docker for team access."
+
+[s3-compatible]
+state = "plugin"
+source = "extracted"
+evidence = "https://github.com/t8y2/dbx/blob/96ba53658a2c9e9457501c82e00b9a2a1e2191d9/README.md"
+quote = "Extensible by design — new connection types and tools arrive as plugins: S3 browsing, Kubernetes, LDAP, and more from the built-in store"

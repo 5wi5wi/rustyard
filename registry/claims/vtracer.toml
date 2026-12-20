@@ -1,0 +1,5 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/visioncortex/vtracer/blob/f93d0b16bafd05e0e763e909b5b6c579cbd3cb10/README.md"
+quote = "@visioncortex/vtracer is available for Node as a WebAssembly build (from the nodejs package) — image decoding and vectorization both run in wasm, so there is no native dependency."

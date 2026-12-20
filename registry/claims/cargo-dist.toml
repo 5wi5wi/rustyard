@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/axodotdev/cargo-dist/blob/96b686daf95ec7cefa58e1a4a83d3772ccbe4f91/README.md"
+quote = "Generate machine-readable manifests so other tools can understand the results"

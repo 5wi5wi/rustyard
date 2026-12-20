@@ -1,0 +1,5 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/iwe-org/iwe/blob/869d9a439f07ac52116c6467979ac375de73b354/README.md"
+quote = "Your agent can use the CLI or MCP server to find past decisions, follow links to related notes, and update a project plan."

@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SpikeHD/Dorion/blob/39488578c91d895c58182c2ac8fcaa0c10fb7fd4/README.md"
+quote = "Dorion supports all themes, BetterDiscord and others, with a couple caveats."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SpikeHD/Dorion/blob/39488578c91d895c58182c2ac8fcaa0c10fb7fd4/README.md"
+quote = "Dorion comes with shelter, so that should cover at least some plugin-related needs."

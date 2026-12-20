@@ -1,0 +1,23 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/README.md"
+quote = "sem mcp starts a Model Context Protocol server over stdin/stdout."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/README.md"
+quote = "Every verb takes --json."
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/README.md"
+quote = "Text search across source files, rg-compatible file:line:text output, served from the index's trigram postings when one exists."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Ataraxy-Labs/sem/blob/099315b0edbf26d9214cf15f1d2fb88946d8a1d1/README.md"
+quote = "Local is always free and always fast: the on-disk index answers day-to-day queries in single-digit milliseconds even from a cold process, so there's nothing to keep warm and no login required."

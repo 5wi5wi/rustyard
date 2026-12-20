@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sigoden/aichat/blob/82976d349ad97ac9aae0655ad631dace5e2a6385/README.md"
+quote = "AIChat supports custom dark and light themes, which highlight response text and code blocks."

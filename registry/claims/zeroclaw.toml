@@ -1,0 +1,23 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zeroclaw-labs/zeroclaw/blob/686471d8f05b53233a352ce8f20ceba71771c4a8/README.md"
+quote = "🦀 ZeroClaw — Personal AI Assistant"
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zeroclaw-labs/zeroclaw/blob/686471d8f05b53233a352ce8f20ceba71771c4a8/README.md"
+quote = "Workspace boundaries, command policy, OS-level sandboxes (Landlock / Bubblewrap / Seatbelt / Docker), and cryptographic tool receipts on every action."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/zeroclaw-labs/zeroclaw"
+quote = "self-hosted"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zeroclaw-labs/zeroclaw/blob/686471d8f05b53233a352ce8f20ceba71771c4a8/README.md"
+quote = "Gateway + dashboard — HTTP / WebSocket gateway for clients, with a web dashboard for chat, memory browsing, config editing, cron management, and tool inspection."

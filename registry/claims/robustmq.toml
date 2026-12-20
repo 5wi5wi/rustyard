@@ -1,0 +1,12 @@
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/robustmq/robustmq/blob/d5314d4e2e354ea5dff3c74ee511cc48a127e1eb/README.md"
+quote = "A web console is included only in packages built with the frontend; source-only Cargo runs do not provide the console assets."
+note = "The console is included in packages built with the frontend, not in source-only Cargo builds."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/robustmq/robustmq/blob/d5314d4e2e354ea5dff3c74ee511cc48a127e1eb/README.md"
+quote = "🌐 Edge-to-cloud: Single binary, zero dependencies, offline buffering with auto-sync — same runtime from edge gateways to cloud clusters"

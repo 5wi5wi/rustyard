@@ -1,0 +1,5 @@
+[works-offline]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/yungSNAT/BigSister"
+quote = "offline-first"

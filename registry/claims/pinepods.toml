@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/madeofpendletonwool/PinePods/blob/f36caf98ac403ad68534bb2afc8cc7edcb11e5db/README.md"
+quote = "A home dashboard that picks up where you left off — with dozens of built-in themes plus a custom theme creator"
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/madeofpendletonwool/PinePods/blob/f36caf98ac403ad68534bb2afc8cc7edcb11e5db/README.md"
+quote = "PinePods is a complete, self-hosted podcast management system written in Rust."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/madeofpendletonwool/PinePods/blob/f36caf98ac403ad68534bb2afc8cc7edcb11e5db/README.md"
+quote = "SQLite and the cache live inside the Pinepods container, so a single docker run is the whole install."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/madeofpendletonwool/PinePods/blob/f36caf98ac403ad68534bb2afc8cc7edcb11e5db/README.md"
+quote = "Native apps everywhere — web, Linux, Windows, macOS, Android, and iOS, plus a CLI client."

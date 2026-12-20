@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/woelper/oculante/blob/668c83d94230a92b244b56e9d0f8628950350fd2/README.md"
+quote = "User Interface: Dark/Light/System Themes, Zen Mode, Always on Top, Position/Scrub Bar, Fit image to view."

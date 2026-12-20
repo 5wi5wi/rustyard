@@ -1,0 +1,23 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ulyssa/iamb/blob/c297c7978d8975bd8c57f0512ca34c6207fe836a/README.md"
+quote = "Image previews in terminals that support it (sixels, Kitty, and iTerm2), or using pixelated blocks for those that don't"
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ulyssa/iamb/blob/c297c7978d8975bd8c57f0512ca34c6207fe836a/README.md"
+quote = "iamb is a Matrix client for the terminal that uses Vim keybindings."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ulyssa/iamb/blob/c297c7978d8975bd8c57f0512ca34c6207fe836a/README.md"
+quote = "Custom keybindings"
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ulyssa/iamb/blob/c297c7978d8975bd8c57f0512ca34c6207fe836a/README.md"
+quote = "Threads, spaces, E2EE, and read receipts"

@@ -1,0 +1,5 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/matthart1983/diskwatch"
+quote = "tui"

@@ -1,0 +1,18 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/kamiyaa/joshuto"
+quote = "tui"
+
+[fuzzy-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/kamiyaa/joshuto/blob/7de543e4dfb84dbdeccd7b66bd563022f87d3f39/README.md"
+quote = "Fuzzy search via fzf"
+note = "Fuzzy search runs through fzf, a separate program."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kamiyaa/joshuto/blob/7de543e4dfb84dbdeccd7b66bd563022f87d3f39/README.md"
+quote = "File previews"

@@ -1,0 +1,12 @@
+[tui]
+state = "partial"
+source = "upstream"
+evidence = "https://github.com/orhun/systeroid"
+quote = "tui"
+note = "The TUI is the separate systeroid-tui binary; systeroid --tui launches it only if it is installed."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/systeroid/blob/ecc9365429ff1564c485a37c2e477723865634e1/README.md"
+quote = "systeroid can be configured with a configuration file that uses the INI format."

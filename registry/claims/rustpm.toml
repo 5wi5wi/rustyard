@@ -1,0 +1,11 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/talha-shah2031/rustpm/blob/eb563d228a6a34882a99b058b0352a70de724956/README.md"
+quote = "PM2-style status — status, uptime, restart count, CPU, memory, and PID in one table, with JSON output for scripts."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/talha-shah2031/rustpm/blob/eb563d228a6a34882a99b058b0352a70de724956/README.md"
+quote = "Single static binary — musl builds for x86_64 and aarch64, Rustls only."

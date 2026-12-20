@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mstange/samply/blob/0827c70836c30697aca6adec0c038ed9e2fe78a1/README.md"
+quote = "The Microsoft Symbol Server is pre-configured in the config file, so you get symbols for Windows libraries out of the box."

@@ -1,0 +1,23 @@
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janreges/siteone-crawler/blob/f3d967b190a77ff5f816b7ddab74c1a778d9dbaf/README.md"
+quote = "Renders .md files as styled HTML with tables, accordions, dark/light mode, and breadcrumb navigation."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janreges/siteone-crawler/blob/f3d967b190a77ff5f816b7ddab74c1a778d9dbaf/README.md"
+quote = "To save reports in CI mode, specify the desired output explicitly, e.g. --ci --output-html-report=report.html."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janreges/siteone-crawler/blob/f3d967b190a77ff5f816b7ddab74c1a778d9dbaf/README.md"
+quote = "JSON output — structured data with all crawled URLs, response details, analysis findings, scores, and CI/CD gate results."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/janreges/siteone-crawler/blob/f3d967b190a77ff5f816b7ddab74c1a778d9dbaf/README.md"
+quote = "you can use --replace-content to replace content in HTML/JS/CSS with foo -> bar or regexp in PCRE format, e.g. /card[0-9]/i -> card."

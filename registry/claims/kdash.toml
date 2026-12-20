@@ -1,0 +1,29 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kdash-rs/kdash/blob/975b0f4221e2488638ae614a2ab9b383f33474fc/README.md"
+quote = "KDash supports config-based keybinding and theme overrides, plus a configurable default for historical log lines fetched before live streaming starts."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/kdash-rs/kdash"
+quote = "tui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kdash-rs/kdash/blob/975b0f4221e2488638ae614a2ab9b383f33474fc/README.md"
+quote = "KDash supports config-based keybinding and theme overrides, plus a configurable default for historical log lines fetched before live streaming starts."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kdash-rs/kdash/blob/975b0f4221e2488638ae614a2ab9b383f33474fc/README.md"
+quote = "Describe and YAML views for any resource, with syntax highlighting and copy to clipboard."
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kdash-rs/kdash/blob/975b0f4221e2488638ae614a2ab9b383f33474fc/README.md"
+quote = "Deep drill-down navigation moves from workloads to owned Pods, from Pods to Containers, and from Nodes to the Pods scheduled on them."

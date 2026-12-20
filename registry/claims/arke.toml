@@ -1,0 +1,11 @@
+[accessibility]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Koimsurai/Arke/blob/0b1fadc8b8a0b0a384ff869d59c36f956847e65c/README.md"
+quote = "Keyboard and screen readers: everything can be reached from the keyboard, every shortcut can be changed (keyboard guide), and it works with screen readers (checked with NVDA)."
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Koimsurai/Arke/blob/0b1fadc8b8a0b0a384ff869d59c36f956847e65c/README.md"
+quote = "Tabs in a vertical sidebar, workspaces, and two panes that browse in sync or compare their contents."

@@ -1,0 +1,29 @@
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/lightcraft/blob/b16cd28f7a39709c7b509332164bac3a99471dd6/README.md"
+quote = "Library, Tools, and Presets panels can be regrouped, split, floated within the app window, closed, and reopened."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/lightcraft/blob/b16cd28f7a39709c7b509332164bac3a99471dd6/README.md"
+quote = "Contact sheets (native app / CLI): select photos, then File → Contact Sheet PDF…."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/lightcraft/blob/b16cd28f7a39709c7b509332164bac3a99471dd6/README.md"
+quote = "The UI, the keyboard, the CLI, a JSON-lines control channel and an MCP server all dispatch through the same entry point."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/lightcraft/blob/b16cd28f7a39709c7b509332164bac3a99471dd6/README.md"
+quote = "In the browser via WebAssembly."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/lightcraft/blob/b16cd28f7a39709c7b509332164bac3a99471dd6/README.md"
+quote = "Local-first."

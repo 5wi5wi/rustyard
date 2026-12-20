@@ -1,0 +1,5 @@
+[task-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jacobdeichert/mask/blob/708b4fd548ab554f357724c4ff9fa00fa9ca6e5a/README.md"
+quote = "mask is a CLI task runner which is defined by a simple markdown file."

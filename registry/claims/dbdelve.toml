@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ShayanAbbas1/dbdelve/blob/066994ce65fe04b8f471eacc254b1a8d075424c5/README.md"
+quote = "The app's own themes alongside Catppuccin, Tokyo Night, Gruvbox and Dracula, each in dark, light and glass."
+
+[works-offline]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/ShayanAbbas1/dbdelve"
+quote = "local-first"
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ShayanAbbas1/dbdelve/blob/066994ce65fe04b8f471eacc254b1a8d075424c5/README.md"
+quote = "Free and open source, nothing behind a paywall, and no telemetry: the only request DBDelve makes on its own is an update check, which you can turn off."

@@ -1,0 +1,29 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/koharu-rs/koharu/blob/1c0c5620aaae046c1588efbe4c3addba3406bfff/README.md"
+quote = "Projects from PNG, JPEG, WebP, AVIF, and JPEG XL images, archives, and PDFs, with long webtoon strips cut into pages and embedded ICC profiles, such as Adobe RGB, converted to sRGB"
+
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/koharu-rs/koharu/blob/1c0c5620aaae046c1588efbe4c3addba3406bfff/README.md"
+quote = "Koharu runs its vision models and LLMs locally on your machine to keep your data private and secure."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/koharu-rs/koharu/blob/1c0c5620aaae046c1588efbe4c3addba3406bfff/README.md"
+quote = "Cloud Providers (BYOK)"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/koharu-rs/koharu/blob/1c0c5620aaae046c1588efbe4c3addba3406bfff/README.md"
+quote = "Agent-driven workflow with an MCP server for AI agents"
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/koharu-rs/koharu/blob/1c0c5620aaae046c1588efbe4c3addba3406bfff/README.md"
+quote = "Koharu runs its vision models and LLMs locally on your machine to keep your data private and secure."

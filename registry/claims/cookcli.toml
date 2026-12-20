@@ -1,0 +1,30 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cooklang/cookcli/blob/a9b83b3e97aa46e5c4e78a131553807b96ba6e1a/README.md"
+quote = "CookCLI looks for configuration files in:"
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cooklang/cookcli/blob/a9b83b3e97aa46e5c4e78a131553807b96ba6e1a/README.md"
+quote = "☁️ Sync - after cook login, cook server keeps your recipe folder in step with your phone and desktop through Cook Cloud sync (Cook Basic)"
+note = "Sync runs through Cook Cloud and needs a Cook Basic account."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/cooklang/cookcli"
+quote = "self-hosted"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cooklang/cookcli/blob/a9b83b3e97aa46e5c4e78a131553807b96ba6e1a/README.md"
+quote = "Try the web interface live at demo.cooklang.org"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cooklang/cookcli/blob/a9b83b3e97aa46e5c4e78a131553807b96ba6e1a/README.md"
+quote = "The container image runs cook server /recipes --host, so the server is open to everyone who can reach the container."

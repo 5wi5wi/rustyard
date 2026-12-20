@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Abdullah-Masood-05/noir-music-player-desktop/blob/0479588d9d5804aaa16adb51b6fcffe65fd06828/README.md"
+quote = "Switch themes inside Settings (Ctrl+,), which also manages library scan folders, custom download destinations, seeking intervals, and automatic or manual software update checks."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Abdullah-Masood-05/noir-music-player-desktop/blob/0479588d9d5804aaa16adb51b6fcffe65fd06828/README.md"
+quote = "This is the desktop version of NoirPlayer for Android, rebuilt in Rust with GPUI Kit."

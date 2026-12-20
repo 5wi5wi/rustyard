@@ -1,0 +1,6 @@
+[s3-compatible]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/josevictoremiliano/larafim/blob/524fb8853c7115017d4feda3db78a2a546310214/README.md"
+quote = "MariaDB, PostgreSQL, Mailpit (caixa de e-mails local), storage S3 (RustFS) e Adminer."
+note = "S3 storage is provided by the bundled RustFS service, a separate program Larafim starts on demand."

@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/timhartmann7/omnyssh/blob/06caf7e2391a9477c8fdfee3c61c5271b0c08e9c/README.md"
+quote = "Dashboard, SFTP, snippets, multi session tabs, fuzzy search, plus four themes (default, dracula, nord, gruvbox) and remappable keys in config.toml."
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/timhartmann7/omnyssh/blob/06caf7e2391a9477c8fdfee3c61c5271b0c08e9c/README.md"
+quote = "The app opens with an empty dashboard and reads your existing ~/.ssh/config if you have one — hosts behind a bastion (ProxyJump) included."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/timhartmann7/omnyssh"
+quote = "tui"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/timhartmann7/omnyssh/blob/06caf7e2391a9477c8fdfee3c61c5271b0c08e9c/README.md"
+quote = "Dashboard, SFTP, snippets, multi session tabs, fuzzy search, plus four themes (default, dracula, nord, gruvbox) and remappable keys in config.toml."

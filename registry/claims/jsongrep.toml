@@ -1,0 +1,5 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/micahkepe/jsongrep/blob/28d55ce89546178b281951aac2cb249762cafc92/README.md"
+quote = "Generate completions with jg --generate <SHELL> (bash, zsh, fish, powershell or elvish):"

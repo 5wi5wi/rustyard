@@ -1,0 +1,23 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/static-web-server/static-web-server/blob/a5d66077030b2d845bb8d7072c1f3e927bb220c3/README.md"
+quote = "Optional directory listing with HTML and JSON output, plus .tar.gz download."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/static-web-server/static-web-server/blob/a5d66077030b2d845bb8d7072c1f3e927bb220c3/README.md"
+quote = "First-class Docker images: Scratch, Alpine Linux, and Debian."
+
+[prometheus-metrics]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/static-web-server/static-web-server/blob/a5d66077030b2d845bb8d7072c1f3e927bb220c3/README.md"
+quote = "Prometheus metrics endpoint with request counts, latency histograms, and connection tracking."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/static-web-server/static-web-server/blob/a5d66077030b2d845bb8d7072c1f3e927bb220c3/README.md"
+quote = "Single ~4 MB static binary with zero runtime dependencies (Musl libc)."

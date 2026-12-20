@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/materialcraft/blob/944db3ddee0b383ae87c48e7f9cd391d1a3c80b1/README.md"
+quote = "Every menu item and edit is a command you can drive from the CLI, a JSON control channel (including synthetic mouse and keyboard input) or an MCP server, so Claude and other agents can build materials the way a person does."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/materialcraft/blob/944db3ddee0b383ae87c48e7f9cd391d1a3c80b1/README.md"
+quote = "It runs natively on macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly."

@@ -1,0 +1,5 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Umio-Yasuno/amdgpu_top/blob/f603e3153276eaa0d3658d333648d15d2ea8c8da/README.md"
+quote = "amdgpu_top is using cargo-i18n with Project Fluent for translation."

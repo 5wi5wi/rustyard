@@ -1,0 +1,77 @@
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Describe the pipeline you want in English; Duckie writes the JSON and drops it onto the canvas."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Microsoft Copilot Studio, Microsoft 365 Copilot and other agents that call a URL, rather than start a process, can use the same tools from a Duckle server: duckle-runner serve and duckle-runner web (the Docker image) answer MCP at /api/mcp."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Machine-readable under --format json: code, node, component, property and a suggestion when one is close enough to be worth naming."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "POST /api/deploy lands a pipeline on a server from wherever it was authored, with the schedule it should eventually run on:"
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Per-row WASM transform via pure-Rust wasmi."
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Push, pull, branch, and watch CI from inside Duckle."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Retrieve with both halves of hybrid search, locally, no model API required: Vector Similarity Search (cosine / L2 / inner product) and Full-Text Search (BM25)"
+
+[duplicate-detection]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Deduplicate with exact Distinct, Uniqueness, and Fuzzy Deduplicate (Jaro-Winkler / Levenshtein); use Record Match to find near-duplicate pairs with a similarity score"
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Yes. Duckle executes on the embedded DuckDB engine, so there is no vendor warehouse to buy, no vendor platform to sign up to, and no account."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Author on a canvas, in Python or in SQL, then ship the same file to your own server or cloud account: duckle-runner serve runs it headless on a schedule, in Docker or on a box you own, with a web console, roles and an audit trail."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Author on a canvas, in Python or in SQL, then ship the same file to your own server or cloud account: duckle-runner serve runs it headless on a schedule, in Docker or on a box you own, with a web console, roles and an audit trail."
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Saved S3 / GCS / Azure connections become DuckDB SECRETs; cloud reads / writes go through httpfs."
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/slothflowlabs/duckle/blob/6ebfa4a6df93207a5f8535fbacf8ddedc080763e/README.md"
+quote = "Sign in through an identity provider (OIDC)"

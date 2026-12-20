@@ -1,0 +1,17 @@
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/secluso/core/blob/9e412b5baf691fb1284a159be6ad2fcb1bbfad8f/README.md"
+quote = "End-to-end encrypted remote access: Watch live video, get alerts, and open recordings from your phone."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/secluso/core/blob/9e412b5baf691fb1284a159be6ad2fcb1bbfad8f/README.md"
+quote = "Open source: Inspect the code, self-host it, and contribute."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/secluso/core/blob/9e412b5baf691fb1284a159be6ad2fcb1bbfad8f/README.md"
+quote = "Fully reproducible releases: Verify the released runtime binaries, deploy tool, Android mobile app and Secluso OS against the public source code."

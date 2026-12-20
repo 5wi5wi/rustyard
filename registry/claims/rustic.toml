@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustic-rs/rustic/blob/127593f57fd3bbe442e1edd7f6609658f7a85ada/README.md"
+quote = "Uses config files for easy configuration of all every-day commands, see example config files."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rustic-rs/rustic/blob/127593f57fd3bbe442e1edd7f6609658f7a85ada/README.md"
+quote = "rustic is a backup tool that provides fast, encrypted, deduplicated backups."

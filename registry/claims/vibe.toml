@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thewh1teagle/vibe/blob/0a957b082d862e9e3b53285423bdc7fdf95d9df6/README.md"
+quote = "📝 Support SRT, VTT, TXT, HTML, PDF, JSON, DOCX formats"
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thewh1teagle/vibe/blob/0a957b082d862e9e3b53285423bdc7fdf95d9df6/README.md"
+quote = "⚡ HTTP API with Swagger docs and agent skills"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thewh1teagle/vibe/blob/0a957b082d862e9e3b53285423bdc7fdf95d9df6/README.md"
+quote = "🔄 Automatic updates"

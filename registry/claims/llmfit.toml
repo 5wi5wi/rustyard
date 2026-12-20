@@ -40,3 +40,9 @@ state = "yes"
 source = "extracted"
 evidence = "https://github.com/AlexsJones/llmfit/blob/230a2237ba1c0779884d9ba005f9b84ee94a20e4/README.md"
 quote = "this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AlexsJones/llmfit/blob/1c9202138ac26ec4ca579ae86721b336e4687c6b/README.md"
+quote = "For scripts, agents, and classic terminal output:"

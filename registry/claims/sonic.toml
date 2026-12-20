@@ -1,0 +1,5 @@
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/valeriansaliou/sonic/blob/45c3cffb223348d222bdd9ec9e79235d9d791ee2/README.md"
+quote = "Crisp users use it to search in their messages, conversations, contacts, helpdesk articles and more."

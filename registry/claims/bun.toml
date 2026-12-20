@@ -43,3 +43,9 @@ source = "extracted"
 evidence = "https://github.com/oven-sh/bun/blob/74abad8886aa78df49321bfb093a30030397c488/README.md"
 quote = "To upgrade to the latest version of Bun, run:"
 note = "With the bun upgrade command."
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oven-sh/bun/blob/bf1961009cf0044c2ddaa485fd3fc911d8d720bf/README.md"
+quote = "S3 Client (Bun.s3)"

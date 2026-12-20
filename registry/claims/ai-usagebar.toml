@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-usagebar/blob/1f494a317b1a751d296d06f7eaef42a8983736d1/README.md"
+quote = "Per-color overrides: --color-low, --color-mid, --color-high, --color-critical (claudebar-compatible)."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-usagebar/blob/1f494a317b1a751d296d06f7eaef42a8983736d1/README.md"
+quote = "The optional config file is $XDG_CONFIG_HOME/ai-usagebar/config.toml on Linux (~/.config/ai-usagebar/config.toml when XDG_CONFIG_HOME is unset) and ~/Library/Application Support/ai-usagebar/config.toml on macOS."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-usagebar/blob/1f494a317b1a751d296d06f7eaef42a8983736d1/README.md"
+quote = "ai-usagebar-tray shows the same report in a popover that opens from the macOS menu bar or the Windows notification area."

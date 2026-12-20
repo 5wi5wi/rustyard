@@ -1,0 +1,11 @@
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Zouhairmaj/caramel/blob/051d7f489224dc0c024af040f7f7d611a6c0e798/README.md"
+quote = "SQLite with full-text search, batched queries, gzip responses."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Zouhairmaj/caramel"
+quote = "self-hosted"

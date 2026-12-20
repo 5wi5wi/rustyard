@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/alexpasmantier/television"
+quote = "tui"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alexpasmantier/television/blob/d91ab5b6e005f8ea1017a67eecf2a034fadf8096/README.md"
+quote = "A very fast, portable and hackable fuzzy finder."

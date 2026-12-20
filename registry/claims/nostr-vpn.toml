@@ -1,0 +1,12 @@
+[web-ui]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/mmalmi/nostr-vpn/blob/07edad3d93ea4ace5fee9696d9018e378ea73050/README.md"
+quote = "The Umbrel image and Compose files provide an existing packaged daemon and web interface; Dockerfile.e2e is a source-built test fixture."
+note = "The web interface comes with the Umbrel image and Compose package, not the plain CLI or desktop apps."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mmalmi/nostr-vpn/blob/07edad3d93ea4ace5fee9696d9018e378ea73050/README.md"
+quote = "The project includes the nvpn CLI and daemon plus native apps for macOS, Linux, Windows, Android, and iOS."

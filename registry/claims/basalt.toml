@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erikjuhani/basalt/blob/7d6ba47adbcdf1b59b405ff1423cc73fec2ab4c2/README.md"
+quote = "Basalt is a cross-platform TUI (Terminal User Interface) for managing Obsidian vaults and notes."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erikjuhani/basalt/blob/7d6ba47adbcdf1b59b405ff1423cc73fec2ab4c2/README.md"
+quote = "Basalt can be customized using a TOML configuration file."

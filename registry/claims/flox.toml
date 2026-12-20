@@ -1,0 +1,5 @@
+[package-manager]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/flox/flox/blob/bf16f1b8179faf7ff4d157aef1b1bebcfb36cb69/README.md"
+quote = "It's more than a package manager: where traditional package managers work on a single machine, Flox manages the lifecycle of packages and environments across your entire organization."

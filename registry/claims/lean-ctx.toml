@@ -1,0 +1,25 @@
+[lsp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/yvgude/lean-ctx/blob/a774921b701758df484e14188ce69a7443b9d372/README.md"
+quote = "LSP-backed symbols: ctx_patch op=replace_symbol edits a whole symbol body and ctx_callgraph finds references, through rust-analyzer, typescript-language-server, pylsp or gopls"
+note = "Uses language servers only for symbol edits and finding references, for four languages."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yvgude/lean-ctx/blob/a774921b701758df484e14188ce69a7443b9d372/README.md"
+quote = "MCP server (read path): exposes ctx tools (read modes, caching, deltas, search, memory, multi-agent)"
+
+[plugins]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/yvgude/lean-ctx/blob/a774921b701758df484e14188ce69a7443b9d372/README.md"
+quote = "Addon manifests and gateway integration remain experimental Research interfaces."
+note = "Addons are an experimental research preview."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yvgude/lean-ctx/blob/a774921b701758df484e14188ce69a7443b9d372/README.md"
+quote = "Everything local works without an account."

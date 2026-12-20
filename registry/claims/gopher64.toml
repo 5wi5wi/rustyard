@@ -1,0 +1,11 @@
+[peer-to-peer]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gopher64/gopher64/blob/511f261f3a014eafb59db77e623594d0b4d12bab/README.md"
+quote = "Gopher64 supports P2P rollback netplay (online play with others)."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gopher64/gopher64/blob/511f261f3a014eafb59db77e623594d0b4d12bab/README.md"
+quote = "Android:"

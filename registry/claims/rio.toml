@@ -1,0 +1,5 @@
+[gpu-rendering]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/raphamorim/rio"
+quote = "gpu-acceleration"

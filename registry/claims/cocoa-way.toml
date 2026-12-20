@@ -1,0 +1,12 @@
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/J-x-Z/cocoa-way/blob/eb70c13d9b28a96fc0533525b4dff54ed1fa251f/README.md"
+quote = "Cocoa-Way receives the Wayland protocol on macOS and presents Linux applications through a Metal renderer."
+note = "The drafted quote is about guest GPU acceleration as a research goal. Host-side rendering with Metal already exists."
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/J-x-Z/cocoa-way/blob/eb70c13d9b28a96fc0533525b4dff54ed1fa251f/README.md"
+quote = "The runtime panels expose system state, machines or contexts, containers, images, logs, terminal access, CPU/memory statistics, and guarded lifecycle actions."

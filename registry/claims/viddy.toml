@@ -1,0 +1,17 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/sachaos/viddy"
+quote = "tui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sachaos/viddy/blob/b56efe0876f255ade025d6b77fb9f3f30099675b/README.md"
+quote = "However, if you want to customize the keybindings or default behavior, you can do so."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/sachaos/viddy/blob/b56efe0876f255ade025d6b77fb9f3f30099675b/README.md"
+quote = "Install your config file on $XDG_CONFIG_HOME/viddy.toml On macOS, the path is ~/Library/Application\\ Support/viddy.toml."

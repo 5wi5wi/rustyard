@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/topgrade-rs/topgrade/blob/8f08ff608d141f233fe675b047a3a128443ca554/README.md"
+quote = "See config.example.toml for an example configuration file."

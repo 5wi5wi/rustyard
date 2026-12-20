@@ -1,0 +1,11 @@
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dprint/dprint/blob/d8fdc4c774aaa7a4289475498123f9af61471cf7/README.md"
+quote = "Plugins"
+
+[formatter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dprint/dprint/blob/d8fdc4c774aaa7a4289475498123f9af61471cf7/README.md"
+quote = "One tool to format all your code."

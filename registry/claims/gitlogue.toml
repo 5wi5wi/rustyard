@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/unhappychoice/gitlogue/blob/8901f30a3e7c36b34c15e4c6e502c53b31a26fc7/README.md"
+quote = "🎭 Themes — 9 built-in themes + full customization support"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/unhappychoice/gitlogue"
+quote = "tui"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/unhappychoice/gitlogue/blob/8901f30a3e7c36b34c15e4c6e502c53b31a26fc7/README.md"
+quote = "Watch commits unfold with realistic typing animations, syntax highlighting, and file tree transitions, transforming code changes into a visual experience."

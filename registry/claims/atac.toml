@@ -1,0 +1,11 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Julien-cpsn/ATAC"
+quote = "tui"
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Julien-cpsn/ATAC/blob/f976ee50ec8dd81ca35f895f07f31ae5311f1db1/README.md"
+quote = "The philosophy of ATAC is to be free, account-less, and offline for now and forever."

@@ -1,0 +1,11 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mtkennerly/ludusavi/blob/dbfbe94c77e655b3fdd8f9221965a2207db7759c/README.md"
+quote = "Tab completion is available for Bash, Fish, Zsh, PowerShell, and Elvish."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mtkennerly/ludusavi/blob/dbfbe94c77e655b3fdd8f9221965a2207db7759c/README.md"
+quote = "Backup and restore for Steam, GOG, Epic, Heroic, Lutris, and other game libraries."

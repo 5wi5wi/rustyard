@@ -1,0 +1,17 @@
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AtalayaLabs/OxiCloud/blob/d6c1f821c272b39fffe035e39c6cd5694ad16edd/README.md"
+quote = "A fast self-hosted cloud for people who want files, calendars, contacts, and office editing without dragging a heavy stack behind them."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AtalayaLabs/OxiCloud/blob/d6c1f821c272b39fffe035e39c6cd5694ad16edd/README.md"
+quote = "Docker image, Docker Compose, env-driven config, PostgreSQL backend"
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AtalayaLabs/OxiCloud/blob/d6c1f821c272b39fffe035e39c6cd5694ad16edd/README.md"
+quote = "Modern auth and admin basics: OIDC/SSO, quotas, roles, and shared links"

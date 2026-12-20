@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erkamyaman/rust-anything/blob/380b32f1e4d4a1fc4a6841c4fd729961d6b2a80e/README.md"
+quote = "The CLI, its local MCP server and the bundled skill send none of your code, recordings or results anywhere, collect no telemetry, and need no account."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erkamyaman/rust-anything/blob/380b32f1e4d4a1fc4a6841c4fd729961d6b2a80e/README.md"
+quote = "No account or telemetry."

@@ -1,0 +1,5 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erkamyaman/safe-anything/blob/a16b92404435fd9ca30a9eedb1f502d7318a9df9/README.md"
+quote = "safe-anything is also an MCP server, so your agent can scan before it commits, and before you install someone else's skill or MCP server."

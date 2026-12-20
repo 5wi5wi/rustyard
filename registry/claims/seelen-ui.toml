@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/eythaann/Seelen-UI/blob/65d9acb3054ba2722b0e0c9d486fabe18fb377b2/README.md"
+quote = "Seelen UI ships with a powerful theming engine that lets you craft or install community themes covering every surface of the shell — colors, fonts, borders, animations, and more."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/eythaann/Seelen-UI/blob/65d9acb3054ba2722b0e0c9d486fabe18fb377b2/README.md"
+quote = "With a CSS/JSON-based theming engine, a plugin widget system, and deep Windows integration, the only limit is your imagination."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/eythaann/Seelen-UI/blob/65d9acb3054ba2722b0e0c9d486fabe18fb377b2/README.md"
+quote = "Apps, files, shell commands, custom scripts — surfaced with fuzzy search in milliseconds."

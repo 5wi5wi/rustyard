@@ -1,0 +1,5 @@
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/doukutsu-rs/doukutsu-rs/blob/d23d3e931c0554c6c4799bde2f00308b5ccdfcd6/README.md"
+quote = "Android (armv7/arm64/x86)"

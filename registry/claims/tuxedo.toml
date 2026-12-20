@@ -1,0 +1,53 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "Vim-style bindings, atomic writes, instant external-edit detection, and five hand-tuned themes — all in a single static binary."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "A fast, keyboard-driven terminal UI for todo.txt."
+
+[vim-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "The edit dialog uses vim-style modal editing."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = ": or Ctrl-P opens a fuzzy palette over every action — type a few letters, hit Enter."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "Add-ons: tuxedo runs todo.txt-cli add-ons unchanged."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "It is standard TOML, and tuxedo's writes update it in place: your comments, key order, and keys tuxedo doesn't know are kept."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "--json — emit machine-readable JSON instead of text. list-style commands print an array of task objects; mutating commands print a result object."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "If another process — Dropbox, an editor, a script — modifies the file, tuxedo reloads on the next keypress (or within ~250 ms while idle) and flashes a notice."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/webstonehq/tuxedo/blob/4f6ad861361d2bc96ad40baccc42e3a8726688dd/README.md"
+quote = "Vim-style bindings, atomic writes, instant external-edit detection, and five hand-tuned themes — all in a single static binary."

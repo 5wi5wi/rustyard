@@ -1,0 +1,23 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/domcyrus/rustnet/blob/e2da3d96a6d5907064e78afa284d379fb34e3a37/README.md"
+quote = "RustNet uses ratatui for its terminal UI and libpcap/Npcap for packet capture."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/domcyrus/rustnet/blob/e2da3d96a6d5907064e78afa284d379fb34e3a37/README.md"
+quote = "Scriptable headless mode & Wireshark exports: Stream versioned JSON/JSONL deltas (--headless) for automation or separate unprivileged metrics exporters, and export PCAP or annotated PCAPNG captures."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/domcyrus/rustnet/blob/e2da3d96a6d5907064e78afa284d379fb34e3a37/README.md"
+quote = "RustNet is an independent, local-first terminal network monitor that bridges the gap between ss/iftop and Wireshark."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/domcyrus/rustnet/blob/e2da3d96a6d5907064e78afa284d379fb34e3a37/README.md"
+quote = "No accounts, subscriptions, telemetry, or cloud dependencies."

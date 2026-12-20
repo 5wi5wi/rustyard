@@ -1,0 +1,11 @@
+[test-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ppmpreetham/Raddle/blob/0acd9df7c6f39bd8bde8b6b9bccaf4f2e5c80315/README.md"
+quote = "test: test-framework with junit-platform (include-tags, exclude-tags), junit (include-categories, exclude-categories) and testng (include-groups, exclude-groups), like gradle's useJUnitPlatform, useJUnit and useTestNG"
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ppmpreetham/Raddle/blob/0acd9df7c6f39bd8bde8b6b9bccaf4f2e5c80315/README.md"
+quote = "continuous build: -t/--continuous watches the projects and builds again when a file a task reads is changed, added or deleted, also after a failed build, with gradle's messages, org.gradle.continuous.quietperiod (250 ms) and ctrl-d to exit"

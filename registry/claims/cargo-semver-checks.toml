@@ -1,0 +1,5 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/obi1kenobi/cargo-semver-checks/blob/d18a263c7bff348ada6a6c85237ad306c39f5f2e/README.md"
+quote = "Lint your crate API changes for semver violations."

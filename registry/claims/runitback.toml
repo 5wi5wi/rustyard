@@ -1,0 +1,5 @@
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skidium/runitback/blob/6345d65db7eb522b02e59bf986035efd28f57f6b/README.md"
+quote = "Updates itself when it starts, and tells you when you open the overlay if a newer version came out while it was running."

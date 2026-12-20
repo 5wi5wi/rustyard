@@ -1,0 +1,11 @@
+[peer-to-peer]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/EasyTier/EasyTier/blob/87cb61bad69f994a73b23043f33b5618037c0873/README.md"
+quote = "🔌 Efficient NAT Traversal: Supports UDP and IPv6 traversal, works with NAT4-NAT4 networks"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/EasyTier/EasyTier/blob/87cb61bad69f994a73b23043f33b5618037c0873/README.md"
+quote = "🔧 Web Management: Easy configuration and monitoring through web interface"

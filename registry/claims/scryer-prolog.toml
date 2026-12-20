@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mthom/scryer-prolog/blob/47f2c4e7cf9232137e2d43c7190c5504eb1a0045/README.md"
+quote = "Especially when starting with Prolog, we recommend to add the following directive to the ~/.scryerrc configuration file so that programming mistakes in predicates that lead to the creation of cyclic terms are indicated by errors:"

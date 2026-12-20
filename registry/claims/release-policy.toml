@@ -1,0 +1,5 @@
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ryanduguid/release-policy/blob/3a13d234c9c0092ae52f667f74ca703d965bc278/README.md"
+quote = "Claude PR reviews with your own API key"

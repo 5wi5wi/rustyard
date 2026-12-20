@@ -1,0 +1,42 @@
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "🌏 i18n & translations — manual chapters and UI strings are EN/TH today; we'd love help with more locales."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "Document workflow — native PDF, DOCX, PPTX, XLSX read + edit + create tools, plus image rendering."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "MCP brings in third-party tools (GitHub, filesystems, browsers, Slack…) over stdio or HTTP-Streamable with OAuth 2.1+PKCE."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "Non-interactive mode (thclaws -p \"prompt\") — single turn, exits."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "On top of that: a filesystem sandbox scoped to the working directory, destructive commands flagged, and your approval on every mutating tool call unless you've opted into auto-approve."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "Skills, plugins, MCP servers, hooks — extend the agent without touching Rust."
+
+[works-offline]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/thClaws/thClaws/blob/f8b5203cdfa5684a9a74509c33ae33cbbdbecd2a/README.md"
+quote = "Offline-capable — Ollama (native + Anthropic-compatible) lets you run entirely against a local model."
+note = "Works offline only with a local model served through Ollama, which is a separate program."

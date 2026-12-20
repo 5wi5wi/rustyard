@@ -1,0 +1,29 @@
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/GreptimeTeam/greptimedb"
+quote = "self-hosted"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GreptimeTeam/greptimedb/blob/f13a5592a163341646cad8f1d55f35115a9bcef6/README.md"
+quote = "Dashboard: Web UI"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GreptimeTeam/greptimedb/blob/f13a5592a163341646cad8f1d55f35115a9bcef6/README.md"
+quote = "Helm Charts: Greptime Helm Charts"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GreptimeTeam/greptimedb/blob/f13a5592a163341646cad8f1d55f35115a9bcef6/README.md"
+quote = "S3, GCS, Azure Blob and S3-compatible endpoints as primary storage, with memory and local-disk caches"
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/GreptimeTeam/greptimedb/blob/f13a5592a163341646cad8f1d55f35115a9bcef6/README.md"
+quote = "Metasrv — metadata, region routing, and cluster coordination (DDL procedures, failover, region migration, repartitioning). Backed by a pluggable KV layer (etcd or RDS)."

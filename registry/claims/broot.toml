@@ -1,0 +1,23 @@
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Canop/broot/blob/6b2e50923107e988784a9266b2081b9bdaa8bbe9/README.md"
+quote = "Use :gf to display the statuses of files (what are the new ones, the modified ones, etc.), the current branch name, how many commits it is ahead (↑) or behind (↓) its upstream branch, and the change statistics."
+
+[fuzzy-search]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Canop/broot"
+quote = "fuzzy-search"
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Canop/broot/blob/6b2e50923107e988784a9266b2081b9bdaa8bbe9/README.md"
+quote = "You may also search with a regular expression."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Canop/broot/blob/6b2e50923107e988784a9266b2081b9bdaa8bbe9/README.md"
+quote = "Preview files"

@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/denisidoro/navi/blob/7cc5d42b22f223bd205b85f61cc75ba6fd2c54c7/README.md"
+quote = "setup your own config file"

@@ -1,0 +1,23 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/immanuwell/dockerfile-roast/blob/3d237285dc44adc0e61efb5dbd42964025af30c3/README.md"
+quote = "shell completions"
+
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/immanuwell/dockerfile-roast/blob/3d237285dc44adc0e61efb5dbd42964025af30c3/README.md"
+quote = "a dockerfile linter that actually has opinions. it catches bad practices and tells you about them in the least diplomatic way possible."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/immanuwell/dockerfile-roast/blob/3d237285dc44adc0e61efb5dbd42964025af30c3/README.md"
+quote = "by default, droast only uses static analysis and nothing leaves the machine."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/immanuwell/dockerfile-roast/blob/3d237285dc44adc0e61efb5dbd42964025af30c3/README.md"
+quote = "the image is published automatically to Docker Hub as immanuwell/droast and to GHCR as ghcr.io/immanuwell/droast on every release tag."

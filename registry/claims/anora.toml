@@ -1,0 +1,12 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/skidium/Anora/blob/343294a7cc9a72eff921751bd710a4d7baea83ff/README.md"
+quote = "Custom title bar, light and dark themes, keyboard shortcuts for everything."
+
+[auto-update]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/skidium/Anora/blob/343294a7cc9a72eff921751bd710a4d7baea83ff/README.md"
+quote = "Updates itself on Windows when it starts, and tells you while it's open; turn it off in Settings › Desktop to choose when."
+note = "Updates itself only on Windows."

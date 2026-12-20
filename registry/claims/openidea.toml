@@ -1,0 +1,27 @@
+[themes]
+state = "plugin"
+source = "extracted"
+evidence = "https://github.com/l0ng-ai/openidea/blob/71464ce92e6713074ac162894e904a314adae50c/README.md"
+quote = "Plugins add actions, completion, quick fixes, tool windows, custom editors, themes, file icons and languages."
+note = "Themes come from plugins the IDE loads; the plugin API is still a preview."
+
+[sandboxing]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/l0ng-ai/openidea/blob/71464ce92e6713074ac162894e904a314adae50c/README.md"
+quote = "They run as sandboxed WebAssembly components; themes, icon themes and languages need no code at all."
+note = "Sandboxing applies to plugins, and the plugin API is still a preview."
+
+[plugins]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/l0ng-ai/openidea/blob/71464ce92e6713074ac162894e904a314adae50c/README.md"
+quote = "Plugins add actions, completion, quick fixes, tool windows, custom editors, themes, file icons and languages."
+note = "The plugin API is still a preview."
+
+[webassembly]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/l0ng-ai/openidea/blob/71464ce92e6713074ac162894e904a314adae50c/README.md"
+quote = "They run as sandboxed WebAssembly components; themes, icon themes and languages need no code at all."
+note = "WebAssembly is used for plugins, and the plugin API is still a preview."

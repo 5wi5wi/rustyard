@@ -1,0 +1,29 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Sensei002/senzo/blob/bb582f63a7552305e0880f488d49c79c47e567e7/README.md"
+quote = "A focused, dark-first interface with OLED-friendly themes."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Sensei002/senzo/blob/bb582f63a7552305e0880f488d49c79c47e567e7/README.md"
+quote = "The manifest format, sandbox limits, and execution model are described in docs/PLUGINS.md."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Sensei002/senzo/blob/bb582f63a7552305e0880f488d49c79c47e567e7/README.md"
+quote = "It brings catalogs, community add-ons, provider plugins, media sources, local files, downloads, and playback tools together across desktop and Android."
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Sensei002/senzo/blob/bb582f63a7552305e0880f488d49c79c47e567e7/README.md"
+quote = "Local-first use with official add-ons and no account or cloud sync."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Sensei002/senzo/blob/bb582f63a7552305e0880f488d49c79c47e567e7/README.md"
+quote = "A native media center for desktop and Android."

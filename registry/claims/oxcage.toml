@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ncholis/oxcage/blob/1d727bfcb54ed7e62a9b583b5d377ca8c83934eb/README.md"
+quote = "Register http://127.0.0.1:8787/mcp as a Streamable-HTTP MCP server."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ncholis/oxcage/blob/1d727bfcb54ed7e62a9b583b5d377ca8c83934eb/README.md"
+quote = "Code the agent wants to run goes to a process sandbox with an ephemeral directory, a scrubbed environment and an egress allowlist, using the isolation each OS offers without root, Docker or a VM."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ncholis/oxcage/blob/1d727bfcb54ed7e62a9b583b5d377ca8c83934eb/README.md"
+quote = "Config reload: oxcage up and oxcage gateway watch the config file and apply changes within about 2 s: providers, routing, redaction, MCP policy, budget limits and client keys. gateway.listen, audit.path and budget.state_file need a restart."

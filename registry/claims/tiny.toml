@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/osa1/tiny/blob/7c897c2f4cb4be33c4fcd2d0811b6d590e1a6e0d/README.md"
+quote = "Simple config file format for automatically connecting to servers, joining channels, registering the nickname etc. See configuration section below."

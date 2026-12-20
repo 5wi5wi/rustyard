@@ -1,0 +1,5 @@
+[test-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/nextest-rs/nextest/blob/312cfc37d90284d7452d8f8859824f5d65ca4734/README.md"
+quote = "Nextest is a next-generation test runner for Rust."

@@ -1,0 +1,5 @@
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gotempsh/temps/blob/7373e5652f62370a93dc3957336c02976ca0b248/README.md"
+quote = "Temps is one self-hosted binary that deploys your apps and runs everything around them: databases, analytics, error tracking, traces, logs, uptime, email, AI sandboxes and an AI gateway."

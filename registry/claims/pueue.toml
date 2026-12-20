@@ -1,0 +1,5 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Nukesor/pueue/blob/0abe603739da85e7d97a119eba516f36d15e8a22/README.md"
+quote = "JSON output for log and status if you want to display info about tasks in another program."

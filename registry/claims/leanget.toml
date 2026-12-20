@@ -1,0 +1,11 @@
+[no-telemetry]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/rolarocka/LeanGet"
+quote = "no-telemetry"
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rolarocka/LeanGet/blob/a4bf6f9d590cea67047d38b6c412717041d2d823/README.md"
+quote = "A native Windows 11 download manager written in Rust: multi-segment turbo downloads, a floating mini bar, and a tray mode that closes its visible windows while downloads keep running."

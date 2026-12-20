@@ -1,0 +1,5 @@
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/bee-san/RustScan/blob/2b480f58aadfb7c293562b57d574dc3a5b833ae9/README.md"
+quote = "Run scripts through our scripting engine (Python, Lua, Shell supported)."

@@ -1,0 +1,12 @@
+[webassembly]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/youki-dev/youki/blob/3f8782d3c408efa7e8608fb4861ceab3b577f620/README.md"
+quote = "youki also runs Kubernetes pods and WebAssembly modules."
+note = "Only when youki is built with a wasm feature flag (wasm-wasmedge, wasm-wasmer or wasm-wasmtime)."
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/youki-dev/youki/blob/3f8782d3c408efa7e8608fb4861ceab3b577f620/README.md"
+quote = "The libcontainer crate holds the container logic of youki, so you can create and manage containers from your own Rust program."

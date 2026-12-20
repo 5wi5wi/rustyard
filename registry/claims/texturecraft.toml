@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/texturecraft/blob/3102cd13e1828bc3a70b91aeef8074f23febd781/README.md"
+quote = "Light theme: four brightness levels and seven accent colours"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/texturecraft/blob/3102cd13e1828bc3a70b91aeef8074f23febd781/README.md"
+quote = "Every menu item and tool is a command you can drive from the CLI, a JSON control channel or an MCP server, so Claude and other agents can paint, bake and export the way a person does."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/texturecraft/blob/3102cd13e1828bc3a70b91aeef8074f23febd781/README.md"
+quote = "It runs natively on macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly."

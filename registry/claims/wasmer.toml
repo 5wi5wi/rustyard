@@ -1,0 +1,11 @@
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wasmerio/wasmer/blob/5684dea91d0d2d70d13ba667b77dcb2ff5ea123c/README.md"
+quote = "Secure by default. You control file, network, and environment access."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wasmerio/wasmer/blob/5684dea91d0d2d70d13ba667b77dcb2ff5ea123c/README.md"
+quote = "For lower-level WebAssembly embedding, see the Rust API and C API."

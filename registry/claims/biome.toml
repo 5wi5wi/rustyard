@@ -1,0 +1,11 @@
+[formatter]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/biomejs/biome"
+quote = "formatter"
+
+[linter]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/biomejs/biome"
+quote = "linter"

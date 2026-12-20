@@ -1,0 +1,23 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/wordcraft/blob/c0a849c3a8041d7141425fb9fbb67d436bc60e86/README.md"
+quote = "Start from a template, open recent documents, edit properties, export to PDF and other formats."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/wordcraft/blob/c0a849c3a8041d7141425fb9fbb67d436bc60e86/README.md"
+quote = "The same 422 commands drive the ribbon, keyboard shortcuts, the command search, a command-line tool, a JSON control channel and an MCP server."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/wordcraft/blob/c0a849c3a8041d7141425fb9fbb67d436bc60e86/README.md"
+quote = "It reads and writes .docx, runs natively on macOS, Windows, Linux and BSD, and in the browser via WebAssembly."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/wordcraft/blob/c0a849c3a8041d7141425fb9fbb67d436bc60e86/README.md"
+quote = "Spelling, grammar and everything else work offline."

@@ -1,0 +1,11 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/JuliaLang/juliaup/blob/9cad5ef8203423f795ebbd40a74a8e7291dcb456/README.md"
+quote = "Tab completions for juliaup commands and julia +channel selection are automatically installed for Bash and Zsh (sourced from ~/.juliaup/completions/)."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/JuliaLang/juliaup/blob/9cad5ef8203423f795ebbd40a74a8e7291dcb456/README.md"
+quote = "juliaup self update installs the latest version, which is necessary if new releases reach the beta channel, etc."

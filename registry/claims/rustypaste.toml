@@ -1,0 +1,17 @@
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/rustypaste/blob/6a5c8540f2efc92758f9085457ea7a45659dc252/README.md"
+quote = "Self-hosted"
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/rustypaste/blob/6a5c8540f2efc92758f9085457ea7a45659dc252/README.md"
+quote = "docker images"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/orhun/rustypaste/blob/6a5c8540f2efc92758f9085457ea7a45659dc252/README.md"
+quote = "Single binary"

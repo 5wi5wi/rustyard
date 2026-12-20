@@ -1,0 +1,6 @@
+[mobile-app]
+state = "planned"
+source = "extracted"
+evidence = "https://github.com/reverseloop-dev/rust-pingnoo-renew/blob/01353d43327432d33706a9b391a0f3c2090fdc23/README.md"
+quote = "Probabile porting per Android (APK)."
+note = "A likely ('probabile') Android APK port is listed under 'In arrivo' (coming); it does not exist yet."

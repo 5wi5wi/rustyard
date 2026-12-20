@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/achristmascarl/rainfrog/blob/aea83ec9eb29bbd56482a03cbf3180e72d3950bb/README.md"
+quote = "database connections can be configured in the configuration file as shown below:"

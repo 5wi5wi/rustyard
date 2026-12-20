@@ -1,0 +1,41 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Images render natively in kitty, Ghostty, iTerm2 and WezTerm, with a character-based fallback elsewhere."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Preview eleven themes with /theme, six animated mascots with /mascot, and nine spinner styles with /spinner."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/linuztx/alter-zero"
+quote = "tui"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Stream Markdown, tables, highlighted code, and collapsible reasoning blocks, with clickable URLs and file paths in supported terminals."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Connect with a supported subscription or API key, run local models with Ollama or LM Studio, or add an OpenAI-compatible provider."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Add specialist subagents, reusable skills, lifecycle hooks, and MCP servers to fit your workflow."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/linuztx/alter-zero/blob/c36a03cb02544c8dccd0d0fd3a32ba6f825f738b/README.md"
+quote = "Install Agent Plugins, Claude Code plugins and Codex plugins from any marketplace — a GitHub repository, a git URL or a directory — with /plugins or az plugin."

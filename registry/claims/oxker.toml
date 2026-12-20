@@ -1,0 +1,23 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/mrjackwills/oxker"
+quote = "tui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mrjackwills/oxker/blob/3f53d31b9fc45318081b7bbf8d058e01c9089482/README.md"
+quote = "A config file enables the user to persist settings, create a custom keymap, set the color scheme used by the application, and more."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mrjackwills/oxker/blob/3f53d31b9fc45318081b7bbf8d058e01c9089482/README.md"
+quote = "A config file enables the user to persist settings, create a custom keymap, set the color scheme used by the application, and more."
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mrjackwills/oxker/blob/3f53d31b9fc45318081b7bbf8d058e01c9089482/README.md"
+quote = "A simple tui to view & control docker containers"

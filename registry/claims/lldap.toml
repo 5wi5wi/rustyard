@@ -1,0 +1,5 @@
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lldap/lldap/blob/92e8ae2c949ba68b8008c4783128557f6e5d0a59/README.md"
+quote = "simple to manage (friendly web UI),"

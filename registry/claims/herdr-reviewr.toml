@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/persiyanov/herdr-reviewr/blob/bb71050caa5d3a0b1a414527783eb7a772447f9f/README.md"
+quote = "Themes — 20, dark and light."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/persiyanov/herdr-reviewr"
+quote = "tui"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/persiyanov/herdr-reviewr/blob/bb71050caa5d3a0b1a414527783eb7a772447f9f/README.md"
+quote = "Markdown review — m renders a .md file."

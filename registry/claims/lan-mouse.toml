@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/feschber/lan-mouse/blob/4819d8796f7b7b7dcb92dc9085c32e0d867bf7bb/README.md"
+quote = "To automatically load clients on startup, the file $XDG_CONFIG_HOME/lan-mouse/config.toml is parsed."

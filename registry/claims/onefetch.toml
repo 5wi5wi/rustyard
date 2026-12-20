@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/o2sh/onefetch/blob/3f093a5add1bc5c5c9e057861b0a20f883a0aad2/README.md"
+quote = "To keep your favorite options, put them in a config file at ~/.config/onefetch/config.jsonc."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/o2sh/onefetch/blob/3f093a5add1bc5c5c9e057861b0a20f883a0aad2/README.md"
+quote = "The tool works completely offline with a focus on performance and customizability."

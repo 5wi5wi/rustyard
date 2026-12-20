@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/agersant/polaris/blob/03baa095ff214d1d2d3fdb7b760296d9d265085c/README.md"
+quote = "🌈 Dark mode variants and customizable color palette"
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/agersant/polaris/blob/03baa095ff214d1d2d3fdb7b760296d9d265085c/README.md"
+quote = "Polaris is a self-hosted music streaming server, to enjoy your music collection from any computer or mobile device."

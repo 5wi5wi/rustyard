@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yapfast/yapfast/blob/a55b3e606c3c0ffeec359a34f2f63c34bd4f26d3/README.md"
+quote = "Settings → Themes installs more from the themes catalog or a GitHub link, or make your own in the theme creator and watch the window change as you type each color."
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yapfast/yapfast/blob/a55b3e606c3c0ffeec359a34f2f63c34bd4f26d3/README.md"
+quote = "Messages you can send, reply to, edit, react to, pin, forward, mark unread, copy a link to and attach files to, with Markdown, embeds, custom emoji, stickers and spoilers."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yapfast/yapfast/blob/a55b3e606c3c0ffeec359a34f2f63c34bd4f26d3/README.md"
+quote = "Yapfast's plugins are its own: WebAssembly modules installed from a git URL, each with a permission list you agree to at install."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yapfast/yapfast/blob/a55b3e606c3c0ffeec359a34f2f63c34bd4f26d3/README.md"
+quote = "It sends no analytics or crash reports."

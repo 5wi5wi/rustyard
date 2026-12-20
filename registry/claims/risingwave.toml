@@ -1,0 +1,24 @@
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/risingwavelabs/risingwave/blob/f7d23a7194fe6801bdf99e5bb067193778a66db4/README.md"
+quote = "For agents, RisingWave provides a MCP server, a CLI, and Skills, so agents can query and operate RisingWave without custom integration."
+note = "The MCP server is a separate program (risingwavelabs/risingwave-mcp, Python)."
+
+[sql]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/risingwavelabs/risingwave/blob/f7d23a7194fe6801bdf99e5bb067193778a66db4/README.md"
+quote = "All sources are unified under the same SQL interface."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/risingwavelabs/risingwave/blob/f7d23a7194fe6801bdf99e5bb067193778a66db4/README.md"
+quote = "For self-hosted:"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/risingwavelabs/risingwave/blob/f7d23a7194fe6801bdf99e5bb067193778a66db4/README.md"
+quote = "Historical data: batch ingestion from S3, data warehouses, and other storage systems"

@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/vectorcraft/blob/8c9eabd37d8f1a8c303224fad7657519de8c33d7/README.md"
+quote = "A documented native format (.vectorcraft, JSON), first-class SVG, PDF (and PDF-compatible .ai) import and export, PNG/JPEG/WebP export, Export for Screens, and SVGZ, templates, GIF, TIFF and BMP on open."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/vectorcraft/blob/8c9eabd37d8f1a8c303224fad7657519de8c33d7/README.md"
+quote = "Agent-native. Every menu item, tool gesture, panel and dialog can be driven over a JSON control channel and an MCP server, so Claude and other agents can draw, edit and export the way a person does."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/vectorcraft/blob/8c9eabd37d8f1a8c303224fad7657519de8c33d7/README.md"
+quote = "It runs natively on macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly."

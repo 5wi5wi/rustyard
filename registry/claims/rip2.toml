@@ -1,0 +1,11 @@
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/MilesCranmer/rip2/blob/3e65613a5c1e9ccf257142a89d794fee66d97ce9/README.md"
+quote = "The -f --force flag enables non-interactive mode, which skips most prompts and automatically uses safe and reasonable behavior:"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/MilesCranmer/rip2/blob/3e65613a5c1e9ccf257142a89d794fee66d97ce9/README.md"
+quote = "Better tooling (shell completions via clap, full test suite with coverage, clearer timestamped output)"

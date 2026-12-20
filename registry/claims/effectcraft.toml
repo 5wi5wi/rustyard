@@ -1,0 +1,11 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/effectcraft/blob/fac86c57d9bf7a6ec4f546687be173db133785ed/README.md"
+quote = "MCP server: effectcraft-cli mcp speaks the Model Context Protocol over stdio."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/effectcraft/blob/fac86c57d9bf7a6ec4f546687be173db133785ed/README.md"
+quote = "Web (WebAssembly)"

@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/svenstaro/miniserve/blob/e62a928ed29f6dd418a48bf84c9395f19bc4a17e/README.md"
+quote = "Pretty themes (with light and dark theme support)"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/svenstaro/miniserve/blob/e62a928ed29f6dd418a48bf84c9395f19bc4a17e/README.md"
+quote = "Shell completions"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/svenstaro/miniserve/blob/e62a928ed29f6dd418a48bf84c9395f19bc4a17e/README.md"
+quote = "Single binary drop-in with no extra dependencies required"

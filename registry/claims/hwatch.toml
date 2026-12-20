@@ -1,0 +1,23 @@
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/blacknon/hwatch"
+quote = "terminal-ui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/blacknon/hwatch/blob/aeed51e5e5d138880e2a473af86effa42bfe3ce6/README.md"
+quote = "Custom keymaps are available."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/blacknon/hwatch/blob/aeed51e5e5d138880e2a473af86effa42bfe3ce6/README.md"
+quote = "For non-interactive runs such as CI, scripts, and batch mode, use --force-logfile-overwrite to skip that confirmation and continue with the existing path:"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/blacknon/hwatch/blob/aeed51e5e5d138880e2a473af86effa42bfe3ce6/README.md"
+quote = "Can load diffmode plugins as dynamic libraries and add custom diff rendering."

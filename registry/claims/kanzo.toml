@@ -1,0 +1,23 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/kanzo/blob/c218e89f3042f4c6f1c860addbc9dbb0e1afe11d/README.md"
+quote = "Kanzo is a kanban board in your browser and an MCP server in one 5.0 MB program, so you and your coding agents work on the same tasks: on one computer, or on one board shared by all of them."
+
+[works-offline]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/emanuele-em/kanzo"
+quote = "local-first"
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/emanuele-em/kanzo/blob/c218e89f3042f4c6f1c860addbc9dbb0e1afe11d/README.md"
+quote = "No account, no server, no setup: run kanzo and it works."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/emanuele-em/kanzo"
+quote = "self-hosted"

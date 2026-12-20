@@ -1,0 +1,40 @@
+[themes]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "Investigate Claude Code, Codex, OpenCode 2 (ai_memory_usage_calls), and Antigravity CLI (statusLine observer) response-token usage in the project dashboard, and pick a Light, Dark or System theme."
+note = "The theme picker is in the web dashboard, which is off until the server starts with --enable-web."
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "Use ai-memory --language pt-BR status or set AI_MEMORY_LANGUAGE=pt-BR for Brazilian Portuguese."
+
+[pdf]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "Import a local PDF, DOCX, PPTX, XLSX, Markdown file, or VTT/SRT transcript as attributed, sanitized memory with the optional ai-memory-importer document command."
+note = "PDF import goes through ai-memory-importer, a separate optional companion program."
+
+[rest-api]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "Start the server with --enable-web for a read-only browser view of the wiki, a link graph at /web/graph, a root/operator managed-workstream overview at /web/workstreams, and a JSON API under /api/v1."
+note = "The JSON API is off until the server starts with --enable-web."
+
+[vector-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "The next session, in any agent on any machine, gets a bounded brief and can search everything: full-text, entities, links, and (optionally) vectors, fused into one ranking."
+note = "Vector search is opt-in and needs an embedding provider, local or remote."
+
+[web-ui]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/akitaonrails/ai-memory/blob/f1820a682ca48717388fa09141cca157a6f3801a/README.md"
+quote = "Start the server with --enable-web for a read-only browser view of the wiki, a link graph at /web/graph, a root/operator managed-workstream overview at /web/workstreams, and a JSON API under /api/v1."
+note = "The browser view is off until the server starts with --enable-web."

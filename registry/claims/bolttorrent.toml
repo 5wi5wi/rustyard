@@ -1,0 +1,36 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "Both come in light and dark, with theme presets, your own accent colour, fonts, text size (up to 125 %), density, corner style and the Windows 11 Mica backdrop; the parts of the window can be rearranged."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "A command palette (Ctrl+P) and a key for every action; lock the window with a password"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "Search plugins in qBittorrent's format: install from a file or a link, enable or disable, update from the official index; search tabs with filters (names only, seeds, size) and history"
+
+[web-ui]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "The Web UI (Settings → Access) speaks qBittorrent's WebAPI v2, so qBittorrent clients and tools connect to it as they would to qBittorrent 5.3.1; it also has a built-in page of its own."
+note = "The Web UI is off by default and is turned on in Settings → Access."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "English and Russian; tray icon, start with Windows, .torrent and magnet links opened by BoltTorrent"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Piwqust/BoltTorrent/blob/da6cdd478dc6b5ca068c5cbfcda6c908e20304be/README.md"
+quote = "Updates itself with signed releases, or only tells you, or never checks: your choice"

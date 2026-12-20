@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ppmpreetham/plonk/blob/8b57675ac0cbecc0358bb62a0ae3eed8152f7752/README.md"
+quote = "Nine skins, six finishes, a colour ring, 21 downloadable theme families, and optional cursor effects."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ppmpreetham/plonk/blob/8b57675ac0cbecc0358bb62a0ae3eed8152f7752/README.md"
+quote = "Open it, pick a provider (or sign in with Claude Code, Codex or T3 Code), and download the 14 MB speech model."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ppmpreetham/plonk/blob/8b57675ac0cbecc0358bb62a0ae3eed8152f7752/README.md"
+quote = "No telemetry."

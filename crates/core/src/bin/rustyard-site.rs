@@ -4727,7 +4727,9 @@ statement = "https://a.example/statement"
     }
 
     /// The bundled index with registry/features.toml and every claims file
-    /// for an app in it.
+    /// for an app in it, each checked against the app's manifest in the
+    /// registry: the bundled index is a snapshot, and claims follow an app
+    /// that has moved to another repository since.
     fn index_with_claims() -> Index {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let registry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry");
@@ -4735,10 +4737,13 @@ statement = "https://a.example/statement"
         index.features = rustyard_core::features::parse_features(&text, &index.incumbents).unwrap();
         for app in &mut index.apps {
             let file = registry.join(format!("claims/{}.toml", app.id()));
-            app.meta.features = match std::fs::read_to_string(file) {
-                Ok(text) => rustyard_core::features::parse_claims(&text, &app.manifest, &index.features).unwrap(),
-                Err(_) => Vec::new(),
+            let Ok(text) = std::fs::read_to_string(file) else {
+                continue;
             };
+            let manifest = std::fs::read_to_string(registry.join(format!("apps/{}.toml", app.id())))
+                .map(|m| rustyard_core::manifest::Manifest::parse(&m, app.id()).unwrap())
+                .unwrap_or_else(|_| app.manifest.clone());
+            app.meta.features = rustyard_core::features::parse_claims(&text, &manifest, &index.features).unwrap();
         }
         index
     }

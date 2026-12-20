@@ -1,0 +1,18 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tw93/Kaku/blob/f0d06d0739fe3ae54657a45625888af72e7cac5f/README.md"
+quote = "Lua configuration: Customize fonts, themes, shortcuts, and terminal behavior using WezTerm's Lua configuration system"
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tw93/Kaku/blob/f0d06d0739fe3ae54657a45625888af72e7cac5f/README.md"
+quote = "Tabs and panes: Split your workspace, jump between tabs with Tab Navigator, and restore windows, panes, and working directories when you reopen Kaku"
+
+[ai-assistant]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/tw93/Kaku/blob/f0d06d0739fe3ae54657a45625888af72e7cac5f/README.md"
+quote = "Configure your own AI service with kaku ai to use the built-in assistant."
+note = "Works only after you set up your own AI service with kaku ai."

@@ -1,0 +1,6 @@
+[clustering]
+state = "planned"
+source = "extracted"
+evidence = "https://github.com/skytable/skytable/blob/b5e93bbc79e2a2fd066720219f679eafaf31db02/README.md"
+quote = "Skytable 0.9 adds clustering, new data types, and advanced querying features."
+note = "Clustering is in the unreleased Skytable 0.9; the current 0.8 code does not have it."

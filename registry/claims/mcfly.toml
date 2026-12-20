@@ -1,0 +1,18 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cantino/mcfly/blob/7762857923e23c5bbf28a04ddd55da7ec46153c9/README.md"
+quote = "To swap the color scheme for use in a light terminal, set the environment variable MCFLY_LIGHT."
+
+[config-file]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/cantino/mcfly/blob/7762857923e23c5bbf28a04ddd55da7ec46153c9/README.md"
+quote = "Color settings can be set in a config file, which will be in ~/.mcfly if it exists, otherwise in $XDG_DATA_DIR/mcfly."
+note = "Only color settings go in the config file; other settings are environment variables."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cantino/mcfly/blob/7762857923e23c5bbf28a04ddd55da7ec46153c9/README.md"
+quote = "Dump supports filtering commands with regex."

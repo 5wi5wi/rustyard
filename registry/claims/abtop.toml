@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/graykode/abtop/blob/4b96568666c1f3b887202d14b0a1c6171315e520/README.md"
+quote = "12 built-in themes, including 4 colorblind-friendly options (high-contrast, protanopia, deuteranopia, tritanopia)."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/graykode/abtop"
+quote = "tui"

@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/iffse/pay-respects/blob/b9ffb66685e44a62604da0ff85308af355f31bc3/README.md"
+quote = "You can remember the answer in the configuration file:"

@@ -1,0 +1,35 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "Light and dark themes, both designed to be easy on the eyes for long sessions."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "Press ⌘K to search every tool and command, or browse the All tools catalogue."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "Read, organize, combine, split and secure PDFs in a fast, native app, written in Rust from the ground up."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "An MCP server, for AI agents such as Claude."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "Native on macOS, Windows, Linux and FreeBSD, and in the browser through WebAssembly, from the same Rust codebase."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/pdfcraft/blob/040569a38491ff93ff07e872de38c54fc41402b6/README.md"
+quote = "It works offline and opens instantly."

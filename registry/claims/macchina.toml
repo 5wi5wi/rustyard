@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Macchina-CLI/macchina/blob/d3a1b61c1d3b56d7c46c30b204c54986b6c0e88c/README.md"
+quote = "macchina has a theming system which you can use to customize pretty much any visual aspect of the program."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Macchina-CLI/macchina/blob/d3a1b61c1d3b56d7c46c30b204c54986b6c0e88c/README.md"
+quote = "Themes live outside the configuration file, so you can create a bunch of them and switch between them at any time."

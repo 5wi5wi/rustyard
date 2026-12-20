@@ -1,0 +1,11 @@
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/danieldaeschle/rusty-teams/blob/4fe603c15054dbdae062c16b6493ced784e5d77b/README.md"
+quote = "Offline full-text search, Ctrl+K switcher"
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/danieldaeschle/rusty-teams/blob/4fe603c15054dbdae062c16b6493ced784e5d77b/README.md"
+quote = "Single instance, tray icon"

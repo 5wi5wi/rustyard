@@ -1,0 +1,35 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erickochen/purple/blob/8e10b69fe1b2e34a136f5c6b9b0ae5938aaef543/README.md"
+quote = "Your own ssh wrapper for interactive logins, such as kitty's kitten ssh, via one preference or PURPLE_SSH_COMMAND."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/erickochen/purple"
+quote = "tui"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erickochen/purple/blob/8e10b69fe1b2e34a136f5c6b9b0ae5938aaef543/README.md"
+quote = "Everything else you do over SSH lives in the same terminal: fuzzy search across hundreds of hosts, visual file transfer, multi-host SSH key push, short-lived HashiCorp Vault SSH certificates and an MCP server for AI agents."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erickochen/purple/blob/8e10b69fe1b2e34a136f5c6b9b0ae5938aaef543/README.md"
+quote = "Everything else you do over SSH lives in the same terminal: fuzzy search across hundreds of hosts, visual file transfer, multi-host SSH key push, short-lived HashiCorp Vault SSH certificates and an MCP server for AI agents."
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erickochen/purple/blob/8e10b69fe1b2e34a136f5c6b9b0ae5938aaef543/README.md"
+quote = "purple is a free, open-source terminal SSH manager and SSH config editor in Rust for macOS and Linux that keeps ~/.ssh/config in sync with 18 cloud providers, monitors live SSH tunnels and manages Docker and Podman containers fleet-wide."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/erickochen/purple/blob/8e10b69fe1b2e34a136f5c6b9b0ae5938aaef543/README.md"
+quote = "Single binary."

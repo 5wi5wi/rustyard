@@ -1,0 +1,42 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Themes — ten bundled palettes; syntax colours are derived from the active theme."
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "It pairs the classic dual-pane layout with Vim-style keybindings, a rich preview, and themes — with no runtime dependencies beyond a terminal."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Matching commands are listed as you type, with their arguments and a description; Tab walks the list and Shift+Tab goes back, Vim-wildmenu style."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Preview (Space or F3) — syntax highlighting via syntect, images, archive listings (zip/tar/tar.gz), PDF text, directory sizes, and hex dumps with metadata for binaries."
+
+[pdf]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Preview (Space or F3) — syntax highlighting via syntect, images, archive listings (zip/tar/tar.gz), PDF text, directory sizes, and hex dumps with metadata for binaries."
+note = "The preview shows only the text of a PDF. Full viewing goes through an external program."
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Git aware — entry names are coloured by status, the header shows the branch and counts, and wide terminals get a status column showing the raw porcelain code (so staged and unstaged changes are distinguishable)."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lordgreg/rodeo/blob/ff29bf83e884569dbc588fb1a08d21936729bd4b/README.md"
+quote = "Search — one query language everywhere: type a plain word and it is matched fuzzily, type a regular expression and it is matched as one."

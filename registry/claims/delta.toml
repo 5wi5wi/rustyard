@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dandavison/delta/blob/9e52d03fb020f3f64f59116caa85f03d40c7e354/README.md"
+quote = "All the syntax-highlighting color themes that are available with bat are available with delta:"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dandavison/delta/blob/9e52d03fb020f3f64f59116caa85f03d40c7e354/README.md"
+quote = "Language syntax highlighting"
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dandavison/delta/blob/9e52d03fb020f3f64f59116caa85f03d40c7e354/README.md"
+quote = "Improved git blame display (syntax highlighting; --hyperlinks formats commits as links to hosting provider etc. Supported hosting providers are: GitHub, GitLab, SourceHut, Codeberg)"

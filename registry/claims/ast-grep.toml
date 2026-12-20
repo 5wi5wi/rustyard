@@ -1,0 +1,5 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ast-grep/ast-grep/blob/3f61d925f18226cd84cd3efb4703df63b616d5be/README.md"
+quote = "ast-grep(sg) is a CLI tool for code structural search, lint, and rewriting."

@@ -1,0 +1,11 @@
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/3otxe/taqueria/blob/2feeb7f458673691436f6a0a39afb0ce9a7c6559/README.md"
+quote = "tray icon, starts with windows, closes to tray, updates itself"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/3otxe/taqueria/blob/2feeb7f458673691436f6a0a39afb0ce9a7c6559/README.md"
+quote = "tray icon, starts with windows, closes to tray, updates itself"

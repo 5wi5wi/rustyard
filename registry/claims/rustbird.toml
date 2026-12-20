@@ -1,0 +1,18 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/PycKamil/rustbird/blob/f7b6e4bf4953682197fe65ddc5f697ebb2e6a18a/README.md"
+quote = "Rustbird re-implements its mail engine as ordinary Rust crates driven by a CLI, a terminal UI, and a desktop GUI (GPUI — see below)."
+
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/PycKamil/rustbird/blob/f7b6e4bf4953682197fe65ddc5f697ebb2e6a18a/README.md"
+quote = "Rustbird can serve MCP tools so an AI agent can look up mail and calendar events."
+note = "The MCP server is read-only and off by default; turn it on in Settings or run rustbird mcp."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/PycKamil/rustbird/blob/f7b6e4bf4953682197fe65ddc5f697ebb2e6a18a/README.md"
+quote = "Every command accepts --json for machine-readable output (list/search/ account/addressbook)."

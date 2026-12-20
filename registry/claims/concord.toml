@@ -1,0 +1,35 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chojs23/concord/blob/79cc3c4131f108940ba131dd0c4fbad847d3a0c9/README.md"
+quote = "On startup, Concord queries the terminal to detect the best available graphics protocol."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chojs23/concord/blob/79cc3c4131f108940ba131dd0c4fbad847d3a0c9/README.md"
+quote = "Theme"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/chojs23/concord"
+quote = "terminal-ui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chojs23/concord/blob/79cc3c4131f108940ba131dd0c4fbad847d3a0c9/README.md"
+quote = "All default key settings in this section can be customized."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chojs23/concord/blob/79cc3c4131f108940ba131dd0c4fbad847d3a0c9/README.md"
+quote = "Fenced code blocks with optional language labels, rendered as compact boxes with syntax highlighting"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/chojs23/concord/blob/79cc3c4131f108940ba131dd0c4fbad847d3a0c9/README.md"
+quote = "Concord renders a practical subset of Discord-style Markdown in message bodies:"

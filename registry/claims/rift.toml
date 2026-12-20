@@ -1,0 +1,5 @@
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/acsandmann/rift/blob/3906cc12a3cd3b86564ce4d582abeb69ed71223b/README.md"
+quote = "menubar icon that opens a menu for switching workspaces, changing layouts, and accessing quick rift controls"

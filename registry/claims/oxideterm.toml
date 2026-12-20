@@ -1,0 +1,128 @@
+[ligatures]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Font stacks with separate CJK fonts, ligatures and weights, and separate editor typography"
+
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Sixel and Kitty graphics, including Kitty animations"
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Separate app and terminal themes, a built-in theme editor, frosted glass, image and video backgrounds, and up to 16 split panes in one tab."
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "11 interface languages, IME input and bidirectional text"
+
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Split panes with draggable dividers, where a new local split opens in the same working directory"
+
+[shell-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Shell integration for Bash, Zsh, Fish, Nushell and PowerShell that tracks working directories, exit codes and command marks, and installs on remote servers from the app"
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "OxideTerm is a free, open-source native SSH client for macOS, Windows and Linux."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Command palette for actions and saved connections, and Zen mode for focusing on one page"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Markdown preview with tables, formulas and footnotes"
+
+[ai-assistant]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Connect to a server and its terminals, files, port forwards, code editor and host monitoring are all there, with an AI assistant when you want one."
+note = "AI is off until the user turns it on."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "MCP servers over stdio, Streamable HTTP or legacy SSE"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Manage installed plugins and browse the marketplace."
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Shell completions are available for Bash, Zsh, Fish, PowerShell and Elvish."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Search with regular expressions, case matching and multi-line queries, kept separately in every pane"
+
+[vector-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "A knowledge base of Markdown notes with BM25 keyword and HNSW vector search, CJK tokenization, and Mermaid diagrams in previews"
+note = "Part of OxideSens AI, which is off until the user turns it on."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Rollback backups, and recovery from an interrupted sync"
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "One switch, or the --offline flag, turns off update checks, version history and plugin marketplace requests, while local and intranet connections keep working, so it fits air-gapped networks."
+
+[sync]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Pick what syncs, merge changes made on several devices, and resolve each conflict yourself"
+
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Docker containers: status, ports, start, stop, restart and logs"
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Cloud Sync over WebDAV, S3-compatible storage (including Alibaba Cloud OSS), a Git repository, GitHub Gist, Dropbox, OneDrive, Google Drive or HTTP JSON"
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/AnalyseDeCircuit/oxideterm/blob/e5e1349d92222e96e1fe8edcdb53d9b981287672/README.md"
+quote = "Runs everywhere, connects to anything. macOS, Windows and Linux (x64, ARM64, RISC-V, LoongArch64), plus iOS & Android."
+note = "The mobile app is OxideTerm Mobile, developed in its own repository."

@@ -1,0 +1,17 @@
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ynqa/jnv/blob/9871ba34b611e3c1c559fdcb8d0bc227397c280e/README.md"
+quote = "Keybinds"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ynqa/jnv/blob/9871ba34b611e3c1c559fdcb8d0bc227397c280e/README.md"
+quote = "Syntax highlighting for JSON"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ynqa/jnv/blob/9871ba34b611e3c1c559fdcb8d0bc227397c280e/README.md"
+quote = "jnv uses a TOML format configuration file to customize various features."

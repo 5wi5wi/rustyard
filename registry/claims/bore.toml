@@ -1,0 +1,11 @@
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/ekzhang/bore"
+quote = "self-hosted"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ekzhang/bore/blob/00a735a89917642df62d84336a90d9476fa175b5/README.md"
+quote = "(bore totals about 400 lines of safe, async Rust code and is trivial to set up — just run a single binary for the client and server.)"

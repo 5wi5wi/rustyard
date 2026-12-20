@@ -1,0 +1,29 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/reformed-agent/blob/c1cee1d4c3e4a641b5952393ef1be342af41ee1e/README.md"
+quote = "Reformation skin: the default terminal theme, a palette for a pure black canvas"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/yungSNAT/reformed-agent"
+quote = "tui"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/reformed-agent/blob/c1cee1d4c3e4a641b5952393ef1be342af41ee1e/README.md"
+quote = "MCP: connecting MCP servers, and serving Reformed's tools over MCP."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/reformed-agent/blob/c1cee1d4c3e4a641b5952393ef1be342af41ee1e/README.md"
+quote = "The Linux image supports amd64, arm64, arm/v7, 386 and riscv64."
+
+[single-sign-on]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yungSNAT/reformed-agent/blob/c1cee1d4c3e4a641b5952393ef1be342af41ee1e/README.md"
+quote = "hermes-http supports a Rust-native dashboard OIDC mode while preserving HERMES_HTTP_API_KEY bearer access for machine clients."

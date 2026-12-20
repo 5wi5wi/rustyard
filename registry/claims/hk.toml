@@ -1,0 +1,6 @@
+[linter]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/jdx/hk/blob/3cbea7817fe428f7f25b962f9c165ec118b296d9/README.md"
+quote = "hk runs linters and fixers in parallel."
+note = "Runs external linters as steps; the checking itself is done by those separate programs."

@@ -1,0 +1,12 @@
+[tui]
+state = "partial"
+source = "upstream"
+evidence = "https://github.com/hcavarsan/kftray"
+quote = "tui"
+note = "The terminal interface is kftui, a separate program from the same project. The registry installs the kftray desktop app."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hcavarsan/kftray/blob/127d6c137430cdc0d13d8f5d1831945d70b566f2/README.md"
+quote = "kftray runs as a desktop app with system tray integration."

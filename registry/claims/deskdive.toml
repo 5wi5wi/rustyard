@@ -1,0 +1,5 @@
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/lymvista/DeskDive/blob/d602aeefa3f9d520258a3dbb7a346fe63ff7da07/README.md"
+quote = "DeskDive gives any AI model (or existing coding agent) low-latency screen observation, pointer/keyboard control, and click-through overlays with no Electron shell and no CUDA requirement."

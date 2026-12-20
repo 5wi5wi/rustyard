@@ -52,3 +52,9 @@ state = "yes"
 source = "extracted"
 evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
 quote = "No hosted account, no vendor control plane, no telemetry."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/spacedriveapp/spacedrive/blob/538dc3b19de06f5bab890bc521591a7e71e9ddcc/README.md"
+quote = "The desktop app, web interface, mobile clients, CLI, generated SDKs, skills, and MCP server all call the same registered operations."

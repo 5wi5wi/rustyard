@@ -1,0 +1,29 @@
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/anicraft/blob/08ab8e5a1a36079f50d9495d9c62e12885091be3/README.md"
+quote = "Shortcut editor (F1): interactive keymap editor to customize, rebind or clear any tool or command shortcut."
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/anicraft/blob/08ab8e5a1a36079f50d9495d9c62e12885091be3/README.md"
+quote = "Command palette: every engine command, one search away (Ctrl+K)"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/anicraft/blob/08ab8e5a1a36079f50d9495d9c62e12885091be3/README.md"
+quote = "Drive the same engine from the UI, the CLI, a JSON-lines channel or the MCP server, so Claude and other agents can draw, animate and export."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/anicraft/blob/08ab8e5a1a36079f50d9495d9c62e12885091be3/README.md"
+quote = "It runs natively on macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/anicraft/blob/08ab8e5a1a36079f50d9495d9c62e12885091be3/README.md"
+quote = "Command palette (Ctrl+K): quick fuzzy search and execution of all engine commands."

@@ -1,0 +1,6 @@
+[rest-api]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/harehare/mq/blob/471e74bca0c52f813fa0ae56a25447e2ab36a886/README.md"
+quote = "mq is also available as a hosted REST API (see mq-web-api)."
+note = "Through the separate mq-web-api service, also hosted at api.mqlang.org."

@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/gorilla-devs/ferium/blob/9d6f16a5397edbfde8cbe82c0e6657355105b7e1/README.md"
+quote = "Ferium stores profile and modpack information in its config file."

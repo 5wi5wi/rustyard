@@ -1,0 +1,29 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/leepokai/Codync/blob/34daa9c40752b839b3aaf1b5d930c03b557e457e/README.md"
+quote = "A new bot can live on any of them, and the desktop app on Mac, Windows and Linux reaches your SSH machines too."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/leepokai/Codync/blob/34daa9c40752b839b3aaf1b5d930c03b557e457e/README.md"
+quote = "Native SwiftUI on the iPhone, one desktop app for Mac, Windows and Linux (Electron), and a terminal UI for SSH."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/leepokai/Codync/blob/34daa9c40752b839b3aaf1b5d930c03b557e457e/README.md"
+quote = "For non-interactive work, send a message and wait for a machine-readable result:"
+
+[end-to-end-encryption]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/leepokai/Codync/blob/34daa9c40752b839b3aaf1b5d930c03b557e457e/README.md"
+quote = "Traffic is end-to-end encrypted between your phone and your computer, so the relay only forwards ciphertext."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/leepokai/Codync"
+quote = "self-hosted"

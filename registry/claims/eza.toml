@@ -1,0 +1,12 @@
+[config-file]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/eza-community/eza/blob/471bfbc7b03cbac8c738e8d9050edb06ee79132a/README.md"
+quote = "Configuration theme.yml file for customization of colors and icons."
+note = "Only colors and icons live in theme.yml; other options are command-line flags or environment variables."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/eza-community/eza/blob/471bfbc7b03cbac8c738e8d9050edb06ee79132a/README.md"
+quote = "And it’s small, fast, and just one single binary."

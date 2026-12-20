@@ -1,0 +1,5 @@
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alphaXiv/OpenResearch/blob/69ebeef208cf17383031cd4c7513efc5b8598d28/README.md"
+quote = "Run experiments locally or use SSH, Slurm, Kubernetes, Modal, Tinker, Ray, Hugging Face Jobs, and managed OpenResearch compute."

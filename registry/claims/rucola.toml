@@ -1,0 +1,25 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Linus-Mussmaecher/rucola/blob/67b4e9d40a65e57b13cd6b38753d17fc3ef40043/README.md"
+quote = "Default themes will adjust to your terminal colors, but the entire style can be fully customized."
+
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Linus-Mussmaecher/rucola/blob/67b4e9d40a65e57b13cd6b38753d17fc3ef40043/README.md"
+quote = "Provide all of this functionality from within a terminal user interface."
+
+[syntax-highlighting]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Linus-Mussmaecher/rucola/blob/67b4e9d40a65e57b13cd6b38753d17fc3ef40043/README.md"
+quote = "Optionally compile notes to HTML-documents, including LaTeX compilation and code highlighting, on the fly and show them in an external viewer."
+note = "Code is highlighted only in the optional HTML export, which is shown in an external viewer."
+
+[markdown]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Linus-Mussmaecher/rucola/blob/67b4e9d40a65e57b13cd6b38753d17fc3ef40043/README.md"
+quote = "Optionally compile notes to HTML-documents, including LaTeX compilation and code highlighting, on the fly and show them in an external viewer."
+note = "It renders notes to HTML, which an external viewer then shows."

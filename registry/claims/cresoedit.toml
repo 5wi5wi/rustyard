@@ -1,0 +1,54 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "19 built-in themes, from Obsidian to Paper."
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "File → Connect to SSH Host… opens a folder on another machine with your SSH config, keys, and agent."
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "Multi-cursor with ⌘D (Ctrl+D on Linux) and Select All Occurrences, comments with ⌘/ (Ctrl+/), folding, snippets, and Format on save."
+
+[mcp]
+state = "plugin"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "They can also give agent chats their own tools through MCP servers."
+note = "Per the README, MCP tools for agent chats come from Rust extensions the editor loads."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "Community extensions join the signed catalog by pull request to cresoedit-addons."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "Editor commands in WebAssembly work too."
+
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "Project indexing, text search, and Git operations run in the background so you can keep editing."
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "Local-first and open source."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/cresohq/cresoedit/blob/f21c64cf1085e7fb61e0d2f013f60a17c77b1304/README.md"
+quote = "CresoEdit has no telemetry or analytics."

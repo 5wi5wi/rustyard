@@ -1,0 +1,35 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "AI-agent ready — built-in MCP (Model Context Protocol) server: let Claude, Cursor & other AI clients manage your downloads"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "Automation & remote management — RSS subscriptions, scheduled queues, webhooks, plugins and optional FluxCloud device collaboration"
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "The fluxdown CLI connects to the running desktop or server HTTP API by default."
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "One engine, multiple clients — native GPUI desktop, Kotlin Android and SwiftUI iOS apps, React Web UI and CLI"
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "GPUI desktop and React Web management, light/dark themes, custom themes, task details and segment visualization; desktop tray keeps the service available after the UI closes"
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/zerx-lab/FluxDown/blob/abbe6a98991fab46a2303c0c22119c42b0b76a15/README.md"
+quote = "One engine, multiple clients — native GPUI desktop, Kotlin Android and SwiftUI iOS apps, React Web UI and CLI"

@@ -1,0 +1,70 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Themes: Ferris IDEA Dark (default), Ferris IDEA Light, a dark theme from the open platform files; compact mode"
+
+[accessibility]
+state = "planned"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "A Windows build (ADR-0036, proposed) and a screen-reader tree through upstream GPUI (ADR-0019)."
+note = "No screen-reader support today. A screen-reader tree is on the roadmap."
+
+[ssh-client]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Remote Host tool window over the system ssh: browse, edit with upload on save, SSH terminal; drag files between the Project tree and the host, never replacing a file"
+note = "The Remote Host tool window with its SSH terminal is Experimental."
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Keymap: the open macOS keymap bundled, Keymap page with search, recording and conflicts"
+
+[lsp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Ferris IDEA is a desktop IDE written in Rust: editor, code insight through language servers, debugger, Git, database tools, HTTP client and terminal in one window."
+
+[remote-development]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Remote projects over SSH with a backend on the host: Experimental"
+note = "Remote development is marked Experimental."
+
+[ai-assistant]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "The built-in AI Assistant is an optional chat with your endpoint."
+note = "AI Chat and inline completion are Experimental and off by default."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "For any other MCP client, the same server as a configuration entry:"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Plugins as WebAssembly modules in a sandbox with fuel and memory limits: actions, inspections with quick fixes, completion, file types, tool window"
+
+[test-runner]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Debugger over DAP with six adapters; test runner with a result tree: Works"
+
+[container-management]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/DamienDrash/ferris-idea/blob/37843f0e61b9a526be5039a6ddf58f16e202b0b3/README.md"
+quote = "Containers: Docker over the Engine API, Compose with scaling, Kubernetes through kubectl; a tree with networks, volumes and Kubernetes sections; prune, shells, logs, port forwards, debug containers"
+note = "Containers and Kubernetes are marked Experimental."

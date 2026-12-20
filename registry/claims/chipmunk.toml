@@ -1,0 +1,5 @@
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/esrlabs/chipmunk/blob/9250b3d10933f2a00092347f8d57fe304e26b7c3/README.md"
+quote = "The search engine works dynamically - results are updated in real time as new data is added."

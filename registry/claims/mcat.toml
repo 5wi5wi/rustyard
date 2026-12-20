@@ -1,0 +1,17 @@
+[terminal-images]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/Skardyy/mcat"
+quote = "sixel"
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Skardyy/mcat/blob/db532c7220153f9204565544c6b77b342752daee/README.md"
+quote = "View images, video, Markdown, PDF, and Office documents In your Terminal"
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Skardyy/mcat/blob/db532c7220153f9204565544c6b77b342752daee/README.md"
+quote = "View images, video, Markdown, PDF, and Office documents In your Terminal"

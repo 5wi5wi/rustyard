@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dtolnay/cargo-expand/blob/d877f3802a1c9de512c673c70db6bee0203f3eb3/README.md"
+quote = "Set the default syntax highlighting theme with the theme setting:"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dtolnay/cargo-expand/blob/d877f3802a1c9de512c673c70db6bee0203f3eb3/README.md"
+quote = "Set the default syntax highlighting theme with the theme setting:"

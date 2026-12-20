@@ -1,0 +1,5 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/wasm-bindgen/wasm-pack/blob/2071114c20da83c5e7173a2fe1044bd656a22f16/README.md"
+quote = "wasm-pack helps you build rust-generated WebAssembly packages that you could publish to the npm registry, or otherwise use alongside any javascript packages in workflows that you already use, such as webpack."

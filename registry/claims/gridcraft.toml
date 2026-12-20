@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/gridcraft/blob/894b418bf24f4366c83e35a964567c876cfe6df1/README.md"
+quote = "Dark mode and the Insert tab: tables, charts, sparklines, pictures, shapes, links and comments."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/gridcraft/blob/894b418bf24f4366c83e35a964567c876cfe6df1/README.md"
+quote = "Page Break Preview, print settings, and PDF export and printing."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/gridcraft/blob/894b418bf24f4366c83e35a964567c876cfe6df1/README.md"
+quote = "Every ribbon button, menu item, dialog, keystroke and mouse gesture is a command that agents can run over a JSON control channel, an MCP server, or the CLI."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/gridcraft/blob/894b418bf24f4366c83e35a964567c876cfe6df1/README.md"
+quote = "It runs natively on macOS, Windows, Linux and BSD, and in the browser via WebAssembly."

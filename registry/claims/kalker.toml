@@ -1,0 +1,11 @@
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/PaddiM8/kalker/blob/608e2a41b324d47419ee2837692507b0afc5c578/README.md"
+quote = "It runs on Windows, macOS, Linux, Android, and in web browsers (with WebAssembly)."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/PaddiM8/kalker/blob/608e2a41b324d47419ee2837692507b0afc5c578/README.md"
+quote = "It runs on Windows, macOS, Linux, Android, and in web browsers (with WebAssembly)."

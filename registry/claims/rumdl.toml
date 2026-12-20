@@ -1,0 +1,41 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "🔧 Highly configurable with TOML-based config files"
+
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "Print a shell completion script for rumdl to stdout."
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "For integration with other tools and automation, use --output-format json:"
+
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "--respect-gitignore: Respect .gitignore, .ignore and git exclude files when scanning directories (.markdownlintignore always applies; neither applies to explicitly named files)"
+
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "Inspired by Ruff, it combines linting, formatting, caching, and editor integration in a single tool."
+
+[watch-mode]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "-w, --watch: Run in watch mode by re-running whenever files change"
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rvben/rumdl/blob/39711502e33cc457916482f8b2dcf062ea955cea/README.md"
+quote = "📦 Zero dependencies - single binary with no runtime requirements"

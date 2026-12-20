@@ -1,0 +1,5 @@
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aannoo/hcom/blob/47e6d9f94618e695f2e6125c2fe1553149dd62eb/README.md"
+quote = "Bundled and user scripts (~/.hcom/scripts/) for multi-agent patterns:"

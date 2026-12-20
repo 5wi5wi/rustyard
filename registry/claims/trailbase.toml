@@ -1,0 +1,17 @@
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/trailbaseio/trailbase/blob/ae92e5f96edb0b5ccab34bff64890ff493dc2f79/README.md"
+quote = "Simplify with fewer moving parts: an easy to self-host, single-executable, extensible backend for your mobile, web or desktop application."
+
+[container-image]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/trailbaseio/trailbase/blob/ae92e5f96edb0b5ccab34bff64890ff493dc2f79/README.md"
+quote = "Pre-built binaries are available as GitHub releases for Linux, MacOS and Windows or Docker images."
+
+[single-binary]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/trailbaseio/trailbase/blob/ae92e5f96edb0b5ccab34bff64890ff493dc2f79/README.md"
+quote = "Simplify with fewer moving parts: an easy to self-host, single-executable, extensible backend for your mobile, web or desktop application."

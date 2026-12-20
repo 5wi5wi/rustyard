@@ -1,0 +1,5 @@
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/espanso/espanso/blob/2c5fe2e2982dc38b79cd577a242b31c7edbd7cd8/README.md"
+quote = "Privacy-first (100% local, no tracking)"

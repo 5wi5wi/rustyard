@@ -1,0 +1,11 @@
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pacak/cargo-show-asm/blob/5c0b140c004b1a90cd839745cedced6549995eea/README.md"
+quote = "Output item list as JSON instead of human-readable format"
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/pacak/cargo-show-asm/blob/5c0b140c004b1a90cd839745cedced6549995eea/README.md"
+quote = "List functions that call something matching this regex"

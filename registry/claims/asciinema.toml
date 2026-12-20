@@ -1,0 +1,18 @@
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/asciinema/asciinema/blob/563c3a051aac68f43b93e0e022b8666427de1a3c/README.md"
+quote = "headless mode, configurable terminal window size, and exit-status propagation for scripted and CI-friendly recording and streaming,"
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/asciinema/asciinema/blob/563c3a051aac68f43b93e0e022b8666427de1a3c/README.md"
+quote = "configuration file support for defaults such as recording command, capture options, playback speed, idle time limit, notifications, and key bindings,"
+
+[self-hostable]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/asciinema/asciinema/blob/563c3a051aac68f43b93e0e022b8666427de1a3c/README.md"
+quote = "integration with asciinema server, e.g. asciinema.org, for uploads, hosting, remote live streaming, self-hosted servers, visibility control, descriptions, and synchronized audio URLs."
+note = "The server is the separate asciinema server project; the CLI can upload and stream to a self-hosted one."

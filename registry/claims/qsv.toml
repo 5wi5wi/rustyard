@@ -1,0 +1,18 @@
+[pdf]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/dathere/qsv/blob/58b1db93665cb5d5684c78fb53422cc12515d5d2/README.md"
+quote = "Outputs self-contained, interactive HTML or static PNG/SVG/PDF/JPEG/WebP with the viz_static feature."
+note = "Only the viz command exports PDF, and only in builds with the viz_static feature; sniff merely detects PDF MIME type."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dathere/qsv/blob/58b1db93665cb5d5684c78fb53422cc12515d5d2/README.md"
+quote = "For complex data-wrangling tasks, you can use Luau and Python scripts."
+
+[regex]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dathere/qsv/blob/58b1db93665cb5d5684c78fb53422cc12515d5d2/README.md"
+quote = "The --select option and several commands (apply, applydp, datefmt, exclude, fetchpost, replace, schema, search, searchset, select, sqlp, stats & validate) allow the user to specify regular expressions."

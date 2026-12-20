@@ -1,0 +1,23 @@
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mierak/rmpc/blob/48c1a6b583f9585f38da12924e9c523f3bf776a7/README.md"
+quote = "Album cover art display if your terminal supports either of Kitty, Sixel, Iterm2 protocols, or via ueberzuggpp"
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mierak/rmpc/blob/48c1a6b583f9585f38da12924e9c523f3bf776a7/README.md"
+quote = "Create any color theme you want"
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/mierak/rmpc"
+quote = "tui"
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mierak/rmpc/blob/48c1a6b583f9585f38da12924e9c523f3bf776a7/README.md"
+quote = "Support scripting through basic CLI mode and script hooks"

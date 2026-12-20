@@ -1,0 +1,24 @@
+[scripting]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/kividbio/kividb/blob/213de5f55ee7435dd783b136af2cbb076a931978/README.md"
+quote = "Lua scripting: EVAL, FUNCTION and FCALL in the lua and full builds; scripts that keep to their keys run in parallel (docs/SCRIPTS.md, builds)"
+note = "Lua scripting is only in the lua and full builds."
+
+[full-text-search]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/kividbio/kividb"
+quote = "full-text-search"
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kividbio/kividb/blob/213de5f55ee7435dd783b136af2cbb076a931978/README.md"
+quote = "It speaks the Redis protocol (RESP2 and RESP3), so existing Redis clients, redis-cli and libraries work unchanged, and it has full-text and vector search built in."
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/kividbio/kividb/blob/213de5f55ee7435dd783b136af2cbb076a931978/README.md"
+quote = "Replication and cluster: --replicaof, cluster mode with gossip, failure detection, failover and atomic slot migration, and Redis Sentinel (docs/SENTINEL.md)"

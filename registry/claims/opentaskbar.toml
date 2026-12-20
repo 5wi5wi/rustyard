@@ -1,0 +1,5 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/alztrk/opentaskbar/blob/5ff08f21dc809d2c2e6f0507f4cd837b3f0bf516/README.md"
+quote = "Move it to the bottom, left or right of your screen; change its size, corners and see-through look; pick one of six color themes or add your own."

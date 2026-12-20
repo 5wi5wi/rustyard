@@ -1,0 +1,5 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jtroo/kanata/blob/9bb0c1f81b5ab0c51157e4e449e165481f92356f/README.md"
+quote = "Human-readable configuration file."

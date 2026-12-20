@@ -1,0 +1,11 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dalance/procs/blob/31039376fbc675d752a4ba3dd2971b876498bb3b/README.md"
+quote = "[style] section defines colors of header, unit and each styles."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dalance/procs/blob/31039376fbc675d752a4ba3dd2971b876498bb3b/README.md"
+quote = "You can change configuration by writing a configuration file."

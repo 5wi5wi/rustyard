@@ -1,0 +1,11 @@
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/harlanc/xiu/blob/67039a24843f48d35703bd2c07dc1157916c5a11/README.md"
+quote = "Support configuring the service using command line or a v2 TOML configuration file."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/harlanc/xiu/blob/67039a24843f48d35703bd2c07dc1157916c5a11/README.md"
+quote = "Support HTTP API and webhook notifications (on_publish, on_unpublish, on_play, on_stop, on_hls)."

@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yinnho/diting/blob/9d3c57bdbda4cca127e881eb3f01b9af0bd41f2f/README.md"
+quote = "Documents & video — deterministic markdown → HTML + diagrams, byte-identical by construction; page sets export to PDF / PPTX / DOCX and timeline MP4 video"
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/yinnho/diting/blob/9d3c57bdbda4cca127e881eb3f01b9af0bd41f2f/README.md"
+quote = "Self-host under Apache-2.0 — a single local binary, zero external runtime dependencies."
+
+[single-binary]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/yinnho/diting"
+quote = "single-binary"

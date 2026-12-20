@@ -1,0 +1,17 @@
+[full-text-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/HelixDB/helix-db/blob/22dc2051c6432e9177b86f06078a6a42da5c68f6/README.md"
+quote = "HelixDB is an open-source (Apache 2.0) graph database with native vector search and BM25 full-text search, built in Rust on object storage."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/HelixDB/helix-db/blob/22dc2051c6432e9177b86f06078a6a42da5c68f6/README.md"
+quote = "HelixDB is an open-source (Apache 2.0) graph database with native vector search and BM25 full-text search, built in Rust on object storage."
+
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/HelixDB/helix-db/blob/22dc2051c6432e9177b86f06078a6a42da5c68f6/README.md"
+quote = "Run it embedded inside your own process, as a local or self-hosted server (in memory, on disk, or on S3-compatible object storage), or on Helix Cloud."

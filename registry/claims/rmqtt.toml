@@ -1,0 +1,11 @@
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rmqtt/rmqtt/blob/bbbb7314bd047688707c6c650866f377d8d3f684/README.md"
+quote = "HTTP APIs;"
+
+[clustering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/rmqtt/rmqtt/blob/bbbb7314bd047688707c6c650866f377d8d3f684/README.md"
+quote = "Distributed cluster;"

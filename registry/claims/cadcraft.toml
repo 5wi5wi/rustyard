@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/cadcraft/blob/8ba4ac547b9f402689344e457f9f43d288f834c4/README.md"
+quote = "PDF plotting, SVG and PNG export."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/cadcraft/blob/8ba4ac547b9f402689344e457f9f43d288f834c4/README.md"
+quote = "MCP tools include command_line (type at the prompt), execute (any command with JSON), inspect_drawing, query_entities, render (returns a PNG) and, when connected to the app, screenshot and ui_click."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/cadcraft/blob/8ba4ac547b9f402689344e457f9f43d288f834c4/README.md"
+quote = "It runs natively on macOS, Windows, Linux and FreeBSD, and in the browser via WebAssembly."

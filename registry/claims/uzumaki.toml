@@ -1,0 +1,18 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hanami117/uzumaki/blob/efd003a0ddde40c9d34b96a32b2faa4a1aa8e5af/README.md"
+quote = "Make it yours: dark, light or system theme, three app icons, and backgrounds (the built-in swirl, your own picture or the current cover) with dither, ASCII, halftone, scanline or blur effects."
+
+[works-offline]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/hanami117/uzumaki/blob/efd003a0ddde40c9d34b96a32b2faa4a1aa8e5af/README.md"
+quote = "The library is kept on disk, so it opens at once and you can browse it offline."
+note = "The library and cached playlists can be browsed offline; streaming from Apple Music still needs a connection."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/hanami117/uzumaki/blob/efd003a0ddde40c9d34b96a32b2faa4a1aa8e5af/README.md"
+quote = "Desktop integration: media keys and desktop widgets (MPRIS on Linux, Now Playing on macOS, the media overlay on Windows), a tray or menu bar icon, close to tray, and song notifications."

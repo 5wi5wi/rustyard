@@ -1,0 +1,5 @@
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/jmacdonald/amp/blob/b5d2a449c0c01653416c9d52e1f552ceb0288b95/README.md"
+quote = "Amp's internals (data structures, syntax highlighting, workspace management, etc.) have been built as a separate crate: scribe."

@@ -1,0 +1,5 @@
+[shell-completions]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ouch-org/ouch/blob/2e3f7d83aba7ab9728d375ec96217c1816ef045c/README.md"
+quote = "Shell completions and man pages."

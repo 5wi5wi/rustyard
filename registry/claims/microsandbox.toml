@@ -1,0 +1,12 @@
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/superradcompany/microsandbox/blob/0d33a45a4f2aaea690da2aeef0d5b8a81317dbd0/README.md"
+quote = "Agent-Ready: Your agents can create their own sandboxes with our Agent Skills and MCP server."
+note = "The MCP server is a separate program (microsandbox-mcp)."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/superradcompany/microsandbox/blob/0d33a45a4f2aaea690da2aeef0d5b8a81317dbd0/README.md"
+quote = "Microsandbox runs untrusted workloads inside fast, local microVMs: AI agents, user code, plugins, CI jobs, dev environments, scrapers, and automation."

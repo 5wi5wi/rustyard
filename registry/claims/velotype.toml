@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/manyougz/velotype/blob/07a24a9b5b953539dede8e61a1f7d9d0adbba590/README.md"
+quote = "🎨 Theme customization: Themes can customize global colors, typography, spacing, menus, dialogs, editor layout tokens, and language packs."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/manyougz/velotype/blob/07a24a9b5b953539dede8e61a1f7d9d0adbba590/README.md"
+quote = "Theme files can override global colors, fonts, sizes, menus, dialogs, table controls, image placeholders, code highlighting colors, and layout-related tokens."
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/manyougz/velotype/blob/07a24a9b5b953539dede8e61a1f7d9d0adbba590/README.md"
+quote = "A Rust + GPUI native Markdown editor with WYSIWYG and source editing modes."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/manyougz/velotype/blob/07a24a9b5b953539dede8e61a1f7d9d0adbba590/README.md"
+quote = "Velotype already supports exporting the current Markdown document to HTML and PDF."

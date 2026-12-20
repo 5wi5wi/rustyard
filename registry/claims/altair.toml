@@ -1,0 +1,17 @@
+[gpu-rendering]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dcryptoniun/AltairAppStore/blob/c96f4cd2758d54588a6b22426eb04356d8b5e445/README.md"
+quote = "Discover, install, update, organize, and back up desktop apps and global developer tools from one GPU-accelerated app — zero Electron, zero WebView2, zero telemetry."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dcryptoniun/AltairAppStore/blob/c96f4cd2758d54588a6b22426eb04356d8b5e445/README.md"
+quote = "The Windows CLI (altair.com / altair.exe) supports scripting and scheduled background checks (add to PATH via the installer or Settings → Shortcuts):"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dcryptoniun/AltairAppStore/blob/c96f4cd2758d54588a6b22426eb04356d8b5e445/README.md"
+quote = "SHA-256 verification fails closed on catalog and self-updates, and tokens live in Windows Credential Manager."

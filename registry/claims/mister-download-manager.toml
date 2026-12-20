@@ -1,0 +1,36 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "Day and dark mode, and themes: Classic, Native, High contrast, Metro, Adwaita, Breeze, Luna, Aero, Aqua and Emerald, or your own in a text file (how)."
+
+[accessibility]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "Works from the keyboard and with screen readers (Narrator, NVDA) (the keys)."
+note = "On Linux, screen readers (Orca) don't read its windows yet."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "Works from scripts and assistants: IDM's command-line switches, a command-line tool, a local API (how), aria2's RPC for AriaNg and other tools (how), and an MCP server for Claude, Cursor or VS Code (set it up)."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "Only some files from inside a .zip: Preview lists them, you tick the ones you want."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "On KDE Plasma and GNOME the tray icon takes the panel's colour, light or dark, like the icons beside it, and Show in folder opens the file manager you chose for folders."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/anefzaoui/misterdownloadmanager/blob/8583b6676990b65ea25899947518417cc48ae382/README.md"
+quote = "📱 MDM for Android: the APKs are on the download page, Google Play is coming"

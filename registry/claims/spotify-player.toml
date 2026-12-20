@@ -1,0 +1,31 @@
+[terminal-images]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/aome510/spotify-player/blob/8d17edec9bceb568e23aed290202bc64c9f05eb3/README.md"
+quote = "Image rendering is powered by ratatui-image, which auto-detects the terminal's graphics protocol (Kitty, iTerm2, Sixel) on startup."
+note = "Off by default; needs a build with the image feature."
+
+[tui]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/aome510/spotify-player"
+quote = "tui"
+
+[custom-keybindings]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aome510/spotify-player/blob/8d17edec9bceb568e23aed290202bc64c9f05eb3/README.md"
+quote = "To add or modify shortcuts, see the keymaps section."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/aome510/spotify-player/blob/8d17edec9bceb568e23aed290202bc64c9f05eb3/README.md"
+quote = "By default, configuration files are located in $HOME/.config/spotify-player."
+
+[fuzzy-search]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/aome510/spotify-player/blob/8d17edec9bceb568e23aed290202bc64c9f05eb3/README.md"
+quote = "To enable fuzzy search, build with the fzf feature (disabled by default)."
+note = "Off by default; needs a build with the fzf feature."

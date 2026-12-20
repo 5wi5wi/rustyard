@@ -1,0 +1,5 @@
+[s3-compatible]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/ModernRelay/omnigraph/blob/d1e6a73e87a51541ea66d56c0f51b3242ac753f9/README.md"
+quote = "Store graphs on local disk or S3-compatible storage: RustFS / MinIO, AWS S3 / R2, or Azure preview."

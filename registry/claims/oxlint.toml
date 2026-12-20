@@ -1,0 +1,5 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/oxc-project/oxc/blob/d55c02e5c0af1e53da06540baf7c68262b80f262/README.md"
+quote = "Preact, Shopify, ByteDance, and Shopee use oxlint for linting."

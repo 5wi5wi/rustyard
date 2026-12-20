@@ -1,0 +1,24 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/CyberTimon/RapidRAW/blob/8222c7c8883f4f99247e28c6917b4325109f03af/README.md"
+quote = "Added UI themes."
+
+[localization]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/CyberTimon/RapidRAW/blob/8222c7c8883f4f99247e28c6917b4325109f03af/README.md"
+quote = "RapidRAW is fully translated into the following 21 languages:"
+
+[self-hostable]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/CyberTimon/RapidRAW/blob/8222c7c8883f4f99247e28c6917b4325109f03af/README.md"
+quote = "For users with a capable GPU who want maximum control over generative features, RapidRAW connects directly to your local ComfyUI server through the RapidRAW-AI-Connector."
+note = "Only the generative AI features, through a local ComfyUI server and the separate RapidRAW-AI-Connector, instead of the paid RapidRAW Cloud."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/CyberTimon/RapidRAW/blob/8222c7c8883f4f99247e28c6917b4325109f03af/README.md"
+quote = "It delivers a simple, beautiful editing experience in a lightweight package for Windows, macOS, Linux, and Android."

@@ -1,0 +1,38 @@
+[splits]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "Watch many servers at once — split view for two sessions, a Wall pinboard for any terminals across hosts, and broadcast input to several sessions at once"
+
+[ssh-client]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "TL;DR — Submarine is a free, open-source SSH, SFTP and FTP client for Windows, macOS, Linux, Android, iPhone and iPad."
+
+[ai-assistant]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "Terminal, dual-pane SFTP and FTP, port forwarding, folder mirror, remote desktops, encrypted profile sync and an optional AI assistant in one native window."
+note = "Off until set up in Settings → AI assistant with your own AI provider."
+
+[mcp]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "An AI agent on your computer, such as Claude Code, connects through submarine mcp, an MCP server the agent starts."
+note = "Off until turned on in Settings → AI agents."
+
+[sync]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "Profiles are encrypted on your device, and optional cloud sync can keep them in step across your machines and your phone."
+note = "Cloud sync is optional and opt-in per account."
+
+[mobile-app]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/SinaXhpm/Submarine/blob/fd55944eb555c29686ce4b29ae2524844f4eb076/README.md"
+quote = "A fast, free, open-source remote-access client for Windows, macOS, Linux, Android, iPhone and iPad."

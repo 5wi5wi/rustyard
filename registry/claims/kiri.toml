@@ -1,0 +1,11 @@
+[container-management]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/libracoder/kiri/blob/d7547d7ae497f23665d17da2867d86360443cec2/README.md"
+quote = "Kiri runs containers in one small Linux VM (or straight on the kernel on Linux) and speaks the Docker Engine API, so your tools just work."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/libracoder/kiri/blob/d7547d7ae497f23665d17da2867d86360443cec2/README.md"
+quote = "Kiri updates itself, and checks each new release's signature first."

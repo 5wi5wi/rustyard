@@ -1,0 +1,66 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Themes — Customize the launcher's appearance with built-in themes or create your own"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Streaming responses, LaTeX math, syntax highlighting, and Mermaid diagrams included."
+
+[markdown]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Clipboard History — Search and reuse anything you've copied, with rich markdown, syntax highlighting, and LaTeX rendering for text items."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Asyar Assistant is built in — press Tab from the empty launcher to summon it."
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "BYOK across 6 providers — OpenAI, Anthropic, Google, Ollama, OpenRouter, or any OpenAI-compatible endpoint."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "MCP (Model Context Protocol) — Connect any MCP-compatible server."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Real previews — images get real thumbnails, text/code files show their content, and (macOS) other file types get a Quick Look-style preview — all served from a Rust-generated cache, never by loading a whole file into the UI."
+
+[backups]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Backup & Restore — Export and import your data locally; optional password encryption for sensitive fields"
+
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Works fully offline"
+
+[no-account]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "No account or login required"
+
+[end-to-end-encryption]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/Xoshbin/asyar/blob/914bea80664dab0cf50f72530002a6c79b1bfe46/README.md"
+quote = "Opt-in passphrase-based E2EE on top of the per-item sync layer."
+note = "End-to-end encryption is opt-in for cloud sync and off by default."

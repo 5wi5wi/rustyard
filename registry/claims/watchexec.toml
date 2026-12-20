@@ -1,0 +1,5 @@
+[gitignore-aware]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/watchexec/watchexec/blob/779c9f694c52ebeb2dd3b491283e5b916ce6a8fe/README.md"
+quote = "Loads .gitignore and .ignore files"

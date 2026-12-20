@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/0xMassi/webclaw/blob/0af17bee1b61d4ad685a5fa88971db6476b5864c/README.md"
+quote = "CLI, MCP server, REST API, and SDKs for AI agents and RAG pipelines."
+
+[rest-api]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/0xMassi/webclaw/blob/0af17bee1b61d4ad685a5fa88971db6476b5864c/README.md"
+quote = "CLI, MCP server, REST API, and SDKs for AI agents and RAG pipelines."
+
+[self-hostable]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/0xMassi/webclaw/blob/0af17bee1b61d4ad685a5fa88971db6476b5864c/README.md"
+quote = "This repo contains the open-source CLI, MCP server, extraction engine, and self-hostable server."

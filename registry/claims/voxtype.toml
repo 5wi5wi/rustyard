@@ -1,0 +1,23 @@
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/peteonrails/voxtype/blob/2b5eca094089a4e02d8e496922467d1eb2e09194/README.md"
+quote = "Voxtype runs Cohere Transcribe (#1 on the Open ASR Leaderboard) faster than realtime on a plain Zen 4 CPU."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/peteonrails/voxtype/blob/2b5eca094089a4e02d8e496922467d1eb2e09194/README.md"
+quote = "Config file location: ~/.config/voxtype/config.toml"
+
+[machine-readable-output]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/peteonrails/voxtype/blob/2b5eca094089a4e02d8e496922467d1eb2e09194/README.md"
+quote = "Use --extended to include model, device, and backend in the JSON output:"
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/peteonrails/voxtype/blob/2b5eca094089a4e02d8e496922467d1eb2e09194/README.md"
+quote = "No telemetry."

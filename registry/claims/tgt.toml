@@ -1,0 +1,5 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/FedericoBruzzone/tgt/blob/fb443d8f7803a2f7f0acc783460d5b2140a5ebe4/README.md"
+quote = "tgt is a terminal user interface for Telegram, written in Rust."

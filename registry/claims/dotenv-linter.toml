@@ -1,0 +1,5 @@
+[linter]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/dotenv-linter/dotenv-linter/blob/a71cb725fc34c446c691ff32f70aeff4ffa977e4/README.md"
+quote = "⚡️Lightning-fast linter for .env files."

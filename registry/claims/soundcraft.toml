@@ -1,0 +1,17 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/soundcraft/blob/073a24ba363165a5a763d56e2235a578cd90f833/README.md"
+quote = "Everything you can click is also a command with an id and JSON parameters, and the same commands are reachable from the menus, the keyboard, the command line, a JSON control channel and an MCP server."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/soundcraft/blob/073a24ba363165a5a763d56e2235a578cd90f833/README.md"
+quote = "CLAP plugins load too."
+
+[webassembly]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/soundcraft/blob/073a24ba363165a5a763d56e2235a578cd90f833/README.md"
+quote = "Signed builds for macOS (Apple silicon and Intel), Windows (x64 and ARM64), Linux (AppImage, deb, rpm, Flatpak, Arch), FreeBSD, and a WebAssembly build that runs in the browser."

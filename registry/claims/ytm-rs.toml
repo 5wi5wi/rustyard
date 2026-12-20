@@ -1,0 +1,24 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/grapedjuice/ytm-rs/blob/9403a596f9df4f654166712e6ebccfb8ab2defbd/README.md"
+quote = "30 themes: 27 rebuilt from the Better Lyrics community themes, such as Apple Music, Spicy, Spinning Record, reCover and Material 3, plus the app's own Aeri and Classic looks and Fluent, in the style of Windows 11."
+
+[works-offline]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/grapedjuice/ytm-rs/blob/9403a596f9df4f654166712e6ebccfb8ab2defbd/README.md"
+quote = "Saved songs are marked in lists, listed in Library › Downloads and play offline."
+note = "Only downloaded songs play offline; streaming needs a connection."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/grapedjuice/ytm-rs/blob/9403a596f9df4f654166712e6ebccfb8ab2defbd/README.md"
+quote = "System-wide media shortcuts: play/pause, next, previous, volume and Recognize song work while another app is in front or the window is in the tray."
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/grapedjuice/ytm-rs/blob/9403a596f9df4f654166712e6ebccfb8ab2defbd/README.md"
+quote = "Automatic updates in the background for both the installed and portable versions, with release notes when an update is ready."

@@ -1,0 +1,29 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tsirysndr/music-player/blob/8f891e4da62be1d614aa2a98d1782a32ccf3bf3e/README.md"
+quote = "🖥️ Terminal UI (ratatui) with an fzf-style fuzzy finder, neovim-inspired status line and ? help overlay"
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tsirysndr/music-player/blob/8f891e4da62be1d614aa2a98d1782a32ccf3bf3e/README.md"
+quote = "Once the MCP server is registered, these all work from a chat prompt."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tsirysndr/music-player/blob/8f891e4da62be1d614aa2a98d1782a32ccf3bf3e/README.md"
+quote = "🖥️ Terminal UI (ratatui) with an fzf-style fuzzy finder, neovim-inspired status line and ? help overlay"
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/tsirysndr/music-player"
+quote = "self-hosted"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tsirysndr/music-player/blob/8f891e4da62be1d614aa2a98d1782a32ccf3bf3e/README.md"
+quote = "The daemon indexes your library into SQLite (with FTS5 full-text search) and exposes it over gRPC, GraphQL and a web UI — controllable from the terminal UI, the browser, or the desktop app."

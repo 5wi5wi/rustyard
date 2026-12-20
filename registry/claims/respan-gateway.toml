@@ -1,0 +1,30 @@
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/respanai/respan-gateway/blob/55a24d2d8140d58097ffb717094079fdaf81b4f6/README.md"
+quote = "No config file needed: every provider whose key is set is ready."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/respanai/respan-gateway/blob/55a24d2d8140d58097ffb717094079fdaf81b4f6/README.md"
+quote = "Put MCP servers or built-in tools (web search, browsers, code sandboxes, memory) behind the gateway."
+
+[plugins]
+state = "partial"
+source = "extracted"
+evidence = "https://github.com/respanai/respan-gateway/blob/55a24d2d8140d58097ffb717094079fdaf81b4f6/README.md"
+quote = "One trait, four hooks: a plugin is a few lines of Rust, on the same API every built-in feature uses."
+note = "Plugins are Rust compiled into the gateway; there is no dynamic loading, so you rebuild the binary to add one."
+
+[self-hostable]
+state = "yes"
+source = "upstream"
+evidence = "https://github.com/respanai/respan-gateway"
+quote = "self-hosted"
+
+[web-ui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/respanai/respan-gateway/blob/55a24d2d8140d58097ffb717094079fdaf81b4f6/README.md"
+quote = "Telemetry is built in: the web UI logs every call's cost, latency and tokens, and with a Respan key every request is traced in Respan."

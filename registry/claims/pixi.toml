@@ -1,0 +1,5 @@
+[package-manager]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/prefix-dev/pixi/blob/8d26034d54326974fe4c4fb55ecd13af86c523fb/README.md"
+quote = "Always includes an up-to-date lock file."

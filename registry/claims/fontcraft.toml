@@ -1,0 +1,5 @@
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/storytold/fontcraft/blob/edb80a5e25f00508b16aca0c1eed45003dd118c2/README.md"
+quote = "Browse: the Google Fonts and Noto collections, from indexes built into the app, so browsing and searching work offline."

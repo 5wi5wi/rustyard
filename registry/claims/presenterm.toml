@@ -1,0 +1,17 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mfontanini/presenterm/blob/aa667f91352e22e3376e1ed601f9be8559e0e1af/README.md"
+quote = "Customizable themes including colors, margins, layout (left/center aligned content), footer for every slide, etc. Several built-in themes can give your presentation the look you want without having to define your own."
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mfontanini/presenterm/blob/aa667f91352e22e3376e1ed601f9be8559e0e1af/README.md"
+quote = "Code highlighting for a wide list of programming languages."
+
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/mfontanini/presenterm/blob/aa667f91352e22e3376e1ed601f9be8559e0e1af/README.md"
+quote = "Export presentations to PDF and HTML."

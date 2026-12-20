@@ -1,0 +1,23 @@
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shshemi/tabiew/blob/c24c51d7d2696de12420f8e598eaf71403ef453e/README.md"
+quote = "🎨 More than 400 beautiful themes"
+
+[command-palette]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shshemi/tabiew/blob/c24c51d7d2696de12420f8e598eaf71403ef453e/README.md"
+quote = "Press : to open the command palette and type to filter."
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shshemi/tabiew/blob/c24c51d7d2696de12420f8e598eaf71403ef453e/README.md"
+quote = "🔍 Fuzzy search"
+
+[sql]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/shshemi/tabiew/blob/c24c51d7d2696de12420f8e598eaf71403ef453e/README.md"
+quote = "🛠️ SQL support"

@@ -1,0 +1,17 @@
+[pdf]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Rover1218/PixelPerch/blob/9163a7a7bdf76f8e5ee34ef0b7afb48ba615df3d/README.md"
+quote = "Pictures, sound, video and PDF pages need nothing."
+
+[file-preview]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Rover1218/PixelPerch/blob/9163a7a7bdf76f8e5ee34ef0b7afb48ba615df3d/README.md"
+quote = "Select a file in Explorer or on the desktop and press Space."
+
+[system-tray]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/Rover1218/PixelPerch/blob/9163a7a7bdf76f8e5ee34ef0b7afb48ba615df3d/README.md"
+quote = "To get Windows' own taskbar back, right-click the dock or PixelPerch's tray icon."

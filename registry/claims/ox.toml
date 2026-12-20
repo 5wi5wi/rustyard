@@ -1,0 +1,30 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/curlpipe/ox/blob/86ce934192b9e35a95b9929e854e479afc44bcff/README.md"
+quote = "It runs in your terminal as a text-user-interface, just like vim, nano and micro, however, it is not based on any existing editors and has been built from the ground up."
+
+[multiple-cursors]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/curlpipe/ox/blob/86ce934192b9e35a95b9929e854e479afc44bcff/README.md"
+quote = "Multi-editing features such as multiple cursors and recordable macros"
+
+[syntax-highlighting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/curlpipe/ox/blob/86ce934192b9e35a95b9929e854e479afc44bcff/README.md"
+quote = "Syntax highlighting"
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/curlpipe/ox/blob/86ce934192b9e35a95b9929e854e479afc44bcff/README.md"
+quote = "Plug-In system where you can write your own plug-ins or choose from pre-existing ones"
+
+[git-integration]
+state = "plugin"
+source = "extracted"
+evidence = "https://github.com/curlpipe/ox/blob/86ce934192b9e35a95b9929e854e479afc44bcff/README.md"
+quote = "📗 Git integration"
+note = "Git integration is one of the plug-ins listed under Ox's plug-in system."

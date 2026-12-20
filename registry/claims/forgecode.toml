@@ -1,0 +1,29 @@
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tailcallhq/forgecode/blob/a22b49288856d5b3f3ca57e8532683d54a662c8c/README.md"
+quote = "The MCP feature allows AI agents to communicate with external tools and services."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tailcallhq/forgecode/blob/a22b49288856d5b3f3ca57e8532683d54a662c8c/README.md"
+quote = "Others persist to your config file (~/forge/.forge.toml)."
+
+[git-integration]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tailcallhq/forgecode/blob/a22b49288856d5b3f3ca57e8532683d54a662c8c/README.md"
+quote = "AI reads your diff, writes a commit message, and commits immediately"
+
+[fuzzy-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tailcallhq/forgecode/blob/a22b49288856d5b3f3ca57e8532683d54a662c8c/README.md"
+quote = "Type @ in a prompt, then press Tab to fuzzy-search and select files."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tailcallhq/forgecode/blob/a22b49288856d5b3f3ca57e8532683d54a662c8c/README.md"
+quote = "After running :sync, the AI can search your codebase by meaning rather than exact text matches."
