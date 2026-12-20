@@ -1,0 +1,20 @@
+name = "Membrane"
+repository = "https://github.com/Nukvah/Membrane"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/Nukvah/Membrane/HEAD/crates/membrane-app/data/icon/app-256.png"
+keywords = ["torrent", "bittorrent", "magnet"]
+alternatives_to = [
+  { name = "qbittorrent", relation = "partial", notes = "A desktop torrent client with a pieces map, peers, trackers, torrent creation, speed limits and schedules, a monthly data cap, a download queue and a web interface. It imports torrents and settings from qBittorrent and Transmission. Missing: macOS, a headless daemon, RSS and a watch folder. Keep qBittorrent or Transmission if you need those, or run transmission-daemon on a server or NAS." },
+]
+binaries = ["membrane"]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "Membrane-*-setup-x64.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "deb"
+asset_pattern = "membrane_*_amd64.deb"
+arches = ["x86_64"]
