@@ -187,6 +187,17 @@ fn is_unsupported_arch(lowercase_name: &str) -> bool {
     tokens(lowercase_name).any(|t| PREFIXES.iter().any(|p| t.starts_with(p)))
 }
 
+/// Velopack's update feed (`RELEASES-<channel>`, `releases.<channel>.json`,
+/// `assets.<channel>.json`) and update packages (`.nupkg`): the app's own
+/// updater reads them, and none of them installs the app.
+fn is_update_feed(lowercase_name: &str) -> bool {
+    let n = lowercase_name;
+    n == "releases"
+        || n.starts_with("releases-")
+        || n.ends_with(".nupkg")
+        || ((n.starts_with("releases.") || n.starts_with("assets.")) && n.ends_with(".json"))
+}
+
 pub fn classify(name: &str) -> Traits {
     let n = name.to_lowercase();
     let toks: Vec<&str> = tokens(&n).collect();
@@ -194,6 +205,7 @@ pub fn classify(name: &str) -> Traits {
     let format = Format::detect(&n);
 
     let excluded = format.is_none()
+        || is_update_feed(&n)
         || toks.iter().any(|t| {
             matches!(
                 *t,
@@ -731,6 +743,71 @@ mod tests {
             "checksums.txt",
             "app.vsix",
         ] {
+            assert!(classify(n).excluded, "{n} should be excluded");
+        }
+    }
+
+    #[test]
+    fn velopack_update_feed_is_never_installed() {
+        let names = [
+            "assets.linux-aarch64.json",
+            "assets.linux-x86_64.json",
+            "assets.macos-arm64.json",
+            "assets.macos-x86_64.json",
+            "assets.windows-arm64.json",
+            "assets.windows-x86_64.json",
+            "hyperbox-0.1.69-aarch64.tar.gz",
+            "Hyperbox-0.1.69-linux-aarch64-delta.nupkg",
+            "Hyperbox-0.1.69-linux-aarch64-full.nupkg",
+            "Hyperbox-0.1.69-linux-aarch64.AppImage",
+            "Hyperbox-0.1.69-linux-x86_64-delta.nupkg",
+            "Hyperbox-0.1.69-linux-x86_64-full.nupkg",
+            "Hyperbox-0.1.69-linux-x86_64.AppImage",
+            "Hyperbox-0.1.69-macos-arm64-delta.nupkg",
+            "Hyperbox-0.1.69-macos-arm64-full.nupkg",
+            "Hyperbox-0.1.69-macos-arm64.dmg",
+            "Hyperbox-0.1.69-macos-x86_64-delta.nupkg",
+            "Hyperbox-0.1.69-macos-x86_64-full.nupkg",
+            "Hyperbox-0.1.69-macos-x86_64.dmg",
+            "Hyperbox-0.1.69-windows-arm64-delta.nupkg",
+            "Hyperbox-0.1.69-windows-arm64-full.nupkg",
+            "Hyperbox-0.1.69-windows-arm64-Portable.zip",
+            "Hyperbox-0.1.69-windows-arm64-Setup.exe",
+            "Hyperbox-0.1.69-windows-x86_64-delta.nupkg",
+            "Hyperbox-0.1.69-windows-x86_64-full.nupkg",
+            "Hyperbox-0.1.69-windows-x86_64-Portable.zip",
+            "Hyperbox-0.1.69-windows-x86_64-Setup.exe",
+            "hyperbox-0.1.69-x86_64.tar.gz",
+            "install.ps1",
+            "install.sh",
+            "RELEASES-linux-aarch64",
+            "RELEASES-linux-x86_64",
+            "RELEASES-macos-arm64",
+            "RELEASES-macos-x86_64",
+            "RELEASES-windows-arm64",
+            "RELEASES-windows-x86_64",
+            "releases.linux-aarch64.json",
+            "releases.linux-x86_64.json",
+            "releases.macos-arm64.json",
+            "releases.macos-x86_64.json",
+            "releases.windows-arm64.json",
+            "releases.windows-x86_64.json",
+            "SHA256SUMS",
+        ];
+        for (os, arch, expected) in [
+            (Os::Macos, Arch::Aarch64, "Hyperbox-0.1.69-macos-arm64.dmg"),
+            (Os::Macos, Arch::X86_64, "Hyperbox-0.1.69-macos-x86_64.dmg"),
+            (Os::Linux, Arch::Aarch64, "Hyperbox-0.1.69-linux-aarch64.AppImage"),
+            (Os::Linux, Arch::X86_64, "Hyperbox-0.1.69-linux-x86_64.AppImage"),
+            (Os::Windows, Arch::Aarch64, "Hyperbox-0.1.69-windows-arm64-Portable.zip"),
+            (Os::Windows, Arch::X86_64, "Hyperbox-0.1.69-windows-x86_64-Portable.zip"),
+        ] {
+            assert_eq!(pick(&names, os, arch).as_deref(), Some(expected), "{os:?} {arch:?}");
+        }
+        for n in names.iter().filter(|n| {
+            let n = n.to_lowercase();
+            n.starts_with("releases") || n.starts_with("assets.") || n.ends_with(".nupkg")
+        }) {
             assert!(classify(n).excluded, "{n} should be excluded");
         }
     }

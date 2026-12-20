@@ -20,17 +20,7 @@ fn deny(src: &Path, config: &Path) -> Check {
         );
     }
     let deny = std::env::var("CARGO_DENY").unwrap_or_else(|_| "cargo-deny".into());
-    // Cargo reads configuration from the folder it runs in, and the source's
-    // own `.cargo/config.toml` must not apply.
-    let run = Command::new(deny)
-        .current_dir(std::env::temp_dir())
-        .arg("--manifest-path")
-        .arg(&manifest)
-        .args(["--format", "json", "--log-level", "error", "--config"])
-        .arg(config)
-        .args(["check", "advisories", "sources"])
-        .output();
-    match run {
+    match command(&deny, &manifest, config).output() {
         Ok(out) => judge(&String::from_utf8_lossy(&out.stderr), out.status.success()),
         Err(e) => Check::new(
             DEPENDENCIES,
@@ -39,6 +29,29 @@ fn deny(src: &Path, config: &Path) -> Check {
         ),
     }
 }
+
+/// Cargo reads configuration from the folder it runs in, and the source's own
+/// `.cargo/config.toml` must not apply. Its `rustc-wrapper` can still reach
+/// `cargo metadata` (an `sccache` that is not installed here), and an empty
+/// wrapper variable overrides any configured one.
+fn command(deny: &str, manifest: &Path, config: &Path) -> Command {
+    let mut c = Command::new(deny);
+    c.current_dir(std::env::temp_dir())
+        .envs(NO_RUSTC_WRAPPER.map(|v| (v, "")))
+        .arg("--manifest-path")
+        .arg(manifest)
+        .args(["--format", "json", "--log-level", "error", "--config"])
+        .arg(config)
+        .args(["check", "advisories", "sources"]);
+    c
+}
+
+const NO_RUSTC_WRAPPER: [&str; 4] = [
+    "RUSTC_WRAPPER",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
+];
 
 /// cargo-deny's codes for a crate with an advisory or a yanked release.
 /// Only a serious vulnerability is told; the rest do not concern the
@@ -197,6 +210,18 @@ mod tests {
     use super::*;
 
     const SUMMARY: &str = r#"{"fields":{"advisories":{"errors":0}},"type":"summary"}"#;
+
+    #[test]
+    fn the_apps_rustc_wrapper_does_not_apply() {
+        let c = command("cargo-deny", Path::new("/app/Cargo.toml"), Path::new("/deny.toml"));
+        let envs: Vec<_> = c.get_envs().collect();
+        for var in ["RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"] {
+            assert!(
+                envs.contains(&(std::ffi::OsStr::new(var), Some(std::ffi::OsStr::new("")))),
+                "{var} is not cleared: {envs:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_clean_graph_passes() {
