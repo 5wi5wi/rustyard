@@ -146,7 +146,7 @@ fn scan(name: &str, text: &str, priority: &Priority) -> Vec<String> {
     let script = [".sh", ".bash", ".ps1", ".bat", ".cmd"]
         .iter()
         .any(|e| lower.ends_with(e))
-        || lower.rsplit('/').next().is_some_and(|f| f.starts_with("install"));
+        || (!rust && lower.rsplit('/').next().is_some_and(|f| f.starts_with("install")));
     let runs_at_build = rust && matches!(priority, Priority::Build | Priority::Macro);
     let test_data = ["/tests/", "/benches/", "/fixtures/", "/testdata/", "/test-data/"]
         .iter()
@@ -261,6 +261,11 @@ mod tests {
         let src = "use std::net::TcpStream;\nCommand::new(\"curl\").arg(u);\nCommand::new(\"git\");\n";
         assert_eq!(flags("build.rs", src, Priority::Build).len(), 2);
         assert!(flags("src/net.rs", src, Priority::Other).is_empty());
+        let updater = "Command::new(\"sh\").arg(\"-c\").arg(\"command -v sudo\");\necho $X | base64 -d | sh\n";
+        assert!(
+            flags("src/update/install.rs", updater, Priority::Other).is_empty(),
+            "a Rust module named install runs when the app does, not while it compiles"
+        );
     }
 
     #[test]
