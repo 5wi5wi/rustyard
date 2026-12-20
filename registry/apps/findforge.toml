@@ -1,0 +1,10 @@
+name = "FindForge"
+repository = "https://github.com/zheerkhalid/findforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/findforge/HEAD/docs/assets/findforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "FindForge-*-portable-x64.zip"
+arches = ["x86_64"]

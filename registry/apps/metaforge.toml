@@ -1,0 +1,10 @@
+name = "MetaForge"
+repository = "https://github.com/zheerkhalid/metaforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/metaforge/HEAD/docs/assets/metaforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "MetaForge-*-portable-x64.zip"
+arches = ["x86_64"]

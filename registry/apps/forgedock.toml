@@ -1,0 +1,11 @@
+name = "ForgeDock"
+repository = "https://github.com/zheerkhalid/forgedock"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/forgedock/HEAD/docs/assets/forgedock-icon.png"
+keywords = ["app store", "installer", "updater", "package manager"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "ForgeDock-*-portable-x64.zip"
+arches = ["x86_64"]

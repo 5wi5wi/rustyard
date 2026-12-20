@@ -1,0 +1,10 @@
+name = "HourForge"
+repository = "https://github.com/zheerkhalid/hourforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/hourforge/HEAD/docs/assets/hourforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "HourForge-*-portable-x64.zip"
+arches = ["x86_64"]

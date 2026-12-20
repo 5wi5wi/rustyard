@@ -1,0 +1,10 @@
+name = "VeilForge"
+repository = "https://github.com/zheerkhalid/veilforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/veilforge/HEAD/docs/assets/veilforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "VeilForge-*-portable-x64.zip"
+arches = ["x86_64"]

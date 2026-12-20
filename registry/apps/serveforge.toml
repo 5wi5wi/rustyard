@@ -1,0 +1,10 @@
+name = "ServeForge"
+repository = "https://github.com/zheerkhalid/serveforge"
+category = "development"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/serveforge/HEAD/docs/assets/serveforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "ServeForge-*-portable-x64.zip"
+arches = ["x86_64"]

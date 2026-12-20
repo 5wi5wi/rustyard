@@ -1,0 +1,10 @@
+name = "SpaceForge"
+repository = "https://github.com/zheerkhalid/spaceforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/spaceforge/HEAD/docs/assets/spaceforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "SpaceForge-*-portable-x64.zip"
+arches = ["x86_64"]

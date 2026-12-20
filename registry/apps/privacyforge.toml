@@ -1,0 +1,10 @@
+name = "PrivacyForge"
+repository = "https://github.com/zheerkhalid/privacyforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/privacyforge/HEAD/docs/assets/privacyforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "PrivacyForge-*-portable-x64.zip"
+arches = ["x86_64"]

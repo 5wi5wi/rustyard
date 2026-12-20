@@ -1,0 +1,10 @@
+name = "RescueForge"
+repository = "https://github.com/zheerkhalid/rescueforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/rescueforge/HEAD/docs/assets/rescueforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "RescueForge-*-portable-x64.zip"
+arches = ["x86_64"]

@@ -1,0 +1,10 @@
+name = "SocketForge"
+repository = "https://github.com/zheerkhalid/socketforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/socketforge/HEAD/docs/assets/socketforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "SocketForge-*-portable-x64.zip"
+arches = ["x86_64"]

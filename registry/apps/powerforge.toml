@@ -1,0 +1,10 @@
+name = "PowerForge"
+repository = "https://github.com/zheerkhalid/powerforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/powerforge/HEAD/docs/assets/powerforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "PowerForge-*-portable-x64.zip"
+arches = ["x86_64"]

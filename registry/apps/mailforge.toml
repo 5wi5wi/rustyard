@@ -1,0 +1,10 @@
+name = "MailForge"
+repository = "https://github.com/zheerkhalid/mailforge"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/mailforge/HEAD/docs/assets/mailforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "MailForge-*-portable-x64.zip"
+arches = ["x86_64"]

@@ -1,0 +1,10 @@
+name = "DiskForge"
+repository = "https://github.com/zheerkhalid/diskforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/diskforge/HEAD/docs/assets/diskforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "DiskForge-*-portable-x64.zip"
+arches = ["x86_64"]

@@ -1,0 +1,10 @@
+name = "WireForge"
+repository = "https://github.com/zheerkhalid/wireforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/wireforge/HEAD/docs/assets/wireforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "WireForge-*-portable-x64.zip"
+arches = ["x86_64"]

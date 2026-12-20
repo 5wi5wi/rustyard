@@ -1,0 +1,10 @@
+name = "EventForge"
+repository = "https://github.com/zheerkhalid/eventforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/eventforge/HEAD/docs/assets/eventforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "EventForge-*-portable-x64.zip"
+arches = ["x86_64"]

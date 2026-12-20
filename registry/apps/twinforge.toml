@@ -1,0 +1,10 @@
+name = "TwinForge"
+repository = "https://github.com/zheerkhalid/twinforge"
+category = "system"
+gui = true
+icon = "https://raw.githubusercontent.com/zheerkhalid/twinforge/HEAD/docs/assets/twinforge-icon.png"
+
+[install.windows]
+type = "zip"
+asset_pattern = "TwinForge-*-portable-x64.zip"
+arches = ["x86_64"]
