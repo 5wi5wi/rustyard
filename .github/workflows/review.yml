@@ -412,31 +412,87 @@ jobs:
       pull-requests: write
       actions: write
     steps:
-      - name: Wait for CI, then merge
+      # A first-time contributor's workflow runs wait for a maintainer's
+      # approval. This pull request changes only registry data (only_new), so
+      # those runs execute main's workflows and code: approving them is safe.
+      - name: Wait for CI
+        id: wait
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for _ in $(seq 1 80); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" \
               --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .name != \"$GITHUB_WORKFLOW\")]")
-            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
-            failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral") | not)) | .name] | join(", ")' <<<"$runs")
+            for id in $(jq -r '.[] | select(.conclusion == "action_required") | .id' <<<"$runs"); do
+              if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" > /dev/null; then
+                echo "Approved run $id."
+              else
+                echo "::notice::Not merged: run $id waits for a maintainer's approval."
+                exit 0
+              fi
+            done
+            pending=$(jq '[.[] | select(.status != "completed" or .conclusion == "action_required")] | length' <<<"$runs")
+            failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral", "action_required") | not)) | .name] | join(", ")' <<<"$runs")
             registry=$(jq '[.[] | select(.name == "Registry" and .conclusion == "success")] | length' <<<"$runs")
             if [ -n "$failed" ]; then
               echo "::notice::Not merged: $failed did not pass. A maintainer will look at it."
               exit 0
             fi
             if [ "$pending" -eq 0 ] && [ "$registry" -gt 0 ]; then
-              break
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
             sleep 60
           done
-          if [ "$pending" -ne 0 ] || [ "$registry" -eq 0 ]; then
-            echo "::notice::Not merged: CI did not finish in time. A maintainer will look at it."
+          echo "::notice::Not merged: CI did not finish in time. A maintainer will look at it."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.wait.outputs.ready == 'true'
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        if: steps.wait.outputs.ready == 'true'
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.wait.outputs.ready == 'true'
+      # The Registry run checked the pull request against main as it was when
+      # the run was made. Other merges since can make it a duplicate or a conflict.
+      - name: Check it still fits main
+        id: fits
+        if: steps.wait.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          cargo build -q -p rustyard-core --bin rustyard-registry
+          cp target/debug/rustyard-registry "$RUNNER_TEMP/"
+          if out=$(bash .github/app-check/fits-main.sh "$PR" "$RUNNER_TEMP/rustyard-registry" 2>&1); then
+            echo "$out"
+            echo "fits=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "$out"
+          {
+            echo "Every New app check passed, but this pull request no longer fits the current \`main\`, so it did not merge:"
+            echo
+            echo '```text'
+            tail -n 30 <<<"$out"
+            echo '```'
+            echo
+            echo "A maintainer will bring the branch up to date and merge it."
+          } > fits.md
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file fits.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=waiting on maintainer" > /dev/null
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" > /dev/null 2>&1 || true
+      - name: Merge
+        if: steps.fits.outputs.fits == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
           labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels,isDraft,headRefOid \
             --jq '[.isDraft, .headRefOid, ([.labels[].name] | index("hold") != null or index("waiting on author") != null)] | @tsv')
           IFS=$'\t' read -r draft head hold <<<"$labels"
