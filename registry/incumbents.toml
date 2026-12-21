@@ -1097,7 +1097,7 @@ id = "serviio"
 name = "Serviio"
 aliases = ["Serviio Media Server"]
 commands = ["serviio"]
-apps = ["Serviio"]
+apps = ["Serviio", "Serviio Console"]
 
 [[incumbent]]
 id = "plex"
@@ -2108,11 +2108,6 @@ name = "Gerbera"
 aliases = ["MediaTomb"]
 commands = ["gerbera"]
 apps = ["Gerbera"]
-
-[[incumbent]]
-id = "serviio"
-name = "Serviio"
-apps = ["Serviio", "Serviio Console"]
 
 [[incumbent]]
 id = "minecraft"
