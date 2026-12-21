@@ -1,0 +1,18 @@
+name = "FolderFox"
+repository = "https://github.com/kitsuneorg/folderfox"
+category = "productivity"
+gui = true
+alternatives_to = [
+  { name = "file-explorer", relation = "partial", notes = "Native GPU-accelerated file manager with tabs, dual-pane split, Quick Look previews (media, PDF, Office, archives, torrents), cloud/SFTP/WebDAV mounts, tags and bulk rename. Does not replace Windows open/save dialogs or the desktop; keep File Explorer for system shell integration.", compared_on = "windows", checked = "2026-12-20" },
+]
+keywords = ["file-manager", "explorer", "gpui", "dual-pane", "quick-look", "archives", "sftp", "webdav"]
+
+[install.windows]
+type = "exe"
+asset_pattern = "folderfox-*-windows-x64-setup.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "folderfox-*-x86_64.AppImage"
+arches = ["x86_64"]
