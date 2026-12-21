@@ -1,0 +1,21 @@
+name = "RustFerry"
+repository = "https://github.com/ShiroKSH/rustferry"
+description = "Build and deploy Android and iOS apps with Cargo. Requires Rust 1.92 or newer. iOS builds need a local or remote Mac with Xcode."
+category = "development"
+keywords = ["mobile", "iphone", "simulator", "apk", "slint", "cargo-ferry"]
+binaries = ["cargo-ferry"]
+
+[packages]
+cargo = "cargo-ferry"
+
+[install.windows]
+type = "cargo"
+package = "cargo-ferry"
+
+[install.macos]
+type = "cargo"
+package = "cargo-ferry"
+
+[install.linux]
+type = "cargo"
+package = "cargo-ferry"
