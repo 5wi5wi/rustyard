@@ -32,8 +32,8 @@ name: New app check
 #
 # A maintainer can check apps that are already listed again by adding the
 # `recheck` label to a pull request that changes their manifests. On a pull
-# request that only adds apps, the label runs the check once more and the
-# verdict takes it off, so it can be added again.
+# request whose manifests are all new, the label runs the check once more and
+# the verdict takes it off, so it can be added again.
 #
 # Closing or merging the pull request cancels a check that is running, and a
 # verdict for a pull request that is no longer open posts nothing.
@@ -63,6 +63,7 @@ jobs:
     outputs:
       apps: ${{ steps.read.outputs.apps }}
       only_new: ${{ steps.read.outputs.only_new }}
+      all_added: ${{ steps.read.outputs.all_added }}
       input: ${{ steps.read.outputs.input }}
       previous: ${{ steps.same.outputs.previous }}
       claude_limit: ${{ steps.limit.outputs.claude_limit }}
@@ -83,6 +84,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
             --jq '.[] | [.status, .filename] | @tsv' > "$RUNNER_TEMP/files.tsv"
           only_new=true
+          all_added=true
           incumbents=false
           while IFS=$'\t' read -r status f; do
             if [[ $status == added && $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]]; then :
@@ -90,13 +92,14 @@ jobs:
               incumbents=true
               git show "FETCH_HEAD:$f" | head -c 1048576 > "$RUNNER_TEMP/incumbents-head.toml"
             else only_new=false; fi
-            [ "$status" != removed ] || continue
             [[ $f =~ ^registry/apps/[a-z0-9][a-z0-9-]*\.toml$ ]] || continue
+            [ "$status" = added ] || all_added=false
+            [ "$status" != removed ] || continue
             git show "FETCH_HEAD:$f" | head -c 65536 > "$RUNNER_TEMP/submitted/${f##*/}"
           done < "$RUNNER_TEMP/files.tsv"
           ls "$RUNNER_TEMP/submitted"
           count=$(find "$RUNNER_TEMP/submitted" -name '*.toml' | wc -l)
-          [ "$count" -gt 0 ] || only_new=false
+          [ "$count" -gt 0 ] || { only_new=false; all_added=false; }
           if [ "$only_new" = true ] && [ "$incumbents" = true ]; then
             merge_base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$HEAD_SHA" --jq .merge_base_commit.sha)
             git fetch -q --depth=1 origin "$merge_base"
@@ -115,6 +118,7 @@ jobs:
           {
             echo "apps=$count"
             echo "only_new=$only_new"
+            echo "all_added=$all_added"
             echo "input=$input"
           } >> "$GITHUB_OUTPUT"
       - name: Keep the last verdict when the push changed no manifest
@@ -379,7 +383,7 @@ jobs:
           done
       - name: Take off the recheck label
         if: >-
-          always() && needs.review.outputs.only_new == 'true' &&
+          always() && needs.review.outputs.all_added == 'true' &&
           contains(github.event.pull_request.labels.*.name, 'recheck')
         env:
           GH_TOKEN: ${{ github.token }}
