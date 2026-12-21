@@ -11,14 +11,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 use worker::{
-    AbortController, Context, Date, Delay, Env, Fetch, Headers, Method, Request, RequestInit, Response, Result, event,
+    AbortController, AbortSignal, Context, Date, Delay, Env, Fetch, Headers, Method, Request, RequestInit, Response,
+    Result, event,
 };
-
-const REFRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
-/// After a failed first fetch, wait this long before trying again.
-const RETRY_MS: f64 = 60.0 * 1000.0;
-/// GitHub Pages answers in well under a second.
-const TIMEOUT: Duration = Duration::from_secs(10);
 
 /// The registry as this isolate last saw it. Workers run one request at a
 /// time per isolate thread, so a thread-local is enough.
@@ -26,8 +21,7 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 struct State {
     index: Option<Rc<Index>>,
     etag: Option<String>,
-    checked_ms: f64,
-    refreshing: bool,
+    refresh: data::Refresh,
 }
 
 thread_local! {
@@ -110,15 +104,7 @@ fn respond(res: rustyard_api::Response) -> Result<Response> {
 async fn current(url: &str, ctx: &Context) -> Option<Rc<Index>> {
     let now = Date::now().as_millis() as f64;
     let (have, due) = STATE.with_borrow_mut(|s| {
-        let wait = if s.index.is_none() && s.checked_ms > 0.0 {
-            RETRY_MS
-        } else {
-            REFRESH_MS
-        };
-        let due = !s.refreshing && now - s.checked_ms >= wait;
-        if due {
-            s.refreshing = true;
-        }
+        let due = s.refresh.start_if_due(s.index.is_some(), now);
         (s.index.clone(), due)
     });
     if due {
@@ -134,10 +120,19 @@ async fn current(url: &str, ctx: &Context) -> Option<Rc<Index>> {
 
 async fn refresh(url: String) {
     let (previous, etag) = STATE.with_borrow(|s| (s.index.clone(), s.etag.clone()));
-    let outcome = fetch_index(&url, previous.as_deref(), etag.as_deref()).await;
+    let controller = AbortController::default();
+    let signal = controller.signal();
+    let fetched = Box::pin(fetch_index(&url, previous.as_deref(), etag.as_deref(), &signal));
+    let timeout = Delay::from(Duration::from_millis(data::FETCH_TIMEOUT_MS));
+    let outcome = match select(fetched, timeout).await {
+        Either::Left((outcome, _)) => outcome,
+        Either::Right(_) => {
+            controller.abort();
+            Err("index.json timed out".into())
+        }
+    };
     STATE.with_borrow_mut(|s| {
-        s.refreshing = false;
-        s.checked_ms = Date::now().as_millis() as f64;
+        s.refresh.finished(Date::now().as_millis() as f64);
         match outcome {
             Ok(Some((index, etag))) => {
                 s.index = Some(Rc::new(index));
@@ -155,7 +150,7 @@ type Fetched = Option<(Index, Option<String>)>;
 
 /// A new index and its ETag, `None` when nothing changed, or why the new
 /// one was not used.
-async fn fetch_index(url: &str, previous: Option<&Index>, etag: Option<&str>) -> Result<Fetched> {
+async fn fetch_index(url: &str, previous: Option<&Index>, etag: Option<&str>, signal: &AbortSignal) -> Result<Fetched> {
     let headers = Headers::new();
     headers.set("accept", "application/json")?;
     if let (Some(tag), Some(_)) = (etag, previous) {
@@ -164,17 +159,7 @@ async fn fetch_index(url: &str, previous: Option<&Index>, etag: Option<&str>) ->
     let mut init = RequestInit::new();
     init.with_headers(headers);
     let request = Request::new_with_init(url, &init)?;
-    let controller = AbortController::default();
-    let signal = controller.signal();
-    let send = Fetch::Request(request);
-    let sent = Box::pin(send.send_with_signal(&signal));
-    let mut res = match select(sent, Delay::from(TIMEOUT)).await {
-        Either::Left((res, _)) => res?,
-        Either::Right(_) => {
-            controller.abort();
-            return Err("index.json timed out".into());
-        }
-    };
+    let mut res = Fetch::Request(request).send_with_signal(signal).await?;
     match res.status_code() {
         304 if previous.is_some() => return Ok(None),
         // A file that never existed is absent. One that disappears is more
