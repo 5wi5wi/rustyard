@@ -1,0 +1,9 @@
+name = "OLS"
+repository = "https://github.com/kz370/OpenLocalServer"
+category = "development"
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "OLS-*-portable-win-x64.zip"
+arches = ["x86_64"]
