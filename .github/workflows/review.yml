@@ -9,8 +9,9 @@ name: New app check
 #   in its repository compared with crates.io, and Claude reading its source
 #   and those copies' changes at the release tag, unless another check failed.
 #   Claude is paid for, so it reads the source only when a maintainer adds
-#   the `source review` label. Every other run, re-runs included, leaves the
-#   source review paused, and the free checks run as usual.
+#   the `source review` label. Every other run reuses the pull request's last
+#   review of the same release, or leaves the source review paused, and the
+#   free checks run as usual.
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
 # - verdict: one comment with every check. When every check passes, or only
@@ -146,12 +147,21 @@ jobs:
         id: limit
         if: steps.read.outputs.apps != '0'
         env:
-          ASKED: >-
-            ${{ github.event.action == 'labeled' && github.event.label.name == 'source review' &&
-            github.run_attempt == 1 }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELED: ${{ github.event.action == 'labeled' && github.event.label.name == 'source review' }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
+          asked=false
+          if [ "$LABELED" = true ]; then
+            if [ "$ATTEMPT" = 1 ]; then
+              asked=true
+            elif grep -qx 'source review' <<<"$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
+              asked=true
+            fi
+          fi
           limit=""
-          [ "$ASKED" = true ] || limit="paused. A maintainer starts it with the source review label."
+          [ "$asked" = true ] || limit="paused. A maintainer starts it with the source review label."
           echo "claude_limit=$limit" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
@@ -214,15 +224,26 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq rpm2cpio cpio p7zip-full
           bash .github/app-check/crates.sh review/review.json "$RUNNER_TEMP/crates"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/source-reviews
+          key: source-review-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: source-review-${{ github.event.pull_request.number }}-
       - name: Review the source
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_LIMIT: ${{ needs.review.outputs.claude_limit }}
+          SOURCE_REVIEWS: ${{ runner.temp }}/source-reviews
         run: |
           cargo build -q -p rustyard-app-check
-          mkdir -p parts
+          mkdir -p parts "$SOURCE_REVIEWS"
           target/debug/rustyard-app-check source review/review.json "$RUNNER_TEMP/src" "$RUNNER_TEMP/crates" \
             "$GITHUB_WORKSPACE/.github/app-check/deny.toml" parts/source.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.review.outputs.claude_limit == ''
+        with:
+          path: ${{ runner.temp }}/source-reviews
+          key: source-review-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: part-source
@@ -368,7 +389,8 @@ jobs:
           done
       - name: Take off the source review label
         if: >-
-          always() && github.event.action == 'labeled' && github.event.label.name == 'source review'
+          always() && github.event.action == 'labeled' && github.event.label.name == 'source review' &&
+          steps.verdict.outputs.outcome != 'wait'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
