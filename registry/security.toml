@@ -28,3 +28,9 @@
 [[accept]]
 app = "anora"
 sha256 = ["e034f8994eccca1069d13658ee51d899a9280ad0b2c4db1416a69bb025390be1"]
+
+# Anora v1.7.1: AppImage rebuilt a second time by its publisher, byte for byte
+# the file its CI built from skidium/Anora@ee9782b (#332).
+[[accept]]
+app = "anora"
+sha256 = ["5f4be4e326b8ed8345751b1d06468b1253669436a0e19e704fda8809176034fd"]
