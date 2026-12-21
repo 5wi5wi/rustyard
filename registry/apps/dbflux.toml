@@ -1,0 +1,35 @@
+name = "DBFlux"
+repository = "https://github.com/0xErwin1/dbflux"
+category = "development"
+icon = "https://raw.githubusercontent.com/0xErwin1/dbflux/HEAD/resources/icon.png"
+gui = true
+alternatives_to = [
+  { name = "dbeaver", relation = "partial",
+    notes = "A keyboard-first desktop client for PostgreSQL, Redshift, MySQL and MariaDB, SQLite, SQL Server, MongoDB, Redis, DynamoDB, InfluxDB, ClickHouse, Trino and Presto, with SSH tunnels, charts and dashboards. DBeaver reaches many more databases through JDBC drivers: keep it if yours is not on DBFlux's driver list. The macOS and Windows builds are not signed, so Gatekeeper and SmartScreen warn the first time. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+  { name = "tableplus", relation = "partial",
+    notes = "Covers the same kind of work across relational and non-relational databases, free and open source, on Windows, macOS and Linux. The macOS build is not signed, so macOS blocks it the first time until you allow it. Compared from both projects' documentation, not by running them.",
+    compared_on = "macos",
+    checked = "2026-12-21" },
+  { name = "datagrip", relation = "partial",
+    notes = "A lighter database client with no paid tier. It does not have DataGrip's JetBrains code analysis, refactoring or plugins; keep DataGrip if you rely on those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "dbflux-windows-amd64-setup.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "dbflux-macos-*.dmg"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "dbflux-linux-*.tar.gz"
+
+[packages]
+winget = "0xErwin1.DBFlux"

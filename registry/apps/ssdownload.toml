@@ -1,0 +1,20 @@
+name = "SSDownload"
+repository = "https://github.com/isolmaz/SSDownload"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/isolmaz/SSDownload/HEAD/browser/chromium/icons/icon128.png"
+gui = true
+alternatives_to = [
+  { name = "idm", relation = "partial",
+    notes = "Downloads over up to 16 connections per file, resumes, and has queues with time windows, speed limits and folder rules, plus a Chrome, Edge and Firefox extension that can take over downloads. Windows only. The builds are not code-signed yet, so SmartScreen may warn the first time. Keep IDM if you need a feature SSDownload's docs do not list. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+  { name = "4k-video-downloader", relation = "partial",
+    notes = "Saves video and audio from the page you are watching, with a choice of quality, audio and subtitle tracks, or as MP3, and records live streams. It does this through yt-dlp, FFmpeg and Deno, which the installer downloads and checks. Windows only, and DRM-protected streams are not supported. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "SSDownload-*-Setup.exe"
+arches = ["x86_64"]

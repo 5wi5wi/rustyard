@@ -1,0 +1,27 @@
+name = "refryt"
+repository = "https://github.com/gridoe/refryt"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/gridoe/refryt/HEAD/assets/icons/app/refryt-256.png"
+gui = true
+unofficial = "YouTube Music"
+alternatives_to = [
+  { name = "youtube-music", relation = "partial",
+    notes = "A desktop player for YouTube Music with Home, Explore, search, your library, an editable queue, music videos and synced lyrics, playing through mpv instead of a browser. It is an unofficial client: it talks to YouTube the way the website does, so changes at YouTube can break playback or sign-in, and Google could restrict an account that uses it. Keep the official website if you cannot risk that. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "refryt-*-windows-x86_64-setup.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "refryt-*-macos-arm64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "refryt-*-x86_64.AppImage"
+arches = ["x86_64"]

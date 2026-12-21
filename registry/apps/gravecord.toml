@@ -1,0 +1,18 @@
+name = "gravecord"
+repository = "https://github.com/LoreanXavier/gravecord"
+description = "A native Discord client for Windows, without a web browser inside, with Vencord and Equicord plugins built in."
+category = "social"
+icon = "https://raw.githubusercontent.com/LoreanXavier/gravecord/HEAD/app/assets/branding/gravecord/app/gravecord_256.png"
+gui = true
+unofficial = "Discord"
+alternatives_to = [
+  { name = "discord", relation = "partial",
+    notes = "Unofficial: it signs in with your own Discord account and has client-mod plugins built in, and its own README says third-party clients are against Discord's terms, which could get the account suspended. Text, voice, camera and Go Live work, with end-to-end encrypted calls; Activities, the captcha and embedded videos run in a separate WebView2 window. Windows only, and before 1.0 some screens are still missing. Keep the official app if you cannot risk the account. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "gravecord-setup.exe"
+arches = ["x86_64"]

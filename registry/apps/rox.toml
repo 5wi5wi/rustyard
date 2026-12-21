@@ -1,0 +1,30 @@
+name = "rox"
+repository = "https://github.com/zealsprince/rox"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/zealsprince/rox/HEAD/crates/rox/assets/app/rox.png"
+gui = true
+alternatives_to = [
+  { name = "foobar2000", relation = "partial",
+    notes = "A local music player for large tagged libraries, built around panels you arrange yourself, with a full tag editor, gapless playback, ReplayGain, an equalizer, scrobbling and MilkDrop visualisations, on Windows, macOS and Linux. Its docs do not mention a plugin system like foobar2000's components. Keep foobar2000 if you rely on a component or a theme made for it. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+  { name = "musicbee", relation = "partial",
+    notes = "Covers the library, tagging, playlists, smart playlists, lyrics, an equalizer and scrobbling. Its docs do not mention podcasts, CD ripping or syncing to a phone or player, which MusicBee has. Keep MusicBee if you use those. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "rox-*-windows-x86_64-setup.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "rox-*-macos-aarch64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "rox-*-linux-x86_64.AppImage"
+arches = ["x86_64"]
