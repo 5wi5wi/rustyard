@@ -11,9 +11,12 @@ fn switch_to(dark: bool, system_dark: Option<bool>) -> ThemeChoice {
     }
 }
 
+/// The mark on a list that folds: down while it is open, right while closed.
+fn chevron(open: bool) -> &'static [&'static str] {
+    if open { pixels::CHEVRON_DOWN } else { pixels::CHEVRON }
+}
+
 impl Rustyard {
-    /// The pages down the left, on the page's own ground with a hairline
-    /// beside them: the logo, the pages, then the theme switch and Star.
     /// Categories with how many apps each has, the largest first.
     pub(super) fn category_counts(&self) -> Vec<(String, usize)> {
         let mut counts: Vec<(String, usize)> = Vec::new();
@@ -115,10 +118,9 @@ impl Rustyard {
             .align_y(Alignment::Center);
 
         let browsing = on_page(Page::Browse);
-        let chevron = container(pixels::glyph(pixels::CHEVRON, 1.5)).padding(iced::Padding {
-            right: 4.0,
-            ..iced::Padding::ZERO
-        });
+        let open = self.categories_open || browsing;
+        // As wide as the chevron that points down, so the row keeps still.
+        let chevron = container(pixels::glyph(chevron(open), 1.5)).center_x(13.5);
         let mut pages = column![
             link(
                 pixels::DISCOVER,
@@ -136,7 +138,7 @@ impl Rustyard {
             ),
         ]
         .spacing(2);
-        if self.categories_open || browsing {
+        if open {
             let mut sub = column![].spacing(1);
             for (c, n) in self.category_counts() {
                 let active = browsing && self.category.as_deref() == Some(c.as_str());
@@ -199,16 +201,16 @@ impl Rustyard {
             tooltip::Position::Top,
         )
         .gap(6);
-        let star = button(
-            row![text("★").size(13).color(style::ORANGE), text("Star").size(13)]
-                .spacing(6)
-                .height(FILL)
-                .align_y(Alignment::Center),
-        )
-        .height(32)
-        .padding([0, 12])
-        .style(style::round(style::secondary))
-        .on_press(Message::Url(REPO.to_string()));
+        let star = button(starred("Star", 13.0, style::UI).height(FILL))
+            .height(32)
+            .padding([0, 12])
+            .style(style::secondary)
+            .on_press(Message::Url(REPO.to_string()));
+        let discord = button(center(text("Discord").size(13)).width(iced::Shrink))
+            .height(32)
+            .padding([0, 12])
+            .style(style::secondary)
+            .on_press(Message::Url(DISCORD.to_string()));
 
         let items = column![
             container(brand).padding(iced::Padding {
@@ -223,7 +225,7 @@ impl Rustyard {
                 bottom: 14.0,
                 left: 0.0,
             }),
-            scrollable(pages).height(FILL),
+            scrolled(pages).height(FILL),
             link(
                 pixels::COG,
                 "Settings",
@@ -232,7 +234,8 @@ impl Rustyard {
                 None
             ),
             container(soft_line()).padding([12, 10]),
-            row![switch, Space::new().width(FILL), star]
+            row![switch, Space::new().width(FILL), discord, star]
+                .spacing(6)
                 .align_y(Alignment::Center)
                 .padding([0, 4]),
             container(faint(format!("{} apps · {}", self.index.apps.len(), self.sync_status)).size(12)).padding(
@@ -261,6 +264,12 @@ impl Rustyard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chevron_points_down_while_the_categories_are_open() {
+        assert_eq!(chevron(true), pixels::CHEVRON_DOWN);
+        assert_eq!(chevron(false), pixels::CHEVRON);
+    }
 
     #[test]
     fn the_switch_picks_the_other_theme_and_follows_the_system_back() {

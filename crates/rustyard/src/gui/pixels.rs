@@ -25,6 +25,16 @@ impl Ink {
         }
     }
 
+    /// The base colour as it shows on a theme's cards. Char takes its light
+    /// shade in the dark, or a card would look disabled.
+    pub fn base(self, theme: &Theme) -> Color {
+        let [base, _, light] = self.colors();
+        match self {
+            Ink::Char if theme.extended_palette().is_dark => light,
+            _ => base,
+        }
+    }
+
     /// The colour of a category's cards, as in the website's catalog.
     pub fn for_category(category: Option<&str>) -> Ink {
         match category {
@@ -43,10 +53,10 @@ enum Paint {
 }
 
 impl Paint {
-    fn color(self, page: Color) -> Color {
+    fn color(self, page: Color, theme: &Theme) -> Color {
         match self {
-            Paint::Base(i) => i.colors()[0],
-            Paint::Fade(i, step) => mix(i.colors()[0], page, f32::from(step) / 3.0),
+            Paint::Base(i) => i.base(theme),
+            Paint::Fade(i, step) => mix(i.base(theme), page, f32::from(step) / 3.0),
         }
     }
 }
@@ -132,13 +142,17 @@ impl Pixels {
         Pixels { cell: size, ..self }
     }
 
-    /// Shows `strength` of the ink over the ground, as the website's cards
-    /// fade their dissolve by how much of the app is Rust.
+    /// Shows `strength` of the ink over the ground.
     pub fn strength(self, strength: f32) -> Self {
         Pixels {
             strength: strength.clamp(0.0, 1.0),
             ..self
         }
+    }
+
+    #[cfg(test)]
+    pub fn look(&self) -> (Ink, f32) {
+        (self.ink, self.strength)
     }
 
     fn rows(&self) -> u32 {
@@ -193,7 +207,7 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Pixels {
             if self.outside_corner(x0, x1, row as f32 * cell, bounds.width) {
                 return None;
             }
-            dissolve_cell(self.ink, col, row, self.seed).map(|p| mix(page, p.color(page), self.strength))
+            dissolve_cell(self.ink, col, row, self.seed).map(|p| mix(page, p.color(page, theme), self.strength))
         };
         for row in 0..self.rows() {
             let mut col = 0;
@@ -298,10 +312,16 @@ static YARD_ART: std::sync::LazyLock<Art> = std::sync::LazyLock::new(|| parse(BA
 pub struct Yard {
     cell: f32,
     sunk: f32,
+    /// The radius of the bottom corners of the card the band stands in.
+    corner: f32,
 }
 
 pub fn yard(cell: f32) -> Yard {
-    Yard { cell, sunk: 0.0 }
+    Yard {
+        cell,
+        sunk: 0.0,
+        corner: 0.0,
+    }
 }
 
 impl Yard {
@@ -314,9 +334,44 @@ impl Yard {
         }
     }
 
+    /// Follows the bottom corners, of this radius, of the card it stands in.
+    pub fn corner(self, radius: f32) -> Self {
+        Yard { corner: radius, ..self }
+    }
+
     fn height(&self) -> f32 {
         YARD_ART.rows as f32 * self.cell
     }
+}
+
+/// The parts of `rect` inside an area of `size` whose bottom corners have the
+/// radius `corner`: the whole of it, or strips a pixel high along a curve.
+fn above_corners(rect: Rectangle, size: Size, corner: f32) -> Vec<Rectangle> {
+    let curve = size.height - corner;
+    let bottom = rect.y + rect.height;
+    let beside = rect.x < corner || rect.x + rect.width > size.width - corner;
+    if !beside || bottom <= curve {
+        return vec![rect];
+    }
+    let mut strips = Vec::new();
+    let mut y = rect.y;
+    while y < bottom {
+        let height = (bottom - y).min(1.0);
+        let below = (y + height - curve).clamp(0.0, corner);
+        let inset = corner - (corner * corner - below * below).sqrt();
+        let left = rect.x.max(inset);
+        let right = (rect.x + rect.width).min(size.width - inset);
+        if right > left {
+            strips.push(Rectangle {
+                x: left,
+                y,
+                width: right - left,
+                height,
+            });
+        }
+        y += height;
+    }
+    strips
 }
 
 impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
@@ -368,18 +423,21 @@ impl<M, R: iced::advanced::Renderer> Widget<M, Theme, R> for Yard {
                     SPECKLE => f.line,
                     c => c,
                 };
-                renderer.fill_quad(
-                    renderer::Quad {
-                        bounds: Rectangle {
-                            x: x0,
-                            y: bounds.y + y,
-                            width: x1 - x0,
-                            height: self.cell.min(bounds.height - y),
+                let cells = Rectangle {
+                    x: x0 - bounds.x,
+                    y,
+                    width: x1 - x0,
+                    height: self.cell.min(bounds.height - y),
+                };
+                for part in above_corners(cells, bounds.size(), self.corner) {
+                    renderer.fill_quad(
+                        renderer::Quad {
+                            bounds: part + iced::Vector::new(bounds.x, bounds.y),
+                            ..renderer::Quad::default()
                         },
-                        ..renderer::Quad::default()
-                    },
-                    color,
-                );
+                        color,
+                    );
+                }
             }
             left += tile;
         }
@@ -746,6 +804,58 @@ mod tests {
         assert_eq!(art.runs.len(), 2720);
         assert!(art.runs.iter().any(|r| r.color == color!(0xfd5501)));
         assert!(art.runs.iter().any(|r| r.color == GROUND));
+    }
+
+    #[test]
+    fn the_yard_stays_inside_the_rounded_corners_of_its_card() {
+        let corner = 17.0;
+        for width in [320.0, 641.5, 1134.0] {
+            let size = Size::new(width, 117.0);
+            let inside = |x: f32, y: f32| {
+                let below = y - (size.height - corner);
+                let beside = (corner - x).max(x - (size.width - corner));
+                below <= 0.0 || beside <= 0.0 || below.hypot(beside) <= corner + 0.01
+            };
+            for row in 0..39 {
+                let line = Rectangle {
+                    x: 0.0,
+                    y: row as f32 * 3.0,
+                    width,
+                    height: 3.0,
+                };
+                let parts = above_corners(line, size, corner);
+                assert!(!parts.is_empty(), "row {row} is gone");
+                for p in parts {
+                    let foot = p.y + p.height;
+                    assert!(inside(p.x, foot) && inside(p.x + p.width, foot), "{p:?} in {size:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_yard_is_whole_away_from_the_corners() {
+        let size = Size::new(600.0, 117.0);
+        let at = |x, y| Rectangle {
+            x,
+            y,
+            width: 12.0,
+            height: 3.0,
+        };
+        for cells in [at(0.0, 60.0), at(300.0, 114.0)] {
+            assert_eq!(above_corners(cells, size, 17.0), [cells]);
+        }
+        assert_eq!(above_corners(at(0.0, 114.0), size, 0.0), [at(0.0, 114.0)]);
+    }
+
+    #[test]
+    fn char_is_lighter_in_the_dark_so_its_cards_do_not_look_disabled() {
+        let [light, dark] = [false, true].map(super::super::style::theme);
+        assert_eq!(Ink::Char.base(&light), color!(0x3b3733));
+        assert_eq!(Ink::Char.base(&dark), color!(0x5a544d));
+        for ink in [Ink::Orange, Ink::Rust] {
+            assert_eq!(ink.base(&light), ink.base(&dark));
+        }
     }
 
     #[test]

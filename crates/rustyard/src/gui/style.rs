@@ -2,8 +2,9 @@
 //! the dark), hairlines between things, ink for the main action, and the logo
 //! orange (#FD5501) for the logo, stars and where you are.
 
+use super::pixels::Ink;
 use iced::gradient::Linear;
-use iced::widget::{button, container, progress_bar, text_input};
+use iced::widget::{button, container, progress_bar, scrollable, text_input};
 use iced::{Background, Border, Color, Font, Gradient, Radians, Shadow, Theme, Vector, color, font, theme::Palette};
 
 /// Geist and Geist Mono (SIL Open Font License, `assets/fonts/OFL.txt`),
@@ -36,6 +37,7 @@ const SEARCH_RADIUS: f32 = 16.0;
 
 /// The room between a list and its scrollbar, so the bar never covers a row.
 pub const SCROLLBAR_GAP: f32 = 8.0;
+pub const SCROLLBAR_WIDTH: f32 = 6.0;
 
 /// The logo orange, the same in both themes: it is a mark, not text.
 pub const ORANGE: Color = color!(0xfd5501);
@@ -634,15 +636,6 @@ pub fn mark(_: &Theme) -> container::Style {
     container::background(ORANGE)
 }
 
-/// A button as round as the website's.
-pub fn round(base: fn(&Theme, button::Status) -> button::Style) -> impl Fn(&Theme, button::Status) -> button::Style {
-    move |theme, status| {
-        let mut s = base(theme, status);
-        s.border.radius = 999.0.into();
-        s
-    }
-}
-
 /// A row of a list: it fills under the pointer.
 pub fn row(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
@@ -729,15 +722,32 @@ pub fn segments(theme: &Theme) -> container::Style {
     }
 }
 
-/// One option of a segmented control; the chosen one is raised on paper.
+/// The fill of the chosen option: paper is lighter than the track only in the
+/// light theme.
+fn raised(theme: &Theme) -> Color {
+    let f = forge(theme);
+    if theme.extended_palette().is_dark {
+        f.edge_hover
+    } else {
+        f.paper
+    }
+}
+
+/// One option of a segmented control; the chosen one is raised.
 pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
         button::Style {
             background: if active {
-                Some(f.paper.into())
+                Some(raised(theme).into())
             } else if hovered(status) {
-                Some(Color { a: 0.5, ..f.paper }.into())
+                Some(
+                    Color {
+                        a: 0.5,
+                        ..raised(theme)
+                    }
+                    .into(),
+                )
             } else {
                 None
             },
@@ -924,9 +934,10 @@ pub fn callout(direct: bool) -> impl Fn(&Theme) -> container::Style {
 }
 
 /// A category tile on Discover, in its category's ink.
-pub fn category_tile(ink: Color) -> impl Fn(&Theme, button::Status) -> button::Style {
+pub fn category_tile(ink: Ink) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
+        let ink = ink.base(theme);
         button::Style {
             background: Some(Color { a: 0.07, ..ink }.mix_over(f.card).into()),
             text_color: theme.palette().text,
@@ -967,9 +978,52 @@ pub fn fill_button(theme: &Theme) -> progress_bar::Style {
         background: forge(theme).chip.into(),
         bar: Color { a: 0.4, ..ORANGE }.into(),
         border: Border {
-            radius: 999.0.into(),
+            radius: RADIUS.into(),
             ..Border::default()
         },
+    }
+}
+
+/// The bar of anything that scrolls: a rounded piece in the edge colour with
+/// no groove, stronger under the pointer and while it is dragged.
+pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style {
+    let f = forge(theme);
+    let rail = |over: bool, dragged: bool| {
+        let share = match (dragged, over) {
+            (true, _) => 0.4,
+            (false, true) => 0.2,
+            (false, false) => 0.0,
+        };
+        let border = Border {
+            radius: (SCROLLBAR_WIDTH / 2.0).into(),
+            ..Border::default()
+        };
+        scrollable::Rail {
+            background: None,
+            border,
+            scroller: scrollable::Scroller {
+                background: blend(f.edge_hover, f.body, share).into(),
+                border,
+            },
+        }
+    };
+    let (vertical_rail, horizontal_rail) = match status {
+        scrollable::Status::Active { .. } => (rail(false, false), rail(false, false)),
+        scrollable::Status::Hovered {
+            is_vertical_scrollbar_hovered: vertical,
+            is_horizontal_scrollbar_hovered: horizontal,
+            ..
+        } => (rail(vertical, false), rail(horizontal, false)),
+        scrollable::Status::Dragged {
+            is_vertical_scrollbar_dragged: vertical,
+            is_horizontal_scrollbar_dragged: horizontal,
+            ..
+        } => (rail(false, vertical), rail(false, horizontal)),
+    };
+    scrollable::Style {
+        vertical_rail,
+        horizontal_rail,
+        ..scrollable::default(theme, status)
     }
 }
 
@@ -1003,6 +1057,72 @@ mod tests {
     fn contrast(a: Color, b: Color) -> f32 {
         let (a, b) = (luminance(a), luminance(b));
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
+
+    fn fill(style: button::Style, ground: Color) -> Color {
+        match style.background {
+            Some(Background::Color(c)) => c.mix_over(ground),
+            None => ground,
+            other => panic!("not a plain fill: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_chosen_segment_stands_out_from_its_track() {
+        for (dark, floor) in [(false, 1.15), (true, 1.4)] {
+            let t = theme(dark);
+            let track = forge(&t).chip;
+            let chosen = segment(true)(&t, button::Status::Active);
+            let raised = contrast(fill(chosen, track), track);
+            assert!(raised >= floor, "dark {dark}: {raised:.2}:1");
+            let hover = segment(false)(&t, button::Status::Hovered);
+            let hint = contrast(fill(hover, track), track);
+            assert!(1.0 < hint && hint < raised, "dark {dark}: hover is {hint:.2}:1");
+            for s in [chosen, hover, segment(false)(&t, button::Status::Active)] {
+                let label = contrast(s.text_color, fill(s, track));
+                assert!(label >= 4.5, "dark {dark}: the label is {label:.2}:1");
+            }
+        }
+    }
+
+    #[test]
+    fn actions_are_rounded_rectangles_and_only_filters_are_pills() {
+        let t = theme(false);
+        for action in [primary, secondary, danger] {
+            assert_eq!(action(&t, button::Status::Active).border.radius, RADIUS.into());
+        }
+        assert_eq!(fill_button(&t).border.radius, RADIUS.into());
+        assert_eq!(filter(true)(&t, button::Status::Active).border.radius, 999.0.into());
+    }
+
+    #[test]
+    fn a_scrollbar_takes_the_edge_colour_and_strengthens_when_used() {
+        let status = |hovered, dragged| match (hovered, dragged) {
+            (_, true) => scrollable::Status::Dragged {
+                is_horizontal_scrollbar_dragged: false,
+                is_vertical_scrollbar_dragged: true,
+                is_horizontal_scrollbar_disabled: true,
+                is_vertical_scrollbar_disabled: false,
+            },
+            (over, false) => scrollable::Status::Hovered {
+                is_horizontal_scrollbar_hovered: false,
+                is_vertical_scrollbar_hovered: over,
+                is_horizontal_scrollbar_disabled: true,
+                is_vertical_scrollbar_disabled: false,
+            },
+        };
+        for dark in [false, true] {
+            let t = theme(dark);
+            let page = forge(&t).page;
+            let bar = |s| match scrollbar(&t, s).vertical_rail.scroller.background {
+                Background::Color(c) => c,
+                other => panic!("not a plain fill: {other:?}"),
+            };
+            let [rest, hover, drag] = [(false, false), (true, false), (false, true)].map(|(h, d)| bar(status(h, d)));
+            assert_eq!(rest, forge(&t).edge_hover);
+            assert!(contrast(rest, page) < contrast(hover, page), "dark {dark}");
+            assert!(contrast(hover, page) < contrast(drag, page), "dark {dark}");
+        }
     }
 
     #[test]

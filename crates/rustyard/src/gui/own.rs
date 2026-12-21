@@ -158,7 +158,7 @@ impl OwnRun {
         .spacing(2);
         let log = if self.open {
             container(
-                scrollable(container(body).padding([8, 12]).width(FILL))
+                scrolled(container(body).padding([8, 12]).width(FILL))
                     .anchor_bottom()
                     .height(Length::Shrink),
             )

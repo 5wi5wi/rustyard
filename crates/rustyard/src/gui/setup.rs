@@ -556,7 +556,8 @@ fn detail<'a>(words: text::Text<'a>) -> Element<'a, Message> {
     let bar = scrollable::Scrollbar::new().width(5).scroller_width(5).spacing(8);
     let words = scrollable(words.size(12).width(FILL))
         .width(FILL)
-        .direction(scrollable::Direction::Vertical(bar));
+        .direction(scrollable::Direction::Vertical(bar))
+        .style(style::scrollbar);
     container(words)
         .id(DETAIL)
         .padding([8, 12])

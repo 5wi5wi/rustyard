@@ -271,7 +271,7 @@ impl Rustyard {
                         }
                     }
                     for n in &p.notes {
-                        extra.push(muted(n.clone()).size(12).into());
+                        extra.push(muted(dates::in_text(n)).size(12).into());
                     }
                     if p.elevated {
                         extra.push(
@@ -291,7 +291,7 @@ impl Rustyard {
                 }
                 // Many at once must not push the buttons out of the window.
                 col = col.push(if plans.len() > 3 {
-                    container(scrollable(list).spacing(style::SCROLLBAR_GAP).width(FILL)).max_height(320)
+                    container(scrolled(list).spacing(style::SCROLLBAR_GAP).width(FILL)).max_height(320)
                 } else {
                     container(list)
                 });

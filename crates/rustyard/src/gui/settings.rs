@@ -177,7 +177,7 @@ impl Rustyard {
                     muted(format!(
                         "{}, generated {}",
                         capitalize(&self.sync_status),
-                        self.index.generated_at.get(..10).unwrap_or("–")
+                        dates::day(&self.index.generated_at).as_deref().unwrap_or("–")
                     ))
                     .size(12),
                     faint(self.config.registry_url.clone()).size(11).font(style::MONO),
@@ -193,22 +193,6 @@ impl Rustyard {
             Space::new().height(4),
             caps("About"),
             group(vec![
-                setting(
-                format!("Rustyard {VERSION}"),
-                vec![
-                    muted(format!("MIT license · {}", self.host.platform)).size(12),
-                    faint(self.paths.data.display().to_string()).size(11).font(style::MONO),
-                    // CC-BY asks for credit where the logo is distributed.
-                    faint(
-                        "Rust logo © Rust Foundation, CC-BY 4.0, from rust-lang/rust-artwork (converted to PNG and recoloured). \
-                         Rustyard is not affiliated with or endorsed by the Rust Foundation."
-                    )
-                    .size(11),
-                    faint("Geist and Geist Mono by Vercel, SIL Open Font License 1.1.").size(11),
-                ],
-                Some(star("★ Star Rustyard", REPO).into()),
-            ),
-                self.credits(),
                 auto_update,
                 setting(
                     "Made a Rust app?".into(),
@@ -221,6 +205,33 @@ impl Rustyard {
                             .into()
                     ),
                 ),
+                setting(
+                    "Questions or ideas?".into(),
+                    vec![muted("Get help, suggest apps or just chat with us and other users.").size(12)],
+                    Some(
+                        button(text("Join our Discord \u{2192}").size(13).font(style::SEMIBOLD))
+                            .padding(0)
+                            .style(style::link)
+                            .on_press(Message::Url(DISCORD.to_string()))
+                            .into()
+                    ),
+                ),
+                setting(
+                    format!("Rustyard {VERSION}"),
+                    vec![
+                        muted(format!("MIT license · {}", self.host.platform)).size(12),
+                        faint(self.paths.data.display().to_string()).size(11).font(style::MONO),
+                        // CC-BY asks for credit where the logo is distributed.
+                        faint(
+                            "Rust logo © Rust Foundation, CC-BY 4.0, from rust-lang/rust-artwork (converted to PNG and recoloured). \
+                             Rustyard is not affiliated with or endorsed by the Rust Foundation."
+                        )
+                        .size(11),
+                        faint("Geist and Geist Mono by Vercel, SIL Open Font License 1.1.").size(11),
+                    ],
+                    Some(star("Star Rustyard", REPO).into()),
+                ),
+                self.credits(),
             ]),
         ]
         .spacing(12)

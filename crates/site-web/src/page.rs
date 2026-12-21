@@ -105,7 +105,7 @@ fn ago(days: f64) -> (f64, &'static str) {
     }
 }
 
-/// On the Get page: the one download for this computer as the big button,
+/// Where a page offers downloads: the one for this computer as the big button,
 /// the others in a line under it, and the steps for this system.
 pub fn downloads(window: &Window, document: &Document, system: &'static str) {
     let all: Vec<HtmlElement> = elements(document.query_selector_all(".downloads [data-os]"));

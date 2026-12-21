@@ -4,6 +4,7 @@ mod actions;
 mod alternatives;
 mod apps;
 mod chrome;
+mod dates;
 mod dialog;
 mod icons;
 mod library;
@@ -593,7 +594,7 @@ fn capitalize(s: &str) -> String {
         .unwrap_or_default()
 }
 
-/// "★ Star · 71k": how many have starred it already. Without a count, the
+/// "Star · 71k": how many have starred it already. Without a count, the
 /// label alone.
 fn star_label(label: &str, stars: u64) -> String {
     if stars == 0 {
@@ -601,6 +602,28 @@ fn star_label(label: &str, stars: u64) -> String {
     } else {
         format!("{label} · {}", short_number(stars))
     }
+}
+
+/// The words of a button that opens GitHub to star a repository, after the
+/// orange star.
+fn starred<'a>(label: impl text::IntoFragment<'a>, size: f32, font: iced::Font) -> iced::widget::Row<'a, Message> {
+    row![
+        text("★").size(size).color(style::ORANGE),
+        text(label).size(size).font(font)
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+}
+
+/// Whatever is taller than its place, with the app's own scrollbar.
+fn scrolled<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> scrollable::Scrollable<'a, M> {
+    let bar = scrollable::Scrollbar::new()
+        .width(style::SCROLLBAR_WIDTH)
+        .scroller_width(style::SCROLLBAR_WIDTH)
+        .margin(2);
+    scrollable(content)
+        .direction(scrollable::Direction::Vertical(bar))
+        .style(style::scrollbar)
 }
 
 fn short_number(n: u64) -> String {
@@ -656,7 +679,7 @@ pub(crate) enum Place {
 
 /// How the app was built and Vulnerable dependencies, each with what it
 /// means on hover. A card shows only Verified build: the app's page explains
-/// an Unverified build or a Large repo.
+/// the others.
 fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2] {
     let unproven = || {
         app.unverified_build_note()
@@ -670,6 +693,7 @@ fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2]
     };
     let advisories = app
         .advisories_note()
+        .filter(|_| place == Place::Page)
         .map(|note| ("Vulnerable dependencies", Tone::Warn, note));
     [build, advisories].map(|mark| {
         mark.map(|(label, tone, note)| {
@@ -835,11 +859,13 @@ const RUST_ANYTHING: &str = "https://github.com/erkamyaman/rust-anything";
 const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md";
 /// Rustyard's own repository, where people star it.
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
+/// Forwards to the current invite, so the app never holds one that expired.
+const DISCORD: &str = "https://rustyard.store/discord/";
 
 /// Opens a repository on GitHub, where the visitor stars it. Rustyard has no
 /// GitHub sign-in, so the click on Star happens on GitHub.
 fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widget::Button<'a, Message> {
-    button(text(label).size(13))
+    button(starred(label, 13.0, style::UI))
         .padding([6, 14])
         .style(style::secondary)
         .on_press(Message::Url(repository.to_string()))
@@ -901,7 +927,7 @@ fn empty<'a>(title: &'a str, body: &'a str, action: Option<(&'a str, Message)>) 
             )
             .height(38)
             .padding([0, 18])
-            .style(style::round(style::primary))
+            .style(style::primary)
             .on_press(msg),
         );
     }
@@ -1220,7 +1246,7 @@ impl Rustyard {
                     .padding([6, 14])
                     .style(style::secondary)
                     .on_press(Message::SkipStar),
-                button(text("★ Star Rustyard").size(13).font(style::SEMIBOLD))
+                button(starred("Star Rustyard", 13.0, style::SEMIBOLD))
                     .padding([6, 14])
                     .style(style::primary)
                     .on_press(Message::StarRustyard),
@@ -1257,7 +1283,7 @@ impl Rustyard {
                 left: PAGE_MARGIN,
             })
             .center_x(FILL);
-        let main = smooth::smooth(scrollable(page).id(iced::widget::Id::new(PAGE_SCROLL)).height(FILL));
+        let main = smooth::smooth(scrolled(page).id(iced::widget::Id::new(PAGE_SCROLL)).height(FILL));
         let divider = container(Space::new()).width(1).height(FILL).style(style::divider);
         let strip = container(chrome::strip(true));
         (
@@ -1395,10 +1421,10 @@ mod tests {
 
     #[test]
     fn star_buttons_show_how_many_starred_already() {
-        assert_eq!(star_label("★ Star", 71_234), "★ Star · 71.2k");
-        assert_eq!(star_label("★ Star", 136_000), "★ Star · 136k");
-        assert_eq!(star_label("★ Star", 512), "★ Star · 512");
-        assert_eq!(star_label("★ Star", 0), "★ Star");
+        assert_eq!(star_label("Star", 71_234), "Star · 71.2k");
+        assert_eq!(star_label("Star", 136_000), "Star · 136k");
+        assert_eq!(star_label("Star", 512), "Star · 512");
+        assert_eq!(star_label("Star", 0), "Star");
     }
 
     #[test]
@@ -1816,6 +1842,26 @@ mod tests {
         let (msg, error) = app.notice.clone().expect("a notice about the failed update");
         assert!(msg.contains("Foo: the release was pulled"), "{msg}");
         assert!(error);
+    }
+
+    #[test]
+    fn a_pulled_app_is_refused_with_its_date_as_the_window_writes_it() {
+        let mut app = opened();
+        let id = app.index.apps[0].id().to_string();
+        Arc::make_mut(&mut app.index)
+            .blocked
+            .push(rustyard_core::policy::Block {
+                app: id.clone(),
+                versions: Vec::new(),
+                sha256: Vec::new(),
+                reason: "Compromised.".into(),
+                date: "2026-12-17".into(),
+            });
+        let error = app.planner()(app.index.app(&id).unwrap()).unwrap_err();
+        assert!(
+            error.ends_with("was pulled from Rustyard on Dec 17, 2026: Compromised."),
+            "{error}"
+        );
     }
 
     /// Plan errors end with a period; the notice must not read "..".

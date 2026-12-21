@@ -1,4 +1,4 @@
-//! The logo or letter beside each program on /alternatives/, checked on the
+//! The logo beside each program that has one on /alternatives/, checked on the
 //! website as `rustyard-site` writes it, and the records in site/programs/
 //! that say each logo may be shown.
 
@@ -170,10 +170,11 @@ fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     Some(value.split_once('"')?.0)
 }
 
-/// The elements with class `tile`: each one's tag and text.
-fn tiles(html: &str) -> Vec<(&str, &str)> {
+/// The tags with this class.
+fn with_class<'a>(html: &'a str, class: &str) -> Vec<&'a str> {
     tags(html)
-        .filter(|(tag, _)| attr(tag, "class").is_some_and(|c| c.split_whitespace().any(|c| c == "tile")))
+        .map(|(tag, _)| tag)
+        .filter(|tag| attr(tag, "class").is_some_and(|c| c.split_whitespace().any(|c| c == class)))
         .collect()
 }
 
@@ -216,13 +217,17 @@ fn png_size(name: &str, bytes: &[u8]) -> (u32, u32) {
 }
 
 #[test]
-fn every_program_has_exactly_one_tile() {
+fn every_program_is_listed_once_and_starts_with_its_name() {
     let entries = program_entries();
     let ids: BTreeSet<String> = entries.iter().map(|(id, _)| id.to_string()).collect();
     assert_eq!(ids.len(), entries.len(), "a program is listed twice");
     assert_eq!(ids, site().programs, "the list and the program pages differ");
     for (id, entry) in entries {
-        assert_eq!(tiles(entry).len(), 1, "{id}: {entry}");
+        let name = format!("<a href=\"/alternatives/{id}/\"><strong>{}", esc(&site().names[id]));
+        assert!(
+            entry.starts_with(&name),
+            "names line up with and without a logo: {entry}"
+        );
     }
 }
 
@@ -235,10 +240,10 @@ fn a_program_with_a_logo_shows_it_from_the_site() {
         .collect();
     assert!(!with_logo.is_empty(), "no logo belongs to a program on the page");
     for (id, entry) in with_logo {
-        let found = tiles(entry);
-        let Some((tag, _)) = found.first().filter(|(tag, _)| tag.starts_with("img ")) else {
-            panic!("{id} has a logo but no <img class=\"tile\">: {entry}");
+        let [tag] = with_class(entry, "logo")[..] else {
+            panic!("{id} has a logo but not one <img class=\"logo\">: {entry}");
         };
+        assert!(tag.starts_with("img "), "{id}: {tag}");
         let src = attr(tag, "src").unwrap_or_default();
         let version = src.strip_prefix(&format!("/icons/programs/{id}.png?v="));
         assert!(
@@ -257,7 +262,7 @@ fn a_program_with_a_logo_shows_it_from_the_site() {
 }
 
 #[test]
-fn a_program_without_a_logo_shows_its_first_letter() {
+fn a_program_without_a_logo_shows_no_stand_in() {
     let files = logo_files();
     let without: Vec<_> = program_entries()
         .into_iter()
@@ -265,15 +270,9 @@ fn a_program_without_a_logo_shows_its_first_letter() {
         .collect();
     assert!(!without.is_empty(), "every program on the page has a logo");
     for (id, entry) in without {
-        let name = &site().names[id];
-        let first = name.chars().find(|c| c.is_alphanumeric()).unwrap();
-        let letter: String = first.to_uppercase().collect();
-        let found = tiles(entry);
-        let Some((tag, text)) = found.first().filter(|(tag, _)| tag.starts_with("span ")) else {
-            panic!("{id} has no logo and no <span class=\"tile\">: {entry}");
-        };
-        assert_eq!(attr(tag, "aria-hidden"), Some("true"), "{id}: {tag}");
-        assert_eq!(*text, letter, "{id} is named {name}");
+        for class in ["logo", "tile"] {
+            assert!(with_class(entry, class).is_empty(), "{id}: {entry}");
+        }
     }
 }
 

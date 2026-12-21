@@ -260,7 +260,7 @@ impl Rustyard {
             );
         }
         let list: Element<'_, Message> = if n > 5 {
-            container(scrollable(list).spacing(style::SCROLLBAR_GAP).width(FILL))
+            container(scrolled(list).spacing(style::SCROLLBAR_GAP).width(FILL))
                 .max_height(340)
                 .into()
         } else {

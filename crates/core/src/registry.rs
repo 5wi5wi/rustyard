@@ -255,18 +255,6 @@ pub fn rust_share(languages: &BTreeMap<String, u64>) -> std::result::Result<(u8,
     }
 }
 
-/// How Rust an app is, in five steps: 5 for nearly all of its code, 1 for
-/// less than half. The website and the app draw a card's pixel top by it.
-pub fn rust_step(percent: u8) -> u8 {
-    match percent {
-        95.. => 5,
-        85..=94 => 4,
-        70..=84 => 3,
-        50..=69 => 2,
-        _ => 1,
-    }
-}
-
 /// Well-known existing software that Rust applications can replace.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Incumbent {
@@ -857,14 +845,6 @@ mod tests {
 
         app.manifest.repository = "https://codeberg.org/someone/tool".into();
         assert!(app.fixes().is_empty());
-    }
-
-    #[test]
-    fn the_share_of_rust_counts_in_five_steps() {
-        assert_eq!(
-            [100, 95, 94, 85, 84, 70, 69, 50, 49, 0].map(rust_step),
-            [5, 5, 4, 4, 3, 3, 2, 2, 1, 1]
-        );
     }
 
     #[test]

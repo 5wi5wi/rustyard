@@ -3,7 +3,7 @@
 //! and what is said about apps no claim speaks of.
 
 use super::*;
-use iced::widget::{Column, Row, checkbox, column, scrollable};
+use iced::widget::{Column, Row, checkbox, column};
 use rustyard_core::api::{self, Coverage};
 use rustyard_core::features::{Feature, state_of};
 use rustyard_core::wording;
@@ -331,7 +331,7 @@ impl Rustyard {
             .style(style::search);
         let mut body = column![
             find,
-            container(scrollable(list.padding(iced::Padding {
+            container(scrolled(list.padding(iced::Padding {
                 right: style::SCROLLBAR_GAP,
                 ..iced::Padding::ZERO
             })))

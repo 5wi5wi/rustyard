@@ -228,7 +228,7 @@ impl Rustyard {
                         )
                         .height(40)
                         .padding([0, 20])
-                        .style(style::round(style::primary))
+                        .style(style::primary)
                         .on_press(Message::Install(waiting, Intent::Update)),
                     ]
                     .spacing(16)
