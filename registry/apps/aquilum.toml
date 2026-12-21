@@ -1,0 +1,15 @@
+name = "Aquilum"
+repository = "https://github.com/Freaction/Aquilum"
+description = "Local Markdown notes with live preview, full-text search, backlinks, a knowledge graph and a built-in book reader."
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/Freaction/Aquilum/HEAD/Aquilum-logo.png"
+alternatives_to = [
+  { name = "obsidian", relation = "partial", notes = "Edit local Markdown vaults, follow wiki links and explore backlinks in a graph. Keep Obsidian if you also need an iPhone or iPad app; Aquilum's mobile app is Android only.", compared_on = "macos", checked = "2026-12-21" },
+]
+
+[install.macos]
+type = "dmg"
+
+[install.linux]
+type = "appimage"
