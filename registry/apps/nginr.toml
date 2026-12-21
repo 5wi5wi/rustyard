@@ -1,0 +1,16 @@
+name = "nginr"
+repository = "https://github.com/svviitzerland/nginr"
+icon = "https://raw.githubusercontent.com/svviitzerland/nginr/dev/assets/icon.png"
+category = "server"
+alternatives_to = [
+  { name = "nginx", relation = "partial",
+    notes = "Serves static files, reverse proxies HTTP and TCP with load balancing, gets certificates on its own, and can import an nginx config. Missing: HTTP/3, sendfile, mail proxying and third-party modules. Keep nginx if you need those.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+  { name = "caddy", relation = "partial",
+    notes = "Automatic HTTPS and a short config file in the same style. Missing: HTTP/3 and plugins. Keep Caddy if you rely on its modules.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
+binaries = ["nginr"]
+keywords = ["reverse proxy", "web server", "load balancer", "https", "tls"]

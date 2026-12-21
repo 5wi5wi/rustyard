@@ -570,6 +570,11 @@ name = "nginx"
 commands = ["nginx"]
 
 [[incumbent]]
+id = "caddy"
+name = "Caddy"
+commands = ["caddy"]
+
+[[incumbent]]
 id = "haproxy"
 name = "HAProxy"
 commands = ["haproxy"]
