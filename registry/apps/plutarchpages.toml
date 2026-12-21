@@ -1,0 +1,13 @@
+name = "PlutarchPages"
+repository = "https://github.com/yungSNAT/PlutarchPages"
+category = "productivity"
+gui = true
+alternatives_to = [
+  { name = "acrobat", relation = "partial", notes = "Offline pure-Rust PDF reader, editor, redactor and OCR workbench. Missing Adobe Creative Cloud sync, Adobe Sign workflows and Acrobat XFA/JavaScript forms; keep Adobe Acrobat if you rely on those.", compared_on = "windows", checked = "2026-12-19" },
+]
+binaries = ["pdfcraft"]
+keywords = ["pdf", "pdf-editor", "pdf-reader", "redaction", "ocr", "pdfcraft", "documents"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "pdfcraft-*-macos-universal.dmg"
