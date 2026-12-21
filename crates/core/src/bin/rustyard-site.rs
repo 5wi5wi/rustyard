@@ -2417,8 +2417,8 @@ enum Place {
     Page,
 }
 
-/// The labels on an app. A card leaves out Unverified build and Large repo:
-/// a missing Verified build badge says enough there, and the app's page explains it.
+/// The labels on an app. A card leaves out how the app was built (Verified
+/// build, Unverified build, Large repo): the app's page explains it.
 fn flags(app: &App, place: Place) -> String {
     let mut flag = String::new();
     if let Some(note) = app.unofficial_note() {
@@ -2439,14 +2439,14 @@ fn flags(app: &App, place: Place) -> String {
             esc(&note)
         );
     }
-    if let Some(note) = app.verified_build_note() {
-        let _ = write!(
-            flag,
-            r#" <span class="flag ok" title="{}">Verified build</span>"#,
-            esc(&note)
-        );
-    }
     if place == Place::Page {
+        if let Some(note) = app.verified_build_note() {
+            let _ = write!(
+                flag,
+                r#" <span class="flag ok" title="{}">Verified build</span>"#,
+                esc(&note)
+            );
+        }
         if let Some(note) = app.unverified_build_note() {
             let _ = write!(
                 flag,
@@ -5808,6 +5808,15 @@ statement = "https://a.example/statement"
             "{apart}"
         );
         assert!(page("alternatives/").contains("RustDesk (partly Rust)"));
+    }
+
+    #[test]
+    fn a_card_leaves_out_how_the_app_was_built() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
+        app.meta.verified_build = Some(true);
+        assert!(flags(app, Place::Page).contains(">Verified build</span>"));
+        assert!(!flags(app, Place::Card).contains("Verified build"));
     }
 
     #[test]
