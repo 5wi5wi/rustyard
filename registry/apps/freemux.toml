@@ -1,0 +1,6 @@
+name = "freemux"
+repository = "https://github.com/adam0307a/freemux"
+alternatives_to = ["tmux"]
+category = "terminal"
+binaries = ["freemux", "fmx"]
+keywords = ["ai-agents", "orchestrator", "mcp", "coding-agent", "worktree"]
