@@ -1,0 +1,12 @@
+name = "Wasmtime"
+repository = "https://github.com/bytecodealliance/wasmtime"
+category = "development"
+binaries = ["wasmtime"]
+
+[packages]
+winget = "BytecodeAlliance.Wasmtime.Portable"
+scoop = "wasmtime"
+homebrew = "wasmtime"
+pacman = "wasmtime"
+cargo = "wasmtime-cli"
+cargo-binstall = "wasmtime-cli"

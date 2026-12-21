@@ -1,0 +1,14 @@
+name = "Sheldon"
+repository = "https://github.com/rossmacarthur/sheldon"
+category = "terminal"
+alternatives_to = [
+  { name = "oh-my-zsh", relation = "partial", notes = "Loads Zsh and Bash plugins from Git repositories, GitHub, Gists, remote scripts, local paths or inline TOML config in parallel. Missing: Oh My Zsh's bundled themes, curated plugin set, helper libraries and shell option presets. Keep Oh My Zsh if you want an all-in-one Zsh configuration framework. Compared from both projects' documentation, not by running them.", compared_on = "linux", checked = "2026-12-21" },
+  { name = "antigen", relation = "partial", notes = "Loads Zsh and Bash plugins from GitHub, Gists, Git repositories, remote scripts and local paths from a declarative TOML config file instead of shell commands. Missing: Antigen's shell-function API (antigen bundle/theme/apply) and built-in Oh My Zsh library and theme helpers. Keep Antigen if your Zsh config relies on Antigen's commands. Compared from both projects' documentation, not by running them.", compared_on = "linux", checked = "2026-12-21" },
+]
+binaries = ["sheldon"]
+
+[packages]
+homebrew = "sheldon"
+pacman = "sheldon"
+cargo = "sheldon"
+cargo-binstall = "sheldon"

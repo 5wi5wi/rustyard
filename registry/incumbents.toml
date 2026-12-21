@@ -2176,3 +2176,14 @@ id = "bluetooth-battery-monitor"
 name = "Bluetooth Battery Monitor"
 apps = ["Bluetooth Battery Monitor"]
 os = ["windows"]
+
+[[incumbent]]
+id = "oh-my-zsh"
+name = "Oh My Zsh"
+aliases = ["omz"]
+commands = []
+
+[[incumbent]]
+id = "antigen"
+name = "Antigen"
+commands = []

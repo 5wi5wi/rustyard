@@ -1,0 +1,12 @@
+name = "niri"
+repository = "https://github.com/niri-wm/niri"
+category = "system"
+alternatives_to = [
+  { name = "i3", relation = "partial", notes = "Scrollable-tiling Wayland compositor for Linux that arranges windows in horizontal columns on vertical dynamic workspaces. Missing: X11 support, i3's manual split-tree layout and i3's config syntax and IPC protocol. Keep i3 if you use X11 or want manual tiling, or Sway if you want i3-compatible config on Wayland. Compared from both projects' documentation, not by running them.", compared_on = "linux", checked = "2026-12-21" },
+]
+binaries = ["niri"]
+gui = true
+
+[packages]
+dnf = "niri"
+pacman = "niri"
