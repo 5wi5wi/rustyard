@@ -1459,7 +1459,6 @@ impl Rustyard {
                 .into();
         };
         let receipt = self.receipt(id);
-        let first = app.manifest.alternatives_to.first();
 
         let slash = || faint("/").size(14);
         let mut trail = row![back, slash()].spacing(8).align_y(Alignment::Center);
@@ -1489,28 +1488,6 @@ impl Rustyard {
         if !systems.is_empty() {
             chips = chips.push(chip(text(systems.join(" · ")).size(13)));
         }
-        if let Some(alt) = first {
-            let direct = alt.relation() == Relation::Direct;
-            let name = self.index.incumbent_name(alt.name());
-            let words = if direct {
-                format!("Replaces {name}")
-            } else {
-                format!("Partial alternative to {name}")
-            };
-            chips = chips.push(chip(
-                row![
-                    container(Space::new())
-                        .width(7)
-                        .height(7)
-                        .style(style::relation_dot(direct)),
-                    text(words).size(13).style(move |t: &Theme| text::Style {
-                        color: Some(style::relation(t, direct)),
-                    }),
-                ]
-                .spacing(6)
-                .align_y(Alignment::Center),
-            ));
-        }
         if app.meta.archived {
             chips = chips.push(pill("Archived", Tone::Warn));
         }
@@ -1519,9 +1496,6 @@ impl Rustyard {
         }
         if app.partial_rust() {
             chips = chips.push(partly_rust(app));
-        }
-        if app.new_project() {
-            chips = chips.push(pill("New project", Tone::Warn));
         }
         for mark in trust_marks(app) {
             chips = chips.push(mark);
@@ -1565,11 +1539,19 @@ impl Rustyard {
                     .style(style::tint(Tone::Rust)),
             );
         }
-        if let Some(note) = app.new_project_note() {
+        if let Some(detail) = app.new_project_detail() {
             about = about.push(
-                container(text(note).size(13))
-                    .padding([6, 10])
-                    .style(style::tint(Tone::Warn)),
+                container(
+                    rich_text![
+                        span::<(), _>("New project.").font(style::SEMIBOLD),
+                        span(" "),
+                        span(detail)
+                    ]
+                    .size(13)
+                    .line_height(1.45),
+                )
+                .padding([6, 10])
+                .style(style::tint(Tone::Warn)),
             );
         }
         for fix in app.fixes() {
@@ -1708,8 +1690,9 @@ impl Rustyard {
         .into()
     }
 
-    /// What the app is to the program it stands in for, in a sentence: a
-    /// drop-in in green, something that works its own way in amber.
+    /// What the app is to the program it stands in for, in a sentence. Its
+    /// mark and lead carry the relation's colour; the box stays neutral, as
+    /// this is a comparison, not a warning.
     fn callout<'a>(&self, app: &'a App) -> Option<Element<'a, Message>> {
         let alt = app.manifest.alternatives_to.first()?;
         let direct = alt.relation() == Relation::Direct;
@@ -1717,24 +1700,39 @@ impl Rustyard {
         let lead = if direct {
             format!("Drop-in for {name}.")
         } else {
-            format!("Like {name}, in its own way.")
+            format!("Partial alternative to {name}.")
         };
         let rest = alt.notes().map(str::to_string).unwrap_or_else(|| {
             if direct {
                 "Same job, same way of working: what you know carries over.".into()
             } else {
-                "It covers much of what the old program does, but works differently, so it goes next to it.".into()
+                format!("Covers much of what {name} does, but works differently.")
             }
         });
         Some(
             container(
-                rich_text![span::<(), _>(lead).font(style::SEMIBOLD), span(" "), span(rest)]
+                row![
+                    container(Space::new())
+                        .width(8)
+                        .height(8)
+                        .style(style::relation_dot(direct)),
+                    rich_text![
+                        span::<(), _>(lead)
+                            .font(style::SEMIBOLD)
+                            .color(style::relation(&self.theme(), direct)),
+                        span(" "),
+                        span(rest)
+                    ]
                     .size(14.5)
-                    .line_height(1.45),
+                    .line_height(1.45)
+                    .width(FILL),
+                ]
+                .spacing(12)
+                .align_y(Alignment::Start),
             )
             .padding([14, 18])
             .width(FILL)
-            .style(style::callout(direct))
+            .style(style::card)
             .into(),
         )
     }

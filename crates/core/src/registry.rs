@@ -429,10 +429,14 @@ impl App {
         fixes
     }
     pub fn new_project_note(&self) -> Option<String> {
+        self.new_project_detail().map(|d| format!("New project: {d}"))
+    }
+    /// The new project note without its label, for a page that shows the
+    /// label itself.
+    pub fn new_project_detail(&self) -> Option<String> {
         self.new_project().then(|| {
             format!(
-                "New project: {}{}. Rustyard reviewed it when it was listed and checks where each release's files come from, but does not review each release's code, \
-                 and few people use it yet, so a bad release is less likely to be noticed.",
+                "{}{}. Few people use it yet, so a bad release may go unnoticed for a while.",
                 stars(self.meta.stars),
                 self.meta
                     .created_at
