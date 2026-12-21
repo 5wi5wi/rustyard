@@ -1,0 +1,5 @@
+name = "Hyperbox"
+repository = "https://github.com/daedlock/hyperbox"
+category = "productivity"
+gui = true
+keywords = ["email", "mail", "calendar", "imap", "jmap"]
