@@ -14,12 +14,16 @@ repo=${GITHUB_REPOSITORY:-rustyardorg/rustyard}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# --depth would turn a full local clone into a shallow one.
+depth=()
+[ "$(git rev-parse --is-shallow-repository)" = true ] && depth=(--depth=1)
+
 head=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2> /dev/null)
-git fetch -q --depth=1 origin main
+git fetch -q ${depth[@]+"${depth[@]}"} origin main
 main=$(git rev-parse FETCH_HEAD)
-git fetch -q --depth=1 origin "$head"
+git fetch -q ${depth[@]+"${depth[@]}"} origin "$head"
 base=$(gh api "repos/$repo/compare/$main...$head" --jq .merge_base_commit.sha)
-git fetch -q --depth=1 origin "$base"
+git fetch -q ${depth[@]+"${depth[@]}"} origin "$base"
 
 files=$(gh api "repos/$repo/pulls/$pr/files" --paginate --jq '.[] | [.status, .filename] | @tsv' 2> /dev/null)
 if [ -z "$files" ]; then
@@ -64,4 +68,4 @@ if [ "${#problems[@]}" -gt 0 ]; then
   exit 1
 fi
 "$bin" validate "$work/merged/registry"
-"$bin" partials "$work/main/registry" "$work/merged/registry" "${ids[@]}"
+"$bin" partials "$work/main/registry" "$work/merged/registry" ${ids[@]+"${ids[@]}"}
