@@ -1,0 +1,28 @@
+name = "Rustiio"
+repository = "https://github.com/fvaha/Rustiio"
+description = "DLNA/UPnP media server: one binary with embedded web UI and a Tauri desktop app, per-device TOML profiles and on-the-fly transcoding with bundled ffmpeg."
+icon = "https://raw.githubusercontent.com/fvaha/Rustiio/HEAD/web/public/icon-512.png"
+category = "server"
+alternatives_to = [
+  "serviio",
+  { name = "plex", relation = "partial", notes = "Covers local DLNA/UPnP serving with per-device profiles and on-the-fly transcoding. Missing Plex accounts, remote access, official mobile/TV apps and online metadata library management; keep Plex if you rely on those.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "jellyfin", relation = "partial", notes = "Covers DLNA/UPnP serving of folders with device profiles and transcoding. Missing Jellyfin's user accounts, rich web library, plugin ecosystem and mobile/TV apps; keep Jellyfin for a full media library with user management.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "emby", relation = "partial", notes = "Covers DLNA/UPnP serving of folders with device profiles and transcoding. Missing Emby's accounts, metadata library, premium features and clients; keep Emby if you need those.", compared_on = "linux", checked = "2026-12-20" },
+]
+binaries = ["rustiio"]
+gui = true
+keywords = ["dlna", "upnp", "media", "streaming", "transcoding", "ffmpeg", "tv", "music"]
+
+[install.windows]
+type = "msi"
+asset_pattern = "Rustiio_*_x64_en-US.msi"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Rustiio_*.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Rustiio_*_amd64.AppImage"
+arches = ["x86_64"]

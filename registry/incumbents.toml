@@ -1093,6 +1093,13 @@ aliases = ["IntelliJ IDEA", "IntelliJ IDEA with Ultimate"]
 apps = ["IntelliJ IDEA", "IntelliJ IDEA Ultimate"]
 
 [[incumbent]]
+id = "serviio"
+name = "Serviio"
+aliases = ["Serviio Media Server"]
+commands = ["serviio"]
+apps = ["Serviio"]
+
+[[incumbent]]
 id = "plex"
 name = "Plex Media Server"
 aliases = ["Plex", "PMS"]
