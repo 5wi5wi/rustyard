@@ -186,9 +186,10 @@ pub struct Meta {
     /// or GitHub has not been asked yet. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_build: Option<bool>,
-    /// Crates in the offered release's `Cargo.lock` with a serious RustSec
-    /// vulnerability that was public at least 90 days before the release came
-    /// out. Older clients ignore it.
+    /// Crates the app's own package depends on in the offered release's
+    /// `Cargo.lock` with a serious RustSec vulnerability, when the advisory and
+    /// a fixed version of the crate both came out at least 90 days before the
+    /// release. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub advisories: Vec<Advisory>,
     /// Where to give money to the project, from its GitHub funding file
@@ -383,7 +384,7 @@ impl App {
             .unwrap_or_else(|| "This release came".to_string());
         Some(format!(
             "Vulnerable dependencies: {release} out with crates that had a serious known vulnerability, \
-             public for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
+             with a fixed version out for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
         ))
     }
     /// The labels the app's makers can clear, each with an issue to open in
@@ -432,10 +433,10 @@ impl App {
                 .collect();
             let body = format!(
                 "[Rustyard]({page}) labels {name} **Vulnerable dependencies**: {release} uses crates with a serious known vulnerability \
-                 (reachable over the network, with high impact on the data the app handles) that was public for at least 3 months before the release:\n\n\
+                 (reachable over the network, with high impact on the data the app handles), with a fixed version out for at least 3 months before the release:\n\n\
                  {list}\n\
                  The app is not always affected. Updating the crates (`cargo update`, or a newer version in `Cargo.toml`) and making a new release removes the label. \
-                 `cargo audit` lists the same advisories.\n\n\
+                 `cargo audit` lists them too.\n\n\
                  More: {CONTRIBUTING}#vulnerable-dependencies",
                 name = self.manifest.name,
             );

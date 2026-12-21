@@ -65,7 +65,7 @@ To get it, build your release files in GitHub Actions and attest them with [`act
 
 ### Vulnerable dependencies
 
-The registry reads each release's `Cargo.lock` and compares it with the [RustSec advisory database](https://rustsec.org). Rustyard labels the app **Vulnerable dependencies** when the release uses a crate with a serious vulnerability (one reachable over the network that can expose or change data) that was public at least 3 months before the release came out. Most apps use some crate with a recent advisory, so newer ones are left out: the label is for a project that had time to update and did not. Update the crates and make a new release to remove it.
+The registry reads each release's `Cargo.lock` and compares it with the [RustSec advisory database](https://rustsec.org). Rustyard labels the app **Vulnerable dependencies** when the release uses a crate with a serious vulnerability (one reachable over the network that can expose or change data) when the advisory and a fixed version of the crate both came out at least 3 months before the release. Most apps use some crate with a recent advisory, so newer ones are left out: the label is for a project that had time to update and did not. Only crates the app's own package depends on count, not those of other packages in the same workspace, such as a server or a test tool. Update the crates and make a new release to remove it.
 
 ### How a new app is checked
 

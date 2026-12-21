@@ -1981,7 +1981,13 @@ fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<(), Vec<Strin
             .inspect_err(|e| println!("advisory database not read, so apps keep their advisories: {e}"))
             .ok()
     };
-    advisories::mark(&mut resolved, &before, db.as_ref(), &mut advisories::GitHub);
+    advisories::mark(
+        &mut resolved,
+        &before,
+        db.as_ref(),
+        &mut advisories::GitHub,
+        &mut advisories::CratesIo::default(),
+    );
     apps.extend(reconcile(resolved, &before, &policy, &mut alerts));
     if let Some(a) = apps.iter().find(|a| release_blocked(a, &policy)) {
         return Err(vec![format!("{}: the index would offer a blocked release", a.id())]);

@@ -115,7 +115,7 @@ fn judge(stderr: &str, success: bool) -> Check {
                 DEPENDENCIES,
                 Outcome::Noted,
                 format!(
-                    "cargo-deny found {}: {}{more}. This does not stop the listing. A release that still has one 3 months after it was published is labelled Vulnerable dependencies.",
+                    "cargo-deny found {}: {}{more}. This does not stop the listing. A release that still has one 3 months after a fixed version of the crate came out is labelled Vulnerable dependencies.",
                     serious_count(errors.len()),
                     shown.join("; ")
                 ),
