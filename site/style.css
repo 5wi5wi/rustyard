@@ -118,11 +118,19 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; font-fe
 .top .theme-toggle { width: 36px; height: 36px; border: 0; border-radius: 999px; background: none; }
 .top .theme-toggle:hover { background: rgb(60 40 20 / 0.06); }
 :root[data-theme="dark"] .top .theme-toggle:hover { background: rgb(255 255 255 / 0.06); }
+.discord { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; color: var(--muted); }
+.discord:hover { color: var(--ink); background: rgb(60 40 20 / 0.06); }
+:root[data-theme="dark"] .discord:hover { background: rgb(255 255 255 / 0.06); }
+.discord svg { width: 17px; height: 17px; fill: currentColor; }
 .top .star-split { height: 36px; font-size: 14px; }
 .top .star-split .s { gap: 6px; padding: 0 4px 0 14px; }
 .top .star-split .n { padding: 0 14px 0 4px; border-left: 0; background: none; color: var(--muted); }
 .top .star-split:hover .n { color: var(--ink); }
-.top .button { height: 36px; gap: 0.28em; padding: 0 16px; font-size: 14px; }
+.top .button {
+  height: 36px; gap: 0.28em; padding: 0 14px; font-size: 14px;
+  border-color: var(--button-edge); background: var(--surface); color: var(--ink);
+}
+.top .button:hover { border-color: var(--edge-hover); }
 .theme-toggle .sun, :root[data-theme="dark"] .theme-toggle .moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .sun { display: block; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
@@ -794,6 +802,7 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .side { position: static; }
 }
 @media (min-width: 821px) and (max-width: 900px) {
+  .discord { display: none; }
   .actions .long { display: none; }
 }
 @media (max-width: 820px) {
@@ -808,6 +817,7 @@ h2 > .px { width: 36px; height: 36px; margin-right: 12px; vertical-align: -9px; 
   .wrap, .top-in, main { padding-left: 16px; padding-right: 16px; }
   .home main { padding-left: 0; padding-right: 0; }
   .brand span { font-size: 23px; }
+  .discord { display: none; }
   .star-split .s { padding: 0 10px; }
   .actions .button { padding: 0 12px; }
   .hero { padding-bottom: 180px; }

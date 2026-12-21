@@ -835,6 +835,8 @@ const RUST_ANYTHING: &str = "https://github.com/erkamyaman/rust-anything";
 const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md";
 /// Rustyard's own repository, where people star it.
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
+/// Forwards to the current invite, so the app never holds one that expired.
+const DISCORD: &str = "https://rustyard.store/discord/";
 
 /// Opens a repository on GitHub, where the visitor stars it. Rustyard has no
 /// GitHub sign-in, so the click on Star happens on GitHub.

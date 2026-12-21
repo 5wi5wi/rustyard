@@ -221,6 +221,17 @@ impl Rustyard {
                             .into()
                     ),
                 ),
+                setting(
+                    "Questions or ideas?".into(),
+                    vec![muted("Get help, suggest apps or just chat with us and other users.").size(12)],
+                    Some(
+                        button(text("Join our Discord \u{2192}").size(13).font(style::SEMIBOLD))
+                            .padding(0)
+                            .style(style::link)
+                            .on_press(Message::Url(DISCORD.to_string()))
+                            .into()
+                    ),
+                ),
             ]),
         ]
         .spacing(12)

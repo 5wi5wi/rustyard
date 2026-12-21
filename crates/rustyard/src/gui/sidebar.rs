@@ -209,6 +209,11 @@ impl Rustyard {
         .padding([0, 12])
         .style(style::round(style::secondary))
         .on_press(Message::Url(REPO.to_string()));
+        let discord = button(center(text("Discord").size(13)).width(iced::Shrink))
+            .height(32)
+            .padding([0, 12])
+            .style(style::round(style::secondary))
+            .on_press(Message::Url(DISCORD.to_string()));
 
         let items = column![
             container(brand).padding(iced::Padding {
@@ -232,7 +237,8 @@ impl Rustyard {
                 None
             ),
             container(soft_line()).padding([12, 10]),
-            row![switch, Space::new().width(FILL), star]
+            row![switch, Space::new().width(FILL), discord, star]
+                .spacing(6)
                 .align_y(Alignment::Center)
                 .padding([0, 4]),
             container(faint(format!("{} apps · {}", self.index.apps.len(), self.sync_status)).size(12)).padding(
