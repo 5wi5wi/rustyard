@@ -1,6 +1,6 @@
 //! Claude's source reviews, kept by repository and release commit. A later
-//! run of the same pull request that no maintainer asked to review reuses the
-//! review of the same release instead of leaving it paused.
+//! run of the same pull request reuses the review of the same release instead
+//! of paying for it again.
 
 use crate::{Check, Outcome, SOURCE};
 use serde::{Deserialize, Serialize};
