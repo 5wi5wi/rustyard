@@ -661,12 +661,9 @@ fn manager_refusal(manager: Manager, package: &str, task: Task) -> Option<String
 }
 
 fn refusal(plan: &Plan) -> Option<String> {
-    if let Action::Package {
-        manager,
-        package,
-        update,
-    } = &plan.action
-        && let Some(why) = manager_refusal(*manager, package, if *update { Task::Update } else { Task::Install })
+    if let Action::Package { manager, package, job } = &plan.action
+        && let Some(task) = job.task()
+        && let Some(why) = manager_refusal(*manager, package, task)
     {
         return Some(why);
     }
@@ -1437,7 +1434,11 @@ mod tests {
             action: Action::Package {
                 manager,
                 package: name.into(),
-                update,
+                job: if update {
+                    install::PackageJob::Update
+                } else {
+                    install::PackageJob::Install
+                },
             },
             verification: rustyard_core::receipts::Verification::PackageManager,
             ..plan(false, true, true)

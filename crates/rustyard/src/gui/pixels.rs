@@ -145,16 +145,15 @@ impl Pixels {
         DISSOLVE.len() as u32
     }
 
-    /// Whether the middle of the cell from `x0` to `x1`, `y0` down, lies
-    /// outside the rounded corners.
+    /// Whether any of the cell from `x0` to `x1`, `y0` down, lies outside
+    /// the rounded corners: its outer top corner is the part that sticks out.
     fn outside_corner(&self, x0: f32, x1: f32, y0: f32, width: f32) -> bool {
         let r = self.corner;
-        let (x, y) = ((x0 + x1) / 2.0, y0 + self.cell / 2.0);
-        if r <= 0.0 || y >= r {
+        if r <= 0.0 || y0 >= r {
             return false;
         }
-        let out = |cx: f32| (cx - x).powi(2) + (r - y).powi(2) > r * r;
-        (x < r && out(r)) || (x > width - r && out(width - r))
+        let out = |cx: f32, x: f32| (cx - x).powi(2) + (r - y0).powi(2) > r * r;
+        (x0 < r && out(r, x0)) || (x1 > width - r && out(width - r, x1))
     }
 }
 
@@ -874,5 +873,14 @@ mod tests {
         assert!(p.outside_corner(296.0, 300.0, 0.0, 300.0));
         assert!(!p.outside_corner(100.0, 104.0, 0.0, 300.0));
         assert!(!p.outside_corner(0.0, 4.0, 12.0, 300.0));
+    }
+
+    #[test]
+    fn a_cell_that_pokes_past_the_curve_is_left_out() {
+        let p = dissolve(Ink::Orange, 1).corner(16.0);
+        assert!(p.outside_corner(8.0, 12.0, 0.0, 300.0));
+        assert!(p.outside_corner(288.0, 292.0, 0.0, 300.0));
+        assert!(!p.outside_corner(16.0, 20.0, 0.0, 300.0));
+        assert!(!p.outside_corner(280.0, 284.0, 0.0, 300.0));
     }
 }

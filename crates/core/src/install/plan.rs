@@ -74,13 +74,29 @@ pub enum Action {
     Package {
         manager: Manager,
         package: String,
-        /// The manager already installed it; get its newest version.
-        update: bool,
+        job: PackageJob,
     },
 }
 
-pub(super) fn package_task(update: bool) -> Task {
-    if update { Task::Update } else { Task::Install }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PackageJob {
+    Install,
+    /// The manager already installed it for Rustyard; get its newest version.
+    Update,
+    /// The manager installed it without Rustyard. Rustyard takes it over as
+    /// it is and runs nothing.
+    Adopt,
+}
+
+impl PackageJob {
+    /// The command to run; none to take over what is already there.
+    pub fn task(self) -> Option<Task> {
+        match self {
+            PackageJob::Install => Some(Task::Install),
+            PackageJob::Update => Some(Task::Update),
+            PackageJob::Adopt => None,
+        }
+    }
 }
 
 /// Ways to verify a download, strongest first.
@@ -145,28 +161,22 @@ impl Plan {
                     format!("Download {file_name}{mb} from {host} and open it in the system installer.")
                 }
             }
-            Action::Package {
-                manager,
-                package,
-                update: false,
-            } => format!("Install `{package}` with {}.", manager.label()),
-            Action::Package {
-                manager,
-                package,
-                update: true,
-            } => format!("Ask {} to update `{package}`.", manager.label()),
+            Action::Package { manager, package, job } => match job {
+                PackageJob::Install => format!("Install `{package}` with {}.", manager.label()),
+                PackageJob::Update => format!("Ask {} to update `{package}`.", manager.label()),
+                PackageJob::Adopt => format!(
+                    "Keep `{package}` as {} installed it and manage it from Rustyard. Nothing is reinstalled.",
+                    manager.label()
+                ),
+            },
         }
     }
 
     /// The exact command that will run, when a package manager does the work.
     pub fn command(&self) -> Option<String> {
         match &self.action {
-            Action::Package {
-                manager,
-                package,
-                update,
-            } => {
-                let cmd = manager.command(package_task(*update), package);
+            Action::Package { manager, package, job } => {
+                let cmd = manager.command(job.task()?, package);
                 Some(cmd.map_or_else(|e| e.to_string(), |c| c.display()))
             }
             Action::Download { .. } => None,
@@ -178,6 +188,17 @@ impl Plan {
             Action::Download { format, .. } => format.label().to_string(),
             Action::Package { manager, .. } => manager.label().to_string(),
         }
+    }
+
+    /// Rustyard takes over what a package manager installed without it.
+    pub fn adopts(&self) -> bool {
+        matches!(
+            self.action,
+            Action::Package {
+                job: PackageJob::Adopt,
+                ..
+            }
+        )
     }
 
     /// Rustyard completes the installation by itself.
@@ -266,7 +287,7 @@ pub(super) fn finish(
     }
     if let Action::Package {
         manager: Manager::Cargo,
-        update: false,
+        job: PackageJob::Install,
         ..
     } = &action
     {
@@ -300,7 +321,11 @@ fn package(app: &App, manager: Manager, package: &str, update: bool, mut notes: 
     let action = Action::Package {
         manager,
         package: package.to_string(),
-        update,
+        job: if update {
+            PackageJob::Update
+        } else {
+            PackageJob::Install
+        },
     };
     finish(app, version, action, Verification::PackageManager, notes)
 }
@@ -378,7 +403,29 @@ pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Resul
     {
         p.notes.push(test.note());
     }
+    let p = adopt_if_present(p, &|m, pkg| m.has_installed(pkg));
     refuse_pulled(app, p, blocked)
+}
+
+/// Installing what the manager already has would fail, or upgrade something
+/// the user set up. Rustyard offers to take it over as it is instead.
+pub(super) fn adopt_if_present(mut p: Plan, present: Offers) -> Plan {
+    if let Action::Package {
+        manager,
+        package,
+        job: job @ PackageJob::Install,
+    } = &mut p.action
+        && present(*manager, package)
+    {
+        *job = PackageJob::Adopt;
+        let label = manager.label();
+        p.notes = vec![format!(
+            "{} is already installed with {label}, but not by Rustyard. From now on Rustyard updates and \
+             uninstalls it through {label}.",
+            p.name
+        )];
+    }
+    p
 }
 
 fn refuse_pulled(app: &App, p: Plan, blocked: &[Block]) -> Result<Plan> {

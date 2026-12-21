@@ -29,10 +29,9 @@ use launch::open_installer;
 pub(crate) use place::make_executable;
 use place::*;
 pub(crate) use plan::download_action;
-use plan::package_task;
+pub use plan::{Action, Check, Host, PackageJob, Plan, plan, plan_for};
 #[cfg(test)]
-use plan::plan_with;
-pub use plan::{Action, Check, Host, Plan, plan, plan_for};
+use plan::{adopt_if_present, plan_with};
 
 use crate::archive::{self, Extracted};
 use crate::assets::{self, Asset, Filter, Format, Resolution};
@@ -240,21 +239,25 @@ pub fn execute(
     };
 
     let receipt = match &plan.action {
-        Action::Package {
-            manager,
-            package,
-            update,
-        } => {
-            let cmd = manager.command(package_task(*update), package)?;
-            if !update && manager.has_installed(package) {
+        Action::Package { manager, package, job } => {
+            if let Some(task) = job.task() {
+                let cmd = manager.command(task, package)?;
+                if *job == PackageJob::Install && manager.has_installed(package) {
+                    bail!(
+                        "{0} is already installed with {1}, but not by Rustyard. Install it again in Rustyard to let Rustyard manage it.",
+                        plan.name,
+                        manager.label()
+                    );
+                }
+                progress(Progress::Run(cmd.display()));
+                cmd.run(interactive)?;
+            } else if !manager.has_installed(package) {
                 bail!(
-                    "{0} is already installed with {1}, but not by Rustyard, so it was left as it is. Use {1} to update or remove it.",
+                    "{} is no longer installed with {}. Install it again in Rustyard.",
                     plan.name,
                     manager.label()
                 );
             }
-            progress(Progress::Run(cmd.display()));
-            cmd.run(interactive)?;
             // What the manager installed, which can be older than the
             // release the plan named.
             let version = manager.installed_version(package).unwrap_or(base.version.clone());

@@ -1590,7 +1590,7 @@ mod tests {
             action: Action::Package {
                 manager: Manager::Cargo,
                 package: id.clone(),
-                update: false,
+                job: install::PackageJob::Install,
             },
             verification: Verification::PackageManager,
             notes: vec![],

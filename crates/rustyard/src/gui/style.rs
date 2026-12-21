@@ -380,8 +380,8 @@ pub fn relation(theme: &Theme, direct: bool) -> Color {
     }
 }
 
-/// The relation mark: a filled square for direct, an outlined one for
-/// partial, so the two differ in shape as well as colour.
+/// The relation mark: a filled dot for direct, a ring for partial, so the
+/// two differ in shape as well as colour.
 pub fn relation_dot(direct: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let c = relation(theme, direct);
@@ -390,7 +390,7 @@ pub fn relation_dot(direct: bool) -> impl Fn(&Theme) -> container::Style {
             border: Border {
                 color: c,
                 width: 1.5,
-                radius: 0.0.into(),
+                radius: 999.0.into(),
             },
             ..container::Style::default()
         }

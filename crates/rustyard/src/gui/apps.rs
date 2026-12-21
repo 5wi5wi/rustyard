@@ -187,6 +187,9 @@ pub(super) fn grid<'a>(cards: Vec<Element<'a, Message>>, cols: usize) -> Element
 }
 
 /// Room kept for a [`fit_box`] and the space before it on a card's line:
+const CALLOUT_SIZE: f32 = 14.5;
+const CALLOUT_LINE: f32 = 1.45;
+
 /// "Partial" takes 70.1, the space 8.
 const FIT_WIDTH: f32 = 78.5;
 
@@ -1712,10 +1715,13 @@ impl Rustyard {
         Some(
             container(
                 row![
-                    container(Space::new())
-                        .width(8)
-                        .height(8)
-                        .style(style::relation_dot(direct)),
+                    container(
+                        container(Space::new())
+                            .width(8)
+                            .height(8)
+                            .style(style::relation_dot(direct))
+                    )
+                    .center_y(CALLOUT_SIZE * CALLOUT_LINE),
                     rich_text![
                         span::<(), _>(lead)
                             .font(style::SEMIBOLD)
@@ -1723,8 +1729,8 @@ impl Rustyard {
                         span(" "),
                         span(rest)
                     ]
-                    .size(14.5)
-                    .line_height(1.45)
+                    .size(CALLOUT_SIZE)
+                    .line_height(CALLOUT_LINE)
                     .width(FILL),
                 ]
                 .spacing(12)
@@ -2078,11 +2084,17 @@ fn donate(app: &App) -> Option<Element<'_, Message>> {
     let mut links = app.funding();
     let first = links.next()?;
     let mut row = row![
-        button(text(format!("Donate on {}", first.label)).size(13.5))
-            .height(34)
-            .padding([0, 14])
-            .style(style::secondary)
-            .on_press(Message::Url(first.url.clone()))
+        button(
+            text(format!("Donate on {}", first.label))
+                .size(13.5)
+                .font(style::MEDIUM)
+                .height(FILL)
+                .align_y(Alignment::Center)
+        )
+        .height(34)
+        .padding([0, 14])
+        .style(style::secondary)
+        .on_press(Message::Url(first.url.clone()))
     ]
     .spacing(10)
     .align_y(Alignment::Center);

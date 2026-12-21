@@ -639,7 +639,7 @@ impl Rustyard {
                         }
                     }
                 }
-                let (line, hint) = summary(&installed, &failed, total, update);
+                let (line, hint) = summary(&installed, &failed, total, update, &self.receipts);
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);
@@ -909,9 +909,17 @@ fn after(r: &Receipt, app: &App) -> Option<String> {
 
 /// How a run went, in one line: what happened, and what to do now (with a
 /// leading space, or empty). The toast shows both; the progress window,
-/// whose rows say what happened, only the second.
-fn summary(installed: &[Receipt], failed: &[(String, String)], total: usize, update: bool) -> (String, String) {
+/// whose rows say what happened, only the second. `before` is the receipts
+/// as they were, to tell an update that changed nothing.
+fn summary(
+    installed: &[Receipt],
+    failed: &[(String, String)],
+    total: usize,
+    update: bool,
+    before: &[Receipt],
+) -> (String, String) {
     let done = if update { "updated" } else { "installed" };
+    let unchanged = |r: &Receipt| update && before.iter().any(|b| b.id == r.id && b.version == r.version);
     let terminal = installed.iter().any(|r| !r.gui && !r.executables.is_empty());
     let assisted: Vec<&str> = installed
         .iter()
@@ -923,8 +931,21 @@ fn summary(installed: &[Receipt], failed: &[(String, String)], total: usize, upd
             let names: Vec<&str> = r.replaces.iter().map(|t| t.command.as_str()).collect();
             format!("{} is {done}. Typing {} now opens it.", r.name, names.join(" or "))
         }
+        ([r], []) if unchanged(r) => already_newest(r),
         ([r], []) => format!("{} is {done}.", r.name),
-        (_, []) => format!("{} apps {done}.", installed.len()),
+        (_, []) => {
+            let same: Vec<&str> = installed
+                .iter()
+                .filter(|r| unchanged(r))
+                .map(|r| r.name.as_str())
+                .collect();
+            match installed.len() - same.len() {
+                _ if same.is_empty() => format!("{} apps {done}.", installed.len()),
+                0 => format!("Nothing newer for {}.", same.join(", ")),
+                1 => format!("1 app {done}. Nothing newer for {}.", same.join(", ")),
+                n => format!("{n} apps {done}. Nothing newer for {}.", same.join(", ")),
+            }
+        }
         ([], [(id, e)]) if total == 1 => format!("{id} was not {done}: {e}"),
         _ => format!(
             "{} of {total} {done}; {} failed.",
@@ -946,6 +967,16 @@ fn summary(installed: &[Receipt], failed: &[(String, String)], total: usize, upd
     (line, hint)
 }
 
+fn already_newest(r: &Receipt) -> String {
+    let current = version::titled(&r.name, &r.version);
+    match &r.method {
+        Method::Package { manager, .. } => {
+            format!("{current} is already the newest version {} has.", manager.label())
+        }
+        _ => format!("{current} is already the newest version."),
+    }
+}
+
 /// Let the installed app take over `names`. Returns what to tell the user when
 /// the names do not open it everywhere; `blocked` is [`replace::blocked`].
 fn rename_note(paths: &Paths, app: &App, names: &[String], mode: NameMode, blocked: Option<&str>) -> Option<String> {
@@ -964,3 +995,5 @@ pub(super) fn short_blocked() -> String {
 
 #[cfg(test)]
 mod rename_note_tests;
+#[cfg(test)]
+mod summary_tests;

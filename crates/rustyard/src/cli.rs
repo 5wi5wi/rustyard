@@ -541,14 +541,28 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
     if plan.elevated {
         println!("  The system will ask for an administrator password.");
     }
-    if !confirm(&format!("{verb} {}?", app.manifest.name), yes)? {
+    let question = if plan.adopts() {
+        format!("Let Rustyard manage {}?", app.manifest.name)
+    } else {
+        format!("{verb} {}?", app.manifest.name)
+    };
+    if !confirm(&question, yes)? {
         return Ok(false);
     }
     let Installed { receipt: r, note } = install::execute(&plan, app, &ctx.host, &ctx.paths, true, &mut progress)?;
     warn_of(note);
     let first = installed.is_none() && !matches!(r.method, Method::Assisted { .. });
     if let Method::Package { manager, .. } = &r.method {
-        println!("{} is installed and up to date in {}.", r.name, manager.label());
+        if plan.adopts() {
+            println!(
+                "Rustyard now manages {} {}, through {}.",
+                r.name,
+                version::display(&r.version),
+                manager.label()
+            );
+        } else {
+            println!("{} is installed and up to date in {}.", r.name, manager.label());
+        }
         if first {
             ask_for_a_star(ctx);
         }

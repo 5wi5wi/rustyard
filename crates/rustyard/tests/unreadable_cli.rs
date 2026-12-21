@@ -428,15 +428,17 @@ fn an_update_that_fails_still_tries_every_app_and_ends_with_1() {
     }
 }
 
-/// A script would take 0 for done, and nothing was.
+/// A script would take 0 for done, and nothing was. A new install only asks
+/// Cargo what it has, to know whether to offer to manage it instead.
 #[test]
 fn a_question_nobody_can_answer_ends_with_1() {
-    for (args, installed) in [
-        (&["install", "eza"][..], false),
-        (&["replace", "eza"], false),
-        (&["replace", "eza"], true),
-        (&["update", "eza"], true),
-        (&["uninstall", "eza"], true),
+    let asked: &[&str] = &["install --list"];
+    for (args, installed, calls) in [
+        (&["install", "eza"][..], false, asked),
+        (&["replace", "eza"], false, asked),
+        (&["replace", "eza"], true, &[]),
+        (&["update", "eza"], true, &[]),
+        (&["uninstall", "eza"], true, &[]),
     ] {
         let home = Home::new("no-answer", "cargo");
         home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
@@ -455,7 +457,7 @@ fn a_question_nobody_can_answer_ends_with_1() {
             stderr(&out).contains("Refusing without confirmation; pass --yes."),
             "{case}"
         );
-        assert!(home.calls().is_empty(), "{case}");
+        assert_eq!(home.calls(), calls, "{case}");
         assert_eq!(home.0.join("receipts/eza.toml").exists(), installed, "{case}");
     }
 }

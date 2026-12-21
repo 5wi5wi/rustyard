@@ -423,7 +423,7 @@ fn package_installs_update_through_their_manager() {
         Action::Package {
             manager: Manager::Homebrew,
             package: "tool".into(),
-            update: true,
+            job: PackageJob::Update,
         }
     );
     assert_eq!(p.version, "v2.0.0");
@@ -516,11 +516,7 @@ fn receipt(method: Method) -> Receipt {
 
 fn via(p: &Plan) -> Option<(Manager, &str, bool)> {
     match &p.action {
-        Action::Package {
-            manager,
-            package,
-            update,
-        } => Some((*manager, package, *update)),
+        Action::Package { manager, package, job } => Some((*manager, package, *job == PackageJob::Update)),
         Action::Download { .. } => None,
     }
 }
@@ -533,6 +529,40 @@ fn direct_download_stays_the_default() {
     let p = plan_with(&packaged(&[]), &h, &Config::default(), ALL).unwrap();
     assert_eq!(via(&p), None);
     assert!(p.notes.is_empty());
+}
+
+#[test]
+fn what_the_manager_already_has_is_taken_over_not_installed_again() {
+    let h = host(Os::Linux, &[Manager::Apt]);
+    let planned = || plan_with(&packaged(&[]), &h, &with(Manager::Apt), ALL).unwrap();
+    let none: Offers = &|_, _| false;
+    assert_eq!(adopt_if_present(planned(), none), planned());
+
+    let p = adopt_if_present(planned(), ALL);
+    assert!(matches!(
+        p.action,
+        Action::Package {
+            job: PackageJob::Adopt,
+            ..
+        }
+    ));
+    assert_eq!(p.command(), None);
+    assert!(p.summary().contains("Nothing is reinstalled"));
+    assert!(p.notes[0].contains("not by Rustyard"));
+    assert_eq!(p.notes.len(), 1);
+
+    let update = plan_for(
+        &packaged(&[]),
+        &h,
+        &Config::default(),
+        Some(&receipt(Method::Package {
+            manager: Manager::Apt,
+            package: "tool".into(),
+        })),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(adopt_if_present(update.clone(), ALL), update);
 }
 
 #[test]
