@@ -1,0 +1,14 @@
+name = "Movo"
+repository = "https://github.com/web-revizor/movo"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/web-revizor/movo/HEAD/docs/logo.png"
+gui = true
+alternatives_to = [
+  { name = "wispr-flow", relation = "partial", notes = "Push-to-talk dictation into any Windows program, recognized on your PC without an account or internet connection, in English, Ukrainian and Russian. Missing: Wispr Flow's 100+ languages, AI rewriting, sync between devices, and its macOS, Linux and mobile apps. Keep Wispr Flow if you need any of those. Compared from both projects' documentation, not by running them.", compared_on = "windows", checked = "2026-12-20" },
+  { name = "otter-ai", relation = "partial", notes = "Records calls and writes out who said what on your PC, without an account or upload, in English, Ukrainian and Russian. Missing: AI summaries and action items, joining meetings from your calendar, shared team notes, Otter.ai's other languages, and its macOS, web and mobile apps. Keep Otter.ai if you need any of those. Compared from both projects' documentation, not by running them.", compared_on = "windows", checked = "2026-12-20" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "movo-win-Setup.exe"
+arches = ["x86_64"]
