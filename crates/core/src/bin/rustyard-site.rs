@@ -1894,13 +1894,15 @@ const SCENE_H: i64 = 300;
 const YARD_TOP: i64 = 48;
 const BOARD: (i64, i64, i64, i64) = (16, 14, 452, 214);
 const SCREEN: (i64, i64, i64, i64) = (26, 24, 442, 204);
-const PLOT_LEFT: i64 = 76;
+/// The width of a character in the chart's 13px monospace labels, rounded up.
+const LABEL_CHAR: i64 = 8;
 const PLOT_RIGHT: i64 = 426;
 const PLOT_TOP: i64 = 64;
 const PLOT_BOTTOM: i64 = 170;
 const POSTS: [i64; 2] = [92, 368];
 const GROUND: i64 = 276;
 const HEADLINE_X: i64 = 478;
+const HEADLINE_UNITS: std::ops::RangeInclusive<i64> = 3..=6;
 const INK: &str = "#1c1411";
 
 /// One theme of the star chart: the site's dusk yard for light, its night
@@ -2028,6 +2030,26 @@ fn stencil_path(text: &str, x: i64, y: i64, unit: i64) -> (String, i64) {
     (d, left - x - unit)
 }
 
+/// Where the plot starts: far enough in that the widest count on its axis
+/// fits on the screen beside it.
+fn plot_left(total: usize) -> i64 {
+    let (step, lines) = chart_scale(total);
+    SCREEN.0 + 12 + grouped(step * lines).len() as i64 * LABEL_CHAR + 10
+}
+
+/// The largest pixel size for the headline count, its star and their shadow
+/// that still ends inside the scene.
+fn headline_unit(count: &str) -> i64 {
+    let fits = |unit: i64| {
+        let (_, digits) = stencil_path(count, 0, 0, unit);
+        HEADLINE_X + digits + 9 * unit + unit / 2 < SCENE_W - 16
+    };
+    HEADLINE_UNITS
+        .rev()
+        .find(|&u| fits(u))
+        .unwrap_or(*HEADLINE_UNITS.start())
+}
+
 fn grouped(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
@@ -2117,7 +2139,8 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
     let ceiling = (step * lines) as f64;
     let height = (PLOT_BOTTOM - PLOT_TOP) as f64;
     let y_of = |n: usize| PLOT_BOTTOM as f64 - height * n as f64 / ceiling;
-    let width = PLOT_RIGHT - PLOT_LEFT;
+    let left = plot_left(total);
+    let width = PLOT_RIGHT - left;
     let at = |x: i64| first + span * x / width;
 
     let mut svg = format!(
@@ -2146,7 +2169,7 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
         let y = y_of(step * k).round() as i64;
         let _ = write!(
             svg,
-            r#"<rect x="{PLOT_LEFT}" y="{y}" width="{width}" height="1" fill="{}"/>"#,
+            r#"<rect x="{left}" y="{y}" width="{width}" height="1" fill="{}"/>"#,
             if k == 0 { scene.label } else { scene.grid }
         );
     }
@@ -2169,7 +2192,7 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
         let _ = write!(
             svg,
             r#"<text class="t" x="{}" y="{:.0}" text-anchor="end" fill="{}">{}</text>"#,
-            PLOT_LEFT - 10,
+            left - 10,
             y_of(step * k) + 4.0,
             scene.label,
             grouped(step * k)
@@ -2179,7 +2202,7 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
         let _ = write!(
             svg,
             r#"<text class="t" x="{}" y="{}" text-anchor="{anchor}" fill="{}">{}</text>"#,
-            PLOT_LEFT + x,
+            left + x,
             PLOT_BOTTOM + 22,
             scene.label,
             moment(at(x), span)
@@ -2193,19 +2216,19 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
             line,
             "{}{} {:.1}",
             if line.is_empty() { "M" } else { "L" },
-            PLOT_LEFT + x,
+            left + x,
             y_of(n)
         );
     }
     let end_y = y_of(total);
     let _ = write!(
         svg,
-        r#"<path d="{line}L{PLOT_RIGHT} {PLOT_BOTTOM}L{PLOT_LEFT} {PLOT_BOTTOM}Z" fill="url(#fade)"/><path d="{line}" fill="none" stroke="{0}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="9" fill="{0}" fill-opacity=".2"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="4.5" fill="{0}" stroke="{1}" stroke-width="2"/>"#,
+        r#"<path d="{line}L{PLOT_RIGHT} {PLOT_BOTTOM}L{left} {PLOT_BOTTOM}Z" fill="url(#fade)"/><path d="{line}" fill="none" stroke="{0}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="9" fill="{0}" fill-opacity=".2"/><circle cx="{PLOT_RIGHT}" cy="{end_y:.1}" r="4.5" fill="{0}" stroke="{1}" stroke-width="2"/>"#,
         scene.line, scene.screen
     );
 
     let count = grouped(total);
-    let unit = if count.len() > 5 { 5 } else { 6 };
+    let unit = headline_unit(&count);
     let (shadow, _) = stencil_path(&count, HEADLINE_X + unit / 2 + 1, 62 + unit / 2 + 1, unit);
     let (digits, used) = stencil_path(&count, HEADLINE_X, 62, unit);
     let star_x = HEADLINE_X + used + 2 * unit;
@@ -2249,14 +2272,15 @@ fn star_chart(times: &[i64], now: i64) -> String {
         .each_ref()
         .map(|s| versioned(s.file, star_scene(times, now, s).as_bytes()));
     const GROUPS: i64 = 14;
-    let width = (PLOT_RIGHT - PLOT_LEFT) / GROUPS;
+    let left = plot_left(times.len());
+    let width = (PLOT_RIGHT - left) / GROUPS;
     let mut hits = String::new();
     for g in 0..GROUPS {
         let t = first + span * (g + 1) / GROUPS;
         let _ = write!(
             hits,
             r#"<rect class="sh-hit" x="{}" y="{PLOT_TOP}" width="{width}" height="{}"><title>{} stars by {} UTC</title></rect>"#,
-            PLOT_LEFT + g * width,
+            left + g * width,
             PLOT_BOTTOM - PLOT_TOP,
             times.partition_point(|&s| s <= t),
             moment(t, span)
@@ -6454,5 +6478,25 @@ statement = "https://a.example/statement"
         assert_eq!(grouped(12_345), "12,345");
         assert_eq!(stencil_path("1,0", 0, 0, 2).1, 2 * (5 + 1 + 2 + 1 + 5));
         assert_eq!(files[0].1, star_chart_files(&[first, first + 60], first + 3600)[0].1);
+    }
+
+    #[test]
+    fn star_chart_fits_counts_of_any_length() {
+        for total in [2, 1_047, 9_999, 12_345, 99_999, 123_456, 1_234_567] {
+            let (step, lines) = chart_scale(total);
+            let label = grouped(step * lines).len() as i64 * LABEL_CHAR;
+            assert!(plot_left(total) - 10 - label >= SCREEN.0 + 8, "axis of {total}");
+            assert!(PLOT_RIGHT - plot_left(total) >= 250, "plot of {total}");
+
+            let count = grouped(total);
+            let unit = headline_unit(&count);
+            let (_, digits) = stencil_path(&count, 0, 0, unit);
+            assert!(
+                HEADLINE_X + digits + 9 * unit + unit / 2 < SCENE_W,
+                "headline of {total}"
+            );
+        }
+        assert_eq!(headline_unit("1,047"), 6);
+        assert_eq!(headline_unit("12,345"), 5);
     }
 }
