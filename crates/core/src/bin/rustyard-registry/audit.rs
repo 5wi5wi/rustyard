@@ -292,6 +292,7 @@ fn maker_help(app: &AppReview) -> String {
         .checks
         .iter()
         .filter(|c| c.outcome > Outcome::Pass && c.outcome != Outcome::Wait)
+        .filter(|c| !c.detail.starts_with("Not run") && !c.detail.starts_with("Did not run"))
         .filter_map(|c| tip(&c.name, c.outcome).map(|t| format!("- **{}:** {t}\n", c.name)))
         .collect();
     if tips.is_empty() {
@@ -1139,6 +1140,34 @@ write(1, "\0\1\0\0\0\1\0\0\0\0\0\0 not a lookup\n", 26) = 26
             v.comment
         );
         assert!(!v.comment.contains("- **Sandbox run:**"), "{}", v.comment);
+    }
+
+    #[test]
+    fn a_paused_source_review_gives_the_maker_no_tip() {
+        let mut a = app("tool", &[Outcome::Pass]);
+        a.maker = Some("octo-cat".into());
+        let mut parts = passed("tool");
+        parts.retain(|p| p.check.name != SOURCE);
+        parts.push(Part {
+            app: "tool".into(),
+            check: Check::new(
+                SOURCE,
+                Outcome::Human,
+                "Not run: paused. A maintainer starts it with the source review label.",
+            ),
+        });
+        let v = verdict(vec![a], parts, true).unwrap();
+        assert!(
+            v.comment
+                .contains("👀 A maintainer decides on:\n\n- **Source review**: Not run: paused."),
+            "{}",
+            v.comment
+        );
+        assert!(
+            !v.comment.contains("- **Source review:** each finding"),
+            "{}",
+            v.comment
+        );
     }
 
     #[test]
