@@ -650,9 +650,9 @@ pub fn sparks(t: f32, fall: Fall) -> Sparks {
 const FIELD: Size = Size::new(1180.0, 780.0 + 2.0 * ABOVE);
 const ABOVE: f32 = 20.0;
 
-/// A number from 0 to 1 for spark `i`, a different one for each `salt`.
-fn spark(i: u32, salt: u32) -> f32 {
-    let h = (i.wrapping_mul(2_654_435_761) ^ salt.wrapping_mul(40_503)).wrapping_mul(2_246_822_519);
+/// A number from 0 to 1 for spark `i`, a different one for each `property`.
+fn spark(i: u32, property: u32) -> f32 {
+    let h = (i.wrapping_mul(2_654_435_761) ^ property.wrapping_mul(40_503)).wrapping_mul(2_246_822_519);
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
