@@ -1,0 +1,16 @@
+name = "Ripple"
+repository = "https://github.com/theoneand33/Ripple"
+alternatives_to = ["droppy"]
+category = "productivity"
+gui = true
+keywords = ["dynamic-island", "notch", "overlay", "clipboard", "notifications"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "Ripple-Windows-v*.zip"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Ripple-Linux-v*.AppImage"
+arches = ["x86_64"]
