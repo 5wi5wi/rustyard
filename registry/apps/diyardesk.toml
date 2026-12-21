@@ -1,0 +1,31 @@
+name = "DiyarDesk"
+repository = "https://github.com/adam0307a/diyardesk-rs"
+category = "system"
+icon = "https://raw.githubusercontent.com/adam0307a/diyardesk-rs/HEAD/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+keywords = ["wallpaper", "live-wallpaper", "desktop", "shader", "opengl", "deskland"]
+alternatives_to = [
+  { name = "wallpaper-engine", relation = "partial",
+    notes = "Animated wallpapers that move around your desktop icons and react to windows, the pointer and audio, with 41 built-in themes and imports of GLSL shaders, images, videos and Deskland themes. It cannot play Steam Workshop items or Wallpaper Engine scenes and has no editor, so keep Wallpaper Engine for those. On Linux the app around the Rust renderer is written in Python, and on macOS it runs on Apple Silicon only. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+  { name = "lively-wallpaper", relation = "partial",
+    notes = "Animated wallpapers that move around your desktop icons and react to windows, the pointer and audio, with 41 built-in themes and imports of GLSL shaders, images, videos and Deskland themes. It has no web page or YouTube wallpapers, so keep Lively for those. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+gui = true
+
+[install.windows]
+type = "exe"
+asset_pattern = "DiyarDesk-*-win-x64-Setup.exe"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "DiyarDesk-*-macos-arm64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "deb"
+asset_pattern = "diyardesk_*_amd64.deb"
+arches = ["x86_64"]
