@@ -12,14 +12,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: semantic-release
-  cancel-in-progress: false
-
 jobs:
   release:
     name: Create semantic GitHub release
     runs-on: ubuntu-latest
+    # One version at a time. Only this job: a build that waits for its
+    # Windows signing request to be approved must not hold up the next
+    # release.
+    concurrency:
+      group: semantic-release
+      cancel-in-progress: false
     # semantic-release waits for an exhausted API quota, which resets hourly.
     timeout-minutes: 75
     permissions:
@@ -73,3 +75,4 @@ jobs:
       AUR_USERNAME: ${{ secrets.AUR_USERNAME }}
       AUR_EMAIL: ${{ secrets.AUR_EMAIL }}
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}

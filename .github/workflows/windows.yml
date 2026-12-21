@@ -1,0 +1,230 @@
+name: Windows
+
+# Builds rustyard.exe for both Windows CPUs, has SignPath sign it, and
+# packages the zip and the setup programs. release.yml calls this with the
+# tag it builds. Run it by hand (Actions, Windows, Run workflow) to test the
+# SignPath setup: it signs the chosen branch with SignPath's test certificate,
+# keeps the signed files as a workflow artifact and publishes nothing.
+#
+# SignPath is set up with three repository variables and one secret; see
+# packaging/README.md, "Windows signing". Releases are signed once the
+# SIGNPATH_SIGNING_POLICY variable names a policy; until then they ship
+# unsigned, with a warning.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag to build and publish, such as v0.4.0
+        required: true
+        type: string
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
+  workflow_dispatch:
+
+env:
+  TAG: ${{ inputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      # Same cache as before the Windows builds moved here from release.yml.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Build
+        shell: bash
+        run: |
+          rustup target add ${{ matrix.target }}
+          cargo build --release --locked -p rustyard --target ${{ matrix.target }}
+      # Kept for a week, so a release whose signing request was not approved
+      # in time can rerun sign-and-package without building again.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/rustyard.exe
+          retention-days: 7
+
+  sign-and-package:
+    name: Sign and package
+    needs: build
+    runs-on: windows-latest
+    # A person approves every signing request in SignPath by hand, and the
+    # release stays a draft until then. GitHub stops a job after 6 hours;
+    # the request waits 5 (wait-for-completion-timeout-in-seconds below).
+    timeout-minutes: 330
+    permissions:
+      # SignPath reads this job's details and downloads the unsigned artifact
+      # with the workflow's token.
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+      # bin/windows-<target>/rustyard.exe
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: windows-*-pc-windows-msvc
+          path: bin
+      - name: Signing policy
+        id: policy
+        shell: bash
+        env:
+          HAS_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          RELEASE_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY }}
+        run: |
+          # The product version SignPath checks in each file: winresource
+          # sets it from the package version (crates/rustyard/build.rs).
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ -n "$TAG" ] && [ "$version" != "${TAG#v}" ]; then
+            echo "::error::Cargo.toml says $version, the tag is $TAG."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -z "$TAG" ]; then
+            policy=test-signing
+          else
+            policy=$RELEASE_POLICY
+          fi
+          # Signing is on once the policy variable is set. Then a missing
+          # secret or variable stops the release rather than ship unsigned.
+          if [ -z "$policy" ]; then
+            message="The Windows files of $TAG are not code-signed: the SIGNPATH_SIGNING_POLICY variable is not set (packaging/README.md, Windows signing)."
+            echo "::warning::$message"
+            echo "**Not signed.** $message" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$HAS_TOKEN" != true ] || [ -z "$ORGANIZATION_ID" ] || [ -z "$PROJECT_SLUG" ]; then
+            echo "::error::Signing with $policy needs the SIGNPATH_API_TOKEN secret and the SIGNPATH_ORGANIZATION_ID and SIGNPATH_PROJECT_SLUG variables."
+            exit 1
+          fi
+          echo "slug=$policy" >> "$GITHUB_OUTPUT"
+      # SignPath signs only a file that is a workflow artifact of this run.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: unsigned
+        if: steps.policy.outputs.slug != ''
+        with:
+          name: windows-unsigned
+          path: bin
+          retention-days: 1
+          # A rerun of this job uploads it again.
+          overwrite: true
+      # The artifact configuration in SignPath (packaging/README.md) signs
+      # windows-<target>/rustyard.exe for both targets and checks their
+      # product name and version. A request that is refused or not approved
+      # in 5 hours fails the job, and the release stays a draft: rerun the
+      # failed jobs to send a new request. It never ships unsigned instead.
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        id: sign
+        if: steps.policy.outputs.slug != ''
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ steps.policy.outputs.slug }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+          parameters: |
+            version: ${{ toJSON(steps.policy.outputs.version) }}
+      - name: Check the signatures and use the signed files
+        if: steps.sign.outcome == 'success'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.policy.outputs.version }}
+        run: |
+          foreach ($target in 'x86_64-pc-windows-msvc', 'aarch64-pc-windows-msvc') {
+            $file = "signed/windows-$target/rustyard.exe"
+            $signature = Get-AuthenticodeSignature $file
+            if (-not $signature.SignerCertificate) {
+              Write-Output "::error::$file has no signature."
+              exit 1
+            }
+            $info = (Get-Item $file).VersionInfo
+            if ($info.ProductName -ne 'Rustyard' -or $info.ProductVersion -ne $env:VERSION) {
+              Write-Output "::error::$file says $($info.ProductName) $($info.ProductVersion), not Rustyard $env:VERSION."
+              exit 1
+            }
+            # Windows does not trust the test certificate, so a test run
+            # accepts any status. A release needs a trusted signature: a
+            # policy variable set to test-signing by mistake fails here.
+            if ($env:TAG -and $signature.Status -ne 'Valid') {
+              Write-Output "::error::$file is signed by $($signature.SignerCertificate.Subject), but its signature is $($signature.Status), not Valid."
+              exit 1
+            }
+            $line = "$target`: $($signature.Status), signed by $($signature.SignerCertificate.Subject)"
+            Write-Output $line
+            Add-Content $env:GITHUB_STEP_SUMMARY "- $line"
+            Copy-Item $file "bin/windows-$target/rustyard.exe" -Force
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.tag == ''
+        with:
+          name: windows-signed
+          path: bin
+          retention-days: 7
+          overwrite: true
+      - name: Package
+        if: inputs.tag != ''
+        shell: bash
+        run: |
+          checksum() {
+            (cd dist && sha256sum "$1" > "$1.sha256")
+          }
+          mkdir dist
+          for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc; do
+            exe=bin/windows-$target/rustyard.exe
+            name=rustyard-${TAG}-$target
+            mkdir "$name"
+            cp README.md LICENSE "$exe" "$name/"
+            7z a "dist/$name.zip" "$name" > /dev/null
+            # The bare exe is also the setup program: under a file name
+            # with "setup" in it, rustyard.exe installs itself.
+            cp "$exe" "dist/$name-setup.exe"
+            # A version-less copy, so that
+            # releases/latest/download/rustyard-$target-setup.exe always
+            # works (install.ps1 downloads it).
+            cp "$exe" "dist/rustyard-$target-setup.exe"
+            for asset in "$name.zip" "$name-setup.exe" "rustyard-$target-setup.exe"; do
+              checksum "$asset"
+            done
+          done
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: inputs.tag != ''
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*-setup.exe
+      - name: Upload
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rustyard $TAG" --generate-notes --draft
+          gh release upload "$TAG" dist/* --clobber

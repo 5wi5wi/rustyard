@@ -16,6 +16,7 @@ on:
       - "**.md"
       - .github/workflows/release.yml
       - .github/workflows/semantic-release.yml
+      - .github/workflows/windows.yml
   pull_request:
     paths-ignore:
       - registry/apps/**
@@ -26,6 +27,7 @@ on:
       - "**.md"
       - .github/workflows/release.yml
       - .github/workflows/semantic-release.yml
+      - .github/workflows/windows.yml
 
 permissions:
   contents: read

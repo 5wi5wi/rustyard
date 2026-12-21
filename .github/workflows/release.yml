@@ -32,6 +32,8 @@ on:
         required: false
       WINGET_TOKEN:
         required: false
+      SIGNPATH_API_TOKEN:
+        required: false
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
@@ -54,15 +56,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest,   targets: x86_64-pc-windows-msvc,   archive: zip }
-          - { os: windows-11-arm,   targets: aarch64-pc-windows-msvc,  archive: zip }
+          # The Windows builds are in windows.yml, which has them signed
+          # before it packages them.
           # Both Macs build at the same time on Intel runners; the Apple silicon
           # one is cross-compiled. Apple silicon runners waited 5-15 minutes in
           # GitHub's queue. The macos-app job joins them into one universal app.
-          - { os: macos-15-intel,   targets: aarch64-apple-darwin,     archive: tar.gz }
-          - { os: macos-15-intel,   targets: x86_64-apple-darwin,      archive: tar.gz }
-          - { os: ubuntu-22.04,     targets: x86_64-unknown-linux-gnu, archive: tar.gz }
-          - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu, archive: tar.gz }
+          - { os: macos-15-intel,   targets: aarch64-apple-darwin }
+          - { os: macos-15-intel,   targets: x86_64-apple-darwin }
+          - { os: ubuntu-22.04,     targets: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, targets: aarch64-unknown-linux-gnu }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,42 +95,23 @@ jobs:
             cargo build --release --locked -p rustyard --target "$target"
             name=rustyard-${TAG}-$target
             mkdir "$name"
-            cp README.md LICENSE "$name/"
-            assets=$name.${{ matrix.archive }}
-            if [ "${{ matrix.archive }}" = zip ]; then
-              cp "target/$target/release/rustyard.exe" "$name/"
-              7z a "dist/$name.zip" "$name" > /dev/null
-              # The bare exe is also the setup program: under a file name
-              # with "setup" in it, rustyard.exe installs itself.
-              cp "target/$target/release/rustyard.exe" "dist/$name-setup.exe"
-              # A version-less copy, so that
-              # releases/latest/download/rustyard-$target-setup.exe always
-              # works (install.ps1 downloads it).
-              cp "target/$target/release/rustyard.exe" "dist/rustyard-$target-setup.exe"
-              assets="$assets $name-setup.exe rustyard-$target-setup.exe"
-            else
-              cp "target/$target/release/rustyard" "$name/"
-              tar czf "dist/$name.tar.gz" "$name"
-            fi
-            for asset in $assets; do
-              checksum "$asset"
-            done
+            cp README.md LICENSE "target/$target/release/rustyard" "$name/"
+            tar czf "dist/$name.tar.gz" "$name"
+            checksum "$name.tar.gz"
             # The command-line edition for install.sh and the rustyard-cli
             # formula: no GPU or display libraries. On Linux it is a static
             # musl build, so it runs on any distribution and glibc version.
             # Its file says "static", not "musl": copies from before 0.26 rank
             # musl above gnu and would update the app to it. Its own target
             # directory keeps the app's binary in place for the steps below.
-            if [ "${{ matrix.archive }}" = tar.gz ]; then
-              cli_target=${target/%-linux-gnu/-linux-musl}
-              rustup target add "$cli_target"
-              cargo build --release --locked -p rustyard --no-default-features --target "$cli_target" --target-dir target/cli
-              cli=rustyard-cli-${TAG}-${target/%-linux-gnu/-linux-static}
-              mkdir "$cli"
-              cp README.md LICENSE "target/cli/$cli_target/release/rustyard" "$cli/"
-              tar czf "dist/$cli.tar.gz" "$cli"
-              checksum "$cli.tar.gz"
-            fi
+            cli_target=${target/%-linux-gnu/-linux-musl}
+            rustup target add "$cli_target"
+            cargo build --release --locked -p rustyard --no-default-features --target "$cli_target" --target-dir target/cli
+            cli=rustyard-cli-${TAG}-${target/%-linux-gnu/-linux-static}
+            mkdir "$cli"
+            cp README.md LICENSE "target/cli/$cli_target/release/rustyard" "$cli/"
+            tar czf "dist/$cli.tar.gz" "$cli"
+            checksum "$cli.tar.gz"
           done
       - name: Keep the macOS binary for the universal app
         if: runner.os == 'macOS'
@@ -139,11 +122,7 @@ jobs:
           retention-days: 1
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.${{ matrix.archive }}
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        if: runner.os == 'Windows'
-        with:
-          subject-path: dist/*-setup.exe
+          subject-path: dist/*.tar.gz
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
@@ -162,6 +141,21 @@ jobs:
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Rustyard $TAG" --generate-notes --draft
           gh release upload "$TAG" dist/* --clobber
+
+  # rustyard.exe for both Windows CPUs, signed by SignPath when the
+  # SIGNPATH_SIGNING_POLICY variable is set, then the zips and setup programs.
+  windows:
+    name: Windows
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/windows.yml
+    with:
+      tag: ${{ inputs.tag || github.ref_name }}
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
   macos-app:
     name: macOS app (universal)
@@ -250,17 +244,33 @@ jobs:
 
   publish:
     name: Publish release
-    needs: [build, macos-app]
+    needs: [build, macos-app, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       actions: write
       contents: write
+    outputs:
+      newest: ${{ steps.publish.outputs.newest }}
     steps:
+      # A release whose Windows signing request waited for approval can be
+      # published after a newer one. It is then not the latest, and the
+      # package channels below keep the newer version.
       - name: Take the release out of draft
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest
+        run: |
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --draft=false --latest=false
+          newest=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 \
+            --json tagName --jq '.[].tagName' | sort -V | tail -n 1)
+          if [ "$newest" = "$TAG" ]; then
+            gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --latest
+            echo "newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$newest came out while $TAG waited, so $TAG is not the latest release and the package channels keep $newest."
+            echo "newest=false" >> "$GITHUB_OUTPUT"
+          fi
       # Installed copies learn about a release from the registry index. A
       # workflow_run trigger there would miss releases, because a called
       # workflow runs under its caller's name.
@@ -273,12 +283,15 @@ jobs:
       - name: Update the Homebrew cask and formula
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        if: env.GH_TOKEN != ''
+        if: env.GH_TOKEN != '' && steps.publish.outputs.newest == 'true'
         run: gh workflow run update-cask.yml -R rustyardorg/homebrew-tap
 
+  # install.sh installs the latest release, so this tests only a release
+  # that is the latest.
   install-test:
     name: Test install.sh
     needs: publish
+    if: needs.publish.outputs.newest == 'true'
     uses: ./.github/workflows/install-test.yml
     with:
       tag: ${{ inputs.tag || github.ref_name }}
@@ -290,6 +303,7 @@ jobs:
   mcp-registry:
     name: Update the MCP Registry
     needs: publish
+    if: needs.publish.outputs.newest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -329,6 +343,7 @@ jobs:
   aur:
     name: Update the AUR package
     needs: publish
+    if: needs.publish.outputs.newest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -369,6 +384,7 @@ jobs:
   winget:
     name: Update WinGet
     needs: publish
+    if: needs.publish.outputs.newest == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

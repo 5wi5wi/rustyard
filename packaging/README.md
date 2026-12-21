@@ -4,7 +4,7 @@ Where Rustyard is published, how each channel gets a new version, and what a mai
 
 | Channel | Files | How a release gets there | One-time setup |
 |---|---|---|---|
-| GitHub Releases: zip, tar.gz, Windows setup, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app | none |
+| GitHub Releases: zip, tar.gz, Windows setup, macOS app | `cargo xtask macos-app` ([`crates/xtask/src/macos_app.rs`](../crates/xtask/src/macos_app.rs)) | `build` job; `macos-app` joins, signs and uploads the universal app; `windows` (`.github/workflows/windows.yml`) builds, signs and packages the Windows files | see [Windows signing](#windows-signing) |
 | `.deb` and `.rpm` | `packaging/nfpm.yaml`, `packaging/linux/` | `build` job, Linux legs: `cargo xtask packages` | none |
 | Homebrew cask | [rustyardorg/homebrew-tap](https://github.com/rustyardorg/homebrew-tap) | `publish` job starts the tap's `update-cask.yml` | `HOMEBREW_TAP_TOKEN` secret (done) |
 | Scoop bucket | [rustyardorg/scoop-bucket](https://github.com/rustyardorg/scoop-bucket) | the bucket's Excavator workflow checks for a new release every four hours and updates the manifest from the release's Windows zips and their `.sha256` files; its Install workflow then installs it on Windows and runs `rustyard --version` | none |
@@ -20,6 +20,43 @@ Every installed copy finds out about a new version from the registry index. A co
 ## Windows setup
 
 Each Windows release has three files per CPU: the portable zip, `rustyard-<tag>-<target>-setup.exe` and a version-less copy of it, `rustyard-<target>-setup.exe`, so `releases/latest/download/rustyard-<target>-setup.exe` always gives the newest setup. The setup is `rustyard.exe` itself under another name: started with no arguments under a file name that contains `setup`, it opens a small window with Install and Cancel, runs `rustyard self install` and offers to open the installed copy. `--silent` installs with no questions and opens nothing, for scripts. The website's Windows button gives the setup and links the zip as the portable option. The install script downloads the version-less setup, checks its `.sha256` and runs it with `--silent`. WinGet and the self-updater keep using the zip. Uninstall from Settings, Apps, or with `rustyard self uninstall`.
+
+## Windows signing
+
+[SignPath Foundation](https://signpath.org) signs `rustyard.exe` for free, with [SignPath.io](https://about.signpath.io). `.github/workflows/windows.yml` builds it on GitHub-hosted runners for both CPUs, uploads both copies as one workflow artifact and sends one signing request to SignPath. One of the approvers approves the request by hand in SignPath. The job then checks each signature, product name and version, and makes the zip, both setup files, their checksums and attestations from the signed file. One request covers both CPUs, so each release needs one approval.
+
+Set up once in the repository's settings (Secrets and variables, Actions):
+
+- Secret `SIGNPATH_API_TOKEN`: the API token of a SignPath user who may submit signing requests to the project.
+- Variables `SIGNPATH_ORGANIZATION_ID` and `SIGNPATH_PROJECT_SLUG`, from SignPath.
+- Variable `SIGNPATH_SIGNING_POLICY`: the policy releases are signed with, `release-signing` once SignPath Foundation has issued the certificate. Windows does not trust the test certificate, so a release signed with `test-signing` fails its signature check and is not published.
+
+While `SIGNPATH_SIGNING_POLICY` is unset, releases ship unsigned Windows files, as before signing, with a warning in the run and its summary. Once it is set, a missing secret or variable stops the release instead.
+
+In SignPath the project uses the GitHub.com trusted build system and this artifact configuration:
+
+```xml
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file-set product-name="Rustyard" product-version="${version}">
+      <include path="windows-x86_64-pc-windows-msvc/rustyard.exe" />
+      <include path="windows-aarch64-pc-windows-msvc/rustyard.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>
+```
+
+`version` is the package version in `Cargo.toml`, which `crates/rustyard/build.rs` writes into the program as its product version.
+
+To test the setup, run the Windows workflow by hand (Actions, Windows, Run workflow). It signs the chosen branch with the `test-signing` policy and SignPath's test certificate, checks the signatures and keeps the signed files for seven days as the run's `windows-signed` artifact. It publishes nothing. Windows does not trust the test certificate, so the check shows a status other than `Valid`.
+
+While a request waits for approval, the release stays a draft and the Windows job waits, for up to 5 hours. Later releases do not wait for it: only the step that picks the version number runs one at a time. A request that is refused or not approved within 5 hours fails the job and the release stays a draft, never published with unsigned Windows files. Rerun the run's failed jobs to send a new request. A release published after a newer one is not marked latest, and Homebrew, the AUR, WinGet and the MCP Registry keep the newer version.
 
 ## Linux packages
 
