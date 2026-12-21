@@ -7,8 +7,8 @@
 //! clone in `<src-root>/<id>` and what `crates.sh` found in its programs in
 //! `<crates-dir>/<id>`, and writes one part per app and check for the
 //! `verdict` job. With `SOURCE_REVIEWS` set to a folder, it keeps each review
-//! Claude finishes there and reuses it for the same release when the run
-//! was not asked to review.
+//! Claude finishes there and reuses it for the same release instead of
+//! paying for it again.
 
 mod build;
 mod collect;
@@ -187,8 +187,8 @@ async fn run(paths: &Paths<'_>) -> Result<(), String> {
 /// Why Claude does not review an app now, if it does not. Claude is paid
 /// for, so it does not read an app that a check the `review` job ran or a
 /// free check of its source (`free_failed`) already failed, and it reads only
-/// within the workflow's limits (`limit`: why not). Held back by the limits,
-/// an `earlier` review of the same release stands in for it. A check that
+/// within the workflow's limits (`limit`: why not). An `earlier` review of
+/// the same release stands in for it, asked or not. A check that
 /// needs a maintainer does not hold it back: the maintainer decides with the
 /// review.
 fn gate(prior: &[Prior], free_failed: bool, limit: Option<&str>, earlier: Option<Check>) -> Option<Check> {
@@ -199,8 +199,10 @@ fn gate(prior: &[Prior], free_failed: bool, limit: Option<&str>, earlier: Option
     if any("wait") {
         return Some(Check::new(SOURCE, Outcome::Wait, "Runs once the other checks pass."));
     }
-    let why = limit?;
-    Some(earlier.unwrap_or_else(|| Check::new(SOURCE, Outcome::Human, format!("Not run: {}", plain(why)))))
+    if earlier.is_some() {
+        return earlier;
+    }
+    limit.map(|why| Check::new(SOURCE, Outcome::Human, format!("Not run: {}", plain(why))))
 }
 
 impl Check {
@@ -269,7 +271,7 @@ mod tests {
     }
 
     #[test]
-    fn an_earlier_review_of_the_release_stands_in_only_when_not_asked() {
+    fn an_earlier_review_of_the_release_stands_in_asked_or_not() {
         let earlier = || {
             Some(Check::new(
                 SOURCE,
@@ -279,7 +281,11 @@ mod tests {
         };
         let kept = gate(&prior(&["pass"]), false, Some("paused."), earlier()).unwrap();
         assert_eq!(kept.outcome, Outcome::Pass);
-        assert!(gate(&prior(&["pass"]), false, None, earlier()).is_none());
+        assert_eq!(
+            gate(&prior(&["pass"]), false, None, earlier()).unwrap().outcome,
+            Outcome::Pass
+        );
+        assert!(gate(&prior(&["pass"]), false, None, None).is_none());
         assert_eq!(
             gate(&prior(&["pass"]), true, Some("paused."), earlier())
                 .unwrap()

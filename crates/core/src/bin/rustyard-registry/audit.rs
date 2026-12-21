@@ -160,7 +160,8 @@ pub const MARKER: &str = "<!-- rustyard-review -->";
 pub const RECHECK: &str = "<!-- rustyard-review-recheck: ";
 
 /// The comment and the verdict for `apps` with the `parts` other jobs wrote.
-/// `auto`: a pull request that passes merges itself once CI passes.
+/// `auto`: a maintainer added the `merge` label, so a pull request whose
+/// source review is clean merges once CI passes.
 pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option<Verdict> {
     if apps.is_empty() {
         return None;
@@ -195,17 +196,25 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
                 .max()
         })
         .flatten();
+    let source_clean = apps
+        .iter()
+        .flat_map(|a| &a.checks)
+        .filter(|c| c.name == SOURCE)
+        .all(|c| matches!(c.outcome, Outcome::Pass | Outcome::Noted));
     let head = match outcome {
-        Outcome::Pass if auto => "✅ Every check passed. It merges on its own once CI passes.".to_string(),
-        Outcome::Pass => "✅ Every check passed. Ready for a maintainer's review.".to_string(),
-        Outcome::Noted | Outcome::Unproven if auto => {
-            "✅ Every check that decides passed. It merges on its own once CI passes. \
-             ⚠️ marks what is worth knowing, and ➖ what could not be confirmed: neither stops the listing."
-                .to_string()
-        }
-        Outcome::Noted | Outcome::Unproven => "✅ Every check that decides passed. Ready for a maintainer's review. \
+        Outcome::Pass if auto => "✅ Every check passed. It merges once CI passes.".to_string(),
+        Outcome::Pass => "✅ Every check passed. A maintainer adds the `merge` label to merge it.".to_string(),
+        Outcome::Noted | Outcome::Unproven if auto => "✅ Every check that decides passed. It merges once CI passes. \
              ⚠️ marks what is worth knowing, and ➖ what could not be confirmed: neither stops the listing."
             .to_string(),
+        Outcome::Noted | Outcome::Unproven => "✅ Every check that decides passed. \
+             A maintainer adds the `merge` label to merge it. \
+             ⚠️ marks what is worth knowing, and ➖ what could not be confirmed: neither stops the listing."
+            .to_string(),
+        Outcome::Human if auto && source_clean => format!(
+            "👀 A maintainer added the `merge` label, which accepts these, so it merges once CI passes:\n\n{}",
+            reasons(&apps, outcome)
+        ),
         Outcome::Wait => match &until {
             Some(t) => format!("⏳ Not yet: this check runs again on its own after {t}."),
             None => "⏳ Not yet: a maintainer can re-run this check later.".to_string(),
@@ -799,14 +808,38 @@ mod tests {
     }
 
     #[test]
+    fn the_merge_label_accepts_what_a_maintainer_decides_but_not_an_unclean_source_review() {
+        let flagged = || {
+            let mut a = app("tool", &[Outcome::Pass]);
+            a.checks
+                .push(Check::new("VirusTotal", Outcome::Human, "Only one engine flags it."));
+            a
+        };
+        let v = verdict(vec![flagged()], passed("tool"), true).unwrap();
+        assert_eq!(v.outcome, Outcome::Human);
+        assert!(
+            v.comment.contains("which accepts these, so it merges once CI passes"),
+            "{}",
+            v.comment
+        );
+        let v = verdict(vec![flagged()], passed("tool"), false).unwrap();
+        assert!(v.comment.contains("A maintainer decides on"), "{}", v.comment);
+        let mut parts = passed("tool");
+        parts.retain(|p| p.check.name != SOURCE);
+        parts.push(part("tool", SOURCE, Outcome::Human));
+        let v = verdict(vec![flagged()], parts, true).unwrap();
+        assert!(v.comment.contains("A maintainer decides on"), "{}", v.comment);
+    }
+
+    #[test]
     fn every_check_passing_merges_itself_only_when_allowed() {
         assert!(verdict(Vec::new(), Vec::new(), true).is_none());
         let v = verdict(vec![app("tool", &[Outcome::Pass])], passed("tool"), true).unwrap();
         assert_eq!(v.outcome, Outcome::Pass);
-        assert!(v.comment.starts_with(MARKER) && v.comment.contains("merges on its own"));
+        assert!(v.comment.starts_with(MARKER) && v.comment.contains("merges once CI passes"));
         assert!(v.comment.contains("https://rustyard.store/apps/tool/"));
         let v = verdict(vec![app("tool", &[Outcome::Pass])], passed("tool"), false).unwrap();
-        assert!(v.comment.contains("Ready for a maintainer's review"));
+        assert!(v.comment.contains("adds the `merge` label to merge it"));
     }
 
     #[test]
@@ -816,7 +849,7 @@ mod tests {
         a.maker = Some("octo-cat".into());
         let v = verdict(vec![a], passed("tool"), true).unwrap();
         assert_eq!(v.outcome, Outcome::Unproven);
-        assert!(v.comment.contains("merges on its own"), "{}", v.comment);
+        assert!(v.comment.contains("merges once CI passes"), "{}", v.comment);
         assert!(v.comment.contains("| Provenance | ➖ x |"), "{}", v.comment);
         assert!(v.comment.contains("| Publisher | ➖ young |"), "{}", v.comment);
         assert!(
@@ -882,7 +915,7 @@ mod tests {
         ];
         let v = verdict(vec![app("tool", &[Outcome::Pass])], parts.clone(), true).unwrap();
         assert_eq!(v.outcome, Outcome::Noted);
-        assert!(v.comment.contains("merges on its own"), "{}", v.comment);
+        assert!(v.comment.contains("merges once CI passes"), "{}", v.comment);
         assert!(v.comment.contains("| Red flags | ⚠️ y |"), "{}", v.comment);
         assert!(v.comment.contains("| Sandbox run | ⚠️ y |"), "{}", v.comment);
 
@@ -1153,7 +1186,7 @@ write(1, "\0\1\0\0\0\1\0\0\0\0\0\0 not a lookup\n", 26) = 26
             check: Check::new(
                 SOURCE,
                 Outcome::Human,
-                "Not run: paused. A maintainer starts it with the source review label.",
+                "Not run: paused. It runs when a maintainer adds the merge label.",
             ),
         });
         let v = verdict(vec![a], parts, true).unwrap();

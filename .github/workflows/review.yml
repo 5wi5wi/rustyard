@@ -9,20 +9,21 @@ name: New app check
 #   in its repository compared with crates.io, and Claude reading its source
 #   and those copies' changes at the release tag, unless another check failed.
 #   Claude is paid for, so it reads the source only when a maintainer adds
-#   the `source review` label. Every other run reuses the pull request's last
-#   review of the same release, or leaves the source review paused, and the
-#   free checks run as usual.
+#   the `merge` label. Every other run reuses the pull request's last review
+#   of the same release, or leaves the source review paused, and the free
+#   checks run as usual.
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
-# - verdict: one comment with every check. When every check passes, or only
-#   Provenance, Publisher or Build match could not confirm where the app
-#   comes from, the sandbox had nothing to run, or Dependencies only noted
-#   crates with a serious advisory, and
-#   the pull request only adds apps, and to registry/incumbents.toml only the
-#   programs they replace, it merges once CI passes. Such an app is listed
-#   without the Verified build badge, which the Registry workflow sets.
-#   The job fails only when a check fails (❌). When a maintainer decides
-#   (👀), its comment and the `waiting on maintainer` label say so.
+# - verdict: one comment with every check. The job fails only when a check
+#   fails (❌). When a maintainer decides (👀), its comment and the
+#   `waiting on maintainer` label say so.
+# - merge: only after a maintainer adds the `merge` label. That run has
+#   Claude read the source (or reuses its review of the same release), and
+#   the pull request merges once CI passes if no check failed and Claude found
+#   nothing suspicious: adding the label accepts what else a maintainer was
+#   asked to decide. Otherwise it says why and takes the label off. An app
+#   listed without proof of its build has no Verified build badge, which the
+#   Registry workflow sets.
 #
 # A push that changes no manifest, such as merging main into the branch,
 # keeps the last verdict instead of checking again. Adding the `recheck`
@@ -49,7 +50,7 @@ permissions: {}
 
 # Adding any other label must not cancel a check that is running.
 concurrency:
-  group: review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'recheck' && github.event.label.name != 'source review' && format('-{0}', github.run_id) || '' }}
+  group: review-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'recheck' && github.event.label.name != 'merge' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -57,7 +58,7 @@ jobs:
     if: >-
       github.event.action != 'closed' &&
       (github.event.action != 'labeled' || github.event.label.name == 'recheck' ||
-      github.event.label.name == 'source review')
+      github.event.label.name == 'merge')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -143,25 +144,25 @@ jobs:
             echo "::notice::No manifest changed since the last check: its verdict ($outcome) stands."
             echo "previous=$outcome" >> "$GITHUB_OUTPUT"
           fi
-      - name: Run Claude only when a maintainer asks
+      - name: Run Claude only when a maintainer wants it merged
         id: limit
         if: steps.read.outputs.apps != '0'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          LABELED: ${{ github.event.action == 'labeled' && github.event.label.name == 'source review' }}
+          LABELED: ${{ github.event.action == 'labeled' && github.event.label.name == 'merge' }}
           ATTEMPT: ${{ github.run_attempt }}
         run: |
           asked=false
           if [ "$LABELED" = true ]; then
             if [ "$ATTEMPT" = 1 ]; then
               asked=true
-            elif grep -qx 'source review' <<<"$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
+            elif grep -qx 'merge' <<<"$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
               asked=true
             fi
           fi
           limit=""
-          [ "$asked" = true ] || limit="paused. A maintainer starts it with the source review label."
+          [ "$asked" = true ] || limit="paused. It runs when a maintainer adds the merge label."
           echo "claude_limit=$limit" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
@@ -306,6 +307,7 @@ jobs:
       pull-requests: write
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
+      merge: ${{ steps.merge.outputs.merge }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.review.outputs.previous == ''
@@ -323,7 +325,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          AUTO: ${{ needs.review.outputs.only_new == 'true' && !github.event.pull_request.draft }}
+          AUTO: ${{ github.event.action == 'labeled' && github.event.label.name == 'merge' }}
           INPUT: ${{ needs.review.outputs.input }}
           PREVIOUS: ${{ needs.review.outputs.previous }}
         run: |
@@ -365,9 +367,9 @@ jobs:
           }
           label "waiting on maintainer" fbca04 "A maintainer's turn: the New app check could not decide, or the author answered"
           label "waiting on author" d93f0b "The author's turn: the New app check found something to fix, or a maintainer asked for changes"
-          label "ready to merge" 0e8a16 "Every New app check passed: it merges itself once CI passes"
+          label "ready to merge" 0e8a16 "Every New app check passed"
           label "checking" ededed "The New app check is running or waiting for VirusTotal"
-          label "source review" 5319e7 "A maintainer asks Claude to read the source: the New app check takes it off when done"
+          label "merge" 5319e7 "A maintainer wants it merged: Claude reviews the source, and it merges if the review is clean"
           case "$OUTCOME" in
             pass) keep="ready to merge" ;;
             wait) keep="checking" ;;
@@ -387,14 +389,38 @@ jobs:
             jq -e --arg l "$l" 'index($l) != null' <<<"$current" > /dev/null || continue
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$(jq -rn --arg l "$l" '$l | @uri')" > /dev/null
           done
-      - name: Take off the source review label
+      # Adding `merge` accepts what a maintainer was asked to decide, but not a
+      # failed check or a source review that is not clean.
+      - name: Decide whether to merge
+        id: merge
         if: >-
-          always() && github.event.action == 'labeled' && github.event.label.name == 'source review' &&
-          steps.verdict.outputs.outcome != 'wait'
+          github.event.action == 'labeled' && github.event.label.name == 'merge' &&
+          steps.verdict.outputs.outcome != 'none' && steps.verdict.outputs.outcome != 'wait'
+        env:
+          OUTCOME: ${{ steps.verdict.outputs.outcome }}
+        run: |
+          clean=$(jq '[.[] | select(.check.name == "Source review") | .check.outcome] |
+            length > 0 and all(. == "pass" or . == "noted")' parts/source.json 2>/dev/null || echo false)
+          if [ "$OUTCOME" = fail ]; then
+            why="a check failed (❌)."
+          elif [ "$clean" != true ]; then
+            why="Claude's source review is not clean."
+          else
+            echo "merge=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "merge=false" >> "$GITHUB_OUTPUT"
+          echo "why=$why" >> "$GITHUB_OUTPUT"
+      - name: Say why it did not merge
+        if: always() && steps.merge.outputs.merge == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/source%20review" > /dev/null 2>&1 || true
+          WHY: ${{ steps.merge.outputs.why }}
+        run: |
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" \
+            --body "Not merged: $WHY See the New app check comment above. Add the \`merge\` label again once it is fixed."
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/merge" > /dev/null 2>&1 || true
       - name: Take off the recheck label
         if: >-
           always() && needs.review.outputs.all_added == 'true' &&
@@ -409,15 +435,14 @@ jobs:
           echo "::error::A check failed (❌): see the New app check comment."
           exit 1
 
-  # Merges a pull request that only adds apps (and the programs they
-  # replace), once every check passed and every other workflow on its commit
-  # passed. A maintainer can stop it with the `hold` label. The merge uses
-  # GITHUB_TOKEN, which starts no workflow, so it starts the Registry
-  # workflow itself to publish the index.
+  # Merges a pull request a maintainer added the `merge` label to, once the
+  # verdict allows it and every other workflow on its commit passed. The
+  # `hold` label stops it. The merge uses GITHUB_TOKEN, which starts no
+  # workflow, so it starts the Registry workflow itself to publish the index.
   merge:
     needs: [review, verdict]
     if: >-
-      needs.verdict.outputs.outcome == 'pass' && needs.review.outputs.only_new == 'true' &&
+      always() && needs.verdict.outputs.merge == 'true' &&
       !github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'hold')
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -427,22 +452,24 @@ jobs:
       actions: write
     steps:
       # A first-time contributor's workflow runs wait for a maintainer's
-      # approval. This pull request changes only registry data (only_new), so
-      # those runs execute main's workflows and code: approving them is safe.
+      # approval. A pull request that changes only registry data (only_new)
+      # runs main's workflows and code, so approving those is safe; any other
+      # waits for a maintainer to approve them.
       - name: Wait for CI
         id: wait
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          ONLY_NEW: ${{ needs.review.outputs.only_new }}
         run: |
           for _ in $(seq 1 80); do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" \
               --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .name != \"$GITHUB_WORKFLOW\")]")
             for id in $(jq -r '.[] | select(.conclusion == "action_required") | .id' <<<"$runs"); do
-              if gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" > /dev/null; then
+              if [ "$ONLY_NEW" = true ] && gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve" > /dev/null; then
                 echo "Approved run $id."
               else
-                echo "::notice::Not merged: run $id waits for a maintainer's approval."
+                echo "why=a workflow run on it waits for a maintainer's approval." >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             done
@@ -450,7 +477,7 @@ jobs:
             failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success", "skipped", "neutral", "action_required") | not)) | .name] | join(", ")' <<<"$runs")
             registry=$(jq '[.[] | select(.name == "Registry" and .conclusion == "success")] | length' <<<"$runs")
             if [ -n "$failed" ]; then
-              echo "::notice::Not merged: $failed did not pass. A maintainer will look at it."
+              echo "why=$failed did not pass." >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if [ "$pending" -eq 0 ] && [ "$registry" -gt 0 ]; then
@@ -459,7 +486,7 @@ jobs:
             fi
             sleep 60
           done
-          echo "::notice::Not merged: CI did not finish in time. A maintainer will look at it."
+          echo "why=CI did not finish in time." >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.wait.outputs.ready == 'true'
         with:
@@ -477,7 +504,6 @@ jobs:
         id: fits
         if: steps.wait.outputs.ready == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           cargo build -q -p rustyard-core --bin rustyard-registry
@@ -489,33 +515,47 @@ jobs:
           fi
           echo "$out"
           {
-            echo "Every New app check passed, but this pull request no longer fits the current \`main\`, so it did not merge:"
+            echo "it no longer fits the current \`main\`:"
             echo
             echo '```text'
             tail -n 30 <<<"$out"
             echo '```'
-            echo
-            echo "A maintainer will bring the branch up to date and merge it."
-          } > fits.md
-          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file fits.md
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=waiting on maintainer" > /dev/null
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready%20to%20merge" > /dev/null 2>&1 || true
+          } > "$RUNNER_TEMP/why.md"
       - name: Merge
+        id: merged
         if: steps.fits.outputs.fits == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels,isDraft,headRefOid \
-            --jq '[.isDraft, .headRefOid, ([.labels[].name] | index("hold") != null or index("waiting on author") != null)] | @tsv')
-          IFS=$'\t' read -r draft head hold <<<"$labels"
+          state=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels,isDraft,headRefOid \
+            --jq '[.isDraft, .headRefOid, ([.labels[].name] | index("hold") != null)] | @tsv')
+          IFS=$'\t' read -r draft head hold <<<"$state"
           if [ "$draft" = true ] || [ "$hold" = true ] || [ "$head" != "$SHA" ]; then
-            echo "::notice::Not merged: the pull request changed, is a draft, is on hold or waits on its author."
+            echo "why=it changed, is a draft or is on hold." >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename' |
-            sed -n 's#^registry/apps/\([a-z0-9-]*\)\.toml$#\1#p' | paste -sd, - | sed 's/,/, /g')
           gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA" \
-            --subject "feat(registry): add $ids (#$PR)" --body "Every New app check passed."
+            --subject "$TITLE (#$PR)" --body "Merged by the New app check after a maintainer added the merge label."
+          echo "done=true" >> "$GITHUB_OUTPUT"
           gh workflow run registry.yml -R "$GITHUB_REPOSITORY" --ref main
+      - name: Say why it did not merge
+        if: always() && steps.merged.outputs.done != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          WHY: ${{ steps.wait.outputs.why || steps.merged.outputs.why }}
+        run: |
+          {
+            if [ -s "$RUNNER_TEMP/why.md" ]; then
+              echo "Not merged: $(cat "$RUNNER_TEMP/why.md")"
+            else
+              echo "Not merged: ${WHY:-the merge did not finish.}"
+            fi
+            echo
+            echo "Add the \`merge\` label again once it is fixed."
+          } > comment.md
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file comment.md
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/merge" > /dev/null 2>&1 || true
