@@ -1,0 +1,6 @@
+name = "Cavaria"
+repository = "https://github.com/svviitzerland/Cavaria"
+icon = "https://raw.githubusercontent.com/svviitzerland/Cavaria/HEAD/docs/img/logo/cavaria-icon-512.png"
+category = "games"
+gui = true
+keywords = ["mining", "colony", "sandbox", "2d", "crafting", "multiplayer"]
