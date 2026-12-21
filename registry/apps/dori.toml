@@ -1,0 +1,19 @@
+name = "Dōri"
+repository = "https://github.com/triadwoozie/douri"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/triadwoozie/douri/HEAD/crates/prowave-app/assets/icon-256.png"
+alternatives_to = [
+  { name = "daw", relation = "partial", notes = "Multitrack arranging, a piano roll, a mixer with automation, built-in instruments and effects, and CLAP, VST3 and LV2 plug-ins. Imports Logic Pro and GarageBand projects and MIDI files. It is alpha software with no macOS build, and its project format still changes, so keep your current DAW for finished work. Compared from DAWs' documentation and a run of Logic Pro on macOS, not side by side on one system.", compared_on = "linux", checked = "2026-12-19" },
+]
+binaries = ["douri"]
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "Dori-*-win64-portable.zip"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Dori-Setup-*-x86_64.AppImage"
+arches = ["x86_64"]
