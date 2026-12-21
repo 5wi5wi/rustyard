@@ -4,11 +4,15 @@ use crate::collect::{self, Collected, Priority};
 use crate::patches::Patches;
 use crate::{Check, Outcome, SOURCE, plain};
 use anthropic::types::messages::{
-    EffortLevel, JsonOutputFormat, MessageCreateParams, MessageParam, OutputConfig, StopReason,
+    EffortLevel, JsonOutputFormat, MessageCountTokensParams, MessageCreateParams, MessageParam, OutputConfig,
+    StopReason,
 };
 use std::path::Path;
 
 const MODEL: &str = "claude-haiku-5-5";
+/// Claude Haiku 5.5 bills a prompt over this many tokens at five times the
+/// rate, for its input and its output.
+const PRICE_LINE: i64 = 100_000;
 
 const SYSTEM: &str = "\
 You review the source code of an application submitted to Rustyard, a catalogue that installs \
@@ -81,11 +85,27 @@ pub async fn review(client: &anthropic::Client, repo: &str, src: &Path, patches:
 }
 
 async fn ask(client: &anthropic::Client, prompt: String) -> Result<Review, String> {
+    let count = MessageCountTokensParams::builder()
+        .messages([MessageParam::user(prompt.clone())])
+        .model(MODEL)
+        .system(SYSTEM)
+        .build();
+    let tokens = client
+        .messages()
+        .count_tokens(count)
+        .await
+        .map_err(|e| e.to_string())?
+        .input_tokens;
+    if tokens >= PRICE_LINE {
+        return Err(format!(
+            "a part is {tokens} tokens, over the {PRICE_LINE} above which Claude costs five times as much"
+        ));
+    }
     let params = MessageCreateParams::new(MODEL, [MessageParam::user(prompt)], 16000)
         .system(SYSTEM)
         .output_config(
             OutputConfig::new()
-                .effort(EffortLevel::High)
+                .effort(EffortLevel::Medium)
                 .format(JsonOutputFormat::for_type::<Review>()),
         );
     let stream = client
@@ -95,6 +115,10 @@ async fn ask(client: &anthropic::Client, prompt: String) -> Result<Review, Strin
         .await
         .map_err(|e| e.to_string())?;
     let message = stream.final_message().await.map_err(|e| e.to_string())?;
+    eprintln!(
+        "Claude used {} input and {} output tokens.",
+        message.usage.input_tokens, message.usage.output_tokens
+    );
     match message.stop_reason {
         Some(StopReason::Refusal) => return Err("Claude declined to review it".into()),
         Some(StopReason::MaxTokens) => return Err("the answer was cut off".into()),

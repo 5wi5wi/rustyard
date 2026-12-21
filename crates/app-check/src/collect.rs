@@ -3,11 +3,12 @@
 use crate::patches::Patches;
 use std::path::{Path, PathBuf};
 
-/// About 95,000 tokens of source: under the 100,000-token prompt above which
-/// Claude Haiku 5.5 costs five times as much.
-pub const BUDGET: usize = 380_000;
+/// About 70,000 tokens of source. Claude Haiku 5.5's tokenizer counts about
+/// 2.5 characters of code a token, and a prompt over 100,000 tokens costs
+/// five times as much.
+pub const BUDGET: usize = 170_000;
 /// The most prompts of [`BUDGET`] an app's files that matter are spread over.
-pub const MAX_PROMPTS: usize = 6;
+pub const MAX_PROMPTS: usize = 3;
 /// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
@@ -362,15 +363,12 @@ mod tests {
 
     #[test]
     fn files_that_matter_spread_over_more_prompts_and_ordinary_ones_do_not() {
-        let big = "x".repeat(250_000);
+        let big = "x".repeat(120_000);
         let dir = repo(&[
             ("a/build.rs", big.as_str()),
             ("b/build.rs", big.as_str()),
             ("c/build.rs", big.as_str()),
             ("d/build.rs", big.as_str()),
-            ("e/build.rs", big.as_str()),
-            ("f/build.rs", big.as_str()),
-            ("g/build.rs", big.as_str()),
             ("src/main.rs", big.as_str()),
         ]);
         let c = collect(&dir, &Patches::default());
@@ -379,18 +377,8 @@ mod tests {
             .iter()
             .map(|p| p.iter().map(|f| f.path.as_str()).collect())
             .collect();
-        assert_eq!(
-            prompts,
-            [
-                ["a/build.rs"],
-                ["b/build.rs"],
-                ["c/build.rs"],
-                ["d/build.rs"],
-                ["e/build.rs"],
-                ["f/build.rs"]
-            ]
-        );
-        assert_eq!(c.missed, ["g/build.rs (over the budget)"]);
+        assert_eq!(prompts, [["a/build.rs"], ["b/build.rs"], ["c/build.rs"]]);
+        assert_eq!(c.missed, ["d/build.rs (over the budget)"]);
         assert_eq!(c.left_out, 1);
         let _ = std::fs::remove_dir_all(dir);
     }
