@@ -6,7 +6,7 @@ name: Triage
 # the API.
 on:
   pull_request_target:
-    types: [opened, reopened, edited, synchronize, ready_for_review, labeled]
+    types: [opened, reopened, edited, synchronize, ready_for_review, labeled, closed]
   issues:
     types: [opened, labeled]
   issue_comment:
@@ -15,10 +15,15 @@ on:
 permissions:
   contents: read
 
+env:
+  TURN_LABELS: '["waiting on maintainer", "waiting on author", "ready to merge", "checking"]'
+
 jobs:
   label:
     name: Label
-    if: github.event.action != 'labeled' && github.event_name != 'issue_comment'
+    if: >-
+      github.event.action != 'labeled' && github.event.action != 'closed' &&
+      github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -126,8 +131,13 @@ jobs:
             }
             sizes.forEach((s) => labels.add(s));
 
-            const existing = new Set(pr.labels.map((l) => l.name));
-            const turns = ["waiting on maintainer", "waiting on author", "ready to merge", "checking"];
+            const { data: live } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
+            if (live.state !== "open") {
+              core.info(`#${pr.number} was ${live.merged ? "merged" : "closed"} while this ran: labels left as they are.`);
+              return;
+            }
+            const existing = new Set(live.labels.map((l) => l.name));
+            const turns = JSON.parse(process.env.TURN_LABELS);
             const pushed = ["opened", "reopened", "synchronize"].includes(context.payload.action);
             if (pushed && labels.has("new app")) labels.add("checking");
             const oldTurns = pushed ? turns.filter((t) => existing.has(t) && !labels.has(t)) : [];
@@ -208,7 +218,8 @@ jobs:
         (github.event.label.name == 'waiting on author' || github.event.label.name == 'waiting on maintainer')) ||
       (github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot' &&
         !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
-        contains(github.event.issue.labels.*.name, 'waiting on author'))
+        contains(github.event.issue.labels.*.name, 'waiting on author')) ||
+      (github.event_name == 'pull_request_target' && github.event.action == 'closed')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -219,12 +230,13 @@ jobs:
         with:
           script: |
             const item = context.payload.pull_request || context.payload.issue;
-            const turn = context.payload.action === "labeled" ? context.payload.label.name : "waiting on maintainer";
+            const { action, label } = context.payload;
+            const turn = action === "closed" ? null : action === "labeled" ? label.name : "waiting on maintainer";
             const current = new Set(item.labels.map((l) => l.name));
-            if (!current.has(turn)) {
+            if (turn && !current.has(turn)) {
               await github.rest.issues.addLabels({ ...context.repo, issue_number: item.number, labels: [turn] });
             }
-            for (const name of ["waiting on maintainer", "waiting on author", "ready to merge", "checking"]) {
+            for (const name of JSON.parse(process.env.TURN_LABELS)) {
               if (name === turn || !current.has(name)) continue;
               await github.rest.issues.removeLabel({ ...context.repo, issue_number: item.number, name })
                 .catch((e) => { if (e.status !== 404) throw e; });
