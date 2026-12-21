@@ -1,0 +1,21 @@
+name = "Sonavelt"
+repository = "https://github.com/Agapenordev/sonavelt"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/Agapenordev/sonavelt/HEAD/site/img/logo.png"
+gui = true
+unofficial = "YouTube"
+keywords = ["music", "radio", "lyrics", "playlist", "offline"]
+alternatives_to = [
+  { name = "youtube-music", relation = "partial", notes = "Plays songs from YouTube through yt-dlp, with no sign-in, account or ads, plus internet radio and your own files. Missing: your YouTube Music library, likes and uploads. It is an unofficial client, so changes at YouTube can break playback until yt-dlp is updated. Keep YouTube Music if you rely on your saved library there.", compared_on = "linux", checked = "2026-12-20" },
+  { name = "spotify", relation = "partial", notes = "Imports a public Spotify playlist or album from its link and plays the songs from YouTube, not Spotify. Missing: private playlists, podcasts, Spotify Connect and Spotify's own audio quality. Keep Spotify for those.", compared_on = "linux", checked = "2026-12-20" },
+]
+
+[install.windows]
+type = "binary"
+asset_pattern = "sonavelt-x86_64-windows.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "sonavelt-x86_64-linux"
+arches = ["x86_64"]
