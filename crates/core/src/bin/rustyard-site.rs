@@ -335,7 +335,7 @@ macro_rules! PIXEL_ICON {
     };
 }
 
-const FILES: [(&str, &[u8]); 31] = [
+const FILES: [(&str, &[u8]); 33] = [
     ("install.ps1", INSTALL_PS1),
     ("install.sh", INSTALL_SH),
     (BADGE, LISTED_BADGE),
@@ -375,6 +375,14 @@ const FILES: [(&str, &[u8]); 31] = [
     (
         "art/dissolve-mask.svg",
         include_bytes!("../../../../site/art/dissolve-mask.svg"),
+    ),
+    (
+        "art/discord-arrow.svg",
+        include_bytes!("../../../../site/art/discord-arrow.svg"),
+    ),
+    (
+        "art/discord-note.svg",
+        include_bytes!("../../../../site/art/discord-note.svg"),
     ),
     ("art/hero.gif", include_bytes!("../../../../docs/assets/hero.gif")),
     ("art/hero.png", include_bytes!("../../../../docs/assets/hero.png")),
