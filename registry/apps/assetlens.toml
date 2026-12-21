@@ -1,0 +1,10 @@
+name = "AssetLens"
+repository = "https://github.com/darktanz/assetlens"
+category = "productivity"
+gui = true
+keywords = ["3d", "models", "pbr", "textures", "telegram", "clip", "dinov2", "birefnet", "visual-search", "image-search"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "AssetLens-*-win64-portable.zip"
+arches = ["x86_64"]

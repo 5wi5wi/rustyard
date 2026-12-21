@@ -1,0 +1,23 @@
+[works-offline]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/darktanz/assetlens/blob/6c20493a9436633636ca833544fd4d4468995388/README.md"
+quote = "Point AssetLens at a local folder of archives and textures, browse items offline, and jump to visually similar catalog posts."
+
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/darktanz/assetlens/blob/6c20493a9436633636ca833544fd4d4468995388/README.md"
+quote = "Uses FP16 CLIP ViT-L/14@336 (image and text), DINOv2-with-registers-Large (shape), and BiRefNet-Lite-512 (foreground cutout)."
+
+[no-telemetry]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/darktanz/assetlens/blob/6c20493a9436633636ca833544fd4d4468995388/README.md"
+quote = "AssetLens runs locally with no telemetry."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/darktanz/assetlens/blob/6c20493a9436633636ca833544fd4d4468995388/README.md"
+quote = "Dark and Light themes: Switch modes from the top-right toggle without restarting."
