@@ -1,0 +1,5 @@
+name = "undo"
+repository = "https://github.com/itsundoable/undo-cli"
+category = "development"
+binaries = ["undo"]
+keywords = ["savepoint", "snapshot", "rollback", "restore", "database", "ai agents", "checkpoint"]
