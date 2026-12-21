@@ -1,0 +1,31 @@
+name = "maki"
+repository = "https://github.com/tontinton/maki"
+description = "An efficient AI coding agent extendable by neovim-like Lua plugins, with a TUI and a single Rust binary."
+alternatives_to = [
+  { name = "claude-code", relation = "partial",
+    notes = "A terminal coding agent with a TUI, Lua plugins, MCP support, subagents and a headless print mode. It is not made by Anthropic, works with many model providers through API keys, and its commands, settings and permission system differ from Claude Code's. It does not support Anthropic OAuth sign-in or Claude Code's own plugins and slash commands. Keep Claude Code if you rely on those or on Anthropic's support. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+  { name = "codex-cli", relation = "partial",
+    notes = "A terminal coding agent with a TUI, Lua plugins, MCP support, subagents and a headless print mode. It is not made by OpenAI, works with many model providers, and its commands, settings and permission system differ from Codex CLI's. It does not mention signing in with a ChatGPT plan. Keep Codex CLI if you use that sign-in or your scripts depend on its commands. Compared from both projects' documentation, not by running them.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
+category = "development"
+binaries = ["maki"]
+
+[packages]
+homebrew = "maki"
+cargo = "maki"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "maki-*-x86_64-unknown-linux-musl.tar.gz"
+
+[install.macos]
+type = "tar.gz"
+asset_pattern = "maki-*-x86_64-apple-darwin.tar.gz"
+
+[install.windows]
+type = "zip"
+asset_pattern = "maki-*-x86_64-pc-windows-msvc.zip"

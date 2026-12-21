@@ -1,0 +1,77 @@
+[tui]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "SUPER fast startup, 60 FPS, and light on memory. Not running any JavaScript, using ratatui for TUI."
+
+[ai-assistant]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "An AI coding agent optimized for minimal use of context tokens, while providing a great user experience."
+
+[local-models]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Ollama | OLLAMA_HOST for local (e.g. http://localhost:11434), or OLLAMA_API_KEY for cloud"
+
+[bring-your-own-key]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "ANTHROPIC_API_KEY only (using OAuth is against TOS)."
+
+[mcp]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Skills & MCPs (stdio or HTTP, with OAuth)."
+
+[headless]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Use --print --output-format stream-json to run UI-less."
+
+[sandboxing]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Sandbox limited by time & memory."
+
+[plugins]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Extend with neovim like Lua plugins - Builtin plugins, Community plugins, User made plugins showcase, Lua API reference."
+
+[scripting]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "It's a single Rust binary with a TUI, a bunch of tricks to keep junk out of the context window, and a Neovim style Lua plugin system."
+
+[config-file]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Config lives in ~/.config/maki/init.lua"
+
+[auto-update]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "maki update to get the latest release, maki rollback if it broke something."
+
+[themes]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "33 themes, plus a system one that uses your terminal's own colors."
+
+[terminal-images]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/tontinton/maki/blob/main/README.md"
+quote = "Attach images in prompts, rendered inline in terminals that support it."
