@@ -5,8 +5,8 @@ name: Site search
 # checks that it ranks every test query like `rustyard search`, on the whole
 # index and on the data the front page carries, once on registry/index.json
 # and once with the claims in registry/claims attached, so the feature chips
-# are checked too. CI skips site/**, and the Site workflow only deploys, so
-# the check runs here.
+# are checked too. CI skips site/**, the README and most registry files, and
+# the Site workflow only deploys, so the tests that read those run here.
 on:
   push:
     branches: [main]
@@ -21,6 +21,8 @@ on:
       - "registry/index.json"
       - "registry/features.toml"
       - "registry/claims/**"
+      - "registry/incumbents.toml"
+      - "README.md"
       - ".github/workflows/site-search.yml"
   pull_request:
     paths:
@@ -34,6 +36,8 @@ on:
       - "registry/index.json"
       - "registry/features.toml"
       - "registry/claims/**"
+      - "registry/incumbents.toml"
+      - "README.md"
       - ".github/workflows/site-search.yml"
 
 permissions:
@@ -60,6 +64,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+      - name: Tests that read the website, the README and the registry
+        run: |
+          cargo test -q -p rustyard-core --features site --bin rustyard-site --test site_programs
+          cargo test -q -p rustyard-site-web --all-features
       - name: Build the CLI, the search and the pages
         run: |
           cargo build -q -p rustyard --no-default-features

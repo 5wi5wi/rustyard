@@ -3,31 +3,39 @@ name: CI
 # Adding applications changes no code. The Registry workflow checks those
 # entries; registry/index.json is built into the program, so it is tested here.
 # The website (site/) is not part of the program; the Site workflow builds it.
+# Two of its files have tests that need Windows or the app, so they run here;
+# the Site search workflow tests the rest, and the registry's other files.
 # The release workflows and the macOS app script are not used by these tests.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - registry/apps/**
-      - registry/claims/**
-      - registry/features.toml
-      - registry/incumbents.toml
-      - site/**
-      - "**.md"
-      - .github/workflows/release.yml
-      - .github/workflows/semantic-release.yml
-      - .github/workflows/windows.yml
+    paths:
+      - "**"
+      - "!registry/apps/**"
+      - "!registry/claims/**"
+      - "!registry/features.toml"
+      - "!registry/incumbents.toml"
+      - "!site/**"
+      - site/install.ps1
+      - site/art/band.svg
+      - "!**.md"
+      - "!.github/workflows/release.yml"
+      - "!.github/workflows/semantic-release.yml"
+      - "!.github/workflows/windows.yml"
   pull_request:
-    paths-ignore:
-      - registry/apps/**
-      - registry/claims/**
-      - registry/features.toml
-      - registry/incumbents.toml
-      - site/**
-      - "**.md"
-      - .github/workflows/release.yml
-      - .github/workflows/semantic-release.yml
-      - .github/workflows/windows.yml
+    paths:
+      - "**"
+      - "!registry/apps/**"
+      - "!registry/claims/**"
+      - "!registry/features.toml"
+      - "!registry/incumbents.toml"
+      - "!site/**"
+      - site/install.ps1
+      - site/art/band.svg
+      - "!**.md"
+      - "!.github/workflows/release.yml"
+      - "!.github/workflows/semantic-release.yml"
+      - "!.github/workflows/windows.yml"
 
 permissions:
   contents: read

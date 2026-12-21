@@ -2,7 +2,11 @@ name: Install test
 
 # Runs site/install.sh on stock images of the distributions it supports, then
 # installs an app with the Rustyard it placed. release.yml calls this once a
-# release is out, with the tag install.sh should now pick.
+# release is out, with the tag install.sh should now pick, or a newer one when
+# another release came out meanwhile.
+#
+# Apple silicon has a daily run of its own: GitHub cancelled 10 of 28 of its
+# jobs after 15 minutes in the queue, which failed releases that were fine.
 on:
   pull_request:
     paths:
@@ -22,6 +26,7 @@ on:
         type: string
   schedule:
     - cron: "17 5 * * 1"
+    - cron: "47 5 * * *"
 
 permissions:
   contents: read
@@ -33,8 +38,9 @@ env:
     sh "$INSTALL_SH"
     version=$("$HOME/.local/bin/rustyard" --version)
     echo "$version"
-    if [ -n "$EXPECTED_TAG" ] && [ "$version" != "rustyard ${EXPECTED_TAG#v}" ]; then
-      echo "install.sh installed $version, expected $EXPECTED_TAG"
+    expected=${EXPECTED_TAG#v}
+    if [ -n "$expected" ] && [ "$(printf '%s\n' "$expected" "${version#rustyard }" | sort -V | head -n 1)" != "$expected" ]; then
+      echo "install.sh installed $version, expected $EXPECTED_TAG or newer"
       exit 1
     fi
     "$HOME/.local/bin/rustyard" sync
@@ -43,6 +49,7 @@ env:
 
 jobs:
   linux:
+    if: github.event.schedule != '47 5 * * *'
     name: ${{ matrix.image }} (${{ matrix.arch }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 15
@@ -86,7 +93,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: ${{ fromJSON(github.event.schedule == '47 5 * * *' && '["macos-latest"]'
+          || github.event_name == 'workflow_dispatch' && '["macos-latest", "macos-15-intel"]'
+          || '["macos-15-intel"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
