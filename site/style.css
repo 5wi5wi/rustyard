@@ -513,7 +513,7 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 
 /* Labels beside a name: an outlined pill, amber for Unofficial, New
    project, Unverified build and Vulnerable dependencies, the link colour
-   for Partly Rust, green for Verified build. */
+   for Partly Rust, green for Verified build, muted for Large repo. */
 .flag {
   display: inline-flex; align-items: center; gap: 5px; margin-left: 10px;
   font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap;
@@ -522,6 +522,7 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .flag::before { content: ""; width: 6px; height: 6px; flex: none; background: currentColor; }
 .flag.part { color: var(--link); }
 .flag.ok { color: var(--good); }
+.flag.large { color: var(--muted); }
 .flag[title] { cursor: help; }
 h1 .flag { font-size: 14px; margin-left: 14px; vertical-align: 0.5em; }
 h1 .flag::before { width: 7px; height: 7px; }

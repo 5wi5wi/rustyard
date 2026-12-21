@@ -766,9 +766,14 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(n) = a.partial_rust_note() {
                 println!("  {n}");
             }
-            for n in [a.verified_build_note(), a.unverified_build_note(), a.advisories_note()]
-                .into_iter()
-                .flatten()
+            for n in [
+                a.verified_build_note(),
+                a.unverified_build_note(),
+                a.large_repo_note(),
+                a.advisories_note(),
+            ]
+            .into_iter()
+            .flatten()
             {
                 println!("  {n}");
             }

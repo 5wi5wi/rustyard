@@ -166,6 +166,11 @@ pub struct Meta {
     /// people use it yet, so a bad release is less likely to be noticed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub new_project: bool,
+    /// The repository is large (`policy::large`): many stars and over a
+    /// year old. A build without proof is labelled Large repo rather than
+    /// Unverified build. Older clients ignore it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub large_repo: bool,
     /// SHA-256 (hex) of offered files that GitHub has a build attestation
     /// for: built by GitHub Actions in the application's repository.
     /// Looked up for new projects only.
@@ -327,14 +332,28 @@ impl App {
         self.verified_build()
             .then(|| format!("Verified build: every file Rustyard downloads came from GitHub Actions in {owner}/{repo}, not from someone's own computer."))
     }
+    fn unproven_build(&self) -> bool {
+        self.meta.verified_build == Some(false)
+    }
     /// Shown as the Unverified build label: the registry looked, and at
-    /// least one downloaded file has no proof of where it was built.
+    /// least one downloaded file has no proof of where it was built. A large
+    /// repository gets the Large repo label instead.
     pub fn unverified_build_note(&self) -> Option<String> {
         let (owner, repo) = self.manifest.github()?;
-        (self.meta.verified_build == Some(false)).then(|| {
+        (self.unproven_build() && !self.meta.large_repo).then(|| {
             format!(
                 "Unverified build: nothing shows that the files Rustyard downloads were built from the source in {owner}/{repo}. \
                  They may have been built and uploaded from someone's own computer."
+            )
+        })
+    }
+    /// Shown as the Large repo label, in place of Unverified build.
+    pub fn large_repo_note(&self) -> Option<String> {
+        let (owner, repo) = self.manifest.github()?;
+        (self.unproven_build() && self.meta.large_repo).then(|| {
+            format!(
+                "Large repo: {owner}/{repo} has at least 10,000 stars and is more than a year old. \
+                 Nothing shows where its release files were built, but so many people use it that a bad release would be noticed quickly."
             )
         })
     }

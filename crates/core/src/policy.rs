@@ -23,6 +23,18 @@ pub fn established(stars: u64, created_at: Option<&str>, now: u64) -> bool {
     stars >= POPULAR_STARS || stars >= ESTABLISHED_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
 }
 
+/// Stars and age that make a repository large: so many people use it that a
+/// bad release would be noticed quickly. Its release files without proof of
+/// their build are labelled Large repo rather than Unverified build.
+pub const LARGE_STARS: u64 = 10_000;
+pub const LARGE_DAYS: u64 = 365;
+
+/// `created_at` is GitHub's RFC 3339 creation time of the repository.
+pub fn large(stars: u64, created_at: Option<&str>, now: u64) -> bool {
+    let cutoff = rfc3339(now.saturating_sub(LARGE_DAYS * 86_400));
+    stars >= LARGE_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Block {
     pub app: String,
@@ -393,5 +405,16 @@ version = "v2"
         assert!(established(1_000, None, now));
         assert!(!established(999, new, now));
         assert!(!established(500, None, now));
+    }
+
+    #[test]
+    fn large_needs_many_stars_and_a_year() {
+        let now = 1_797_500_000;
+        let old = Some("2025-12-01T00:00:00Z");
+        let young = Some("2026-01-01T00:00:00Z");
+        assert!(large(10_000, old, now));
+        assert!(!large(9_999, old, now));
+        assert!(!large(66_000, young, now));
+        assert!(!large(66_000, None, now));
     }
 }

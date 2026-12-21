@@ -248,7 +248,7 @@ fn card_body<'a>(
     if app.new_project() {
         marks = marks.push(pill("New project", Tone::Warn));
     }
-    for mark in trust_marks(app) {
+    for mark in trust_marks(app, Place::Card) {
         marks = marks.push(mark);
     }
     for (shown, whole) in notes {
@@ -1497,7 +1497,7 @@ impl Rustyard {
         if app.partial_rust() {
             chips = chips.push(partly_rust(app));
         }
-        for mark in trust_marks(app) {
+        for mark in trust_marks(app, Place::Page) {
             chips = chips.push(mark);
         }
         let test_here = app.tested_on(self.host.platform);

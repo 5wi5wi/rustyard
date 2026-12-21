@@ -2411,7 +2411,15 @@ fn replaces(index: &Index, app: &App) -> Vec<String> {
         .collect()
 }
 
-fn flags(app: &App) -> String {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Card,
+    Page,
+}
+
+/// The labels on an app. A card leaves out Unverified build and Large repo:
+/// a missing Verified build badge says enough there, and the app's page explains it.
+fn flags(app: &App, place: Place) -> String {
     let mut flag = String::new();
     if let Some(note) = app.unofficial_note() {
         let _ = write!(flag, r#" <span class="flag" title="{}">Unofficial</span>"#, esc(&note));
@@ -2438,12 +2446,21 @@ fn flags(app: &App) -> String {
             esc(&note)
         );
     }
-    if let Some(note) = app.unverified_build_note() {
-        let _ = write!(
-            flag,
-            r#" <span class="flag" title="{}">Unverified build</span>"#,
-            esc(&note)
-        );
+    if place == Place::Page {
+        if let Some(note) = app.unverified_build_note() {
+            let _ = write!(
+                flag,
+                r#" <span class="flag" title="{}">Unverified build</span>"#,
+                esc(&note)
+            );
+        }
+        if let Some(note) = app.large_repo_note() {
+            let _ = write!(
+                flag,
+                r#" <span class="flag large" title="{}">Large repo</span>"#,
+                esc(&note)
+            );
+        }
     }
     if let Some(note) = app.advisories_note() {
         let _ = write!(
@@ -2531,14 +2548,13 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
 const DROP_IN_LEAD: &str = r#"<span class="lead" title="Same job, same way of working.">Drop-in for </span>"#;
 const SIMILAR_LEAD: &str = r#"<span class="lead" title="Covers much of the same, but works its own way.">Like </span>"#;
 
-/// Unofficial, New project, how it was built and vulnerable dependencies
+/// Unofficial, New project, Verified build and vulnerable dependencies
 /// as quiet words in a card's footer, each explained on hover.
 fn footer_labels(app: &App) -> String {
     [
         app.unofficial_note().map(|n| ("Unofficial", n)),
         app.new_project_note().map(|n| ("New", n)),
         app.verified_build_note().map(|n| ("Verified build", n)),
-        app.unverified_build_note().map(|n| ("Unverified build", n)),
         app.advisories_note().map(|n| ("Vulnerable dependencies", n)),
     ]
     .into_iter()
@@ -2988,7 +3004,7 @@ fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u64) -> Stri
         let _ = write!(
             out,
             r#"<li{class}><a href="/apps/{id}/">{crown}{tile}<strong>{name}</strong><span class="for">{what}</span>{by}{flags}</a></li>"#,
-            flags = match flags(app) {
+            flags = match flags(app, Place::Card) {
                 f if f.is_empty() || added_by.is_some() => String::new(),
                 f => format!(r#"<span class="flags">{}</span>"#, f.trim_start()),
             },
@@ -3720,7 +3736,7 @@ fn app_page(index: &Index, app: &App) -> String {
 "#,
         trail(&steps),
         tile(app),
-        flags(app),
+        flags(app, Place::Page),
         esc(app.description()),
         chips.join("")
     );
@@ -5706,6 +5722,28 @@ statement = "https://a.example/statement"
     }
 
     #[test]
+    fn a_large_repo_without_proof_is_labelled_large_repo_on_its_page_only() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
+        app.meta.verified_build = Some(false);
+        app.meta.large_repo = true;
+        let pages = pages(&index, &Faces::default());
+        let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
+        assert!(
+            rustdesk
+                .contains(r#"<span class="flag large" title="Large repo: rustdesk/rustdesk has at least 10,000 stars"#),
+            "{rustdesk}"
+        );
+        assert!(!rustdesk.contains("Unverified build"), "{rustdesk}");
+        assert!(!rustdesk.contains("rustdesk/rustdesk/issues/new?title="), "{rustdesk}");
+        let elsewhere = pages
+            .iter()
+            .filter(|(path, html)| path != "apps/rustdesk/" && html.contains("Large repo: rustdesk"))
+            .count();
+        assert_eq!(elsewhere, 0);
+    }
+
+    #[test]
     fn an_unverified_build_and_vulnerable_dependencies_are_labelled() {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
@@ -5728,6 +5766,12 @@ statement = "https://a.example/statement"
             .matches("<a href=\"https://github.com/rustdesk/rustdesk/issues/new?title=")
             .count();
         assert_eq!(issues, 2, "{rustdesk}");
+        let elsewhere: Vec<&str> = pages
+            .iter()
+            .filter(|(path, html)| path != "apps/rustdesk/" && html.contains("Unverified build: nothing shows"))
+            .map(|(path, _)| path.as_str())
+            .collect();
+        assert!(elsewhere.is_empty(), "a card shows Unverified build: {elsewhere:?}");
         assert!(rustdesk.find("Open an issue").unwrap() < rustdesk.find("class=\"downloads\"").unwrap());
     }
 
@@ -5771,7 +5815,7 @@ statement = "https://a.example/statement"
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "ripgrep").unwrap();
         app.meta.unofficial = Some("Example".into());
-        let flags = flags(app);
+        let flags = flags(app, Place::Page);
         assert!(
             flags.contains(
                 r#"<span class="flag" title="Unofficial Example client: not made or approved by Example.">Unofficial</span>"#

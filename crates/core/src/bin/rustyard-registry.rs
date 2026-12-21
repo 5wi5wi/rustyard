@@ -74,7 +74,7 @@ use rustyard_core::features::{Claim, Feature, Source as ClaimSource, State};
 use rustyard_core::manifest::{Kind, Manifest, Source, is_valid_icon};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
-use rustyard_core::policy::{Policy, established, now_secs, rfc3339};
+use rustyard_core::policy::{Policy, established, large, now_secs, rfc3339};
 use rustyard_core::registry::{self, App, Incumbent, Index, Meta, RustShare, SCHEMA, normalize};
 use rustyard_core::virustotal;
 use rustyard_core::{compat, funding, github, net, self_update, suggest, version};
@@ -411,6 +411,7 @@ fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
     }
 
     let settled = established(info.stargazers_count, info.created_at.as_deref(), now_secs());
+    let large_repo = large(info.stargazers_count, info.created_at.as_deref(), now_secs());
     report.push(if settled { "established" } else { "new project" }.into());
     let latest = github::latest_release(owner, repo).map_err(at)?;
     let recent = || github::recent_releases(owner, repo).map_err(at);
@@ -476,6 +477,7 @@ fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
             owner_id: Some(info.owner.id),
             created_at: info.created_at,
             new_project: !settled,
+            large_repo,
             attested: Vec::new(),
             uploaded_by_actions: if settled { Vec::new() } else { uploaded_by_actions },
             verified_build: None,
@@ -1694,6 +1696,7 @@ fn with_repo_facts(prev: &App, fresh: &App) -> App {
     kept.meta.stars = fresh.meta.stars;
     kept.meta.created_at.clone_from(&fresh.meta.created_at);
     kept.meta.new_project = fresh.meta.new_project;
+    kept.meta.large_repo = fresh.meta.large_repo;
     kept.meta.funding.clone_from(&fresh.meta.funding);
     kept
 }
@@ -1731,11 +1734,12 @@ fn funding_text(
     }
 }
 
-/// A reused entry gets its New project label from what it already knows,
-/// so the label changes without a full build when a project comes of age.
+/// A reused entry gets its New project and Large repo labels from what it
+/// already knows, so they change without a full build when a project comes of age.
 fn relabel(app: &mut App, now: u64) {
     if let Some(created) = app.meta.created_at.as_deref() {
         app.meta.new_project = !established(app.meta.stars, Some(created), now);
+        app.meta.large_repo = large(app.meta.stars, Some(created), now);
     }
 }
 
@@ -2893,6 +2897,10 @@ mod tests {
         a.meta.created_at = Some("2024-01-01T00:00:00Z".into());
         relabel(&mut a, 1_797_500_000);
         assert!(!a.meta.new_project);
+        assert!(!a.meta.large_repo);
+        a.meta.stars = 12_000;
+        relabel(&mut a, 1_797_500_000);
+        assert!(a.meta.large_repo);
         a.meta.created_at = None;
         a.meta.new_project = true;
         relabel(&mut a, 1_797_500_000);

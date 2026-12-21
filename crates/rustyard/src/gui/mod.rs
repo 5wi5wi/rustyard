@@ -648,13 +648,25 @@ fn unofficial<'a>(app: &App) -> Element<'a, Message> {
     }
 }
 
-/// Verified or Unverified build, and Vulnerable dependencies, each with
-/// what it means on hover.
-fn trust_marks<'a>(app: &App) -> [Option<Element<'a, Message>>; 2] {
-    let build = match (app.verified_build_note(), app.unverified_build_note()) {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    Card,
+    Page,
+}
+
+/// How the app was built and Vulnerable dependencies, each with what it
+/// means on hover. A card shows only Verified build: the app's page explains
+/// an Unverified build or a Large repo.
+fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2] {
+    let unproven = || {
+        app.unverified_build_note()
+            .map(|note| ("Unverified build", Tone::Warn, note))
+            .or_else(|| app.large_repo_note().map(|note| ("Large repo", Tone::Neutral, note)))
+    };
+    let build = match (app.verified_build_note(), place) {
         (Some(note), _) => Some(("Verified build", Tone::Patina, note)),
-        (None, Some(note)) => Some(("Unverified build", Tone::Warn, note)),
-        (None, None) => None,
+        (None, Place::Page) => unproven(),
+        (None, Place::Card) => None,
     };
     let advisories = app
         .advisories_note()
