@@ -216,6 +216,7 @@ const VT_RETRY_SECS: u64 = 3600;
 pub const PROVENANCE: &str = "Provenance";
 pub const PUBLISHER: &str = "Publisher";
 pub const VIRUSTOTAL: &str = "VirusTotal";
+pub const MANIFEST: &str = "Manifest";
 
 /// Whether each file was built from the repository's source: GitHub attests
 /// the build, or GitHub Actions uploaded it from a tag on the default branch.
@@ -474,7 +475,7 @@ pub fn review_one(
         id: stem.to_string(),
         added: false,
         markdown: format!("### `{}`\n\n", plain(stem)),
-        checks: vec![Check::new("Manifest", Outcome::Fail, plain(&what))],
+        checks: vec![Check::new(MANIFEST, Outcome::Fail, plain(&what))],
         notes: String::new(),
         target: None,
         maker: None,

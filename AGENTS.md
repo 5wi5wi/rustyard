@@ -30,5 +30,5 @@ How to port:
 
 The New app check decides whether an app is safe to list; an agent does not. Before merging such a
 pull request, read the check's comment and tell the user each check that is not ✅. Do not merge
-one whose Source review did not run or found something, or whose Red flags or Dependencies need a
-maintainer, until the user has read that list and still says to merge.
+one whose VirusTotal or Source review is 👀 or ❌ until the user has read that list and still says
+to merge. The other checks only inform.

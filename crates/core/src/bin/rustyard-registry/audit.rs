@@ -132,10 +132,27 @@ pub struct Verdict {
     pub until: Option<String>,
 }
 
+/// The only checks that can stop an app: whether its files or its source
+/// look like malware, and whether its manifest could be read at all.
+const DECIDES: [&str; 3] = [super::review::VIRUSTOTAL, SOURCE, super::review::MANIFEST];
+
 /// Checks of who made the app and whether its files were built from its
-/// source, not of what they do. When one cannot decide, the app is still
-/// listed, labelled Unverified build when the build is not proven.
+/// source, not of what they do. When one cannot decide, the app is labelled
+/// Unverified build when the build is not proven.
 const ORIGIN: [&str; 3] = [super::review::PROVENANCE, super::review::PUBLISHER, BUILD];
+
+/// A check outside [`DECIDES`] that did not pass is told, not obeyed: ➖ for
+/// where the app comes from, ⚠️ for anything else it found.
+fn advise_only(c: &mut Check) {
+    if c.outcome < Outcome::Human || DECIDES.contains(&c.name.as_str()) {
+        return;
+    }
+    c.outcome = if ORIGIN.contains(&c.name.as_str()) {
+        Outcome::Unproven
+    } else {
+        Outcome::Noted
+    };
+}
 
 /// Marks the workflow's comment, so a later run edits it instead of adding one.
 pub const MARKER: &str = "<!-- rustyard-review -->";
@@ -154,16 +171,18 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
         for name in expected {
             match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
                 Some(p) => app.checks.push(p.check.clone()),
-                None => app
-                    .checks
-                    .push(Check::new(name, Outcome::Human, "Did not run: see the workflow's log.")),
+                None => {
+                    let outcome = if DECIDES.contains(&name) {
+                        Outcome::Human
+                    } else {
+                        Outcome::Unproven
+                    };
+                    app.checks
+                        .push(Check::new(name, outcome, "Did not run: see the workflow's log."))
+                }
             }
         }
-        for c in &mut app.checks {
-            if c.outcome == Outcome::Human && ORIGIN.contains(&c.name.as_str()) {
-                c.outcome = Outcome::Unproven;
-            }
-        }
+        app.checks.iter_mut().for_each(advise_only);
     }
     let worst = |a: &AppReview| a.checks.iter().map(|c| c.outcome).max().unwrap_or(Outcome::Pass);
     let outcome = apps.iter().map(worst).max().unwrap_or(Outcome::Pass);
@@ -179,11 +198,13 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
     let head = match outcome {
         Outcome::Pass if auto => "✅ Every check passed. It merges on its own once CI passes.".to_string(),
         Outcome::Pass => "✅ Every check passed. Ready for a maintainer's review.".to_string(),
-        Outcome::Noted | Outcome::Unproven if auto => "✅ Every check that decides passed. It merges on its own once CI passes. \
-             ⚠️ marks what Rustyard tells people about the app, and ➖ what could not be confirmed: neither stops the listing."
-            .to_string(),
+        Outcome::Noted | Outcome::Unproven if auto => {
+            "✅ Every check that decides passed. It merges on its own once CI passes. \
+             ⚠️ marks what is worth knowing, and ➖ what could not be confirmed: neither stops the listing."
+                .to_string()
+        }
         Outcome::Noted | Outcome::Unproven => "✅ Every check that decides passed. Ready for a maintainer's review. \
-             ⚠️ marks what Rustyard tells people about the app, and ➖ what could not be confirmed: neither stops the listing."
+             ⚠️ marks what is worth knowing, and ➖ what could not be confirmed: neither stops the listing."
             .to_string(),
         Outcome::Wait => match &until {
             Some(t) => format!("⏳ Not yet: this check runs again on its own after {t}."),
@@ -814,13 +835,46 @@ mod tests {
     }
 
     #[test]
-    fn a_missing_part_needs_a_maintainer() {
+    fn a_missing_source_review_needs_a_maintainer() {
+        let mut parts = passed("tool");
+        parts.retain(|p| p.check.name != SOURCE);
+        let v = verdict(vec![app("tool", &[Outcome::Pass])], parts, true).unwrap();
+        assert_eq!(v.outcome, Outcome::Human);
+        assert!(v.comment.contains("| Source review | 👀 Did not run"));
+        assert!(!v.comment.contains("After the merge"));
+
         let mut parts = passed("tool");
         parts.retain(|p| p.check.name != SANDBOX);
         let v = verdict(vec![app("tool", &[Outcome::Pass])], parts, true).unwrap();
+        assert_eq!(v.outcome, Outcome::Unproven);
+        assert!(v.comment.contains("| Sandbox run | ➖ Did not run"));
+    }
+
+    #[test]
+    fn only_virustotal_and_the_source_review_stop_it() {
+        let parts = vec![
+            part("tool", DEPENDENCIES, Outcome::Human),
+            part("tool", FLAGS, Outcome::Human),
+            part("tool", SOURCE, Outcome::Pass),
+            part("tool", SANDBOX, Outcome::Fail),
+        ];
+        let v = verdict(vec![app("tool", &[Outcome::Pass])], parts.clone(), true).unwrap();
+        assert_eq!(v.outcome, Outcome::Noted);
+        assert!(v.comment.contains("merges on its own"), "{}", v.comment);
+        assert!(v.comment.contains("| Red flags | ⚠️ y |"), "{}", v.comment);
+        assert!(v.comment.contains("| Sandbox run | ⚠️ y |"), "{}", v.comment);
+
+        let mut flagged = app("tool", &[Outcome::Pass]);
+        flagged.checks.push(Check::new("VirusTotal", Outcome::Fail, "flagged"));
+        assert_eq!(
+            verdict(vec![flagged], parts.clone(), true).unwrap().outcome,
+            Outcome::Fail
+        );
+
+        let mut suspicious = parts;
+        suspicious[2] = part("tool", SOURCE, Outcome::Human);
+        let v = verdict(vec![app("tool", &[Outcome::Pass])], suspicious, true).unwrap();
         assert_eq!(v.outcome, Outcome::Human);
-        assert!(v.comment.contains("| Sandbox run | 👀 Did not run"));
-        assert!(!v.comment.contains("After the merge"));
     }
 
     #[test]
@@ -838,7 +892,9 @@ mod tests {
             (Outcome::Wait, Some("2026-12-22T10:00:00Z"))
         );
         assert!(v.comment.contains(&format!("{RECHECK}2026-12-22T10:00:00Z -->")));
-        let v = verdict(vec![waiting, app("b", &[Outcome::Fail])], parts, true).unwrap();
+        let mut flagged = app("b", &[Outcome::Pass]);
+        flagged.checks.push(Check::new("VirusTotal", Outcome::Fail, "flagged"));
+        let v = verdict(vec![waiting, flagged], parts, true).unwrap();
         assert_eq!((v.outcome, v.until), (Outcome::Fail, None));
         assert!(!v.comment.contains(RECHECK));
     }
