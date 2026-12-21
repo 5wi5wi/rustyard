@@ -1,0 +1,30 @@
+name = "Prism Launcher (Rust)"
+repository = "https://github.com/Visagan2007/PrismLauncher-Rust"
+description = "Independent Rust reimplementation of Prism Launcher for managing Minecraft: Java Edition instances, mods, modpacks, mod loaders and accounts."
+alternatives_to = [
+  { name = "prism-launcher", relation = "partial",
+    notes = "Reimplements Prism Launcher in Rust: separate Minecraft: Java Edition instances, each with its own game version, mod loader (Fabric, Forge, NeoForge or Quilt), mods and modpacks from Modrinth and CurseForge, and Java runtime, with Microsoft or offline accounts. It can copy an existing Prism Launcher, PolyMC or MultiMC profile. It aims for full parity but is a young project, tested mostly on Windows, so some features are less tested on macOS and Linux. It is not made by the Prism Launcher team. Keep Prism Launcher if a feature you rely on behaves differently. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+  { name = "minecraft", relation = "partial",
+    notes = "Launches Minecraft: Java Edition with a Microsoft or offline account, and keeps separate instances, each with its own game version, mod loader, mods, modpacks and Java runtime, which the official launcher does not. It does not install or launch Bedrock Edition or Mojang's other games, and it does not sell the game: a Microsoft account that owns Minecraft is still needed to play online. It is not made or approved by Mojang or Microsoft. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+category = "games"
+icon = "https://raw.githubusercontent.com/Visagan2007/PrismLauncher-Rust/HEAD/assets/app-icon.png"
+gui = true
+binaries = ["PrismLauncher-Rust"]
+keywords = ["minecraft launcher", "modrinth", "curseforge", "multimc"]
+
+[install.windows]
+type = "binary"
+asset_pattern = "PrismLauncher-Rust-windows-*64.exe"
+
+[install.macos]
+type = "dmg"
+asset_pattern = "PrismLauncher-Rust-macos-*-bundle.dmg"
+
+[install.linux]
+type = "binary"
+asset_pattern = "PrismLauncher-Rust-linux-*64"

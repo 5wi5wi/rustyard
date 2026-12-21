@@ -2109,3 +2109,10 @@ maker = "Mojang"
 aliases = ["Minecraft Launcher", "Minecraft: Java Edition"]
 apps = ["Minecraft", "Minecraft Launcher"]
 
+
+[[incumbent]]
+id = "prism-launcher"
+name = "Prism Launcher"
+aliases = ["PrismLauncher"]
+commands = ["prismlauncher"]
+apps = ["Prism Launcher", "PrismLauncher"]
