@@ -210,8 +210,11 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
             Some(t) => format!("⏳ Not yet: this check runs again on its own after {t}."),
             None => "⏳ Not yet: a maintainer can re-run this check later.".to_string(),
         },
-        Outcome::Human => "👀 Some checks could not decide. A maintainer will look at it.".to_string(),
-        Outcome::Fail => "❌ Not ready to merge: see below. A maintainer will look at it with you.".to_string(),
+        Outcome::Human => format!("👀 A maintainer decides on:\n\n{}", reasons(&apps, outcome)),
+        Outcome::Fail => format!(
+            "❌ Not ready to merge:\n\n{}\nA maintainer will look at it with you.",
+            reasons(&apps, outcome)
+        ),
     };
     let mut body = String::new();
     for app in &apps {
@@ -250,6 +253,8 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
         .unwrap_or_default();
     let comment = format!(
         "{MARKER}\n{recheck}## New app check\n\n{head}\n\n{body}{badges}---\n\
+         To run the check again, for example after a new release, a maintainer adds the `recheck` label. \
+         A push that changes no manifest does not run it again.\n\n\
          Each new app is checked before it is listed: how its files were built, what its source does, \
          what it does when it runs, who publishes it and, for a new project, VirusTotal's verdict. \
          [Contributing guide](https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md#how-a-new-app-is-checked)\n"
@@ -259,6 +264,22 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool) -> Option
         outcome,
         until,
     })
+}
+
+/// One line for each check that gave `outcome`, the one that decides the verdict.
+fn reasons(apps: &[AppReview], outcome: Outcome) -> String {
+    apps.iter()
+        .flat_map(|a| a.checks.iter().map(move |c| (a, c)))
+        .filter(|(_, c)| c.outcome == outcome)
+        .map(|(a, c)| {
+            let app = if apps.len() > 1 {
+                format!(" (`{}`)", plain(&a.id))
+            } else {
+                String::new()
+            };
+            format!("- **{}**{app}: {}\n", c.name, one_line(&c.detail))
+        })
+        .collect()
 }
 
 /// For the person who opened the pull request, when they make the app and a
@@ -897,6 +918,40 @@ mod tests {
         let v = verdict(vec![waiting, flagged], parts, true).unwrap();
         assert_eq!((v.outcome, v.until), (Outcome::Fail, None));
         assert!(!v.comment.contains(RECHECK));
+    }
+
+    #[test]
+    fn the_comment_opens_with_what_decided_it() {
+        let mut flagged = app("tool", &[Outcome::Pass]);
+        flagged.checks.push(Check::new(
+            "VirusTotal",
+            Outcome::Fail,
+            "Kaspersky and Microsoft Defender flag `tool.exe`.",
+        ));
+        let v = verdict(vec![flagged], passed("tool"), true).unwrap();
+        let head = v.comment.split("### ").next().unwrap();
+        assert!(
+            head.contains(
+                "❌ Not ready to merge:\n\n- **VirusTotal**: Kaspersky and Microsoft Defender flag `tool.exe`."
+            ),
+            "{head}"
+        );
+
+        let mut parts = passed("a");
+        parts.extend(passed("b"));
+        parts.retain(|p| !(p.app == "b" && p.check.name == SOURCE));
+        let v = verdict(
+            vec![app("a", &[Outcome::Pass]), app("b", &[Outcome::Pass])],
+            parts,
+            true,
+        )
+        .unwrap();
+        let head = v.comment.split("### ").next().unwrap();
+        assert!(
+            head.contains("👀 A maintainer decides on:\n\n- **Source review** (`b`): Did not run"),
+            "{head}"
+        );
+        assert!(!head.contains("(`a`)"), "{head}");
     }
 
     #[test]

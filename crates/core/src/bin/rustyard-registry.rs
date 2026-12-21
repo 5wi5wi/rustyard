@@ -2885,6 +2885,7 @@ mod tests {
                 flagged: u32::from(defender),
                 engines: 60,
                 defender,
+                flagged_by: Vec::new(),
             })
         };
         let version = |(app, _): &(App, Alerts)| app.meta.latest_version.clone().unwrap();

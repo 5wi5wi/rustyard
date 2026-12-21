@@ -53,6 +53,8 @@ pub struct Scan {
     pub engines: u32,
     /// Microsoft Defender calls it malicious or suspicious.
     pub defender: bool,
+    /// The engines that flag it, by name, sorted.
+    pub flagged_by: Vec<String>,
 }
 
 impl Scan {
@@ -72,6 +74,12 @@ impl Scan {
         };
         let flags = |c: &str| matches!(c, "malicious" | "suspicious");
         let verdicts: Vec<String> = results.values().map(category).collect();
+        let mut flagged_by: Vec<String> = results
+            .iter()
+            .filter(|(_, r)| flags(&category(r)))
+            .map(|(name, _)| engine_name(name))
+            .collect();
+        flagged_by.sort();
         Some(Scan {
             sha256: sha256.to_ascii_lowercase(),
             flagged: verdicts.iter().filter(|c| flags(c)).count() as u32,
@@ -80,11 +88,19 @@ impl Scan {
                 .filter(|c| flags(c) || matches!(c.as_str(), "undetected" | "harmless"))
                 .count() as u32,
             defender: results.get("Microsoft").is_some_and(|r| flags(&category(r))),
+            flagged_by,
         })
     }
 
     pub fn clean(&self) -> bool {
         !self.defender && self.flagged <= MAX_OTHER_FLAGS
+    }
+}
+
+fn engine_name(key: &str) -> String {
+    match key {
+        "Microsoft" => "Microsoft Defender".to_string(),
+        other => other.to_string(),
     }
 }
 
@@ -225,7 +241,8 @@ mod tests {
                 sha256: HASH.into(),
                 flagged: 1,
                 engines: 3,
-                defender: false
+                defender: false,
+                flagged_by: vec!["Trapmine".into()],
             }
         );
         assert!(scan.clean());
@@ -242,11 +259,13 @@ mod tests {
         )
         .unwrap();
         assert!(scan.defender && !scan.clean());
+        assert_eq!(scan.flagged_by, ["Microsoft Defender"]);
         let many = Scan {
             sha256: HASH.into(),
             flagged: MAX_OTHER_FLAGS + 1,
             engines: 60,
             defender: false,
+            flagged_by: Vec::new(),
         };
         assert!(!many.clean());
     }
