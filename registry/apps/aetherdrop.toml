@@ -1,0 +1,11 @@
+name = "AetherDrop"
+repository = "https://github.com/xyris-co/aetherdrop"
+category = "productivity"
+gui = true
+alternatives_to = ["orbitdrop"]
+keywords = ["radial-menu", "file-converter", "windows", "yt-dlp", "exif", "context-menu", "workflow"]
+
+[install.windows]
+type = "exe"
+asset_pattern = "AetherDrop-*-win-x64-setup.exe"
+arches = ["x86_64"]

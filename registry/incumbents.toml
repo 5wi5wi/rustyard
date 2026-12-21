@@ -2159,3 +2159,9 @@ id = "hoppscotch"
 name = "Hoppscotch"
 commands = ["hopp"]
 apps = ["Hoppscotch"]
+
+[[incumbent]]
+id = "orbitdrop"
+name = "OrbitDrop"
+apps = ["OrbitDrop"]
+os = ["windows"]
