@@ -2123,6 +2123,20 @@ commands = ["prismlauncher"]
 apps = ["Prism Launcher", "PrismLauncher"]
 
 [[incumbent]]
+id = "wallpaper-engine"
+name = "Wallpaper Engine"
+maker = "Kristjan Skutta"
+apps = ["Wallpaper Engine"]
+os = ["windows"]
+
+[[incumbent]]
+id = "lively-wallpaper"
+name = "Lively Wallpaper"
+aliases = ["Lively"]
+apps = ["Lively Wallpaper"]
+os = ["windows"]
+
+[[incumbent]]
 id = "everything"
 name = "Everything"
 maker = "voidtools"
