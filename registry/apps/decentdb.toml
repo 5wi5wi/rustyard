@@ -1,0 +1,13 @@
+name = "decentdb"
+repository = "https://github.com/sphildreth/decentdb"
+category = "data"
+alternatives_to = [
+  { name = "sqlite", relation = "partial",
+    notes = "An embedded, single-file SQL database like SQLite, with PostgreSQL-style SQL, every commit synced to disk by default, one writer with many concurrent readers, and built-in trigram, full-text, JSONB and vector indexes. It does not open .sqlite files, its SQL is a deliberate subset of what SQLite covers, it loads Lua packages instead of native extensions, and its file format still changes between major versions (older files need decentdb-migrate). Keep SQLite when other tools must read the file, when you need its extensions, or when the file has to stay readable for decades. Based on DecentDB's own comparison with SQLite.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+  { name = "postgresql", relation = "partial",
+    notes = "Speaks a PostgreSQL-like SQL (JOINs, CTEs, window functions, DISTINCT ON, UUID, DECIMAL, TIMESTAMP and JSONB) but runs inside your app on a single file instead of as a database server, which suits desktop apps and tests that want an in-memory database. It allows one writer at a time, covers only a subset of PostgreSQL's SQL, has no PostgreSQL extensions, and its decentdb serve command is a local HTTP API and web console, not a PostgreSQL server that psql or other clients can connect to. Keep PostgreSQL for many concurrent writers, clients over the network, or extensions such as PostGIS. Based on DecentDB's documentation.",
+    compared_on = "linux",
+    checked = "2026-12-21" },
+]
