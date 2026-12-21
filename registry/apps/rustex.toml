@@ -1,0 +1,28 @@
+name = "RustEx"
+repository = "https://github.com/borhanrahi/rustex"
+description = "Native file manager and disk toolkit: tabs and panes, fast copies, $MFT disk analyzer, junk cleaner, uninstaller, archive browser and media player."
+category = "system"
+gui = true
+keywords = ["file manager", "disk analyzer", "junk cleaner", "uninstaller", "media player", "archive", "explorer"]
+icon = "https://raw.githubusercontent.com/borhanrahi/rustex/HEAD/assets/logo/variants/icon-512.png"
+alternatives_to = [
+  { name = "file-explorer", relation = "partial",
+    notes = "Covers browsing, file operations, search and disk analysis. Windows still uses Explorer for the desktop, taskbar and shell dialogs. Keep Explorer for those.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "exe"
+asset_pattern = "RustEx-Setup-*.exe"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "RustEx-*-x86_64.AppImage"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "RustEx-*-macos-arm64.dmg"
+arches = ["aarch64"]
