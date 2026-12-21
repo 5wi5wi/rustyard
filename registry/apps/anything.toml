@@ -1,0 +1,28 @@
+name = "Anything"
+repository = "https://github.com/HrshD1eux/anything"
+description = "Fast desktop file search ($MFT/USN and notify), O(depth) disk-usage analyzer, BLAKE3 duplicate finder, and batch rename in Rust."
+icon = "https://raw.githubusercontent.com/HrshD1eux/anything/main/docs/assets/icon.png"
+category = "system"
+gui = true
+binaries = ["anything", "anything-service", "anything-cli"]
+keywords = ["file search", "mft", "usn", "disk usage", "duplicate finder", "batch rename", "blake3"]
+alternatives_to = [
+  { name = "everything", relation = "partial", notes = "Open-source (GPLv3) and cross-platform (Windows $MFT/USN + macOS FSEvents + Linux inotify) with built-in O(depth) Disk Usage, BLAKE3 duplicates, batch rename undo, and a loopback HTTP/JSON server. Uses more RAM (~517 MB vs ~300 MB at 6M entries), lacks Everything's full ETP server and rich property columns, and ships a self-issued cert (SmartScreen warns until EV-signed).", compared_on = "windows", checked = "2026-12-21" },
+  { name = "dupeguru", relation = "partial", notes = "Groups candidates by size or (size, name) and verifies exact bytes via BLAKE3 while skipping cloud placeholders. Does not do perceptual fuzzy image similarity matching yet; keep dupeGuru for visually similar resized/recompressed photos.", compared_on = "windows", checked = "2026-12-21" },
+  { name = "ncdu", relation = "partial", notes = "Interactive GUI Disk Usage tree with OS volume Total/Used/Free capacity and NTFS hardlink deduplication. Desktop GUI app rather than a lightweight terminal TUI; keep ncdu for headless SSH servers.", compared_on = "linux", checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "zip"
+asset_pattern = "Anything-*-win64-portable.zip"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Anything-*-macos-arm64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "anything-*-linux-x86_64.tar.gz"
+arches = ["x86_64"]
