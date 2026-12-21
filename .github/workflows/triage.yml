@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  TURN_LABELS: '["waiting on maintainer", "waiting on author", "ready to merge", "checking"]'
+  TURN_LABELS: '["waiting on maintainer", "waiting on author"]'
 
 jobs:
   label:
@@ -42,8 +42,6 @@ jobs:
               feat: "enhancement",
               fix: "bug",
               docs: "documentation",
-              perf: "performance",
-              refactor: "refactor",
               ci: "ci",
               build: "ci",
             };
@@ -56,14 +54,13 @@ jobs:
               api: "api & mcp",
               mcp: "api & mcp",
               worker: "api & mcp",
-              windows: "windows",
-              macos: "macos",
+              windows: "desktop app",
+              macos: "desktop app",
               packaging: "packaging",
               nix: "packaging",
               aur: "packaging",
               deps: "dependencies",
               security: "security",
-              a11y: "accessibility",
             };
             const title = pr.title.match(/^(\w+)(?:\(([^)]+)\))?!?:/);
             if (title) {
@@ -82,11 +79,10 @@ jobs:
               [/^crates\/api\/|^worker\/|^crates\/rustyard\/src\/mcp\.rs$|^server\.json$/, ["api & mcp"]],
               [/^packaging\/|^nix\/|^flake\.(nix|lock)$|^crates\/xtask\/src\/packages\.rs$/, ["packaging"]],
               [/^crates\/core\/src\/(virustotal|policy)\.rs$|^SECURITY\.md$/, ["security"]],
-              [/^crates\/xtask\/src\/macos_app\.rs$|^scripts\/macos-app\.sh$/, ["macos"]],
-              [/^crates\/core\/src\/start_menu\.rs$|^crates\/rustyard\/tests\/windows_/, ["windows"]],
-              [/^\.github\/workflows\//, ["ci", "github_actions"]],
+              [/^crates\/xtask\/src\/macos_app\.rs$|^scripts\/macos-app\.sh$/, ["packaging"]],
+              [/^crates\/core\/src\/start_menu\.rs$|^crates\/rustyard\/tests\/windows_/, ["desktop app"]],
+              [/^\.github\/workflows\//, ["ci"]],
               [/^docs\/|\.md$/, ["documentation"]],
-              [/\.rs$/, ["rust"]],
             ];
             const files = await github.paginate(github.rest.pulls.listFiles, {
               ...context.repo,
@@ -101,16 +97,13 @@ jobs:
                 if (pattern.test(file.filename)) names.forEach((n) => labels.add(n));
               }
             }
-            if (files.length > 0 && files.every((f) => /\.md$|^docs\//.test(f.filename))) {
-              labels.delete("rust");
-            }
             if (labels.has("new app") && files.every((f) => f.filename.startsWith("registry/") && f.status === "added" || /^registry\/(index\.json|incumbents\.toml)$/.test(f.filename))) {
               labels.delete("registry");
               labels.delete("enhancement");
             }
 
             const sizeLabels = [[10000, "10k+ stars"], [1000, "1k-10k stars"], [100, "100-1k stars"], [0, "0-100 stars"]];
-            const sizes = new Set();
+            let fewest = null;
             for (const file of files) {
               if (file.status !== "added" || !/^registry\/apps\/[^/]+\.toml$/.test(file.filename)) continue;
               const { data } = await github.rest.repos.getContent({
@@ -124,12 +117,13 @@ jobs:
               if (!repo) continue;
               try {
                 const { data: info } = await github.rest.repos.get({ owner: repo[1], repo: repo[2] });
-                sizes.add(sizeLabels.find(([min]) => info.stargazers_count >= min)[1]);
+                fewest = fewest === null ? info.stargazers_count : Math.min(fewest, info.stargazers_count);
               } catch (e) {
                 core.warning(`Stars of ${repo[1]}/${repo[2]}: ${e.message}`);
               }
             }
-            sizes.forEach((s) => labels.add(s));
+            const size = fewest === null ? null : sizeLabels.find(([min]) => fewest >= min)[1];
+            if (size) labels.add(size);
 
             const { data: live } = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
             if (live.state !== "open") {
@@ -139,7 +133,6 @@ jobs:
             const existing = new Set(live.labels.map((l) => l.name));
             const turns = JSON.parse(process.env.TURN_LABELS);
             const pushed = ["opened", "reopened", "synchronize"].includes(context.payload.action);
-            if (pushed && labels.has("new app")) labels.add("checking");
             const oldTurns = pushed ? turns.filter((t) => existing.has(t) && !labels.has(t)) : [];
             const toAdd = [...labels].filter((l) => !existing.has(l));
             core.info(`Labels: ${[...labels].join(", ") || "none"}; adding: ${toAdd.join(", ") || "none"}`);
@@ -150,9 +143,9 @@ jobs:
               await github.rest.issues.removeLabel({ ...context.repo, issue_number: pr.number, name })
                 .catch((e) => { if (e.status !== 404) throw e; });
             }
-            if (sizes.size > 0) {
+            if (size) {
               for (const [, stale] of sizeLabels) {
-                if (existing.has(stale) && !sizes.has(stale)) {
+                if (existing.has(stale) && stale !== size) {
                   await github.rest.issues.removeLabel({ ...context.repo, issue_number: pr.number, name: stale });
                 }
               }
@@ -172,14 +165,10 @@ jobs:
               ["new app", /^app suggestion:/, title],
               ["bug", /\b(bug|crash(es|ed)?|panic(ked)?|broken|error|fails?|failing|doesn'?t work|not working|regression)\b/, text],
               ["enhancement", /\b(feature request|would be (nice|great)|please add|add support|support for|suggestion)\b/, text],
-              ["windows", /\b(windows|win(10|11)|winget|scoop|start menu)\b/, text],
-              ["macos", /\b(macos|mac os|osx|macbook|homebrew|apple silicon)\b/, text],
               ["website", /rustyard\.store(?!\/api)|\bwebsite\b/, text],
               ["api & mcp", /api\.rustyard\.store|\bmcp\b|\bapi\b/, text],
               ["packaging", /\b(installer|winget|scoop|homebrew|brew|aur|nix|flatpak|\.deb|\.rpm|package manager)\b/, text],
               ["security", /\b(virustotal|malware|security|vulnerability|cve-\d+)\b/, text],
-              ["performance", /\b(slow|performance|memory usage|startup time|lag(gy)?|cpu usage)\b/, text],
-              ["accessibility", /\b(accessibility|a11y|screen reader|keyboard navigation|contrast)\b/, text],
               ["documentation", /\b(docs|documentation|readme|typo)\b/, title],
               ["desktop app", /\b(desktop app|gui|the app|window|sidebar)\b/, text],
             ];
@@ -198,10 +187,6 @@ jobs:
               } catch (e) {
                 core.warning(`Stars of ${repo[1]}/${repo[2]}: ${e.message}`);
               }
-            }
-            if (!labels.has("bug") && !labels.has("enhancement") && !labels.has("new app") &&
-                /\?\s*$|^(how|why|what|is|can|does|do)\b/.test(title)) {
-              labels.add("question");
             }
 
             const existing = new Set(issue.labels.map((l) => l.name));

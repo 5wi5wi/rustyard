@@ -367,14 +367,11 @@ jobs:
           }
           label "waiting on maintainer" fbca04 "A maintainer's turn: the New app check could not decide, or the author answered"
           label "waiting on author" d93f0b "The author's turn: the New app check found something to fix, or a maintainer asked for changes"
-          label "ready to merge" 0e8a16 "Every New app check passed"
-          label "checking" ededed "The New app check is running or waiting for VirusTotal"
           label "merge" 5319e7 "A maintainer wants it merged: Claude reviews the source, and it merges if the review is clean"
           case "$OUTCOME" in
-            pass) keep="ready to merge" ;;
-            wait) keep="checking" ;;
-            human) keep="waiting on maintainer" ;;
-            *) keep="waiting on author" ;;
+            wait) exit 0 ;;
+            fail) keep="waiting on author" ;;
+            *) keep="waiting on maintainer" ;;
           esac
           current=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '[.[].name]')
           # A re-run (the hourly recheck, or by hand) replays the push it was started by.
@@ -384,7 +381,7 @@ jobs:
             keep="waiting on author"
           fi
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$keep" > /dev/null
-          for l in "waiting on maintainer" "waiting on author" "ready to merge" "checking"; do
+          for l in "waiting on maintainer" "waiting on author"; do
             [ "$l" = "$keep" ] && continue
             jq -e --arg l "$l" 'index($l) != null' <<<"$current" > /dev/null || continue
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$(jq -rn --arg l "$l" '$l | @uri')" > /dev/null
