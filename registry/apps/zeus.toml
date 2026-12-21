@@ -1,0 +1,14 @@
+name = "Zeus"
+repository = "https://github.com/ItIsNotKeshav/Zeus"
+description = "A native Rust desktop client for WhatsApp that links to your phone as a companion device."
+alternatives_to = [
+  { name = "whatsapp", relation = "partial", notes = "Requires a linked phone and is an unofficial client; WhatsApp may limit accounts that use unofficial clients. Keep your phone as the primary account and use at your own risk.", compared_on = "windows", checked = "2026-12-21" },
+]
+category = "social"
+gui = true
+unofficial = "WhatsApp"
+keywords = ["WhatsApp Desktop", "WhatsApp Web", "messaging", "voice calls"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "zeus-*-*.AppImage"
