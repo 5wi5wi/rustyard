@@ -311,14 +311,14 @@ Releases are automatic: the version, tag, signed binaries and every package chan
 
 ## Maintainers
 
-Every pull request that adds an app carries one label that says whose turn it is:
+Every pull request that adds an app carries one label that says whose turn it is, once the New app check has run:
 
 | Label | Whose turn |
 | --- | --- |
-| `checking` | No one yet: the New app check is running or waiting for VirusTotal. |
 | `waiting on author` | The contributor's: the check found something to fix, or a maintainer asked for changes. |
-| `waiting on maintainer` | A maintainer's: the check could not decide, or the contributor answered. |
-| `ready to merge` | No one: every check passed, including a source review of this release. |
+| `waiting on maintainer` | A maintainer's: to decide what the check could not, or to add `merge`. |
+
+Triage also gives it one star band (`0-100 stars`, `100-1k stars`, `1k-10k stars` or `10k+ stars`): the band of the least-starred app it adds. The other labels a maintainer uses are `merge`, `hold` and `recheck`, described below.
 
 A maintainer who asks for changes adds `waiting on author`. It comes off when the contributor pushes or comments. A comment from anyone outside the team, such as the person who suggested an app a maintainer added, hands the turn back to the maintainers. While it is on, the check's re-runs leave it in place.
 
