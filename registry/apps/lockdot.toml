@@ -1,0 +1,22 @@
+name = "Lockdot"
+repository = "https://github.com/saikatnjm/Lockdot"
+category = "system"
+description = "Lock any app on your computer like on your phone: PIN, pattern, password or fingerprint. Free, offline."
+icon = "https://raw.githubusercontent.com/saikatnjm/Lockdot/HEAD/packaging/macos/icon-1024.png"
+binaries = ["lockdot", "lockdotd"]
+gui = true
+keywords = ["app lock", "applock", "lock apps", "pin", "privacy", "guest", "parental"]
+
+[install.windows]
+type = "zip"
+asset_pattern = "lockdot-*-windows-x86_64.zip"
+arches = ["x86_64"]
+
+[install.macos]
+type = "zip"
+asset_pattern = "lockdot-*-macos-universal.zip"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "lockdot-*-linux-x86_64.tar.gz"
+arches = ["x86_64"]
