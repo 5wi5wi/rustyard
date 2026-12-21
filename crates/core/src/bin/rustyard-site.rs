@@ -1416,7 +1416,7 @@ fn why_page(index: &Index) -> String {
 <p>Rustyard is one native program: the desktop app and the command line together, with no account and no telemetry. We build it with a lot of help from Claude Code. Every code change runs tests that install, update and remove real apps on Windows, Intel Macs and Linux.</p>
 <p>Anyone can read the catalog without a key, including scripts and AI agents, through a REST API, JSON files or two MCP servers. <a href="/agents/">Rustyard for agents</a>.</p>
 <h2>{px_plus}Help us get it right</h2>
-<p><a {TO_REPO} href="{REPO}/issues/new/choose">Open an issue</a> if you cannot find a Rust alternative for a program you use, or if a direct or partial label is wrong. To list an app, see <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#add-an-app">Add an app</a>. If you build something on the catalog, <a {TO_REPO} href="{REPO}/discussions/categories/show-and-tell">share it in Show and tell</a>.</p>
+<p><a {TO_REPO} href="{REPO}/issues/new/choose">Open an issue</a> if you cannot find a Rust alternative for a program you use, or if a drop-in or similar label is wrong. To list an app, see <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#add-an-app">Add an app</a>. If you build something on the catalog, <a {TO_REPO} href="{REPO}/discussions/categories/show-and-tell">share it in Show and tell</a>.</p>
 <p><a class="button" href="/get/">Get Rustyard</a></p>
 </div>
 "#,
@@ -1444,7 +1444,7 @@ fn why_page(index: &Index) -> String {
     body.push_str(&json_ld(graph));
     layout(
         "Why we built Rustyard, the app store for Rust software",
-        "Why three people built Rustyard: search by the program you already use, honest direct and partial labels, checked downloads, and what it does not do yet.",
+        "Why three people built Rustyard: search by the program you already use, honest drop-in and similar labels, checked downloads, and what it does not do yet.",
         "why/",
         &body,
     )
@@ -2441,8 +2441,9 @@ enum Place {
     Page,
 }
 
-/// The labels on an app. A card leaves out how the app was built (Verified
-/// build, Unverified build, Large repo): the app's page explains it.
+/// The labels on an app. The store window leaves out how the app was built
+/// (Verified build, Unverified build, Large repo) and Vulnerable
+/// dependencies: the app's page explains them.
 fn flags(app: &App, place: Place) -> String {
     let mut flag = String::new();
     if let Some(note) = app.unofficial_note() {
@@ -2485,13 +2486,13 @@ fn flags(app: &App, place: Place) -> String {
                 esc(&note)
             );
         }
-    }
-    if let Some(note) = app.advisories_note() {
-        let _ = write!(
-            flag,
-            r#" <span class="flag" title="{}">Vulnerable dependencies</span>"#,
-            esc(&note)
-        );
+        if let Some(note) = app.advisories_note() {
+            let _ = write!(
+                flag,
+                r#" <span class="flag" title="{}">Vulnerable dependencies</span>"#,
+                esc(&note)
+            );
+        }
     }
     flag
 }
@@ -2551,7 +2552,7 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
         .map(|v| format!(r#"<span class="ver">{}</span>"#, esc(&card_version(v))))
         .unwrap_or_default();
     format!(
-        r#"<a class="card {dissolve}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{rust}{notes}{ver}</span></a>
+        r#"<a class="card {dissolve}" href="/apps/{id}/" data-id="{id}" data-stars="{n}" data-updated="{updated}" data-name="{sort}" data-os="{os}" data-category="{cat}"><span class="card-top">{tile}{notes}</span><span class="what"><strong>{name}</strong><span class="for">{lead}{struck}{old}</s>.</span><span class="about">{about}</span></span><span class="meta">{stars}{rust}{ver}</span></a>
 "#,
         dissolve = rust_shade(app.meta.rust_percent),
         id = esc(app.id()),
@@ -2561,7 +2562,7 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
         os = os_keys(app),
         cat = esc(app.manifest.category.as_deref().unwrap_or_default()),
         tile = tile(app),
-        notes = footer_labels(app),
+        notes = card_labels(app),
         old = esc(&old.join(", ")),
         name = esc(&app.manifest.name),
         about = esc(app.description()),
@@ -2572,19 +2573,22 @@ fn card_replacing(app: &App, old: &[String], direct: bool) -> String {
 const DROP_IN_LEAD: &str = r#"<span class="lead" title="Same job, same way of working.">Drop-in for </span>"#;
 const SIMILAR_LEAD: &str = r#"<span class="lead" title="Covers much of the same, but works its own way.">Like </span>"#;
 
-/// Unofficial, New project, Verified build and vulnerable dependencies
-/// as quiet words in a card's footer, each explained on hover.
-fn footer_labels(app: &App) -> String {
-    [
+/// Unofficial, New project and Verified build
+/// as quiet words beside a card's logo, each explained on hover.
+fn card_labels(app: &App) -> String {
+    let labels: String = [
         app.unofficial_note().map(|n| ("Unofficial", n)),
         app.new_project_note().map(|n| ("New", n)),
         app.verified_build_note().map(|n| ("Verified build", n)),
-        app.advisories_note().map(|n| ("Vulnerable dependencies", n)),
     ]
     .into_iter()
     .flatten()
     .map(|(word, note)| format!(r#"<span class="note" title="{}">{word}</span>"#, esc(&note)))
-    .collect()
+    .collect();
+    if labels.is_empty() {
+        return labels;
+    }
+    format!(r#"<span class="notes">{labels}</span>"#)
 }
 
 /// What the front page's search reads (crates/site-web): registry/index.json
@@ -3056,7 +3060,7 @@ fn why_rustyard() -> String {
             (
                 "search",
                 "Search by what you use",
-                "Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a direct or partial replacement, and what it can’t do yet."
+                "Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a drop-in or similar, and what it can’t do yet."
             ),
             (
                 "verified",
@@ -5088,7 +5092,7 @@ statement = "https://a.example/statement"
         assert!(line.starts_with(SIMILAR_LEAD), "{line}");
         assert!(card_with(99, Relation::Direct).contains(&format!("{DROP_IN_LEAD}<s>")));
         assert!(!top.contains("lead "), "{top}");
-        assert!(!meta.contains("lead "), "{meta}");
+        assert!(!meta.contains("lead ") && !meta.contains("note"), "{meta}");
         assert!(!html.contains("Direct<") && !html.contains("Partial<"), "{html}");
     }
 
@@ -5777,6 +5781,9 @@ statement = "https://a.example/statement"
             krate: "ringbuf".into(),
             version: "0.4.8".into(),
         }];
+        let app = index.app("rustdesk").unwrap();
+        assert!(!flags(app, Place::Card).contains("Vulnerable dependencies"));
+        assert!(!card(&index, app).contains("Vulnerable dependencies"));
         let pages = pages(&index, &Faces::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(rustdesk.contains(">Unverified build</span>"), "{rustdesk}");

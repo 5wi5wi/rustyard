@@ -117,7 +117,7 @@ fn fit_lines(s: &str, size: f32, line_height: text::LineHeight, room: iced::Size
 }
 
 /// What an app is, on as many whole lines as there is room for.
-fn description<'a>(s: &'a str, size: f32, line_height: text::LineHeight) -> Element<'a, Message> {
+pub(super) fn description<'a>(s: &'a str, size: f32, line_height: text::LineHeight) -> Element<'a, Message> {
     responsive(move |room| {
         muted(fit_lines(s, size, line_height, room))
             .size(size)
@@ -186,18 +186,18 @@ pub(super) fn grid<'a>(cards: Vec<Element<'a, Message>>, cols: usize) -> Element
     out.into()
 }
 
-/// Room kept for a [`fit_box`] and the space before it on a card's line:
 const CALLOUT_SIZE: f32 = 14.5;
 const CALLOUT_LINE: f32 = 1.45;
 
-/// "Partial" takes 70.1, the space 8.
+/// Room kept for a [`fit_box`] and the space before it on a card's line:
+/// the wider word, "Drop-in", takes 70.5, the space 8.
 const FIT_WIDTH: f32 = 78.5;
 
-/// "Direct" or "Partial" in an outlined box, as on a card of the website.
+/// "Drop-in" or "Similar" in an outlined box, as on a card of the website.
 fn fit_box<'a>(rel: Relation) -> Element<'a, Message> {
     container(fit(rel))
         .height(26)
-        .padding([0, 9])
+        .padding([0.0, 6.5])
         .center_y(26)
         .style(style::fit)
         .into()
@@ -290,10 +290,43 @@ fn card_body<'a>(
         .into()
 }
 
+const SHOP_NAME_SIZE: f32 = 16.0;
+
+/// The name of an app on a compact card, cut with an ellipsis where the card
+/// is too narrow for it.
+fn shop_name(name: &str) -> Element<'_, Message> {
+    container(responsive(move |room| {
+        text(fit_line(name, room.width * HEADING_SIZE / SHOP_NAME_SIZE))
+            .size(SHOP_NAME_SIZE)
+            .font(style::SEMIBOLD)
+            .wrapping(text::Wrapping::None)
+            .into()
+    }))
+    .height(21)
+    .into()
+}
+
 /// Two lines on what an app is, for a compact card.
 fn shop_about(app: &App) -> Element<'_, Message> {
     container(description(app.description(), 13.0, text::LineHeight::Relative(1.35)))
         .height(36)
+        .into()
+}
+
+const NOTICE_SIZE: f32 = 14.0;
+const NOTICE_LINE: f32 = 1.45;
+
+fn notice_text<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
+    text(s).size(NOTICE_SIZE).line_height(NOTICE_LINE)
+}
+
+/// Something to know before installing an app. The box carries the tone; the
+/// words stay in the text colour, so they are easy to read.
+fn notice<'a>(content: impl Into<Element<'a, Message>>, tone: Tone) -> Element<'a, Message> {
+    container(content)
+        .padding([12, 18])
+        .width(FILL)
+        .style(style::notice_box(tone))
         .into()
 }
 
@@ -514,7 +547,7 @@ impl Rustyard {
                         color: Some(style::faint(t)),
                     }),
                 text(app.manifest.name.clone()).size(20).font(style::SEMIBOLD),
-                relation(rel),
+                fit(rel),
             ]
             .spacing(6);
             let card = column![
@@ -873,29 +906,19 @@ impl Rustyard {
         ]
         .size(12.5)
         .wrapping(text::Wrapping::None);
-        let info = column![
-            row![
-                container(
-                    text(clip(&app.manifest.name, 20))
-                        .size(16)
-                        .font(style::SEMIBOLD)
-                        .wrapping(text::Wrapping::None)
-                )
-                .width(FILL)
-                .clip(true),
-                self.action(app)
-            ]
-            .spacing(8)
-            .align_y(Alignment::Center),
-            shop_about(app),
-            meta,
-        ]
-        .spacing(6)
-        .width(FILL);
+        let info = column![shop_name(&app.manifest.name), shop_about(app)]
+            .spacing(4)
+            .width(FILL);
         button(
-            row![self.framed(app.id(), &app.manifest.name, 56.0), info]
-                .spacing(14)
-                .align_y(Alignment::Start),
+            column![
+                row![self.framed(app.id(), &app.manifest.name, 56.0), info]
+                    .spacing(14)
+                    .align_y(Alignment::Start),
+                row![container(meta).width(FILL).clip(true), self.action(app)]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+            ]
+            .spacing(10),
         )
         .width(FILL)
         .padding(16)
@@ -1477,19 +1500,12 @@ impl Rustyard {
         }
         trail = trail.push(muted(app.manifest.name.clone()).size(14));
 
-        let mut chips = row![chip(text(app.manifest.kind.label()).size(13))]
-            .spacing(6)
-            .align_y(Alignment::Center);
+        let mut chips = row![].spacing(6).align_y(Alignment::Center);
+        if app.manifest.kind != Kind::Application {
+            chips = chips.push(chip(text(app.manifest.kind.label()).size(13)));
+        }
         if let Some(c) = &app.manifest.category {
             chips = chips.push(chip(text(capitalize(c)).size(13)));
-        }
-        let systems: Vec<&str> = Os::ALL
-            .into_iter()
-            .filter(|os| app.supports(*os))
-            .map(|os| os.label())
-            .collect();
-        if !systems.is_empty() {
-            chips = chips.push(chip(text(systems.join(" · ")).size(13)));
         }
         if app.meta.archived {
             chips = chips.push(pill("Archived", Tone::Warn));
@@ -1532,54 +1548,41 @@ impl Rustyard {
         ]
         .spacing(8)
         .width(FILL);
+        let mut notices: Vec<Element<'_, Message>> = Vec::new();
         if let Some(note) = app.unofficial_note() {
-            about = about.push(badge(note, Tone::Warn));
+            notices.push(notice(notice_text(note), Tone::Warn));
         }
         if let Some(note) = app.partial_rust_note() {
-            about = about.push(
-                container(text(note).size(13))
-                    .padding([6, 10])
-                    .style(style::tint(Tone::Rust)),
-            );
+            notices.push(notice(notice_text(note), Tone::Rust));
         }
         if let Some(detail) = app.new_project_detail() {
-            about = about.push(
-                container(
-                    rich_text![
-                        span::<(), _>("New project.").font(style::SEMIBOLD),
-                        span(" "),
-                        span(detail)
-                    ]
-                    .size(13)
-                    .line_height(1.45),
-                )
-                .padding([6, 10])
-                .style(style::tint(Tone::Warn)),
-            );
+            notices.push(notice(
+                rich_text![
+                    span::<(), _>("New project.").font(style::SEMIBOLD),
+                    span(" "),
+                    span(detail)
+                ]
+                .size(NOTICE_SIZE)
+                .line_height(NOTICE_LINE),
+                Tone::Warn,
+            ));
         }
         for fix in app.fixes() {
-            about = about.push(
-                container(
-                    row![
-                        text(fix.note).size(13).width(FILL),
-                        button(text("Open issue").size(13))
-                            .padding([6, 14])
-                            .style(style::secondary)
-                            .on_press(Message::Url(fix.issue)),
-                    ]
-                    .spacing(12)
-                    .align_y(Alignment::Center),
-                )
-                .padding([6, 10])
-                .style(style::tint(Tone::Warn)),
-            );
+            notices.push(notice(
+                row![
+                    notice_text(fix.note).width(FILL),
+                    button(text("Open issue").size(13))
+                        .padding([6, 14])
+                        .style(style::secondary)
+                        .on_press(Message::Url(fix.issue)),
+                ]
+                .spacing(12)
+                .align_y(Alignment::Center),
+                Tone::Warn,
+            ));
         }
         if let Some(r) = test_here.filter(|r| r.outcome == Outcome::Fails) {
-            about = about.push(
-                container(text(r.note()).size(13))
-                    .padding([6, 10])
-                    .style(style::tint(Tone::Warn)),
-            );
+            notices.push(notice(notice_text(r.note()), Tone::Warn));
         }
         about = about.push(receipt.filter(|r| !r.replaces.is_empty()).map(|r| self.replaced(r)));
         let header = row![self.framed(app.id(), &app.manifest.name, 112.0), about]
@@ -1669,7 +1672,7 @@ impl Rustyard {
         ]
         .spacing(12);
 
-        let main = column![actions, replaces, features(&self.index, app), installs]
+        let main = column![replaces, features(&self.index, app), installs]
             .spacing(28)
             .width(FILL);
         let stack_columns = self.page_width() < 760.0;
@@ -1684,6 +1687,8 @@ impl Rustyard {
         column![
             trail,
             header,
+            actions,
+            (!notices.is_empty()).then(|| Column::with_children(notices).spacing(10)),
             self.callout(app),
             self.stats(app),
             body,
@@ -1703,7 +1708,7 @@ impl Rustyard {
         let lead = if direct {
             format!("Drop-in for {name}.")
         } else {
-            format!("Partial alternative to {name}.")
+            format!("Similar to {name}.")
         };
         let rest = alt.notes().map(str::to_string).unwrap_or_else(|| {
             if direct {
@@ -2332,6 +2337,16 @@ mod tests {
         assert_eq!(size, 14.0);
     }
 
+    #[test]
+    fn the_room_kept_for_a_fit_box_holds_both_words() {
+        let renderer = software_renderer();
+        for rel in [Relation::Direct, Relation::Partial] {
+            let (drawn, _) = lay_out(fit_box(rel), Size::new(1000.0, 100.0), &renderer);
+            let needs = drawn.size().width + 8.0;
+            assert!(needs <= FIT_WIDTH, "{} needs {needs}", rel.label());
+        }
+    }
+
     /// Lays a card's line out as it is drawn: the first program is whole when
     /// the line holds it, and nothing may leave the card.
     #[test]
@@ -2560,13 +2575,26 @@ mod tests {
             let (_, texts) = lay_out(body_of(&index, app, width), Size::new(width, CARD_HEIGHT), &renderer);
             let says = |what: &dyn Fn(&str) -> bool| texts.iter().any(|(t, _)| what(t));
             assert!(says(&|t| t.starts_with(&lead)), "{first} is cut: {texts:?}");
-            let fit = match app.manifest.overall_relation() {
-                Relation::Direct => "Direct",
-                Relation::Partial => "Partial",
-            };
+            let fit = app.manifest.overall_relation().label();
             assert!(says(&|t| t == fit), "no {fit}: {texts:?}");
         }
         assert!(checked > 100, "{checked}");
+    }
+
+    #[test]
+    fn a_name_on_a_compact_card_is_whole_or_ends_in_an_ellipsis() {
+        let renderer = software_renderer();
+        for width in card_widths() {
+            let room = width - 32.0 - 56.0 - 14.0;
+            for name in ["Clash Verge Rev", "Zed", "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"] {
+                let (_, texts) = lay_out(shop_name(name), Size::new(room, 1000.0), &renderer);
+                let (shown, drawn) = &texts[0];
+                assert!(drawn.width <= room + 0.01, "{shown} is {} wide on {room}", drawn.width);
+                assert!(shown == name || shown.ends_with('…'), "{shown}");
+            }
+        }
+        let (_, texts) = lay_out(shop_name("Clash Verge Rev"), Size::new(181.0, 1000.0), &renderer);
+        assert_eq!(texts[0].0, "Clash Verge Rev");
     }
 
     #[test]

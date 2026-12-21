@@ -708,33 +708,20 @@ fn verification_tone(v: Verification) -> Tone {
     }
 }
 
-fn relation<'a>(rel: Relation) -> Element<'a, Message> {
-    let name = if rel == Relation::Direct {
-        "Direct replacement"
-    } else {
-        "Partial alternative"
-    };
-    relation_tag(rel, name)
-}
-
-/// The relation in one word, for lists.
+/// How closely an app replaces a program, in the website's words.
 fn fit<'a>(rel: Relation) -> Element<'a, Message> {
-    relation_tag(rel, if rel == Relation::Direct { "Direct" } else { "Partial" })
-}
-
-fn relation_tag<'a>(rel: Relation, name: &'static str) -> Element<'a, Message> {
     let direct = rel == Relation::Direct;
     let meaning = if direct {
         "Same job, same way of working"
     } else {
-        "Overlaps, but works differently"
+        "Covers much of the same, but works its own way"
     };
     let tag = row![
         container(Space::new())
             .width(7)
             .height(7)
             .style(style::relation_dot(direct)),
-        text(name)
+        text(rel.label())
             .size(12.5)
             .font(style::MEDIUM)
             .style(move |t: &Theme| text::Style {

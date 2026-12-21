@@ -54,7 +54,7 @@
 
 <table>
   <tr>
-    <td width="33%" valign="top"><img src="docs/readme/icon-search.svg" width="54" height="54" alt=""><br><b>Search by what you use</b><br>Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a direct or partial replacement, and what it can't do yet.</td>
+    <td width="33%" valign="top"><img src="docs/readme/icon-search.svg" width="54" height="54" alt=""><br><b>Search by what you use</b><br>Type <code>vscode</code>, <code>grep</code> or <code>postman</code>. Each match says whether it is a drop-in or similar, and what it can't do yet.</td>
     <td width="33%" valign="top"><img src="docs/readme/icon-verified.svg" width="54" height="54" alt=""><br><b>Verified installs</b><br>Every download is checked against a checksum, installed into your user account and removed cleanly. Each release is test-installed on Windows, macOS and Linux.</td>
     <td width="33%" valign="top"><img src="docs/readme/icon-oxidize.svg" width="54" height="54" alt=""><br><b>Oxidize your computer</b><br>Finds programs you already have that a Rust app can replace, and can make <code>ls</code> open eza.</td>
   </tr>

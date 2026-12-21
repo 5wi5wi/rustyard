@@ -97,8 +97,8 @@ pub enum Relation {
 impl Relation {
     pub fn label(self) -> &'static str {
         match self {
-            Relation::Direct => "Direct replacement",
-            Relation::Partial => "Partial alternative",
+            Relation::Direct => "Drop-in",
+            Relation::Partial => "Similar",
         }
     }
 }

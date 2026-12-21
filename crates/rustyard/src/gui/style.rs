@@ -415,6 +415,30 @@ pub fn tint(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
+/// A box around something to know, as on the website: the page with a little
+/// of the tone in it, and an edge with more.
+pub fn notice_box(tone: Tone) -> impl Fn(&Theme) -> container::Style {
+    move |theme| {
+        let page = forge(theme).page;
+        let c = tone_color(theme, tone);
+        container::Style {
+            text_color: Some(theme.palette().text),
+            background: Some(blend(page, c, 0.08).into()),
+            border: Border {
+                color: blend(page, c, 0.4),
+                width: 1.0,
+                radius: CARD_RADIUS.into(),
+            },
+            ..container::Style::default()
+        }
+    }
+}
+
+fn blend(base: Color, over: Color, share: f32) -> Color {
+    let mix = |a: f32, b: f32| a + (b - a) * share;
+    Color::from_rgb(mix(base.r, over.r), mix(base.g, over.g), mix(base.b, over.b))
+}
+
 /// Outlined, not filled, so it stands out without reading as a button.
 pub fn pill(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     move |theme| {

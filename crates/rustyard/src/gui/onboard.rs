@@ -2,7 +2,7 @@
 //! have a Rust version, lets the user pick, installs them and shows what
 //! changed. Every step can be skipped, and it can be run again later.
 
-use super::apps::{clip, grid, seed};
+use super::apps::{clip, description, grid, seed};
 use super::progress::sweep;
 use super::*;
 use iced::widget::{center, column, progress_bar};
@@ -90,7 +90,7 @@ fn row_time(rows: usize) -> f32 {
 }
 const SCAN_ROWS: usize = 7;
 const BAND_HEIGHT: f32 = 117.0;
-const CARD_HEIGHT: f32 = 158.0;
+const CARD_HEIGHT: f32 = 172.0;
 
 fn ease(x: f32) -> f32 {
     1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3)
@@ -594,7 +594,7 @@ impl Rustyard {
                         faint(clip(&format!("for {old}"), 34)).size(13).font(style::MONO),
                     ]
                     .spacing(2),
-                    muted(clip(app.description(), 78)).size(13),
+                    container(description(app.description(), 13.0, text::LineHeight::default())).height(34),
                 ]
                 .spacing(10),
             )

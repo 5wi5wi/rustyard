@@ -503,11 +503,9 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .what .for:has(s:empty) { display: none; }
 .what s { text-decoration: none; }
 .about { margin-top: 12px; font-size: 15px; color: var(--body); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding-top: 12px; border-top: 1px solid var(--soft-line); font-size: 13.5px; color: var(--body); }
-.meta .note { color: var(--muted); }
-.meta .note + .note::before { content: "·"; margin-right: 8px; }
-.meta .note + .note { margin-left: -8px; }
-.meta .ver { margin-left: auto; font: 12.5px var(--mono); color: var(--muted); }
+.meta { display: flex; align-items: center; gap: 16px; white-space: nowrap; padding-top: 12px; border-top: 1px solid var(--soft-line); font-size: 13.5px; color: var(--body); }
+.card-top .notes { display: grid; gap: 2px; text-align: right; }
+.meta .ver { min-width: 0; margin-left: auto; overflow: hidden; text-overflow: ellipsis; font: 12.5px var(--mono); color: var(--muted); }
 .count { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
 .count .i { color: var(--orange); width: 15px; height: 15px; }
 
