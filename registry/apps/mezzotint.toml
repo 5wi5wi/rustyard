@@ -1,0 +1,17 @@
+name = "Mezzotint"
+repository = "https://github.com/TerrorSquad/mezzotint"
+description = "A private, native gallery app: browse, view, organise and download image galleries, with an optionally encrypted library and offline search by look."
+icon = "https://raw.githubusercontent.com/TerrorSquad/mezzotint/HEAD/crates/mezzotint-app/assets/icon-512.png"
+category = "productivity"
+keywords = ["photo manager", "photos", "pictures", "image viewer", "slideshow", "gallery downloader", "duplicate finder", "jpeg xl"]
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Mezzotint-macos-aarch64.dmg"
+arches = ["aarch64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Mezzotint-x86_64.AppImage"
+arches = ["x86_64"]
