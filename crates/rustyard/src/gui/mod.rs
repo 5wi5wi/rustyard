@@ -267,7 +267,9 @@ enum Message {
     UpdateSelf,
     /// What the update of Rustyard is doing; `None` as time passes.
     OwnProgress(Option<install::Progress>),
-    SelfUpdated(Result<(), String>),
+    SelfUpdated(Result<String, String>),
+    /// What Homebrew can install now, for a copy it put here.
+    HomebrewOffer(Option<self_update::Release>),
     ToggleOwnLog,
     Restart,
     StartMenuDone(Result<Own, String>),
@@ -331,6 +333,8 @@ struct Rustyard {
     /// What updates this copy when something else put it here. Looked up
     /// once: it reads the disk.
     managed: Option<self_update::Managed>,
+    /// [`Message::HomebrewOffer`]'s answer since the last registry check.
+    homebrew_offer: Option<self_update::Release>,
     /// This copy runs from elsewhere (a download, Temp) on Windows and can
     /// install itself.
     installable: bool,
@@ -969,6 +973,7 @@ impl Rustyard {
             own_run: None,
             exe,
             managed,
+            homebrew_offer: None,
             paths,
             config,
             host,
@@ -1185,7 +1190,18 @@ impl Rustyard {
 
     /// The newer Rustyard, until it is in place.
     fn own_release(&self) -> Option<&self_update::Release> {
-        self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)
+        let latest = self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)?;
+        if self.by_homebrew() {
+            self.homebrew_offer.as_ref()
+        } else {
+            Some(latest)
+        }
+    }
+
+    fn by_homebrew(&self) -> bool {
+        self.own_managed()
+            .and_then(self_update::Managed::homebrew_package)
+            .is_some()
     }
 
     fn own_managed(&self) -> Option<&self_update::Managed> {
@@ -1408,6 +1424,23 @@ mod tests {
         // Asking for a check does try them again, such as after a failure.
         let _ = app.update(Message::Sync);
         assert!(!app.auto_updated);
+    }
+
+    #[test]
+    fn a_homebrew_copy_is_offered_only_what_homebrew_has() {
+        let mut app = opened();
+        app.managed = self_update::managed_elsewhere(std::path::Path::new("/home/a/.cargo/bin/rustyard"));
+        app.managed.as_mut().unwrap().package = Some((Manager::HomebrewCask, "rustyardorg/tap/rustyard"));
+        let release = |v: &str| self_update::Release {
+            version: v.into(),
+            assets: Vec::new(),
+        };
+        Arc::make_mut(&mut app.index).rustyard = Some(release("v999.0.2"));
+        assert!(app.own_release().is_none(), "nothing until Homebrew is asked");
+        let _ = app.update(Message::HomebrewOffer(Some(release("999.0.1"))));
+        assert_eq!(app.own_release().unwrap().version, "999.0.1");
+        let _ = app.update(Message::HomebrewOffer(None));
+        assert!(app.own_release().is_none());
     }
 
     #[test]

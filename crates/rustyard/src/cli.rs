@@ -469,18 +469,25 @@ fn progress(p: Progress) {
     }
 }
 
+/// The newer Rustyard this copy can get now.
+fn own_offer(ctx: &Ctx) -> Option<self_update::Release> {
+    let managed = self_update::this_program().and_then(|exe| self_update::managed_elsewhere(&exe));
+    self_update::offered(&ctx.index, VERSION, managed.as_ref())
+}
+
 fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
-    let Some(release) = self_update::available(&ctx.index, VERSION) else {
-        println!("Rustyard {VERSION} is the newest version.");
+    let exe = self_update::this_program();
+    let managed = exe.as_deref().and_then(self_update::managed_elsewhere);
+    let Some(release) = self_update::offered(&ctx.index, VERSION, managed.as_ref()) else {
+        if self_update::available(&ctx.index, VERSION).is_some() {
+            println!("Rustyard {VERSION} is the newest version Homebrew has.");
+        } else {
+            println!("Rustyard {VERSION} is the newest version.");
+        }
         return Ok(());
     };
     let new = version::display(&release.version);
-    let exe = self_update::this_program();
-    if let Some(m) = exe
-        .as_deref()
-        .and_then(self_update::managed_elsewhere)
-        .filter(|m| m.package.is_none())
-    {
+    if let Some(m) = managed.filter(|m| m.package.is_none()) {
         if auto {
             println!("Rustyard {VERSION} → {new}. {}", m.sentence());
             return Ok(());
@@ -494,8 +501,8 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
     let Some(exe) = exe else {
         bail!("cannot find where Rustyard is installed");
     };
-    self_update::update(
-        release,
+    let now = self_update::update(
+        &release,
         EDITION,
         ctx.host.platform,
         &exe,
@@ -503,7 +510,7 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
         true,
         &mut progress,
     )?;
-    println!("Rustyard updated to {new}.");
+    println!("Rustyard updated to {now}.");
     Ok(())
 }
 
@@ -993,7 +1000,6 @@ pub fn run(cmd: Command) -> Result<()> {
             if app.as_deref() == Some(self_update::ID) {
                 return update_self(&ctx, yes, false);
             }
-            let own = self_update::available(&ctx.index, VERSION).map(|r| version::display(&r.version));
             let installed = receipts::load_all(&ctx.paths);
             let updates = install::updates(&ctx.index, &installed);
             let packaged = installed.iter().any(|r| matches!(r.method, Method::Package { .. }));
@@ -1013,7 +1019,8 @@ pub fn run(cmd: Command) -> Result<()> {
                 }
                 (None, true) => updates,
                 (None, false) => {
-                    if let Some(new) = own {
+                    let own = own_offer(&ctx).map(|r| version::display(&r.version).to_string());
+                    if let Some(new) = &own {
                         let how = self_update::how_to_update(self_update::this_program().as_deref());
                         println!("Rustyard {VERSION} → {new}. {how}");
                     }

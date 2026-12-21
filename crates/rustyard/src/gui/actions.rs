@@ -168,7 +168,8 @@ impl Rustyard {
         let (url, index) = (self.config.registry_url.clone(), self.index.clone());
         watch(
             move |report| {
-                // The index in memory can be an hour old: go to the newest release.
+                // The index in memory can be an hour old: go to the newest
+                // release. Homebrew installs what it has whatever this says.
                 let release = self_update::newest(&paths, &url, &index, &release);
                 self_update::update(
                     &release,
@@ -183,6 +184,17 @@ impl Rustyard {
             },
             Message::OwnProgress,
             Message::SelfUpdated,
+        )
+    }
+
+    fn ask_homebrew(&self) -> Task<Message> {
+        if !self.by_homebrew() || self_update::available(&self.index, VERSION).is_none() {
+            return Task::none();
+        }
+        let (index, managed) = (self.index.clone(), self.managed.clone());
+        work(
+            move || self_update::offered(&index, VERSION, managed.as_ref()),
+            Message::HomebrewOffer,
         )
     }
 
@@ -700,14 +712,16 @@ impl Rustyard {
                         self.sync_status = "updated".into();
                         self.auto_updated = true;
                         let open = self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
-                        return Task::batch([self.load_icons(), self.auto_update_all(), open]);
+                        return Task::batch([self.load_icons(), self.auto_update_all(), open, self.ask_homebrew()]);
                     }
                     Ok(None) => {
                         self.sync_status = "up to date".into();
+                        let homebrew = self.ask_homebrew();
                         if !self.auto_updated {
                             self.auto_updated = true;
-                            return self.auto_update_all();
+                            return Task::batch([self.auto_update_all(), homebrew]);
                         }
+                        return homebrew;
                     }
                     Err(_) => self.sync_status = "offline, using cached".into(),
                 }
@@ -822,7 +836,9 @@ impl Rustyard {
                     run.open = !run.open;
                 }
             }
+            Message::HomebrewOffer(r) => self.homebrew_offer = r,
             Message::SelfUpdated(r) => {
+                let r = r.map(drop);
                 if let Some(run) = &mut self.own_run {
                     run.end(r.clone());
                 }

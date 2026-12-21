@@ -639,6 +639,7 @@ fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Chi
     let mut command = std::process::Command::new(&cmd.program);
     command
         .args(&cmd.args)
+        .envs(cmd.env.iter().cloned())
         .stdin(std::process::Stdio::null())
         .stdout(slave.try_clone()?)
         .stderr(slave)
@@ -673,6 +674,7 @@ fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Ch
     use std::process::Stdio;
     let mut child = std::process::Command::new(&cmd.program)
         .args(&cmd.args)
+        .envs(cmd.env.iter().cloned())
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -953,6 +955,7 @@ mod tests {
         let sh = |script: &str| CommandLine {
             program: "/bin/sh".into(),
             args: vec!["-c".into(), script.into()],
+            env: Vec::new(),
         };
         // A terminal for its output, of a size, and none to ask a password on.
         let probe = sh(

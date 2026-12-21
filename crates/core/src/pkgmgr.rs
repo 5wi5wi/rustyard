@@ -272,9 +272,17 @@ impl Manager {
         if self.needs_pkexec() {
             args.insert(0, path.to_string_lossy().into_owned());
             let pkexec = which("pkexec").ok_or_else(|| crate::Error::new("pkexec is not installed"))?;
-            return Ok(CommandLine { program: pkexec, args });
+            return Ok(CommandLine {
+                program: pkexec,
+                args,
+                env: Vec::new(),
+            });
         }
-        Ok(CommandLine { program: path, args })
+        Ok(CommandLine {
+            program: path,
+            args,
+            env: Vec::new(),
+        })
     }
 }
 
@@ -409,6 +417,7 @@ impl Streams {
 pub struct CommandLine {
     pub program: PathBuf,
     pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
 }
 
 impl CommandLine {
@@ -432,7 +441,13 @@ impl CommandLine {
         } else {
             Streams::DETACHED
         };
-        let status = streams.apply(Command::new(&self.program).args(&self.args)).status()?;
+        let status = streams
+            .apply(
+                Command::new(&self.program)
+                    .args(&self.args)
+                    .envs(self.env.iter().cloned()),
+            )
+            .status()?;
         if !status.success() && !nothing_newer(&self.args, status.code()) {
             bail!("`{}` failed ({status})", self.display());
         }

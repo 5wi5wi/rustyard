@@ -49,6 +49,55 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
         .filter(|r| version::is_newer(&r.version, current))
 }
 
+/// The release this copy can update to now. Homebrew takes up a release some
+/// time after it is published, so a copy it put here is offered what
+/// Homebrew has, which can be older than the index's release.
+pub fn offered(index: &Index, current: &str, managed: Option<&Managed>) -> Option<Release> {
+    let latest = available(index, current)?;
+    let Some(package) = managed.and_then(Managed::homebrew_package) else {
+        return Some(latest.clone());
+    };
+    // When Homebrew's version cannot be read, the upgrade itself still finds out.
+    let Some(has) = in_homebrew(package) else {
+        return Some(latest.clone());
+    };
+    version::is_newer(&has, current).then(|| Release {
+        version: has,
+        assets: Vec::new(),
+    })
+}
+
+/// The version Homebrew installs for `package`, read where Homebrew reads it.
+fn in_homebrew(package: &str) -> Option<String> {
+    const TAP: &str = "https://raw.githubusercontent.com/rustyardorg/homebrew-tap/main";
+    let text = match package {
+        TAP_CASK => net::get_text(&format!("{TAP}/Casks/rustyard.rb")),
+        TAP_FORMULA => net::get_text(&format!("{TAP}/Formula/{FORMULA}.rb")),
+        ID => net::get_text("https://formulae.brew.sh/api/cask/rustyard.json"),
+        _ => return None,
+    }
+    .ok()?;
+    homebrew_version(&text)
+}
+
+/// The version in a cask, a formula or an entry of Homebrew's API.
+fn homebrew_version(text: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    struct ApiEntry {
+        version: String,
+    }
+    if let Ok(entry) = serde_json::from_str::<ApiEntry>(text) {
+        return Some(entry.version);
+    }
+    let quoted = |l: &str, before: &str, after: char| {
+        let rest = &l[l.find(before)? + before.len()..];
+        Some(rest[..rest.find(after)?].to_string())
+    };
+    text.lines()
+        .find_map(|l| quoted(l.trim_start().strip_prefix("version ")?, "\"", '"'))
+        .or_else(|| text.lines().find_map(|l| quoted(l, "/releases/download/v", '/')))
+}
+
 /// The part of an asset name that marks the platform.
 /// The newest Rustyard to update to. The registry is fetched again first, so
 /// an update started from an index read hours ago goes to the latest
@@ -171,6 +220,14 @@ impl Managed {
             package: Some((manager, package)),
             command: Some(manager.command_text(Task::Update, package)),
             ..Managed::says(advice)
+        }
+    }
+
+    /// The Homebrew cask or formula that updates this copy.
+    pub fn homebrew_package(&self) -> Option<&'static str> {
+        match self.package {
+            Some((Manager::Homebrew | Manager::HomebrewCask, package)) => Some(package),
+            _ => None,
         }
     }
 
@@ -341,13 +398,18 @@ pub fn how_to_update(exe: Option<&Path>) -> String {
 fn update_through(
     manager: Manager,
     package: &str,
-    release: &Release,
     exe: &Path,
     paths: &Paths,
     interactive: bool,
     progress: &mut dyn FnMut(Progress),
-) -> Result<()> {
-    let cmd = manager.command(Task::Update, package)?;
+) -> Result<String> {
+    let before = running_version(exe);
+    let mut cmd = manager.command(Task::Update, package)?;
+    if matches!(manager, Manager::Homebrew | Manager::HomebrewCask) {
+        // On its own Homebrew refreshes its taps once a day, and would miss
+        // a version the tap took up since.
+        cmd.env.push(("HOMEBREW_AUTO_UPDATE_SECS".into(), "0".into()));
+    }
     progress(Progress::Run(cmd.display()));
     if interactive {
         cmd.run(true)?;
@@ -356,14 +418,14 @@ fn update_through(
         let askpass = console::askpass(&paths.cache)?;
         cmd.run_watched(askpass.as_deref(), &mut |out| progress(Progress::Output(out)))?;
     }
-    if running_version(exe).is_none_or(|v| v != version::display(&release.version)) {
-        bail!(
-            "{} does not have Rustyard {} yet. Try again later.",
-            manager.label(),
-            version::display(&release.version)
-        );
+    match running_version(exe) {
+        Some(now) if is_upgrade(before.as_deref(), &now) => Ok(now),
+        _ => bail!("{} has no newer Rustyard yet. Try again later.", manager.label()),
     }
-    Ok(())
+}
+
+fn is_upgrade(before: Option<&str>, now: &str) -> bool {
+    before.is_none_or(|b| version::is_newer(now, b))
 }
 
 fn running_version(exe: &Path) -> Option<String> {
@@ -470,7 +532,8 @@ fn is_app_bundle(asset: &Asset) -> bool {
 
 /// The running program carries on as the old version until it is started
 /// again. `interactive`: a package manager shares the terminal; otherwise what
-/// it prints comes as [`Progress::Output`].
+/// it prints comes as [`Progress::Output`]. Returns the version now in place,
+/// which a package manager may keep below `release`.
 pub fn update(
     release: &Release,
     edition: Edition,
@@ -479,14 +542,14 @@ pub fn update(
     paths: &Paths,
     interactive: bool,
     progress: &mut dyn FnMut(Progress),
-) -> Result<()> {
+) -> Result<String> {
     match managed_elsewhere(exe) {
         Some(Managed {
             package: Some((manager, package)),
             ..
         }) => {
             let after = formula_link(exe).unwrap_or_else(|| exe.to_path_buf());
-            return update_through(manager, package, release, &after, paths, interactive, progress);
+            return update_through(manager, package, &after, paths, interactive, progress);
         }
         Some(m) => bail!("{}", m.sentence()),
         None => {}
@@ -539,7 +602,7 @@ pub fn update(
         // The update itself succeeded; a stale Installed apps entry is no reason to fail it.
         let _ = crate::self_install::record_update_here(paths, version::display(&release.version));
     }
-    Ok(())
+    Ok(version::display(&release.version).to_string())
 }
 
 #[cfg(test)]
@@ -568,6 +631,37 @@ mod tests {
                 digest: None,
             }],
         }
+    }
+
+    #[test]
+    fn reads_the_version_homebrew_installs() {
+        let cask = "cask \"rustyard\" do\n  version \"0.42.17\"\n  sha256 \"ab\"\n";
+        assert_eq!(homebrew_version(cask).as_deref(), Some("0.42.17"));
+        let formula = "class RustyardCli < Formula\n  on_macos do\n    on_arm do\n      url \"https://github.com/rustyardorg/rustyard/releases/download/v0.42.21/rustyard-cli-v0.42.21-aarch64-apple-darwin.tar.gz\"\n";
+        assert_eq!(homebrew_version(formula).as_deref(), Some("0.42.21"));
+        let api = r#"{"token":"rustyard","version":"0.42.20","sha256":"ab"}"#;
+        assert_eq!(homebrew_version(api).as_deref(), Some("0.42.20"));
+        assert_eq!(homebrew_version("cask \"rustyard\" do\nend\n"), None);
+    }
+
+    #[test]
+    fn any_newer_version_from_homebrew_counts() {
+        assert!(is_upgrade(Some("0.41.0"), "0.42.17"));
+        assert!(is_upgrade(None, "0.42.17"));
+        assert!(!is_upgrade(Some("0.42.17"), "0.42.17"));
+        assert!(!is_upgrade(Some("0.42.17"), "0.41.0"));
+    }
+
+    #[test]
+    fn copies_not_from_homebrew_get_the_index_release() {
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        index.rustyard = Some(release("v9.0.0", "https://example.com/a.zip"));
+        let cargo = managed_elsewhere(Path::new("/home/a/.cargo/bin/rustyard"));
+        assert_eq!(cargo.as_ref().unwrap().homebrew_package(), None);
+        for managed in [None, cargo.as_ref()] {
+            assert_eq!(offered(&index, "0.1.0", managed).unwrap().version, "v9.0.0");
+        }
+        assert!(offered(&index, "9.0.0", None).is_none());
     }
 
     #[test]
