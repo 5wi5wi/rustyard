@@ -1,0 +1,15 @@
+name = "Veloce Browser"
+repository = "https://github.com/dankakshat/Veloce-Browser"
+description = "Customizable Windows desktop browser with a pure-Rust egui shell, lazy-loaded WebView2, vertical tabs, workspaces, split view, and built-in adblocking."
+category = "productivity"
+icon = "https://raw.githubusercontent.com/dankakshat/Veloce-Browser/HEAD/assets/veloce-logo.png"
+gui = true
+keywords = ["browser", "webview2", "egui", "floorp", "tabs", "workspaces", "split-view", "adblock"]
+alternatives_to = [
+  { name = "chrome", relation = "partial", notes = "Windows x64 desktop browser using a pure-Rust egui shell over WebView2 (vertical tabs, workspaces, 4-pane split view, adblock-rust). Missing: macOS/Linux builds, browser extension store, and cross-device sync. Keep Chrome, Firefox, or Edge if you need extensions, sync, or non-Windows support.", compared_on = "windows", checked = "2026-12-19" },
+]
+
+[install.windows]
+type = "zip"
+asset_pattern = "Veloce-*-windows-x86_64-portable.zip"
+arches = ["x86_64"]
