@@ -483,7 +483,14 @@ mod tests {
         let _ = narrator.kill();
         narrator.wait().unwrap();
         drop(narrator);
-        let after = screen_reader_runs();
+        // Windows lists an ended program until every handle to it closes,
+        // also handles another program holds, such as a virus scanner's.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut after = screen_reader_runs();
+        while after != before && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            after = screen_reader_runs();
+        }
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(ended_early, None, "the stand-in must run while it is looked for");
         assert!(during, "Narrator runs, so the plain dialogs must ask");

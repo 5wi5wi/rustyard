@@ -224,7 +224,7 @@ pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    let build = name == "build.rs"
+    let build = (name == "build.rs" && !rel.components().any(|c| c.as_os_str() == "src"))
         || name == "cargo.toml"
         || name == "makefile"
         || name == "justfile"
@@ -302,6 +302,16 @@ mod tests {
             assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
         }
         assert_eq!(priority(Path::new("src/update/install.rs"), &[]), Some(Priority::Other));
+    }
+
+    #[test]
+    fn a_build_script_is_build_code_and_a_rust_module_named_build_is_not() {
+        for script in ["build.rs", "crates/core/build.rs", "vendor/foo/build.rs"] {
+            assert_eq!(priority(Path::new(script), &[]), Some(Priority::Build), "{script}");
+        }
+        for module in ["src/config/build.rs", "crates/core/src/build.rs"] {
+            assert_eq!(priority(Path::new(module), &[]), Some(Priority::Other), "{module}");
+        }
     }
 
     #[test]
