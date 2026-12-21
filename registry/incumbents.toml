@@ -2170,3 +2170,9 @@ os = ["windows"]
 id = "droppy"
 name = "Droppy"
 apps = ["Droppy"]
+
+[[incumbent]]
+id = "bluetooth-battery-monitor"
+name = "Bluetooth Battery Monitor"
+apps = ["Bluetooth Battery Monitor"]
+os = ["windows"]

@@ -1,0 +1,17 @@
+name = "BatteryHub"
+repository = "https://github.com/BigTiger12688/BatteryHub"
+category = "system"
+icon = "https://raw.githubusercontent.com/BigTiger12688/BatteryHub/HEAD/icons/128x128.png"
+keywords = ["battery", "bluetooth", "wireless", "mouse", "keyboard", "headset", "tray"]
+alternatives_to = [
+  { name = "bluetooth-battery-monitor", relation = "partial",
+    notes = "Shows the battery of Bluetooth devices and of supported 2.4 GHz USB receivers in the tray, with low-battery alerts at levels you set and 30 days of history. Which devices it can read depends on the model and firmware, so check its supported-devices list first, and keep Bluetooth Battery Monitor if yours is not on it. Windows 10 and 11, 64-bit only, and it needs the WebView2 runtime. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-21" },
+]
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "BatteryHub-*-windows-x64.zip"
+arches = ["x86_64"]
