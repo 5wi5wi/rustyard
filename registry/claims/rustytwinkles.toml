@@ -1,5 +1,5 @@
 [system-tray]
 state = "yes"
 source = "extracted"
-evidence = "https://github.com/SalihEfeTosunBayraktar/twinkle-rs/blob/b09c021f403e3b447b27e0c310d8abcd717e324c/README.md"
+evidence = "https://github.com/SalihEfeTosunBayraktar/RustyTwinkles/blob/b09c021f403e3b447b27e0c310d8abcd717e324c/README.md"
 quote = "Native Rust brightness & contrast tray controller for Windows 10/11."

@@ -1,0 +1,11 @@
+name = "RustyTwinkles"
+repository = "https://github.com/SalihEfeTosunBayraktar/RustyTwinkles"
+alternatives_to = [{ name = "twinkle-tray", relation = "partial", notes = "Tray brightness and per-monitor DDC/CI contrast control for laptop panels and external monitors, with time-of-day schedules; Windows 10 and 11 only. It has fewer options than Twinkle Tray (no configurable global hotkeys), its interface is in English and Turkish only, and the download is an unsigned portable .exe.", compared_on = "windows", checked = "2026-12-21" }]
+category = "system"
+icon = "https://raw.githubusercontent.com/SalihEfeTosunBayraktar/RustyTwinkles/HEAD/assets/logo.png"
+gui = true
+
+[install.windows]
+type = "binary"
+asset_pattern = "RustyTwinkles.exe"
+arches = ["x86_64"]
