@@ -2144,3 +2144,16 @@ aliases = ["voidtools everything"]
 commands = ["es", "everything"]
 apps = ["Everything"]
 os = ["windows"]
+
+[[incumbent]]
+id = "bruno"
+name = "Bruno"
+aliases = ["usebruno"]
+commands = ["bru"]
+apps = ["Bruno"]
+
+[[incumbent]]
+id = "hoppscotch"
+name = "Hoppscotch"
+commands = ["hopp"]
+apps = ["Hoppscotch"]

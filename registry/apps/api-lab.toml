@@ -1,0 +1,26 @@
+name = "API Lab"
+repository = "https://github.com/RobbyAJM/api-lab"
+category = "development"
+description = "Native desktop API client for HTTP, gRPC and FIX, with OpenAPI sync, pm.* scripting, API workflows and self-hosted collaboration."
+icon = "https://raw.githubusercontent.com/RobbyAJM/api-lab/HEAD/apps/desktop/src-tauri/icons/128x128@2x.png"
+gui = true
+keywords = ["rest client", "swagger", "protobuf", "grpc reflection", "api testing", "request chaining"]
+alternatives_to = [
+  { name = "postman", relation = "partial", notes = "Collections, environments, pm.* scripts, OpenAPI sync and workflows, plus gRPC (with reflection) and FIX. Team sync runs on a server you host; there is no cloud account. Missing: GraphQL, WebSocket, cloud monitors, the public API network and Postman's integrations. Keep Postman if you rely on those.", compared_on = "windows", checked = "2026-12-21" },
+  { name = "hoppscotch", relation = "partial", notes = "Adds gRPC with server reflection and streaming, FIX 4.2/4.4 sessions and a visual workflow builder; both can sync through a server you host. Missing: the browser version, GraphQL, WebSocket and the other real-time protocols Hoppscotch covers. Keep Hoppscotch if you need those.", compared_on = "windows", checked = "2026-12-21" },
+  { name = "bruno", relation = "partial", notes = "Covers HTTP and gRPC, adds FIX sessions and a visual workflow builder, and syncs a team in real time through a server you host. Missing: collections as plain files in your Git repository, offline use with no server, GraphQL and WebSocket. Keep Bruno if you want those.", compared_on = "windows", checked = "2026-12-21" },
+]
+
+[install.windows]
+type = "msi"
+asset_pattern = "API.Lab_*_x64_en-US.msi"
+arches = ["x86_64"]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "API.Lab_*_universal.dmg"
+
+[install.linux]
+type = "appimage"
+asset_pattern = "API.Lab_*_amd64.AppImage"
+arches = ["x86_64"]
