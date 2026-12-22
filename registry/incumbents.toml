@@ -2194,3 +2194,8 @@ name = "Steam"
 maker = "Valve"
 commands = ["steam"]
 apps = ["Steam"]
+
+[[incumbent]]
+id = "notion"
+name = "Notion"
+apps = ["Notion"]

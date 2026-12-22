@@ -1,0 +1,39 @@
+name = "Noura"
+repository = "https://github.com/lobbystack/noura"
+description = "Local-first workspace that stores notes, tasks, projects, calendar events, transcripts, and AI agents as plain Markdown files in one folder."
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/lobbystack/noura/main/apps/desktop/packaging/linux/app.noura.Noura.png"
+keywords = [
+  "dictation",
+  "transcription",
+  "orbs",
+  "mcp",
+  "plugins",
+  "e2ee",
+  "sync",
+  "ollama",
+  "knowledge-base",
+  "pkm",
+  "second-brain",
+  "meeting-notes",
+]
+alternatives_to = [
+  { name = "obsidian", relation = "partial", notes = "Stores notes as local Markdown files with wiki links, backlinks, full-text search, and built-in views for tasks, projects, calendar, dictation, meeting transcription, chat, and autonomous AI agents, plus optional end-to-end encrypted sync. Missing: a graph view, Canvas, a web app, published iOS or Android apps (iOS is in progress and not on the App Store yet), and Obsidian's large community plugin and theme ecosystem. Noura is still in alpha and has its own plugin API rather than Obsidian plugins. Keep Obsidian if you rely on its mobile apps, graph view, Canvas, or community plugins.", compared_on = "macos", checked = "2026-12-21" },
+  { name = "notion", relation = "partial", notes = "Covers notes, tasks, project boards and lists, calendar views, meeting transcription, AI chat, and autonomous AI agents in local Markdown files, with optional end-to-end encrypted sync (hosted or self-hosted). Missing: a web app, published mobile apps (iOS is in progress and not on the App Store yet), relational databases with formulas and rollups, public web publishing, and enterprise admin controls. Noura is still in alpha and keeps files on disk instead of a hosted cloud database. Keep Notion if your team works in a browser, needs shared relational databases, or publishes pages on the web.", compared_on = "macos", checked = "2026-12-21" },
+  { name = "openclaw", relation = "partial", notes = "Noura's Orbs plugin runs Markdown-defined AI agents on schedules, file events, or on demand inside a local workspace, with OS-sandboxed shell commands, persistent Markdown memory, MCP tool calls, and approval gates before deleting files or contacting new hosts. Missing: messaging-channel bridges (Telegram, Discord, Slack, WhatsApp, Signal, Matrix, Teams, Google Chat), a standalone web dashboard, published mobile node apps (iOS is in progress and not on the App Store yet), and the ClawHub registry of shared skills. Keep OpenClaw if you run agents through chat apps, need a headless server daemon, or rely on ClawHub skills.", compared_on = "macos", checked = "2026-12-21" },
+]
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Noura-macOS.dmg"
+
+[install.windows]
+type = "msi"
+asset_pattern = "Noura-Windows.msi"
+arches = ["x86_64"]
+
+[install.linux]
+type = "appimage"
+asset_pattern = "Noura-Linux.AppImage"
+arches = ["x86_64"]
