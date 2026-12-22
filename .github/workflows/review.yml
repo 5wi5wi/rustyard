@@ -550,7 +550,8 @@ jobs:
   # Merges a pull request a maintainer added the `merge` label to, once the
   # verdict allows it and every other workflow on its commit passed. The
   # `hold` label stops it. The merge uses GITHUB_TOKEN, which starts no
-  # workflow, so it starts the Registry workflow itself to publish the index.
+  # workflow, so it starts the Registry workflow itself to publish the index,
+  # and the Thanks workflow to thank the author.
   merge:
     needs: [review, verdict]
     if: >-
@@ -652,6 +653,8 @@ jobs:
           gh pr merge "$PR" -R "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA" \
             --subject "$TITLE (#$PR)" --body "Merged by the New app check after a maintainer added the merge label."
           echo "done=true" >> "$GITHUB_OUTPUT"
+          gh workflow run thanks.yml -R "$GITHUB_REPOSITORY" --ref main -f "pr=$PR" ||
+            echo "::warning::The Thanks workflow did not start, so nobody has thanked the author"
           gh workflow run registry.yml -R "$GITHUB_REPOSITORY" --ref main
       - name: Say why it did not merge
         if: always() && steps.merged.outputs.done != 'true'

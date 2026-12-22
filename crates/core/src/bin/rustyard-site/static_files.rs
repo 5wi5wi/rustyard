@@ -36,7 +36,16 @@ macro_rules! PIXEL_ICON {
     };
 }
 
-pub(super) const FILES: [(&str, &[u8]); 35] = [
+macro_rules! CREW_BADGE {
+    ($slug:literal) => {
+        (
+            concat!("crew/", $slug, ".svg"),
+            include_bytes!(concat!("../../../../../site/crew/", $slug, ".svg")),
+        )
+    };
+}
+
+pub(super) const FILES: [(&str, &[u8]); 40] = [
     ("theme.js", include_bytes!("../../../../../site/theme.js")),
     ("install.ps1", INSTALL_PS1),
     ("install.sh", INSTALL_SH),
@@ -105,6 +114,11 @@ pub(super) const FILES: [(&str, &[u8]); 35] = [
     PIXEL_ICON!("search"),
     PIXEL_ICON!("tools"),
     PIXEL_ICON!("verified"),
+    CREW_BADGE!("deckhand"),
+    CREW_BADGE!("rigger"),
+    CREW_BADGE!("crane-operator"),
+    CREW_BADGE!("foreman"),
+    CREW_BADGE!("harbourmaster"),
 ];
 
 /// site/style.css with each `"/<file>"` of [`FILES`] it names replaced by
@@ -301,5 +315,18 @@ mod tests {
         let svg = std::str::from_utf8(LISTED_BADGE).unwrap();
         assert!(svg.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" width="116" height="20""#));
         assert!(svg.contains("<title>Listed on Rustyard</title>"));
+    }
+
+    #[test]
+    fn every_crew_level_has_its_badge() {
+        for level in rustyard_core::credits::LEVELS {
+            let file = format!("crew/{}.svg", level.slug);
+            let (_, svg) = FILES.iter().find(|(name, _)| *name == file).expect(&file);
+            let svg = std::str::from_utf8(svg).unwrap();
+            assert!(
+                svg.contains(&format!(r#"aria-label="Rustyard crew: {}""#, level.name)),
+                "{file}"
+            );
+        }
     }
 }

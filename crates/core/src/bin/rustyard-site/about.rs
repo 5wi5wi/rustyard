@@ -346,7 +346,7 @@ pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
             .collect();
         let _ = writeln!(
             body,
-            r#"<section class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard.</p><ul class="faces">{grid}</ul></section>"#
+            r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard.</p><ul class="faces">{grid}</ul></section>"#
         );
     }
     body.push_str(ARTWORK);

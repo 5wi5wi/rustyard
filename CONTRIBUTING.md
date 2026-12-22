@@ -9,6 +9,7 @@ Rustyard grows through the people who add apps to it. Thank you for helping.
 | Say what an app can do | [Say what an app can do](#say-what-an-app-can-do) |
 | Look up a manifest field | [Manifest reference](#manifest-reference) |
 | Change Rustyard's code | [Work on Rustyard](#work-on-rustyard) |
+| See what I earn for it | [Crew levels and stamps](#crew-levels-and-stamps) |
 | Pull a bad release (maintainers) | [Maintainers](#maintainers) |
 
 ## Add an app
@@ -310,6 +311,33 @@ Pull requests are squash-merged, and the title decides the release:
 A new app needs no release: installed copies get it from the registry index within minutes of the merge. Use those scopes only when the installed program stays the same. A change to how Rustyard itself reads or shows registry data is `fix: …` or `feat: …`, or has the scope of the part it changes, such as `fix(app): …`.
 
 Releases are automatic: the version, tag, signed binaries and every package channel ([packaging/README.md](packaging/README.md)). Don't change the version by hand.
+
+## Crew levels and stamps
+
+When your pull request is merged, a comment thanks you and shows your level in the crew. Each level has a badge to put on your GitHub profile. Keep related changes in one pull request: a maintainer can ask you to combine small ones that were split up.
+
+| Level | Merged pull requests | Badge |
+| --- | --- | --- |
+| Deckhand | 1 | <img src="site/crew/deckhand.svg" width="216" alt="Deckhand badge"> |
+| Rigger | 3 | <img src="site/crew/rigger.svg" width="216" alt="Rigger badge"> |
+| Crane operator | 10 | <img src="site/crew/crane-operator.svg" width="216" alt="Crane operator badge"> |
+| Foreman | 25 | <img src="site/crew/foreman.svg" width="216" alt="Foreman badge"> |
+| Harbourmaster | 50 | <img src="site/crew/harbourmaster.svg" width="216" alt="Harbourmaster badge"> |
+
+You also collect a stamp the first time you do each kind of work. The pull request's labels decide which.
+
+| Stamp | For |
+| --- | --- |
+| 📦 Cargo | Adding an app |
+| 🐋 Heavy lift | Adding an app with 1,000 stars or more. With several apps in one pull request, the one with the fewest stars decides |
+| 📋 Manifest | Improving a listed app |
+| 🔧 Wrench | Fixing a bug, in Rustyard or in a listed app's entry |
+| ⚙️ Engine | Building a feature for Rustyard |
+| 🎨 Paint | Working on the website or the desktop app |
+| 🏗️ Crane | Working on packaging, CI, the API or MCP |
+| 🧭 Compass | Improving the documentation |
+
+Your first merged pull request also gives you a contributor number, counted in the order of people's first merges. The Rustyard team and bots are not counted. If you added your own app, the comment also has its **Listed on Rustyard** badge for your README.
 
 ## Maintainers
 

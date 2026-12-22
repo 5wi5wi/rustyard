@@ -1,0 +1,66 @@
+name: Thanks
+
+# Thanks the author of a merged pull request with their crew level and stamps
+# (CONTRIBUTING.md#crew-levels-and-stamps). The team and bots get no comment.
+#
+# pull_request_target gives a merged pull request from a fork a token that can
+# comment. The job builds and runs only main's code, and the build gets no token.
+#
+# A merge made with GITHUB_TOKEN starts no workflow, so the New app check starts
+# this one by hand for the pull requests it merges.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the merged pull request
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: thanks-${{ github.event.pull_request.number || inputs.pr }}
+
+jobs:
+  thank:
+    name: Thank the author
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged && github.event.pull_request.user.type == 'User')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build -q --locked -p xtask
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          marker='<!-- rustyard-thanks -->'
+          target/debug/xtask merge-thanks "$PR" > thanks.md
+          if [ ! -s thanks.md ]; then
+            echo "Nobody to thank: not merged into main, or by the team or a bot."
+            exit 0
+          fi
+          thanked=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id")
+          if [ -n "$thanked" ]; then
+            echo "Already thanked."
+            exit 0
+          fi
+          { echo "$marker"; cat thanks.md; } > comment.md
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@comment.md" > /dev/null

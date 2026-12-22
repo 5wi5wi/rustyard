@@ -2,7 +2,7 @@ use rustyard_core::credits::PEOPLE;
 use std::collections::BTreeMap;
 use std::process::Command;
 
-const REPO: &str = "rustyardorg/rustyard";
+pub const REPO: &str = "rustyardorg/rustyard";
 
 /// A merged pull request: its number, its author's login and GitHub's type
 /// for the author (`User` or `Bot`).
@@ -75,18 +75,18 @@ fn parse_pull(line: &str) -> Option<Pull> {
 }
 
 /// The team is credited on its own, and bots are not people to thank.
-fn is_thanked(p: &Pull) -> bool {
-    p.kind == "User"
-        && !p.login.ends_with("[bot]")
-        && !p.login.ends_with("-bot")
-        && !PEOPLE.iter().any(|t| t.login.eq_ignore_ascii_case(&p.login))
+pub fn is_thanked(login: &str, kind: &str) -> bool {
+    kind == "User"
+        && !login.ends_with("[bot]")
+        && !login.ends_with("-bot")
+        && !PEOPLE.iter().any(|t| t.login.eq_ignore_ascii_case(login))
 }
 
 /// Markdown that @-mentions each contributor once, with their pull requests,
 /// so GitHub tells them when the release is published.
 pub fn thanks(pulls: &[Pull]) -> String {
     let mut by_login: BTreeMap<String, (String, Vec<u64>)> = BTreeMap::new();
-    for p in pulls.iter().filter(|p| is_thanked(p)) {
+    for p in pulls.iter().filter(|p| is_thanked(&p.login, &p.kind)) {
         let entry = by_login
             .entry(p.login.to_ascii_lowercase())
             .or_insert_with(|| (p.login.clone(), Vec::new()));
