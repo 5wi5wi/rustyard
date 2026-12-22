@@ -1,4 +1,10 @@
 name = "Proxelar"
 repository = "https://github.com/emanuele-em/proxelar"
-alternatives_to = [{ name = "mitmproxy", relation = "partial", notes = "Inspects, intercepts, replays and rewrites HTTP/HTTPS and WebSocket traffic; scripting model and add-on ecosystem differ." }]
+alternatives_to = [
+  { name = "mitmproxy", relation = "partial", notes = "Inspects, intercepts, replays and rewrites HTTP/HTTPS and WebSocket traffic; scripting model and add-on ecosystem differ." },
+  { name = "http-toolkit", relation = "partial",
+    notes = "Inspects, pauses, edits, mocks and replays HTTP, HTTPS and WebSocket traffic in a terminal or browser view, with every feature free. It can start a Chromium browser that uses the proxy. Missing: HTTP Toolkit's one-click setup of terminals, Android devices and containers, where you set the proxy and install the certificate yourself. Keep HTTP Toolkit if you rely on that. Compared from the project's documentation, not by running it.",
+    compared_on = "macos",
+    checked = "2026-12-22" },
+]
 category = "development"

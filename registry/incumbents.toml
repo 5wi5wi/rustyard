@@ -1359,6 +1359,13 @@ name = "mitmproxy"
 commands = ["mitmproxy", "mitmweb", "mitmdump"]
 
 [[incumbent]]
+id = "http-toolkit"
+name = "HTTP Toolkit"
+aliases = ["httptoolkit"]
+commands = ["httptoolkit"]
+apps = ["HTTP Toolkit"]
+
+[[incumbent]]
 id = "yabai"
 name = "yabai"
 commands = ["yabai"]
