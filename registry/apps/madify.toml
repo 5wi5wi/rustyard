@@ -1,0 +1,14 @@
+name = "Madify"
+repository = "https://github.com/madriztra/Madify-Source"
+description = "A lightweight web browser for Windows 10 and 11 with a native Rust interface, WebView2 rendering, encrypted DNS and self-closing private tabs."
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/madriztra/Madify-Source/HEAD/assets/icon.png"
+keywords = ["adblock", "chromium", "privacy"]
+
+# The developer publishes installers separately from the source.
+# Update the URL and SHA-256 together for each release.
+[install.windows]
+type = "exe"
+url = "https://github.com/madriztra/Madify/releases/download/v1.1.2/Madify-Setup.exe"
+sha256 = "28a51c4e2df42cc37cd47679887cf0626a10fbac3599949d4aba03fb6db35f49"
