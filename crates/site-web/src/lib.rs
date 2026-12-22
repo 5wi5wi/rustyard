@@ -6,6 +6,7 @@ mod copy;
 mod dom;
 mod page;
 mod theme;
+mod votes;
 
 #[cfg(feature = "search")]
 mod catalog;
@@ -33,4 +34,5 @@ pub fn start() {
     page::downloads(&window, &document, system);
     page::thanks(&document);
     copy::start(&window, &document);
+    votes::start(&window, &document);
 }

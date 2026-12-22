@@ -14,6 +14,10 @@ const NOTE: &str = "Votes show what people want. They do not promise that an app
 const EMPTY: &str = "No requests yet.";
 const UNREADABLE: &str = "Requests could not be loaded. Try again later.";
 
+/// crates/site-web shows the form, and fills in what was said last.
+const FORM: &str = r#"<form id="ask" class="ask" hidden><label for="ask-name">Which program do you use?</label><input id="ask-name" name="name" required minlength="2" maxlength="60" autocomplete="off"><button class="button">Request an app</button><p class="said" role="status"></p></form>
+"#;
+
 /// The approved requests, or `None` when they could not be read.
 #[derive(Debug, Default)]
 pub(super) struct Requests(pub(super) Option<Vec<Request>>);
@@ -92,7 +96,14 @@ fn open_row(r: &Request) -> String {
         r#"<span class="flag large">Requested</span>"#
     };
     let unit = if r.votes == 1 { "vote" } else { "votes" };
-    row(r, status, &format!(r#"<span class="votes">{} {unit}</span>"#, r.votes))
+    // The count for a page without its script, which has the button instead.
+    let end = format!(
+        r#"<span class="votes">{votes} {unit}</span><button type="button" class="vote" data-request="{}" data-name="{}" data-votes="{votes}" hidden></button>"#,
+        r.id,
+        esc(&r.name),
+        votes = r.votes
+    );
+    row(r, status, &end)
 }
 
 fn ready_row(r: &Request, program: &Incumbent) -> String {
@@ -108,7 +119,7 @@ fn ready_row(r: &Request, program: &Incumbent) -> String {
 pub(super) fn requests_page(index: &Index, requests: &Requests) -> String {
     let (open, ready) = requests.sorted(index);
     let mut body = format!(
-        "{}<header class=\"page-head\"><h1>Which app needs a Rust version?</h1>\n<p class=\"intro\">Programs people want a Rust version of, most votes first.</p></header>\n",
+        "{}<header class=\"page-head\"><h1>Which app needs a Rust version?</h1>\n<p class=\"intro\">Ask for an app, or vote for one. No account needed.</p></header>\n{FORM}",
         trail(&[("Apps", Some("/#apps")), ("App Requests", None)]),
     );
     let none = match &requests.0 {
@@ -134,7 +145,7 @@ pub(super) fn requests_page(index: &Index, requests: &Requests) -> String {
     }
     layout(
         "App Requests · Rustyard",
-        "Programs people want a Rust version of, most votes first.",
+        "Ask for a Rust version of a program you use, or vote for one. No account needed.",
         PATH,
         &body,
     )
@@ -191,6 +202,7 @@ mod tests {
         assert!(html.contains(r#"<strong>Notion</strong><span class="flag large">Requested</span>"#));
         assert!(html.contains("9 votes") && html.contains("1 vote<"));
         assert!(!html.contains(EMPTY) && !html.contains(UNREADABLE));
+        assert!(html.contains(r#"data-request="1" data-name="Notion" data-votes="3" hidden></button>"#));
     }
 
     #[test]
@@ -209,6 +221,7 @@ mod tests {
             .expect("a program with only partial alternatives");
         let html = page(&[("vscode", 2, true), (&partial.name, 1, false), ("Blender", 0, false)]);
         let (open, ready) = html.split_once("<h2>Ready</h2>").unwrap();
+        assert!(!ready.contains("<button type=\"button\" class=\"vote\""));
         assert!(open.contains("<strong>Blender</strong>") && !open.contains("<strong>vscode</strong>"));
         assert!(ready.contains(r#"href="/alternatives/vscode/">See alternatives"#));
         assert!(ready.contains(&format!(r#"href="/alternatives/{}/">See alternatives"#, partial.id)));

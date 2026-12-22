@@ -19,8 +19,8 @@ pub(super) const TO_REPO: &str = r#"referrerpolicy="origin""#;
 /// The Windows install command on the Get page; nothing in it needs escaping.
 pub(super) const INSTALL_LINE: &str = "irm https://rustyard.store/install.ps1 | iex";
 pub(super) const SAFETY: &str = "Rustyard checks where software comes from, not what it does. Being open source or written in Rust does not make software safe.";
-pub(super) const PRIVACY: &str =
-    "No accounts, cookies or tracking. Search runs in your browser and nothing you type leaves it.";
+/// HTML, as it links to the page that says how.
+pub(super) const PRIVACY: &str = r#"No accounts, cookies or ads. We count searches that find nothing, without saving who searched. <a href="/privacy/">How it works</a>"#;
 /// What directories should file Rustyard under as "an alternative to".
 pub(super) const REPLACES: &str = "Mac App Store, Microsoft Store or Setapp";
 

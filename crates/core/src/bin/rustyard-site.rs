@@ -30,6 +30,8 @@ mod layout;
 mod people;
 #[path = "rustyard-site/pictures.rs"]
 mod pictures;
+#[path = "rustyard-site/privacy.rs"]
+mod privacy;
 #[path = "rustyard-site/requests.rs"]
 mod requests;
 #[path = "rustyard-site/rustyard.rs"]
