@@ -89,6 +89,8 @@ mod audit;
 mod build;
 #[path = "rustyard-registry/claims.rs"]
 mod claims;
+#[path = "rustyard-registry/flagged.rs"]
+mod flagged;
 #[path = "rustyard-registry/icon.rs"]
 mod icon;
 #[path = "rustyard-registry/json.rs"]

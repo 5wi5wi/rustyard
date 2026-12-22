@@ -5,6 +5,7 @@
 use crate::net;
 use crate::{Result, bail};
 use serde_json::Value;
+use std::collections::BTreeMap;
 #[cfg(feature = "net")]
 use std::time::Duration;
 
@@ -53,8 +54,8 @@ pub struct Scan {
     pub engines: u32,
     /// Microsoft Defender calls it malicious or suspicious.
     pub defender: bool,
-    /// The engines that flag it, by name, sorted.
-    pub flagged_by: Vec<String>,
+    /// What each engine that flags it calls it, by engine.
+    pub flagged_by: BTreeMap<String, String>,
 }
 
 impl Scan {
@@ -74,12 +75,14 @@ impl Scan {
         };
         let flags = |c: &str| matches!(c, "malicious" | "suspicious");
         let verdicts: Vec<String> = results.values().map(category).collect();
-        let mut flagged_by: Vec<String> = results
+        let flagged_by = results
             .iter()
             .filter(|(_, r)| flags(&category(r)))
-            .map(|(name, _)| engine_name(name))
+            .map(|(name, r)| {
+                let label = r.get("result").and_then(Value::as_str).unwrap_or("unnamed");
+                (engine_name(name), label.to_string())
+            })
             .collect();
-        flagged_by.sort();
         Some(Scan {
             sha256: sha256.to_ascii_lowercase(),
             flagged: verdicts.iter().filter(|c| flags(c)).count() as u32,
@@ -90,6 +93,10 @@ impl Scan {
             defender: results.get("Microsoft").is_some_and(|r| flags(&category(r))),
             flagged_by,
         })
+    }
+
+    pub fn only_defender(&self) -> bool {
+        self.defender && self.flagged == 1
     }
 
     pub fn clean(&self) -> bool {
@@ -242,7 +249,7 @@ mod tests {
                 flagged: 1,
                 engines: 3,
                 defender: false,
-                flagged_by: vec!["Trapmine".into()],
+                flagged_by: BTreeMap::from([("Trapmine".into(), "Suspicious.low.ml.score".into())]),
             }
         );
         assert!(scan.clean());
@@ -259,13 +266,13 @@ mod tests {
         )
         .unwrap();
         assert!(scan.defender && !scan.clean());
-        assert_eq!(scan.flagged_by, ["Microsoft Defender"]);
+        assert_eq!(scan.flagged_by["Microsoft Defender"], "Trojan:Win32/Bearfoos.A!ml");
         let many = Scan {
             sha256: HASH.into(),
             flagged: MAX_OTHER_FLAGS + 1,
             engines: 60,
             defender: false,
-            flagged_by: Vec::new(),
+            flagged_by: BTreeMap::new(),
         };
         assert!(!many.clean());
     }

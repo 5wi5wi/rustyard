@@ -1,6 +1,7 @@
 //! The registry's own files, read and checked offline: manifests,
-//! `incumbents.toml`, `security.toml`, `features.toml` and `claims/`.
+//! `incumbents.toml`, `security.toml`, `flagged.toml`, `features.toml` and `claims/`.
 
+use super::flagged;
 use rustyard_core::features::{Claim, Feature};
 use rustyard_core::manifest::Manifest;
 use rustyard_core::policy::{Policy, now_secs, rfc3339};
@@ -117,6 +118,8 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
     };
     let ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
     errors.extend(policy.validate(&ids).into_iter().map(|p| format!("security.toml: {p}")));
+    let listed = flagged::read(dir).map_or_else(|e| vec![e], |list| flagged::validate(&list));
+    errors.extend(listed.into_iter().map(|p| format!("{}: {p}", flagged::FILE)));
     if let Err(e) = features(dir, &manifests, &incumbents) {
         errors.extend(e);
     }
@@ -369,6 +372,18 @@ mod tests {
             ]
         );
         assert!(policy.blocks_app("one").is_some());
+    }
+
+    #[test]
+    fn validate_reads_flagged_toml() {
+        let dir = registry("flagged", &[("one", "a/one")]);
+        std::fs::write(dir.join("flagged.toml"), "[[flagged]]\napp = \"one\"\n").unwrap();
+        let errors = validate(&dir).unwrap_err();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert!(
+            errors.len() == 1 && errors[0].starts_with("flagged.toml: "),
+            "{errors:?}"
+        );
     }
 
     #[test]

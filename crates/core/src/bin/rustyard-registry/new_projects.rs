@@ -167,7 +167,7 @@ fn scan_offered(app: &App, vt: &mut dyn review::Scanner, budget: &mut u32) -> Sc
         match verdict {
             review::Verdict::Done(scan) if scan.clean() => {}
             review::Verdict::Done(scan) => {
-                only_defender &= scan.defender && scan.flagged == 1;
+                only_defender &= scan.only_defender();
                 flagged.push(format!("{} ({} of {} engines)", f.name, scan.flagged, scan.engines));
             }
             review::Verdict::Pending | review::Verdict::Failed(_) => unscanned.push(f.name),
@@ -370,7 +370,7 @@ mod tests {
             flagged: 0,
             engines: 60,
             defender: false,
-            flagged_by: Vec::new(),
+            flagged_by: BTreeMap::new(),
         })
     }
 
@@ -396,7 +396,7 @@ mod tests {
             flagged,
             engines: 60,
             defender,
-            flagged_by: Vec::new(),
+            flagged_by: BTreeMap::new(),
         })
     }
 

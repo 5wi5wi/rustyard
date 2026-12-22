@@ -1,7 +1,7 @@
 //! The New app check's commands: `review`, `sandbox`, `before-source` and `verdict`.
 
 use super::json::{read_json, write_json};
-use super::{audit, review};
+use super::{audit, flagged, review};
 use rustyard_core::policy::{Policy, now_secs};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -15,10 +15,16 @@ pub(super) fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(),
     let pr = review::PullRequest {
         recheck: std::env::var("RUSTYARD_RECHECK").is_ok_and(|v| v == "true"),
         author: author.as_deref(),
+        number: std::env::var("PR").ok().and_then(|n| n.parse().ok()),
     };
     let policy = match std::fs::read_to_string(dir.join("security.toml")) {
         Ok(t) => Policy::parse(&t).map_err(|e| vec![format!("security.toml: {e}")])?,
         Err(_) => Policy::default(),
+    };
+    let flagged = flagged::read(dir).map_err(|e| vec![format!("{}: {e}", flagged::FILE)])?;
+    let lists = review::Lists {
+        policy: &policy,
+        flagged: &flagged,
     };
     let mut vt = review::VirusTotal::from_env();
     let now = now_secs();
@@ -28,7 +34,7 @@ pub(super) fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(),
             review::review_one(
                 dir,
                 Path::new(f),
-                &policy,
+                lists,
                 vt.as_mut().map(|v| v as &mut dyn review::Scanner),
                 &mut review::GitHub,
                 now,

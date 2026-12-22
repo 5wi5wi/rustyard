@@ -205,6 +205,7 @@ jobs:
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           RUSTYARD_RECHECK: ${{ contains(github.event.pull_request.labels.*.name, 'recheck') }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR: ${{ github.event.pull_request.number }}
         run: out/rustyard-registry review registry out/review.json "$RUNNER_TEMP"/submitted/*.toml
       - name: Fetch the source reviews of earlier runs
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''

@@ -1,0 +1,51 @@
+# Files VirusTotal flagged when an app was submitted. A detection is not proof
+# of malware: some are mistakes. See CONTRIBUTING.md, "Flagged files".
+
+[[flagged]]
+app = "cleannet"
+repository = "https://github.com/habitual69/CleanNet"
+repo_id = 1506080504
+owner_id = 109840055
+version = "v8.1.1"
+file = "cleannet_8.1.1_x64-setup.exe"
+sha256 = "768a15bec46b40bfdf153b6e617a345f613b85578b623e59c1dcedbb7ad7edef"
+date = "2026-12-22"
+pull_request = 406
+
+[flagged.engines]
+APEX = "Malicious"
+DeepInstinct = "MALICIOUS"
+"Microsoft Defender" = "Trojan:Win32/Wacatac.C!ml"
+Sophos = "Generic ML PUA (PUA)"
+
+[[flagged]]
+app = "rusterm"
+repository = "https://github.com/Anerson-Auf/Rusterm"
+repo_id = 1502046438
+owner_id = 61119210
+version = "v0.2.13"
+file = "Rusterm-0.2.13-windows-x64-setup.exe"
+sha256 = "438c90f3963b8fd889dfc9589a4d873e051ea8a5f8c20d2d1a38b008fb1f1b53"
+date = "2026-12-22"
+pull_request = 319
+
+[flagged.engines]
+APEX = "Malicious"
+Cylance = "Unsafe"
+Skyhigh = "BehavesLike.Win32.ObfuscatedPoly.vc"
+
+[[flagged]]
+app = "rustsomnia"
+repository = "https://github.com/Anerson-Auf/RustSomnia"
+repo_id = 1499042100
+owner_id = 61119210
+version = "v0.3.1"
+file = "Rustsomnia-0.3.1-windows-x64-setup.exe"
+sha256 = "76fc964501e48fc3050b1b1c6677561a35fdb6e4275602857e42194152571581"
+date = "2026-12-22"
+pull_request = 318
+
+[flagged.engines]
+Cylance = "Unsafe"
+DeepInstinct = "MALICIOUS"
+"Microsoft Defender" = "Trojan:Win32/Wacatac.B!ml"

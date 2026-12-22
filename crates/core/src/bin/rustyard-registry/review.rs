@@ -6,13 +6,14 @@
 //! result as a comment, so contributors never upload anything themselves.
 
 use super::audit::{AppReview, Check, FileRef, Outcome, Target, plain};
+use super::flagged::{self, Detections, Flagged, Submission};
 use super::release_files::{linux_file, offered_files};
 use super::resolve::enrich;
 use rustyard_core::github;
 use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::net;
 use rustyard_core::policy::{Policy, rfc3339};
-use rustyard_core::registry;
+use rustyard_core::registry::{self, App};
 use rustyard_core::virustotal::{self, Lookup, MAX_OTHER_FLAGS, Scan};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -383,47 +384,74 @@ pub fn publisher(owner: &str, repo: &str, now: u64, gh: &mut dyn Lookups) -> Che
     }
 }
 
-/// VirusTotal's verdict on each file, and the table of reports for the comment.
-fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (Check, String) {
+/// What VirusTotal says about an app's files.
+struct Scanned {
+    check: Check,
+    /// The table of reports for the comment.
+    table: String,
+    /// Each file some engine flags, by name.
+    flagged: Vec<(String, Scan)>,
+    sha256: Vec<String>,
+}
+
+impl Scanned {
+    fn nothing(check: Check) -> Scanned {
+        Scanned {
+            check,
+            table: String::new(),
+            flagged: Vec::new(),
+            sha256: Vec::new(),
+        }
+    }
+
+    fn detections(&self) -> Detections {
+        self.flagged.iter().flat_map(|(_, s)| s.flagged_by.clone()).collect()
+    }
+}
+
+/// VirusTotal's verdict on each file.
+fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> Scanned {
     if files.is_empty() {
-        return (
-            Check::new(
-                VIRUSTOTAL,
-                Outcome::Pass,
-                "Nothing to scan: it installs only through package managers.",
-            ),
-            String::new(),
-        );
+        return Scanned::nothing(Check::new(
+            VIRUSTOTAL,
+            Outcome::Pass,
+            "Nothing to scan: it installs only through package managers.",
+        ));
     }
     let Some(vt) = vt else {
-        return (
-            Check::new(
-                VIRUSTOTAL,
-                Outcome::Human,
-                "Not scanned: `VIRUSTOTAL_API_KEY` is not set.",
-            ),
-            String::new(),
-        );
+        return Scanned::nothing(Check::new(
+            VIRUSTOTAL,
+            Outcome::Human,
+            "Not scanned: `VIRUSTOTAL_API_KEY` is not set.",
+        ));
     };
     let mut table = String::from("| File | VirusTotal |\n|---|---|\n");
     let mut outcome = Outcome::Pass;
     let mut flagged = Vec::new();
     let mut only_defender = Vec::new();
     let mut some_flags = false;
+    let mut scans = Vec::new();
+    let mut sha256 = Vec::new();
     for f in files {
         let (sha, verdict) = scan_file(f, vt, POLLS);
+        sha256.extend(sha.clone());
+        if let Verdict::Done(s) = &verdict
+            && s.flagged > 0
+        {
+            scans.push((f.name.clone(), s.clone()));
+        }
         let link = sha
             .as_deref()
             .map(|s| format!(" · [report]({})", virustotal::report_url(s)))
             .unwrap_or_default();
         let name = format!("`{}`", plain(&f.name));
         let (o, result) = match &verdict {
-            Verdict::Done(s) if s.defender && s.flagged == 1 => {
+            Verdict::Done(s) if s.only_defender() => {
                 only_defender.push(name.clone());
                 (Outcome::Human, "👀 Only Microsoft Defender flags it".to_string())
             }
             Verdict::Done(s) if !s.clean() => {
-                let by = engine_list(&s.flagged_by);
+                let by = engine_list(s.flagged_by.keys());
                 flagged.push(format!("{by} flag {name}"));
                 (
                     Outcome::Fail,
@@ -438,7 +466,7 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
                         "✅ {} of {} engines flag it: {}",
                         s.flagged,
                         s.engines,
-                        engine_list(&s.flagged_by)
+                        engine_list(s.flagged_by.keys())
                     ),
                 )
             }
@@ -469,15 +497,21 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
     if outcome == Outcome::Wait {
         check.until = Some(rfc3339(now + VT_RETRY_SECS));
     }
-    (check, table)
+    Scanned {
+        check,
+        table,
+        flagged: scans,
+        sha256,
+    }
 }
 
 /// "A, B and C", or the first five and how many more.
-fn engine_list(names: &[String]) -> String {
+fn engine_list<'a>(names: impl ExactSizeIterator<Item = &'a String>) -> String {
     const SHOWN: usize = 5;
-    let mut shown: Vec<String> = names.iter().take(SHOWN).map(|n| plain(n)).collect();
-    if names.len() > SHOWN {
-        shown.push(format!("{} more", names.len() - SHOWN));
+    let more = names.len().saturating_sub(SHOWN);
+    let mut shown: Vec<String> = names.take(SHOWN).map(|n| plain(n)).collect();
+    if more > 0 {
+        shown.push(format!("{more} more"));
     }
     match shown.split_last() {
         None => "unnamed engines".to_string(),
@@ -493,12 +527,54 @@ pub struct PullRequest<'a> {
     pub recheck: bool,
     /// The login of whoever opened it.
     pub author: Option<&'a str>,
+    pub number: Option<u64>,
+}
+
+/// What maintainers have written down about releases and files.
+#[derive(Clone, Copy)]
+pub struct Lists<'a> {
+    pub policy: &'a Policy,
+    pub flagged: &'a [Flagged],
+}
+
+/// Entries for `registry/flagged.toml` for the files that fail the check and
+/// are not in it, folded, ready for a maintainer to add.
+fn new_entries(scanned: &Scanned, app: &App, list: &[Flagged], now: u64, number: Option<u64>) -> Option<String> {
+    let entries: Vec<Flagged> = scanned
+        .flagged
+        .iter()
+        .filter(|(_, s)| !s.clean() && !s.only_defender())
+        .filter(|(_, s)| !list.iter().any(|f| f.sha256.eq_ignore_ascii_case(&s.sha256)))
+        .map(|(name, s)| {
+            Some(Flagged {
+                app: app.id().to_string(),
+                repository: plain(&app.manifest.repository),
+                repo_id: app.meta.repo_id?,
+                owner_id: app.meta.owner_id?,
+                version: app.meta.latest_version.as_deref().map(plain),
+                file: plain(name),
+                sha256: s.sha256.clone(),
+                date: rfc3339(now)[..10].to_string(),
+                pull_request: number?,
+                resolved: None,
+                engines: s.flagged_by.iter().map(|(e, n)| (plain(e), plain(n))).collect(),
+            })
+        })
+        .collect::<Option<_>>()?;
+    if entries.is_empty() {
+        return None;
+    }
+    let text = flagged::to_toml(entries).ok()?;
+    Some(format!(
+        "\n<details><summary>For maintainers: add this to <code>registry/{}</code></summary>\n\n```toml\n{text}```\n\n</details>\n",
+        flagged::FILE
+    ))
 }
 
 pub fn review_one(
     dir: &Path,
     submitted: &Path,
-    policy: &Policy,
+    lists: Lists<'_>,
     vt: Option<&mut dyn Scanner>,
     gh: &mut dyn Lookups,
     now: u64,
@@ -527,7 +603,7 @@ pub fn review_one(
     let why = reason(&manifest, base.as_ref(), pr.recheck)?;
     let added = base.is_none();
     let title = format!("### `{}`\n\n", plain(&manifest.name));
-    let resolved = match enrich(manifest, policy) {
+    let resolved = match enrich(manifest, lists.policy) {
         Ok(Some(r)) => r,
         Ok(None) => return Some(failed("Every recent release is blocked.".into())),
         Err(e) => return Some(failed(e)),
@@ -559,19 +635,29 @@ pub fn review_one(
     let (owner, repo) = app.manifest.github()?;
     let tag = app.meta.latest_version.as_deref();
     let mut checks = vec![provenance(&files, owner, repo, tag, gh)];
-    let mut notes = String::new();
-    if app.new_project() {
+    let scanned = if app.new_project() {
         checks.push(publisher(owner, repo, now, gh));
-        let (check, table) = virustotal_check(&files, vt, now);
-        checks.push(check);
-        notes = table;
+        virustotal_check(&files, vt, now)
     } else {
-        checks.push(Check::new(
+        Scanned::nothing(Check::new(
             VIRUSTOTAL,
             Outcome::Pass,
             "Enough people use it to notice a bad release: no scan needed.",
-        ));
-    }
+        ))
+    };
+    let mut notes = scanned.table.clone();
+    notes.push_str(&new_entries(&scanned, app, lists.flagged, now, pr.number).unwrap_or_default());
+    let submission = Submission {
+        repo_id: app.meta.repo_id,
+        owner_id: app.meta.owner_id,
+        sha256: files
+            .iter()
+            .filter_map(|f| f.sha256.clone())
+            .chain(scanned.sha256.iter().cloned())
+            .collect(),
+    };
+    let detections = scanned.detections();
+    checks.push(flagged::compare(scanned.check, lists.flagged, &submission, &detections));
     let linux = linux_file(&app.manifest, &app.meta.assets).map(|a| FileRef {
         sha256: a
             .digest
@@ -652,6 +738,7 @@ impl Scanner for VirusTotal {
 
 #[cfg(test)]
 mod tests {
+    use super::super::test_support;
     use super::*;
 
     const SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -684,6 +771,13 @@ mod tests {
         fn wait(&mut self) {}
     }
 
+    fn named(engines: &[&str]) -> Detections {
+        engines
+            .iter()
+            .map(|e| (e.to_string(), "Generic.ml".to_string()))
+            .collect()
+    }
+
     fn scan(defender: bool) -> Scan {
         Scan {
             sha256: SHA.into(),
@@ -691,9 +785,9 @@ mod tests {
             engines: 60,
             defender,
             flagged_by: if defender {
-                vec!["Microsoft Defender".into()]
+                named(&["Microsoft Defender"])
             } else {
-                Vec::new()
+                Detections::new()
             },
         }
     }
@@ -734,7 +828,7 @@ mod tests {
             Lookup::Done(Scan {
                 flagged: by.len() as u32,
                 defender,
-                flagged_by: by.iter().map(|s| s.to_string()).collect(),
+                flagged_by: named(by),
                 ..scan(false)
             })
         };
@@ -743,7 +837,8 @@ mod tests {
                 answers: vec![answer],
                 ..FakeVt::default()
             };
-            virustotal_check(&[file(Some(SHA))], Some(&mut vt), 0)
+            let s = virustotal_check(&[file(Some(SHA))], Some(&mut vt), 0);
+            (s.check, s.table)
         };
         let (alone, _) = run(flagged(true, &["Microsoft Defender"]));
         assert_eq!(alone.outcome, Outcome::Human);
@@ -770,10 +865,46 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_file_gets_an_entry_unless_it_is_listed() {
+        const NOW: u64 = 1_797_897_600;
+        let mut app = test_support::app("v1.0.0", Some(1), Some(2), &[]);
+        app.manifest.id = "tool".into();
+        let scanned = |by: &[&str], defender: bool| Scanned {
+            flagged: vec![(
+                "tool-setup.exe".into(),
+                Scan {
+                    flagged: by.len() as u32,
+                    defender,
+                    flagged_by: named(by),
+                    ..scan(false)
+                },
+            )],
+            ..Scanned::nothing(Check::new(VIRUSTOTAL, Outcome::Fail, "x"))
+        };
+        let failed = scanned(&["APEX", "Microsoft Defender"], true);
+        let text = new_entries(&failed, &app, &[], NOW, Some(7)).unwrap();
+        let toml = text.split("```toml\n").nth(1).unwrap().split("```").next().unwrap();
+        let dir = test_support::registry("new-entry", &[]);
+        std::fs::write(dir.join(flagged::FILE), toml).unwrap();
+        let list = flagged::read(&dir).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+        assert_eq!(flagged::validate(&list), Vec::<String>::new());
+        assert_eq!(list[0].date, "2026-12-22");
+        assert_eq!((list[0].pull_request, list[0].sha256.as_str()), (7, SHA));
+        assert_eq!(list[0].engines, named(&["APEX", "Microsoft Defender"]));
+        assert_eq!(new_entries(&failed, &app, &list, NOW, Some(7)), None);
+        assert_eq!(
+            new_entries(&scanned(&["Microsoft Defender"], true), &app, &[], NOW, Some(7)),
+            None
+        );
+        assert_eq!(new_entries(&scanned(&["A", "B"], false), &app, &[], NOW, Some(7)), None);
+    }
+
+    #[test]
     fn a_long_list_of_engines_is_cut_short() {
         let names: Vec<String> = ["A", "B", "C", "D", "E", "F", "G"].map(String::from).to_vec();
-        assert_eq!(engine_list(&names), "A, B, C, D, E and 2 more");
-        assert_eq!(engine_list(&names[..1]), "A");
+        assert_eq!(engine_list(names.iter()), "A, B, C, D, E and 2 more");
+        assert_eq!(engine_list(names[..1].iter()), "A");
     }
 
     #[test]
