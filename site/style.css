@@ -146,10 +146,10 @@ code, pre, kbd { font-family: var(--mono); font-variant-ligatures: none; font-fe
 .top .star-split .n { padding: 0 14px 0 4px; border-left: 0; background: none; color: var(--muted); }
 .top .star-split:hover .n { color: var(--ink); }
 .top .button {
-  height: 36px; gap: 0.28em; padding: 0 14px; font-size: 14px;
-  border-color: var(--button-edge); background: var(--surface); color: var(--ink);
+  height: 36px; gap: 0.28em; padding: 0 14px; font-size: 14px; font-weight: 600;
+  border-color: var(--orange); background: var(--orange); color: #191816;
 }
-.top .button:hover { border-color: var(--edge-hover); }
+.top .button:hover { border-color: #ff7430; background: #ff7430; color: #191816; }
 .theme-toggle .sun, :root[data-theme="dark"] .theme-toggle .moon { display: none; }
 :root[data-theme="dark"] .theme-toggle .sun { display: block; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
