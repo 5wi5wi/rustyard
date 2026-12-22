@@ -1,0 +1,41 @@
+name: Whose turn
+
+# Keeps one label on every open pull request that says who it waits on
+# (CONTRIBUTING.md#maintainers). It runs main's code only, and reads pull
+# requests through the API, so the write token is safe for ones from forks.
+on:
+  workflow_run:
+    workflows: [Triage, CI, New app check, Registry]
+    types: [completed]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: turn
+
+jobs:
+  label:
+    name: Label
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      statuses: read
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/triage
+          persist-credentials: false
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { run } = require(`${process.env.GITHUB_WORKSPACE}/.github/triage/turn.cjs`);
+            await run({ github, context, core });

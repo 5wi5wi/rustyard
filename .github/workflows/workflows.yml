@@ -4,10 +4,10 @@ name: Workflows
 # pinned commits current.
 on:
   pull_request:
-    paths: [".github/workflows/**"]
+    paths: [".github/workflows/**", ".github/triage/**"]
   push:
     branches: [main]
-    paths: [".github/workflows/**"]
+    paths: [".github/workflows/**", ".github/triage/**"]
 
 permissions:
   contents: read
@@ -31,3 +31,12 @@ jobs:
             exit 1
           fi
           echo "Every action is pinned to a commit."
+
+  turn:
+    name: Turn labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node --test .github/triage/turn.test.cjs

@@ -313,14 +313,17 @@ Releases are automatic: the version, tag, signed binaries and every package chan
 
 ## Maintainers
 
-Every pull request that adds an app carries one label that says whose turn it is, once the New app check has run:
+Every open pull request carries one label that says who it waits on, once its checks have run:
 
 | Label | Whose turn |
 | --- | --- |
-| `waiting on author` | The contributor's: the check found something to fix, or a maintainer asked for changes. |
-| `waiting on maintainer` | A maintainer's: to decide what the check could not, or to merge it. |
+| `waiting on author` | The contributor's: a check failed, it conflicts with `main`, or a maintainer asked for changes. |
+| `waiting on maintainer` | A maintainer's: to review, decide what the check could not, or merge it. |
+| `blocked` | Nobody's yet: it is a draft, on `hold`, builds on another pull request, or VirusTotal stops it or is still analysing. |
 
-Triage also gives it one star band (`0-100 stars`, `100-1k stars`, `1k-10k stars` or `10k+ stars`): the band of the least-starred app it adds. The other labels a maintainer uses are `merge`, `hold` and `recheck`, described below.
+The Whose turn workflow sets it after each check and once an hour, with the rules in `.github/triage/turn.cjs`. Its log says why each pull request got its label. A label you set by hand stays: `blocked` until you take it off, the others until the author pushes or comments.
+
+Triage also gives a pull request that adds an app one star band (`0-100 stars`, `100-1k stars`, `1k-10k stars` or `10k+ stars`): the band of the least-starred app it adds. The other labels a maintainer uses are `merge`, `hold` and `recheck`, described below.
 
 A maintainer who asks for changes adds `waiting on author`. It comes off when the contributor pushes or comments. A comment from anyone outside the team, such as the person who suggested an app a maintainer added, hands the turn back to the maintainers. While it is on, the check's re-runs leave it in place.
 

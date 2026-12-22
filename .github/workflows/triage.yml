@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 env:
-  TURN_LABELS: '["waiting on maintainer", "waiting on author"]'
+  TURN_LABELS: '["waiting on maintainer", "waiting on author", "blocked"]'
 
 jobs:
   label:
@@ -133,7 +133,7 @@ jobs:
             const existing = new Set(live.labels.map((l) => l.name));
             const turns = JSON.parse(process.env.TURN_LABELS);
             const pushed = ["opened", "reopened", "synchronize"].includes(context.payload.action);
-            const oldTurns = pushed ? turns.filter((t) => existing.has(t) && !labels.has(t)) : [];
+            const oldTurns = pushed ? turns.filter((t) => t !== "blocked" && existing.has(t) && !labels.has(t)) : [];
             const toAdd = [...labels].filter((l) => !existing.has(l));
             core.info(`Labels: ${[...labels].join(", ") || "none"}; adding: ${toAdd.join(", ") || "none"}`);
             if (toAdd.length > 0) {
@@ -200,7 +200,7 @@ jobs:
     name: Whose turn
     if: >-
       (github.event.action == 'labeled' &&
-        (github.event.label.name == 'waiting on author' || github.event.label.name == 'waiting on maintainer')) ||
+        contains(fromJSON('["waiting on author", "waiting on maintainer", "blocked"]'), github.event.label.name)) ||
       (github.event_name == 'issue_comment' && github.event.comment.user.type != 'Bot' &&
         !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
         contains(github.event.issue.labels.*.name, 'waiting on author')) ||
