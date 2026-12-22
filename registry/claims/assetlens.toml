@@ -21,3 +21,9 @@ state = "yes"
 source = "extracted"
 evidence = "https://github.com/darktanz/assetlens/blob/6c20493a9436633636ca833544fd4d4468995388/README.md"
 quote = "Dark and Light themes: Switch modes from the top-right toggle without restarting."
+
+[vector-search]
+state = "yes"
+source = "extracted"
+evidence = "https://github.com/darktanz/assetlens/blob/e9bc49b7d7bfac9df7b73630e12a4a16423b2173/README.md"
+quote = "Combines CLIP embeddings with SQLite FTS5 keyword search"

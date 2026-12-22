@@ -1,5 +1,6 @@
 name = "AssetLens"
 repository = "https://github.com/darktanz/assetlens"
+icon = "https://raw.githubusercontent.com/darktanz/assetlens/HEAD/src-tauri/icons/icon.png"
 category = "productivity"
 gui = true
 keywords = ["3d", "models", "pbr", "textures", "telegram", "clip", "dinov2", "birefnet", "visual-search", "image-search"]
