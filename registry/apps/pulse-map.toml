@@ -1,0 +1,8 @@
+name = "PulseMap"
+repository = "https://github.com/ddsha441981/pulse_map"
+category = "data"
+kind = "library"
+keywords = ["cache", "hashmap", "lru", "lfu", "ttl", "no_std", "concurrent"]
+
+[packages]
+cargo = "pulse_map"
