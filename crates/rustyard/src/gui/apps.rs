@@ -1,5 +1,5 @@
 use super::*;
-use iced::widget::{Row, column, responsive};
+use iced::widget::{Row, center, column, responsive};
 use pixels::Ink;
 use rustyard_core::compat::Outcome;
 use rustyard_core::features::{Claim, State};
@@ -1442,15 +1442,67 @@ impl Rustyard {
         .into()
     }
 
-    fn back_label(&self) -> &'static str {
-        match self.page {
+    fn back_label(&self) -> String {
+        let place = match self.page {
+            Page::Discover if !self.query.trim().is_empty() => "search results",
             Page::Discover => "Discover",
-            Page::Browse => "Categories",
+            Page::Browse => {
+                return format!(
+                    "Back to {}",
+                    self.category.as_deref().map_or("Categories".into(), capitalize)
+                );
+            }
             Page::Apps => "My apps",
             Page::Oxidize => self.oxidize_label(),
             Page::Settings => "Settings",
             Page::Port => "Oxidize your app",
+        };
+        format!("Back to {place}")
+    }
+
+    /// The way out of an app's page and where the app sits. It stays above
+    /// the page as it scrolls.
+    pub(super) fn back_bar(&self) -> Option<Element<'_, Message>> {
+        let id = self.detail.as_ref()?;
+        let back = tooltip(
+            button(center(pixels::glyph(pixels::CHEVRON_LEFT, 1.5)))
+                .width(32)
+                .height(32)
+                .padding(0)
+                .style(style::secondary)
+                .on_press(Message::Back),
+            container(text(self.back_label()).size(12))
+                .padding([7, 10])
+                .style(style::hint),
+            tooltip::Position::Bottom,
+        )
+        .gap(6);
+        let mut trail = row![back].spacing(12).align_y(Alignment::Center);
+        if let Some(app) = self.index.app(id) {
+            let mut path = row![].spacing(8).align_y(Alignment::Center);
+            if let Some(c) = &app.manifest.category {
+                path = path
+                    .push(
+                        button(text(capitalize(c)).size(14))
+                            .padding(0)
+                            .style(style::link)
+                            .on_press(Message::Category(Some(c.clone()))),
+                    )
+                    .push(faint("/").size(14));
+            }
+            trail = trail.push(path.push(muted(app.manifest.name.clone()).size(14)));
         }
+        Some(
+            container(container(trail).width(FILL).max_width(PAGE_WIDTH))
+                .padding(iced::Padding {
+                    top: 4.0,
+                    right: PAGE_MARGIN,
+                    bottom: 8.0,
+                    left: PAGE_MARGIN,
+                })
+                .center_x(FILL)
+                .into(),
+        )
     }
 
     /// The steps an app's page offers, the main one first, in ink.
@@ -1543,30 +1595,10 @@ impl Rustyard {
     /// and what it is, a panel of what to do with it, what it replaces and
     /// how it installs, with its details in a column on the right.
     pub(super) fn detail_view(&self, id: &str) -> Element<'_, Message> {
-        let back = button(text(self.back_label()).size(14))
-            .padding(0)
-            .style(style::link)
-            .on_press(Message::Back);
         let Some(app) = self.index.app(id) else {
-            return column![back, muted("This application is no longer in the registry.")]
-                .spacing(16)
-                .into();
+            return muted("This application is no longer in the registry.").into();
         };
         let receipt = self.receipt(id);
-
-        let slash = || faint("/").size(14);
-        let mut trail = row![back, slash()].spacing(8).align_y(Alignment::Center);
-        if let Some(c) = &app.manifest.category {
-            trail = trail
-                .push(
-                    button(text(capitalize(c)).size(14))
-                        .padding(0)
-                        .style(style::link)
-                        .on_press(Message::Category(Some(c.clone()))),
-                )
-                .push(slash());
-        }
-        trail = trail.push(muted(app.manifest.name.clone()).size(14));
 
         let mut chips = row![].spacing(6).align_y(Alignment::Center);
         if app.manifest.kind != Kind::Application {
@@ -1758,7 +1790,6 @@ impl Rustyard {
             row![main, side].spacing(32).align_y(Alignment::Start).into()
         };
         column![
-            trail,
             header,
             actions,
             (!notices.is_empty()).then(|| Column::with_children(notices).spacing(10)),
@@ -2809,6 +2840,29 @@ mod tests {
     fn opened(name: &str) -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-{name}-{}", std::process::id()));
         Rustyard::boot_in(Paths::under(dir)).0
+    }
+
+    #[test]
+    fn an_app_page_has_a_back_button_that_says_where_it_goes() {
+        let renderer = software_renderer();
+        let mut app = opened("back-button");
+        assert!(app.back_bar().is_none(), "a list has nowhere to go back to");
+        let id = app.index.apps[0].id().to_string();
+        let name = app.index.apps[0].manifest.name.clone();
+        for (from, says) in [
+            (Message::Nav(Page::Discover), "Back to Discover"),
+            (Message::Nav(Page::Browse), "Back to Categories"),
+            (Message::Category(Some("terminal".into())), "Back to Terminal"),
+            (Message::Query("grep".into()), "Back to search results"),
+            (Message::Nav(Page::Apps), "Back to My apps"),
+        ] {
+            let _ = app.update(from);
+            let _ = app.update(Message::Open(id.clone()));
+            let bar = app.back_bar().expect("an app's page has a way back");
+            let (_, texts) = lay_out(bar, Size::new(600.0, 60.0), &renderer);
+            assert_eq!(app.back_label(), says);
+            assert!(texts.iter().any(|(t, _)| *t == name), "{name}: {texts:?}");
+        }
     }
 
     /// The texts of `id`'s page, from the top.

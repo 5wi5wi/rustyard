@@ -240,6 +240,44 @@ fn escape_closes_what_is_on_top() {
 }
 
 #[test]
+fn the_mouse_and_keyboard_go_back_unless_something_covers_the_page() {
+    use iced::keyboard::{Event, Key, Location, Modifiers, key};
+    use iced::mouse::{Button, Event::ButtonPressed};
+    let alt_left = Event::KeyPressed {
+        key: Key::Named(key::Named::ArrowLeft),
+        modified_key: Key::Named(key::Named::ArrowLeft),
+        physical_key: key::Physical::Code(key::Code::ArrowLeft),
+        location: Location::Standard,
+        modifiers: Modifiers::ALT,
+        text: None,
+        repeat: false,
+    };
+    let mouse = |button| {
+        mouse_shortcut(
+            iced::Event::Mouse(ButtonPressed(button)),
+            iced::event::Status::Ignored,
+            iced::window::Id::unique(),
+        )
+    };
+    assert!(mouse(Button::Left).is_none());
+
+    let (_home, mut app) = opened("back-shortcuts");
+    let id = ids(&app, 1).remove(0);
+    for back in [mouse(Button::Back), shortcut(alt_left)] {
+        let back = back.expect("it goes back");
+        app.receipts = vec![receipt(&id, &[])];
+        let _ = app.update(Message::Open(id.clone()));
+        let _ = app.update(Message::AskUninstall(id.clone()));
+        let _ = app.update(back.clone());
+        assert!(app.detail.is_some() && app.dialog.is_some());
+        let _ = app.update(Message::Cancel);
+        let _ = app.update(back.clone());
+        assert!(app.detail.is_none());
+        assert_eq!(app.update(back).units(), 0, "a list keeps its place");
+    }
+}
+
+#[test]
 fn the_search_field_is_out_of_reach_under_a_question() {
     let (_home, mut app) = opened("search-under");
     assert!(app.update(Message::FocusSearch).units() > 0);

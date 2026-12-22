@@ -482,6 +482,7 @@ impl Rustyard {
                 self.show_tech = false;
                 return Task::batch([self.plan(id), to_top()]);
             }
+            Message::Back if self.detail.is_none() || self.modal() || self.walk.is_some() => {}
             Message::Back => {
                 self.detail = None;
                 return scroll_to(self.list_offset);

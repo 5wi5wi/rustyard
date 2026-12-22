@@ -84,10 +84,17 @@ fn shortcut(event: iced::keyboard::Event) -> Option<Message> {
     };
     match key.as_ref() {
         Key::Named(iced::keyboard::key::Named::Escape) if !repeat => Some(Message::Escape),
+        Key::Named(iced::keyboard::key::Named::ArrowLeft) if modifiers.alt() && !repeat => Some(Message::Back),
+        Key::Character("[") if modifiers.command() && !repeat => Some(Message::Back),
         Key::Character("/") if !modifiers.command() => Some(Message::FocusSearch),
         Key::Character("f" | "k") if modifiers.command() => Some(Message::FocusSearch),
         _ => None,
     }
+}
+
+fn mouse_shortcut(event: iced::Event, _: iced::event::Status, _: iced::window::Id) -> Option<Message> {
+    use iced::mouse::{Button, Event::ButtonPressed};
+    matches!(event, iced::Event::Mouse(ButtonPressed(Button::Back))).then_some(Message::Back)
 }
 
 pub fn run() -> Result<(), String> {
@@ -1118,6 +1125,7 @@ impl Rustyard {
             iced::system::theme_changes().map(Message::SystemTheme),
             iced::window::resize_events().map(|(_, size)| Message::Resized(size.width)),
             iced::keyboard::listen().filter_map(shortcut),
+            iced::event::listen_with(mouse_shortcut),
             if moving {
                 iced::window::frames().map(Message::Tick)
             } else if ambient {
@@ -1360,7 +1368,12 @@ impl Rustyard {
         let divider = container(Space::new()).width(1).height(FILL).style(style::divider);
         let strip = container(chrome::strip(true));
         (
-            row![self.sidebar(), divider, column![strip, main, bar]].into(),
+            row![
+                self.sidebar(),
+                divider,
+                column![column![strip, self.back_bar()], main, bar]
+            ]
+            .into(),
             bar_shown,
         )
     }
@@ -1499,6 +1512,7 @@ mod tests {
     #[test]
     fn going_back_returns_to_the_place_the_list_was_left() {
         let mut app = opened();
+        app.walk = None;
         let ids: Vec<String> = app.index.apps.iter().take(2).map(|a| a.id().to_string()).collect();
         app.released_at.set(1234.0);
         let _ = app.update(Message::Open(ids[0].clone()));
