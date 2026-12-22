@@ -752,11 +752,14 @@ html:has(.jump) { scroll-padding-top: 68px; }
 .people p { margin: 0; color: var(--body); font-size: 14px; }
 .avatar { display: block; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 50%; background: var(--surface); object-fit: cover; }
 span.avatar { display: grid; place-items: center; color: var(--muted); font-weight: 600; }
-.faces { list-style: none; padding: 0; margin: 0; max-width: 820px; display: flex; flex-wrap: wrap; gap: 10px; }
-.faces a { display: block; border-radius: 50%; }
-.faces .avatar { width: 60px; height: 60px; font-size: 22px; transition: transform 0.15s ease, border-color 0.15s ease; }
+.contributors h3 { display: flex; align-items: center; gap: 12px; margin: 32px 0 16px; font-size: 20px; }
+.contributors h3 img { image-rendering: pixelated; }
+.faces { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 20px 10px; color: var(--muted); font-size: 13px; text-align: center; }
+.faces li { min-width: 0; }
+.faces a { display: block; border-radius: 12px; color: var(--body); text-decoration: none; }
+.faces b { display: block; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.faces .avatar { width: 60px; height: 60px; margin: 0 auto 6px; font-size: 22px; transition: transform 0.15s ease, border-color 0.15s ease; }
 .faces a:hover .avatar { transform: translateY(-2px); border-color: var(--edge-hover); }
-.faces a:focus-visible { border-radius: 50%; }
 @media (prefers-reduced-motion: reduce) { .faces .avatar { transition: none; } .faces a:hover .avatar { transform: none; } }
 
 /* The README's pixel icons: 54 pixels on cards, 36 beside a heading, both

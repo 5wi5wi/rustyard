@@ -213,7 +213,7 @@ If your app is in the registry, add the badge to its README. It links to the app
 
 ## Contributors
 
-<p align="center">Thank you to everyone who has added an app, fixed a bug or improved Rustyard.</p>
+<p align="center">Thank you to everyone who has added an app, fixed a bug or improved Rustyard. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a href="CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>
 
 <p align="center"><a href="https://rustyard.store/about/#thanks">
  <picture>
@@ -222,14 +222,5 @@ If your app is in the registry, add the badge to its README. It links to the app
    <img alt="Rustyard's contributors" src="https://rustyard.store/contributors-light.svg" width="720" />
  </picture>
 </a></p>
-
-<br>
-
-<p align="center">
-  <a href="https://rustyard.store"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://rustyard.store/art/footer-night.svg">
-    <img src="site/art/footer.svg" width="100%" alt="A yard of shipping containers at sunset.">
-  </picture></a>
-</p>
 
 <p align="center"><sub><a href="https://rustyard.store">rustyard.store</a> · <a href="https://rustyard.store/get/">Download</a> · <a href="CONTRIBUTING.md#add-an-app">Add an app</a> · <a href="docs/FAQ.md">FAQ</a></sub></p>

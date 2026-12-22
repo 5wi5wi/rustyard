@@ -2,7 +2,7 @@
 
 use crate::alternatives::replaced_programs;
 use crate::layout::{breadcrumbs, command, features, json_ld, layout, pixel};
-use crate::people::{Contributor, Faces, avatar};
+use crate::people::{Contributor, Faces, avatar, badge_file, crew};
 use crate::rustyard::{API, GLAMA_CONNECTOR, REPLACES, REPO, SITE, TO_REPO, rustyard_version};
 use crate::static_files::{BADGE, asset};
 use crate::text::{esc, listed};
@@ -282,6 +282,51 @@ pub(super) fn signing_page() -> String {
     )
 }
 
+/// The same people in the same order as the README's picture, with links.
+fn contributors(thanks: &[Contributor]) -> String {
+    if thanks.is_empty() {
+        return String::new();
+    }
+    let crew = crew(thanks);
+    let mut out = format!(
+        r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>"#
+    );
+    if !crew.mvps.is_empty() {
+        let _ = write!(
+            out,
+            r#"<h3><img src="{}" width="33" height="24" alt="">MVPs</h3>{}"#,
+            asset("art/crown.svg"),
+            faces_grid(&crew.mvps)
+        );
+    }
+    for (level, people) in &crew.levels {
+        let _ = write!(
+            out,
+            r#"<h3><img src="{}" width="216" height="60" alt="{}"></h3>{}"#,
+            asset(&badge_file(level)),
+            level.name,
+            faces_grid(people)
+        );
+    }
+    out.push_str("</section>\n");
+    out
+}
+
+fn faces_grid(people: &[&Contributor]) -> String {
+    let faces: String = people
+        .iter()
+        .map(|c| {
+            format!(
+                r#"<li><a {TO_REPO} href="https://github.com/{0}" title="{0}">{1}<b>{0}</b></a>{2}</li>"#,
+                c.login,
+                avatar(c),
+                c.work.summary()
+            )
+        })
+        .collect();
+    format!(r#"<ul class="faces">{faces}</ul>"#)
+}
+
 pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
     let summary = esc(&credits::summary()).replace(
         credits::EMPLOYER.0,
@@ -305,7 +350,7 @@ pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
             esc(&p.login.to_lowercase()),
             avatar(faces.team.iter().find(|c| c.login == p.login).unwrap_or(&Contributor {
                 login: p.login.to_string(),
-                avatar: None,
+                ..Contributor::default()
             })),
             esc(p.name),
             links.join(" · ")
@@ -332,23 +377,7 @@ pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
             ),
         ])
     );
-    if !faces.thanks.is_empty() {
-        let grid: String = faces
-            .thanks
-            .iter()
-            .map(|c| {
-                format!(
-                    r#"<li><a {TO_REPO} href="https://github.com/{0}" title="{0}" aria-label="{0}">{1}</a></li>"#,
-                    c.login,
-                    avatar(c)
-                )
-            })
-            .collect();
-        let _ = writeln!(
-            body,
-            r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard.</p><ul class="faces">{grid}</ul></section>"#
-        );
-    }
+    body.push_str(&contributors(&faces.thanks));
     body.push_str(ARTWORK);
     let mut graph = vec![json!({
         "@type": "AboutPage",
@@ -377,7 +406,7 @@ pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
 mod tests {
     use super::*;
     use crate::data_files::llms;
-    use crate::test_support::{main_of, page_at, thanks, without_tags};
+    use crate::test_support::{crew_members, main_of, page_at, thanks, without_tags};
     use rustyard_core::registry::bundled;
 
     #[test]
@@ -390,11 +419,21 @@ mod tests {
         };
         let about = about_page(&index, &faces);
         assert!(about.contains(
-            r#"<li><a referrerpolicy="origin" href="https://github.com/Squirreljetpack" title="Squirreljetpack" aria-label="Squirreljetpack"><img class="avatar" src="/avatars/0a1b2c3d4e5f6071.png" width="40" height="40" alt="" loading="lazy"></a></li>"#
+            r#"<li><a referrerpolicy="origin" href="https://github.com/Squirreljetpack" title="Squirreljetpack"><img class="avatar" src="/avatars/0a1b2c3d4e5f6071.png" width="40" height="40" alt="" loading="lazy"><b>Squirreljetpack</b></a></li>"#
         ));
         assert!(about.contains(
-            r#"<li><a referrerpolicy="origin" href="https://github.com/erkamyaman" title="erkamyaman" aria-label="erkamyaman"><span class="avatar" aria-hidden="true">E</span></a></li>"#
+            r#"<li><a referrerpolicy="origin" href="https://github.com/erkamyaman" title="erkamyaman"><span class="avatar" aria-hidden="true">E</span><b>erkamyaman</b></a></li>"#
         ));
+    }
+
+    #[test]
+    fn the_about_page_shows_mvps_first_and_then_the_highest_level() {
+        let html = contributors(&crew_members());
+        let at = |text: &str| html.find(text).unwrap_or_else(|| panic!("no {text} in {html}"));
+        assert!(at("MVPs</h3>") < at(r#"href="https://github.com/fixer""#));
+        assert!(at("<b>fixer</b>") < at(r#"alt="Rigger""#));
+        assert!(at("<b>three</b></a>1 app") < at(r#"alt="Deckhand""#));
+        assert!(at(r#"alt="Deckhand""#) < at("<b>one</b>"));
     }
 
     #[test]
@@ -404,6 +443,7 @@ mod tests {
         faces.team.push(Contributor {
             login: PEOPLE[0].login.to_string(),
             avatar: thanks()[0].avatar.clone(),
+            ..Contributor::default()
         });
         let about = about_page(&index, &faces);
         let card = |p: &Person| {

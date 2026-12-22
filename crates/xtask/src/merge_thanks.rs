@@ -1,25 +1,9 @@
-use crate::release_thanks::{REPO, is_thanked};
-use rustyard_core::credits::{LEVELS, Level};
+use crate::release_thanks::REPO;
+use rustyard_core::crew::{FEATURE_LABEL, Level, MERGED_JQ, Merged, is_thanked, level};
 use std::collections::BTreeMap;
 use std::process::Command;
 
 const SITE: &str = "https://rustyard.store";
-
-/// A pull request merged into `main`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Merged {
-    number: u64,
-    login: String,
-    /// GitHub's type for the author: `User` or `Bot`.
-    kind: String,
-    /// ISO 8601 in UTC, so it sorts as text.
-    merged_at: String,
-    labels: Vec<String>,
-}
-
-/// Triage sets this from a title's `feat`. With the scope `registry` the title
-/// describes a listing, not a feature of Rustyard.
-const FEATURE_LABEL: &str = "enhancement";
 
 /// A kind of work to collect, shown by the labels Triage sets.
 struct Stamp {
@@ -85,9 +69,8 @@ const STAMPS: [Stamp; 8] = [
 pub fn run(number: &str) -> Result<(), String> {
     let number: u64 = number.parse().map_err(|_| format!("not a number: {number}"))?;
     let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| REPO.to_string());
-    let fields = r#"select(.merged_at != null and .base.ref == "main" and .user != null) | [.number, .user.login, .user.type, .merged_at, ([.labels[].name] | join(",")), .title] | @tsv"#;
-    let this = gh(&format!("repos/{repo}/pulls/{number}"), fields)?;
-    let Some(this) = this.lines().find_map(parse_merged) else {
+    let this = gh(&format!("repos/{repo}/pulls/{number}"), MERGED_JQ)?;
+    let Some(this) = this.lines().find_map(Merged::parse) else {
         return Ok(());
     };
     if !is_thanked(&this.login, &this.kind) {
@@ -95,9 +78,9 @@ pub fn run(number: &str) -> Result<(), String> {
     }
     let listed = gh(
         &format!("repos/{repo}/pulls?state=closed&base=main&per_page=100"),
-        &format!(".[] | {fields}"),
+        &format!(".[] | {MERGED_JQ}"),
     )?;
-    let history = history(&this, listed.lines().filter_map(parse_merged));
+    let history = history(&this, listed.lines().filter_map(Merged::parse));
     let added = gh(
         &format!("repos/{repo}/pulls/{number}/files?per_page=100"),
         r#".[] | select(.status == "added" and (.filename | startswith("registry/apps/"))) | [.filename, (.patch // "" | capture("(?m)^\\+repository\\s*=\\s*\"https://github\\.com/(?<owner>[^/\"]+)/") | .owner)] | @tsv"#,
@@ -125,32 +108,6 @@ fn gh(path: &str, jq: &str) -> Result<String, String> {
         ));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-}
-
-fn parse_merged(line: &str) -> Option<Merged> {
-    let mut parts = line.split('\t');
-    let mut pull = Merged {
-        number: parts.next()?.parse().ok()?,
-        login: parts.next()?.to_string(),
-        kind: parts.next()?.to_string(),
-        merged_at: parts.next()?.to_string(),
-        labels: parts
-            .next()?
-            .split(',')
-            .filter(|l| !l.is_empty())
-            .map(str::to_string)
-            .collect(),
-    };
-    if is_registry_title(parts.next()?) {
-        pull.labels.retain(|l| l != FEATURE_LABEL);
-    }
-    Some(pull)
-}
-
-fn is_registry_title(title: &str) -> bool {
-    title
-        .split_once(':')
-        .is_some_and(|(kind, _)| kind.trim_end_matches('!').ends_with("(registry)"))
 }
 
 /// An added app's id and the owner of its repository.
@@ -190,12 +147,6 @@ fn history(this: &Merged, listed: impl Iterator<Item = Merged>) -> Vec<Merged> {
     pulls
 }
 
-fn level(merged: usize) -> (&'static Level, Option<&'static Level>) {
-    let next = LEVELS.iter().position(|l| l.merged > merged);
-    let reached = next.unwrap_or(LEVELS.len()).saturating_sub(1);
-    (&LEVELS[reached], next.map(|i| &LEVELS[i]))
-}
-
 /// Their place among the people to thank, by first merge.
 fn contributor_number(history: &[Merged], login: &str) -> usize {
     let mut seen: Vec<&str> = Vec::new();
@@ -211,7 +162,7 @@ fn contributor_number(history: &[Merged], login: &str) -> usize {
 }
 
 fn has_stamp(p: &Merged, stamp: &Stamp) -> bool {
-    p.labels.iter().any(|l| stamp.labels.contains(&l.as_str()))
+    stamp.labels.iter().any(|l| p.has_label(l))
 }
 
 fn pull_requests(n: usize) -> String {
@@ -265,6 +216,12 @@ fn comment(repo: &str, history: &[Merged], this: &Merged, own: &[&str]) -> Strin
         ));
     }
 
+    if this.changes_rustyard() && !theirs[..merged - 1].iter().any(|p| p.changes_rustyard()) {
+        parts.push(format!(
+            "**You are a Rustyard MVP.** You improved Rustyard itself. The five with the most changes to it lead the [contributors in the README](https://github.com/{repo}#contributors)."
+        ));
+    }
+
     if !own.is_empty() {
         let badges: Vec<String> = own
             .iter()
@@ -305,6 +262,7 @@ fn badge(repo: &str, level: &Level, login: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustyard_core::crew::LEVELS;
 
     fn merged(number: u64, login: &str, labels: &[&str]) -> Merged {
         Merged {
@@ -313,6 +271,7 @@ mod tests {
             kind: "User".into(),
             merged_at: format!("2026-12-20T00:00:{number:02}Z"),
             labels: labels.iter().map(|l| l.to_string()).collect(),
+            title: "Change something".into(),
         }
     }
 
@@ -401,21 +360,23 @@ That makes 4 merged pull requests, Rigger.
         let text = comment_on_last(&pulls, &[]);
         assert!(text.contains("**Level up!** 3 merged pull requests make you a **Rigger**."));
         assert!(text.contains("New on your stamp card:\n\n- 🔧 **Wrench**: fixed a bug\n\n📦🔧 2 of 8 stamps"));
+        assert!(!text.contains("MVP"));
     }
 
     #[test]
-    fn levels_start_at_their_count_and_end_at_the_top() {
-        let names = |n| {
-            let (now, next) = level(n);
-            (now.name, next.map(|l| l.name))
-        };
-        assert_eq!(names(1), ("Deckhand", Some("Rigger")));
-        assert_eq!(names(2), ("Deckhand", Some("Rigger")));
-        assert_eq!(names(24), ("Crane operator", Some("Foreman")));
-        assert_eq!(names(25), ("Foreman", Some("Harbourmaster")));
-        assert_eq!(names(50), ("Harbourmaster", None));
-        assert_eq!(names(99), ("Harbourmaster", None));
-        assert!(LEVELS.is_sorted_by(|a, b| a.merged < b.merged));
+    fn the_first_change_to_rustyard_itself_makes_an_mvp() {
+        let pulls = [
+            merged(1, "iamdarkle", &["new app"]),
+            merged(2, "iamdarkle", &["bug"]),
+            merged(3, "iamdarkle", &["bug"]),
+        ];
+        assert!(comment_on_last(&pulls[..2], &[]).contains("**You are a Rustyard MVP.**"));
+        assert!(!comment_on_last(&pulls, &[]).contains("MVP"));
+    }
+
+    #[test]
+    fn the_site_workflow_saves_pull_requests_the_same_way() {
+        assert!(include_str!("../../../.github/workflows/site.yml").contains(MERGED_JQ));
     }
 
     #[test]
@@ -428,32 +389,6 @@ That makes 4 merged pull requests, Rigger.
         ];
         let numbers: Vec<u64> = history(&this, listed.into_iter()).iter().map(|p| p.number).collect();
         assert_eq!(numbers, [4, 5]);
-    }
-
-    #[test]
-    fn reads_what_gh_prints() {
-        assert_eq!(
-            parse_merged("7\terkamyaman\tUser\t2026-12-20T00:00:07Z\tnew app,0-100 stars\tAdd x"),
-            Some(merged(7, "erkamyaman", &["new app", "0-100 stars"]))
-        );
-        assert_eq!(
-            parse_merged("7\terkamyaman\tUser\t2026-12-20T00:00:07Z\t\tAdd x"),
-            Some(merged(7, "erkamyaman", &[]))
-        );
-        assert_eq!(parse_merged("garbage"), None);
-    }
-
-    #[test]
-    fn a_registry_title_is_no_feature_but_can_fix_a_bug() {
-        let labels = |title: &str| {
-            parse_merged(&format!(
-                "7\terkamyaman\tUser\t2026-12-20T00:00:07Z\tregistry,enhancement,bug\t{title}"
-            ))
-            .unwrap()
-            .labels
-        };
-        assert_eq!(labels("fix(registry): correct a download"), ["registry", "bug"]);
-        assert_eq!(labels("fix: read (registry): notes").len(), 3);
     }
 
     #[test]

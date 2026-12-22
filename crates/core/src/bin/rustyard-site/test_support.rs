@@ -1,7 +1,7 @@
 //! What tests of several modules share.
 
 use crate::generate::pages;
-use crate::people::{Contributor, Faces};
+use crate::people::{Contributor, Faces, Work};
 use crate::pictures::Picture;
 use crate::requests::{Request, Requests};
 use rustyard_core::features::{Claim, State};
@@ -26,12 +26,29 @@ pub(super) fn thanks() -> Vec<Contributor> {
                 path: "/avatars/0a1b2c3d4e5f6071.png".into(),
                 png: vec![1, 2, 3],
             }),
+            ..Contributor::default()
         },
         Contributor {
             login: "erkamyaman".into(),
-            avatar: None,
+            ..Contributor::default()
         },
     ]
+}
+
+/// A contributor on each of the two lowest levels, and an MVP.
+pub(super) fn crew_members() -> Vec<Contributor> {
+    let person = |login: &str, merged, on_rustyard| Contributor {
+        login: login.into(),
+        avatar: None,
+        work: Work {
+            merged,
+            apps: 1,
+            fixes: 0,
+            improvements: 0,
+            on_rustyard,
+        },
+    };
+    vec![person("one", 1, 0), person("three", 3, 0), person("fixer", 1, 1)]
 }
 
 /// A request of each kind, on the bundled index: open, being built and ready.

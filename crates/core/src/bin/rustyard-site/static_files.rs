@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn every_crew_level_has_its_badge() {
-        for level in rustyard_core::credits::LEVELS {
+        for level in rustyard_core::crew::LEVELS {
             let file = format!("crew/{}.svg", level.slug);
             let (_, svg) = FILES.iter().find(|(name, _)| *name == file).expect(&file);
             let svg = std::str::from_utf8(svg).unwrap();

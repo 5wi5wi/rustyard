@@ -1,4 +1,4 @@
-use rustyard_core::credits::PEOPLE;
+use rustyard_core::crew::is_thanked;
 use std::collections::BTreeMap;
 use std::process::Command;
 
@@ -72,14 +72,6 @@ fn parse_pull(line: &str) -> Option<Pull> {
         login: parts.next()?.to_string(),
         kind: parts.next()?.to_string(),
     })
-}
-
-/// The team is credited on its own, and bots are not people to thank.
-pub fn is_thanked(login: &str, kind: &str) -> bool {
-    kind == "User"
-        && !login.ends_with("[bot]")
-        && !login.ends_with("-bot")
-        && !PEOPLE.iter().any(|t| t.login.eq_ignore_ascii_case(login))
 }
 
 /// Markdown that @-mentions each contributor once, with their pull requests,

@@ -56,46 +56,6 @@ pub fn names() -> String {
     }
 }
 
-/// A contributor's level in the crew, from their merged pull requests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Level {
-    pub name: &'static str,
-    /// Its badge is `https://rustyard.store/crew/<slug>.svg`. People copy that
-    /// address into their profiles, so it never changes.
-    pub slug: &'static str,
-    /// Merged pull requests it takes.
-    pub merged: usize,
-}
-
-/// Lowest first.
-pub const LEVELS: [Level; 5] = [
-    Level {
-        name: "Deckhand",
-        slug: "deckhand",
-        merged: 1,
-    },
-    Level {
-        name: "Rigger",
-        slug: "rigger",
-        merged: 3,
-    },
-    Level {
-        name: "Crane operator",
-        slug: "crane-operator",
-        merged: 10,
-    },
-    Level {
-        name: "Foreman",
-        slug: "foreman",
-        merged: 25,
-    },
-    Level {
-        name: "Harbourmaster",
-        slug: "harbourmaster",
-        merged: 50,
-    },
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
