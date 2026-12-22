@@ -205,7 +205,7 @@ mod tests {
             assert_eq!(found, with_it, "{files:?}");
             assert_eq!(llms(&index).contains("install.ps1"), files.len() == 4, "{files:?}");
             // The front page still has the download and the other commands.
-            let home = home(&index);
+            let home = home(&index, &Requests::default());
             assert!(home.contains(r#"<a class="button big windows""#), "{files:?}");
             assert!(home.contains(r#"<p class="cmd macos">"#), "{files:?}");
         }

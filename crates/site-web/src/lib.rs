@@ -12,6 +12,8 @@ mod votes;
 mod catalog;
 #[cfg(feature = "search")]
 pub mod search;
+#[cfg(feature = "search")]
+mod wanted;
 
 use wasm_bindgen::prelude::*;
 

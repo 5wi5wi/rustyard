@@ -58,7 +58,7 @@ impl Requests {
 
     /// Those with no alternative listed yet, and those that have one now
     /// with the program it is for. Each most votes first, then by name.
-    fn sorted<'a>(&'a self, index: &'a Index) -> (Vec<&'a Request>, Vec<(&'a Request, &'a Incumbent)>) {
+    pub(super) fn sorted<'a>(&'a self, index: &'a Index) -> (Vec<&'a Request>, Vec<(&'a Request, &'a Incumbent)>) {
         let mut all: Vec<&Request> = self.0.iter().flatten().collect();
         all.sort_by(|a, b| {
             b.votes
