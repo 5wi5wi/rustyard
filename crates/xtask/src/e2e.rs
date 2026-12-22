@@ -87,6 +87,12 @@ pub fn run(rustyard: &Path) -> Result {
             check(desktop_entry.is_file(), "no launcher")?;
             let valid = Command::new("desktop-file-validate").arg(&desktop_entry).status();
             check(valid.is_ok_and(|s| s.success()), "the launcher is not valid")?;
+            check(
+                read(&desktop_entry)?
+                    .lines()
+                    .any(|line| line.starts_with("Categories=")),
+                "the launcher has no menu category",
+            )?;
             let program = read(&desktop_entry)?
                 .lines()
                 .find_map(|line| line.strip_prefix("Exec=\"")?.strip_suffix('"').map(PathBuf::from));

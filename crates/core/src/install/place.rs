@@ -636,15 +636,7 @@ pub(super) fn place(
     }
 
     if let Some(entry) = desktop_entry {
-        let exec = target
-            .join(&main)
-            .to_string_lossy()
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"");
-        let text = format!(
-            "[Desktop Entry]\nType=Application\nName={}\nExec=\"{exec}\"\nTerminal=false\nComment=Installed by Rustyard\n",
-            app.manifest.name.replace(['\n', '\r'], " ")
-        );
+        let text = launcher::text(&app.manifest, &target, &main, files);
         receipts::write_atomic(&entry, text.as_bytes())?;
         r.files.push(entry);
     }

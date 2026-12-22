@@ -20,6 +20,7 @@ mod ahead;
 #[cfg(test)]
 mod finish_tests;
 mod launch;
+mod launcher;
 #[cfg(test)]
 mod layout_tests;
 mod place;

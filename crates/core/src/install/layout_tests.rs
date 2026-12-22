@@ -106,6 +106,97 @@ fn the_exact_name_wins_over_a_similar_one() {
     assert_eq!(fs::read(&r.executables[0]).unwrap(), b"exact");
 }
 
+fn launcher(category: &str, files: &[File]) -> (String, PathBuf, Cleanup) {
+    let dir = crate::archive::tests::temp_dir("launcher");
+    let cleanup = Cleanup(dir.clone());
+    let paths = Paths::under(dir.join("home"));
+    let content = dir.join("content");
+    let files = unpack(&content, files);
+    let mut app = app(&["tool"]);
+    app.manifest.category = Some(category.into());
+    let gui = Receipt { gui: true, ..receipt() };
+    place(&app, &host(Os::Linux), &paths, &content, &files, gui).unwrap();
+    let text = fs::read_to_string(paths.desktop_entries.join("rustyard-tool.desktop")).unwrap();
+    (text, paths.apps.join("tool"), cleanup)
+}
+
+fn icon_line(icon: &Path) -> String {
+    format!("Icon={}", icon.to_string_lossy().replace('\\', "\\\\"))
+}
+
+fn has_line(text: &str, line: &str) -> bool {
+    text.lines().any(|l| l == line)
+}
+
+#[test]
+fn a_launcher_uses_the_icon_and_categories_the_app_ships() {
+    let shipped = b"[Desktop Entry]\nType=Application\nName=Tool\nExec=tool %F\nIcon=org.example.tool\n\
+        Categories=Office;WordProcessor;\n[Desktop Action new]\nIcon=other\nCategories=Game;\n";
+    let (text, target, _cleanup) = launcher(
+        "productivity",
+        &[
+            ("tool-1/bin/tool", true, ELF),
+            ("tool-1/share/applications/org.example.tool.desktop", false, shipped),
+            (
+                "tool-1/share/icons/hicolor/64x64/apps/org.example.tool.png",
+                false,
+                b"png",
+            ),
+            (
+                "tool-1/share/icons/hicolor/256x256/apps/org.example.tool.png",
+                false,
+                b"png",
+            ),
+            ("tool-1/share/icons/hicolor/512x512/apps/other.png", false, b"png"),
+        ],
+    );
+    let icon = target.join("tool-1/share/icons/hicolor/256x256/apps/org.example.tool.png");
+    assert!(has_line(&text, &icon_line(&icon)), "{text}");
+    assert!(has_line(&text, "Categories=Office;WordProcessor;"), "{text}");
+}
+
+#[test]
+fn a_launcher_without_a_shipped_entry_uses_the_registry_category() {
+    let (text, target, _cleanup) = launcher(
+        "games",
+        &[
+            ("bin/tool", true, ELF),
+            ("share/icons/hicolor/512x512/apps/tool.png", false, b"png"),
+            ("share/icons/hicolor/scalable/apps/tool.svg", false, b"svg"),
+            ("share/icons/hicolor/symbolic/apps/tool-symbolic.svg", false, b"svg"),
+        ],
+    );
+    let icon = target.join("share/icons/hicolor/scalable/apps/tool.svg");
+    assert!(has_line(&text, &icon_line(&icon)), "{text}");
+    assert!(has_line(&text, "Categories=Game;"), "{text}");
+}
+
+#[test]
+fn a_launcher_does_not_guess_between_icons() {
+    let (text, _, _cleanup) = launcher(
+        "terminal",
+        &[
+            ("tool", true, ELF),
+            ("share/icons/hicolor/64x64/apps/one.png", false, b"png"),
+            ("share/icons/hicolor/64x64/apps/two.png", false, b"png"),
+            ("docs/screenshot.png", false, b"png"),
+        ],
+    );
+    assert!(!text.contains("Icon="), "{text}");
+    assert!(has_line(&text, "Categories=Utility;"), "{text}");
+}
+
+#[test]
+fn a_shipped_entry_for_another_program_or_with_odd_categories_is_not_used() {
+    let other = b"[Desktop Entry]\nExec=helper\nCategories=Game;\n";
+    let odd = b"[Desktop Entry]\nExec=/usr/bin/tool\nCategories=Off ice\\n;\n";
+    for shipped in [&other[..], odd] {
+        let files = [("tool", true, ELF), ("a.desktop", false, shipped)];
+        let (text, _, _cleanup) = launcher("system", &files);
+        assert!(has_line(&text, "Categories=System;"), "{text}");
+    }
+}
+
 #[test]
 fn letter_case_does_not_hide_a_program() {
     let windows = [("TopicBench.exe", false, &b"MZ"[..])];

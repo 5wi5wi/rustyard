@@ -158,15 +158,18 @@ fn collect(dir: &Path, ext: &str, depth: u8, found: &mut HashMap<String, PathBuf
     }
 }
 
+/// The lines of a `.desktop` file's main group.
+pub(crate) fn desktop_entry_lines(text: &str) -> impl Iterator<Item = &str> {
+    text.lines()
+        .map(str::trim)
+        .skip_while(|l| *l != "[Desktop Entry]")
+        .skip(1)
+        .take_while(|l| !l.starts_with('['))
+}
+
 /// The untranslated name in a `.desktop` file, unless it is hidden from menus.
 fn desktop_name(text: &str) -> Option<String> {
-    let entry = || {
-        text.lines()
-            .map(str::trim)
-            .skip_while(|l| *l != "[Desktop Entry]")
-            .skip(1)
-            .take_while(|l| !l.starts_with('['))
-    };
+    let entry = || desktop_entry_lines(text);
     if entry().any(|l| l == "NoDisplay=true" || l == "Hidden=true") {
         return None;
     }
