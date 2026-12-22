@@ -32,20 +32,14 @@ While it has a copy, it answers from that and refreshes it after the response. T
 
 ## Cache
 
-[Workers Cache](https://developers.cloudflare.com/workers/cache/) is on (`cache` in `wrangler.jsonc`), so Cloudflare answers a repeated `GET` or `HEAD` without running the Worker. It works on custom domains and on every plan, and needs Wrangler 4.69.0 or newer. A cache hit counts as a Workers request but uses no CPU time.
+Successful `GET` answers are `public, max-age=300`, so a client may reuse them for five minutes. Everything else is `no-store`.
 
-- Successful answers are `public, max-age=300, stale-if-error=0`: kept for five minutes and not used after that when the Worker fails. An answer can be five minutes behind the Worker's own copy of the index.
-- Everything else is `no-store`: errors, `429`, `503`, and all of `/mcp`. Cloudflare keeps a response with no `Cache-Control` for up to two hours, so `crates/api` puts `no-store` on every response that sets none.
-- The key is the path and query as written, not the host or scheme. Cloudflare adds the Worker version and a few headers that could rewrite a URL, such as `X-Forwarded-Host` and `Forwarded`. An answer may depend on nothing else. One that starts to depend on a request header needs `Vary`.
-- Each deploy starts with an empty cache.
-
-`wrangler dev` does not show whether caching works. On the deployed Worker, ask for the same URL twice and look for `Cf-Cache-Status: HIT`.
+[Workers Cache](https://developers.cloudflare.com/workers/cache/) is off (`cache` in `wrangler.jsonc`), because the rate limit did not hold with it on. On 2026-12-22, 225 different searches from one address in 20 seconds all got a `200`, while `/mcp`, which skips that cache, got `429` after about 100 requests. After turning it on again, test the limit on the deployed Worker with searches that are all different.
 
 ## Privacy and limits
 
 - No query, path or request body is logged. `observability` is off in `wrangler.jsonc`, so there are no Workers Logs or traces. Errors are logged without the request.
-- Cloudflare's cache does keep successful `GET` answers for five minutes, stored under the path and query, so a search and its answer are held there for that time. Clients that ask for the same URL get the same stored answer. The client's address is not part of the key, unless the client or its proxy sends one in a `Forwarded` header, which Cloudflare includes. Requests to `/mcp` are never stored.
-- 60 requests a minute per IPv4 address or IPv6 /64 (`CF-Connecting-IP`), through the Workers Rate Limiting binding. Over the limit: `429` with `Retry-After: 60`. The limiter runs in the Worker, so answers from the cache are not counted or limited.
+- 60 requests a minute per IPv4 address or IPv6 /64 (`CF-Connecting-IP`), through the Workers Rate Limiting binding. Over the limit: `429` with `Retry-After: 60`. Cloudflare counts per location and approximately, so a short burst can pass 60.
 - MCP takes one message per request, up to 64 KB. JSON-RPC batches get a `400`: MCP 2025-06-18 dropped them, and they would let one request run many tool calls.
 - Queries, program names and categories are capped at 200 characters.
 - Cloudflare's own zone analytics for rustyard.store still see requests to the domain, and anyone with access to the Cloudflare account can watch live requests with `wrangler tail`.

@@ -50,10 +50,7 @@ const CORS: [(&str, &str); 5] = [
     ("access-control-max-age", "86400"),
 ];
 
-/// Cloudflare keeps these answers in front of the Worker. Without
-/// `stale-if-error=0` it would go on using them after the five minutes for
-/// as long as the Worker fails.
-const CACHE: &str = "public, max-age=300, stale-if-error=0";
+const CACHE: &str = "public, max-age=300";
 
 pub struct Request<'a> {
     pub method: &'a str,
@@ -124,8 +121,7 @@ fn unavailable() -> Response {
     error(503, "Registry data is not available right now. Try again in a minute.").header("retry-after", "60")
 }
 
-/// The headers every response has. Cloudflare's cache keeps a response that
-/// has no `cache-control`, so one that sets none is `no-store`.
+/// The headers every response has.
 fn finished(mut res: Response) -> Response {
     for (name, value) in CORS {
         res = res.header(name, value);
