@@ -398,6 +398,7 @@ fn package_installs_update_through_their_manager() {
         method: Method::Package {
             manager: Manager::Homebrew,
             package: "tool".into(),
+            installed_by: Some(InstalledBy::Rustyard),
         },
         source: "homebrew:tool".into(),
         verification: Verification::PackageManager,
@@ -562,6 +563,7 @@ fn what_the_manager_already_has_is_taken_over_not_installed_again() {
         Some(&receipt(Method::Package {
             manager: Manager::Apt,
             package: "tool".into(),
+            installed_by: Some(InstalledBy::Rustyard),
         })),
         &[],
     )
@@ -712,6 +714,7 @@ fn updates_stay_with_what_installed_the_app() {
     let apt = receipt(Method::Package {
         manager: Manager::Apt,
         package: "tool-old".into(),
+        installed_by: Some(InstalledBy::Rustyard),
     });
     for config in [Config::default(), with(Manager::Cargo)] {
         let p = plan_for(&a, &h, &config, Some(&apt), &[]).unwrap();
@@ -745,6 +748,7 @@ fn uninstall_asks_the_manager_in_the_receipt() {
     let r = receipt(Method::Package {
         manager: Manager::Apt,
         package: "--bad".into(),
+        installed_by: Some(InstalledBy::Rustyard),
     });
     receipts::save(&paths, &r).unwrap();
     let e = uninstall(&r, &paths, false).unwrap_err();
@@ -753,6 +757,57 @@ fn uninstall_asks_the_manager_in_the_receipt() {
         receipts::load(&paths, "tool").is_some(),
         "a failed removal keeps the receipt"
     );
+    fs::remove_dir_all(dir).ok();
+}
+
+#[test]
+fn the_receipt_remembers_who_installed_a_package() {
+    let by = |who| {
+        receipt(Method::Package {
+            manager: Manager::Apt,
+            package: "tool".into(),
+            installed_by: who,
+        })
+    };
+    let (rustyard, user) = (Some(InstalledBy::Rustyard), Some(InstalledBy::User));
+    assert_eq!(installed_by(PackageJob::Install, None), rustyard);
+    assert_eq!(installed_by(PackageJob::Adopt, None), user);
+    for who in [rustyard, user, None] {
+        assert_eq!(installed_by(PackageJob::Update, Some(&by(who))), who);
+    }
+}
+
+#[test]
+fn stopping_to_manage_an_app_leaves_it_to_its_package_manager() {
+    let dir = crate::archive::tests::temp_dir("stop managing");
+    let paths = Paths {
+        isolated: true,
+        ..Paths::under(dir.clone())
+    };
+    let mut r = receipt(Method::Package {
+        manager: Manager::Apt,
+        // Asking a manager for this fails, so nothing here asked one.
+        package: "--bad".into(),
+        installed_by: Some(InstalledBy::User),
+    });
+    r.replaces = vec![crate::replace::Takeover {
+        command: "ls".into(),
+        mode: crate::replace::Mode::Redirect,
+        program: "tool".into(),
+    }];
+    receipts::save(&paths, &r).unwrap();
+    crate::replace::sync(&paths).unwrap();
+    assert!(crate::replace::has_names(&paths, &r));
+    let said = stop_managing(&r, &paths).unwrap();
+    assert!(said.contains("no longer manages") && said.contains("APT"), "{said}");
+    assert!(receipts::load(&paths, "tool").is_none());
+    assert!(!crate::replace::has_names(&paths, &r), "`ls` is the old one again");
+
+    let own = receipt(Method::Managed { format: Format::Zip });
+    receipts::save(&paths, &own).unwrap();
+    let e = stop_managing(&own, &paths).unwrap_err();
+    assert!(e.0.contains("Uninstall it instead"), "{e}");
+    assert!(receipts::load(&paths, "tool").is_some());
     fs::remove_dir_all(dir).ok();
 }
 

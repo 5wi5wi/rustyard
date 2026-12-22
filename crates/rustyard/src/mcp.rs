@@ -555,7 +555,12 @@ impl<R: BufRead, W: Write> Server<R, W> {
             bail!("`{id}` was not installed by Rustyard, so Rustyard will not remove it.");
         };
         let mut about = vec![version::titled(&r.name, &r.version), r.method.label()];
-        if let Method::Package { manager, package } = &r.method {
+        if let Method::Package { manager, package, .. } = &r.method {
+            if let Some(why) = r.may_be_the_users() {
+                return Ok(Answer::refuse(format!(
+                    "{why}, so an agent leaves it to the user. Nothing was removed. The user can run `rustyard uninstall {id}` to remove it, or `rustyard unmanage {id}` to keep it without Rustyard."
+                )));
+            }
             let command = manager.command(Task::Remove, package)?.display();
             if let Some(why) = manager_refusal(*manager, package, Task::Remove) {
                 return Ok(Answer::refuse(format!(
@@ -739,7 +744,7 @@ const TOOLS: [Tool; 10] = [
     },
     Tool {
         name: "list_installed",
-        description: "Applications Rustyard installed on this computer, with available updates and any copy that maintainers pulled (remove those).",
+        description: "Applications Rustyard manages on this computer, with available updates and any copy that maintainers pulled (remove those).",
         read_only: true,
     },
     Tool {
@@ -759,7 +764,7 @@ const TOOLS: [Tool; 10] = [
     },
     Tool {
         name: "uninstall",
-        description: "Remove an application Rustyard installed. Never removes programs or files Rustyard did not install, and refuses removals that need administrator rights. Use only when the user asked for it.",
+        description: "Remove an application Rustyard installed. Never removes programs or files Rustyard did not install, nor apps a package manager had before Rustyard managed them, and refuses removals that need administrator rights. Use only when the user asked for it.",
         read_only: false,
     },
 ];
@@ -1348,6 +1353,32 @@ mod tests {
             .map(|l| serde_json::from_str(l).unwrap())
             .collect();
         (msgs, still)
+    }
+
+    #[test]
+    fn an_agent_leaves_apps_that_may_be_the_users() {
+        for installed_by in [Some(receipts::InstalledBy::User), None] {
+            let dir = std::env::temp_dir().join(format!("rustyard-mcp-adopted-{}", std::process::id()));
+            let _home = Home(dir.clone());
+            installed_bore(&dir);
+            let paths = Paths::under(dir);
+            let mut r = receipts::load(&paths, "bore").unwrap();
+            r.method = Method::Package {
+                manager: Manager::Homebrew,
+                package: "--bad".into(),
+                installed_by,
+            };
+            receipts::save(&paths, &r).unwrap();
+            let mut server = Server::new(
+                Ctx::with_paths(paths.clone()).unwrap(),
+                std::io::Cursor::new(String::new()),
+                Vec::new(),
+            );
+            let answer = server.uninstall("bore").unwrap();
+            assert!(answer.error);
+            assert!(answer.text.contains("leaves it to the user"), "{}", answer.text);
+            assert!(receipts::load(&paths, "bore").is_some());
+        }
     }
 
     #[test]

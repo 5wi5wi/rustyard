@@ -258,7 +258,7 @@ pub(super) fn signing_page() -> String {
 <p>Everything else it downloads is something you asked for: an app comes from the address in its listing, usually on GitHub. If you let Rustyard use a package manager you already have, such as WinGet or Homebrew, that program makes its own requests.</p>
 <p>Like any download, a request shows the server your IP address and which file you want. Rustyard adds its own name and version, and for the list of apps a tag that says which copy you already have. It never sends your searches or the programs it finds on your computer. What GitHub does with requests is in <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</p>
 <h2>Removing Rustyard</h2>
-<p>On Windows, remove it under Installed apps in Settings, or run <code>rustyard self uninstall</code>. If you installed it with a package manager, remove it there. Otherwise delete the app or the program file. The apps you installed with Rustyard stay. On Windows, <code>rustyard self uninstall --apps</code> removes them too, except those that came with an installer of their own: remove these under Installed apps.</p>
+<p>On Windows, remove it under Installed apps in Settings, or run <code>rustyard self uninstall</code>. If you installed it with a package manager, remove it there. Otherwise delete the app or the program file. The apps you installed with Rustyard stay. On Windows, <code>rustyard self uninstall --apps</code> removes them too, except those that came with an installer of their own: remove these under Installed apps. Apps your package manager had before Rustyard managed them also stay.</p>
 </div>
 "#,
         people = listed(&people),
@@ -489,6 +489,7 @@ mod tests {
             "an app you look at, install or update",
             // `install::remove` runs no uninstaller for `Method::Assisted`.
             "except those that came with an installer of their own",
+            "Apps your package manager had before Rustyard managed them also stay",
         ]
         .into_iter()
         .filter(|exception| !text.contains(exception))

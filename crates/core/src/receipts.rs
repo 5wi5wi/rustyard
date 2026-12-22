@@ -53,7 +53,41 @@ pub enum Method {
     /// The OS installer did the work; Rustyard only kept the verified download.
     Assisted { format: Format },
     /// Delegated to a package manager.
-    Package { manager: Manager, package: String },
+    Package {
+        manager: Manager,
+        package: String,
+        /// None in receipts from before Rustyard recorded this.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        installed_by: Option<InstalledBy>,
+    },
+}
+
+/// Who had the package manager install an app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InstalledBy {
+    Rustyard,
+    /// It was there before Rustyard managed it.
+    User,
+}
+
+impl Receipt {
+    /// Why this app may be the user's own, so that only the user removes it:
+    /// a package manager has it, and Rustyard is not known to have installed it.
+    pub fn may_be_the_users(&self) -> Option<String> {
+        let Method::Package {
+            manager, installed_by, ..
+        } = &self.method
+        else {
+            return None;
+        };
+        let (name, label) = (&self.name, manager.label());
+        match installed_by {
+            Some(InstalledBy::Rustyard) => None,
+            Some(InstalledBy::User) => Some(format!("{name} was installed with {label} before Rustyard managed it")),
+            None => Some(format!("Rustyard has no record of who installed {name} with {label}")),
+        }
+    }
 }
 
 impl Method {
@@ -61,7 +95,7 @@ impl Method {
         match self {
             Method::Managed { format } => format!("Managed by Rustyard ({})", format.label()),
             Method::Assisted { format } => format!("Installed with the system installer ({})", format.label()),
-            Method::Package { manager, package } => format!("{} package `{package}`", manager.label()),
+            Method::Package { manager, package, .. } => format!("{} package `{package}`", manager.label()),
         }
     }
 }
@@ -282,11 +316,21 @@ mod tests {
             method: Method::Package {
                 manager: Manager::Homebrew,
                 package: "zed".into(),
+                installed_by: Some(InstalledBy::User),
             },
             ..r.clone()
         };
         save(&paths, &pkg).unwrap();
         assert_eq!(load(&paths, "zed").unwrap(), pkg);
+        // Package receipts written before `installed_by` existed still load.
+        let text = toml::to_string(&pkg).unwrap();
+        let before = text.replace("installed_by = \"user\"\n", "");
+        assert_ne!(before, text);
+        std::fs::write(paths.receipts.join("zed.toml"), before).unwrap();
+        assert!(matches!(
+            load(&paths, "zed").unwrap().method,
+            Method::Package { installed_by: None, .. }
+        ));
         delete(&paths, "zed").unwrap();
         assert!(load(&paths, "zed").is_none());
         assert!(load(&paths, "../evil").is_none());
@@ -306,6 +350,43 @@ mod tests {
         assert_eq!(load(&paths, "zed").unwrap(), pkg);
         assert!(unreadable(&paths).is_empty());
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn only_what_rustyard_installed_is_surely_not_the_users() {
+        let r = |method| Receipt {
+            id: "eza".into(),
+            name: "eza".into(),
+            version: "1.0.0".into(),
+            method,
+            source: String::new(),
+            verification: Verification::PackageManager,
+            installed_at: 1,
+            files: Vec::new(),
+            executables: Vec::new(),
+            launch: None,
+            gui: false,
+            replaces: Vec::new(),
+            copies: Default::default(),
+            sha256: None,
+        };
+        let brew = |installed_by| {
+            r(Method::Package {
+                manager: Manager::Homebrew,
+                package: "eza".into(),
+                installed_by,
+            })
+            .may_be_the_users()
+        };
+        assert_eq!(brew(Some(InstalledBy::Rustyard)), None);
+        assert!(
+            brew(Some(InstalledBy::User))
+                .unwrap()
+                .contains("before Rustyard managed it")
+        );
+        assert!(brew(None).unwrap().contains("no record"));
+        assert_eq!(r(Method::Managed { format: Format::Zip }).may_be_the_users(), None);
+        assert_eq!(r(Method::Assisted { format: Format::Msi }).may_be_the_users(), None);
     }
 
     #[test]

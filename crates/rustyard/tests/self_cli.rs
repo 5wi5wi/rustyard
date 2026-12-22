@@ -71,3 +71,43 @@ fn self_install_is_for_windows() {
     assert!(said(&out).contains("Windows"), "{}", said(&out));
     std::fs::remove_dir_all(home).ok();
 }
+
+/// Asking a manager for the package `--bad` fails, so a removal that asked
+/// one shows.
+fn save_receipt(home: &Path, id: &str, method: &str) {
+    let dir = home.join("receipts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = format!(
+        "id = \"{id}\"\nname = \"{id}\"\nversion = \"1.0.0\"\nsource = \"\"\nverification = \"package-manager\"\ninstalled_at = 1\n\n[method]\n{method}\n"
+    );
+    std::fs::write(dir.join(format!("{id}.toml")), text).unwrap();
+}
+
+const HOMEBREW: &str = "type = \"package\"\nmanager = \"homebrew\"\npackage = \"--bad\"";
+
+#[test]
+fn removing_all_apps_leaves_those_that_may_be_the_users() {
+    let home = temp_home("keep-adopted");
+    save_receipt(&home, "eza", &format!("{HOMEBREW}\ninstalled_by = \"user\""));
+    save_receipt(&home, "bat", HOMEBREW);
+    save_receipt(&home, "ripgrep", "type = \"managed\"\nformat = \"zip\"");
+    let out = rustyard(&home, &["self", "uninstall", "--apps"]);
+    assert!(out.status.success(), "{}", said(&out));
+    assert!(said(&out).contains("eza stays"), "{}", said(&out));
+    assert!(said(&out).contains("bat stays"), "{}", said(&out));
+    assert!(said(&out).contains("ripgrep uninstalled"), "{}", said(&out));
+    std::fs::remove_dir_all(home).ok();
+}
+
+#[test]
+fn unmanage_forgets_the_app_without_asking_its_manager() {
+    let home = temp_home("unmanage");
+    save_receipt(&home, "eza", &format!("{HOMEBREW}\ninstalled_by = \"user\""));
+    let out = rustyard(&home, &["unmanage", "eza"]);
+    assert!(out.status.success(), "{}", said(&out));
+    assert!(said(&out).contains("no longer manages eza"), "{}", said(&out));
+    assert!(!home.join("receipts").join("eza.toml").exists());
+    let out = rustyard(&home, &["unmanage", "eza"]);
+    assert!(!out.status.success(), "{}", said(&out));
+    std::fs::remove_dir_all(home).ok();
+}

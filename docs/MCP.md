@@ -34,11 +34,11 @@ Any other client: run `rustyard mcp` as a stdio MCP server.
 | `list_features` | The features apps can be searched and compared by, for one `category` or all. | No |
 | `resolve_features` | How search reads words such as "terminal with gpu rendering and vi mode" as features, without searching. | No |
 | `compare_apps` | 2 to 8 apps, by id, name or program, side by side on features. | No |
-| `list_installed` | Apps Rustyard installed, with available updates. | No |
+| `list_installed` | Apps Rustyard manages, with available updates. | No |
 | `oxidize` | Programs on this computer that have a Rust alternative. | No |
 | `install` | Install an app the user asked for. | Yes |
 | `update` | Update an app Rustyard installed. | Yes |
-| `uninstall` | Remove an app Rustyard installed. | Yes |
+| `uninstall` | Remove an app Rustyard installed. Leaves apps a package manager had before Rustyard managed them. | Yes |
 
 Each change needs your approval. The server refuses downloads without a checksum, system installers, anything that needs administrator rights and package managers other than Homebrew, and returns the command for you to run yourself instead. The full rules are in [How Rustyard works](HOW-IT-WORKS.md#for-ai-agents).
 

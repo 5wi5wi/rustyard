@@ -29,6 +29,7 @@ fn brew(id: &str, version: &str) -> Receipt {
         Method::Package {
             manager: Manager::Homebrew,
             package: id.into(),
+            installed_by: Some(receipts::InstalledBy::Rustyard),
         },
     )
 }

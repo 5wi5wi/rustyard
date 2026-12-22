@@ -291,6 +291,39 @@ fn an_app_being_updated_cannot_be_removed_at_the_same_time() {
 }
 
 #[test]
+fn an_app_rustyard_stops_managing_leaves_my_apps() {
+    let (_home, mut app) = opened("stop-managing");
+    let id = ids(&app, 1).remove(0);
+    let r = Receipt {
+        method: Method::Package {
+            manager: Manager::Homebrew,
+            package: "--bad".into(),
+            installed_by: Some(receipts::InstalledBy::User),
+        },
+        ..receipt(&id, &[])
+    };
+    receipts::save(&app.paths, &r).unwrap();
+    app.receipts = vec![r.clone()];
+    app.busy.insert(id.clone(), "Updating…");
+    assert_eq!(
+        app.update(Message::StopManaging(id.clone())).units(),
+        0,
+        "not while it updates"
+    );
+    app.busy.clear();
+    assert!(app.update(Message::StopManaging(id.clone())).units() > 0);
+    assert!(app.busy.contains_key(&id));
+    let said = install::stop_managing(&r, &app.paths).map_err(|e| e.to_string());
+    let _ = app.update(Message::Unmanaged(id.clone(), said));
+    assert!(app.receipts.is_empty() && app.busy.is_empty());
+    assert!(
+        app.notice
+            .as_ref()
+            .is_some_and(|(m, error)| m.contains("no longer manages") && !error)
+    );
+}
+
+#[test]
 fn a_question_waits_until_the_progress_window_is_closed() {
     let (_home, mut app) = opened("after-run");
     let two = ids(&app, 2);

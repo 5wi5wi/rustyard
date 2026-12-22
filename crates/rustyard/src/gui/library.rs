@@ -269,13 +269,22 @@ impl Rustyard {
                     };
                     actions = actions.push(slot(
                         AUTO_UPDATE_SLOT,
-                        can_auto.then(|| {
-                            checkbox(auto)
-                                .label("Auto-update")
-                                .text_size(12.5)
-                                .on_toggle(move |on| Message::AutoUpdate(id.clone(), on))
-                                .into()
-                        }),
+                        if package {
+                            Some(
+                                small("Stop managing", style::quiet)
+                                    .padding(0)
+                                    .on_press(Message::StopManaging(id))
+                                    .into(),
+                            )
+                        } else {
+                            can_auto.then(|| {
+                                checkbox(auto)
+                                    .label("Auto-update")
+                                    .text_size(12.5)
+                                    .on_toggle(move |on| Message::AutoUpdate(id.clone(), on))
+                                    .into()
+                            })
+                        },
                     ));
                     actions = actions.push(slot(
                         STAR_SLOT,

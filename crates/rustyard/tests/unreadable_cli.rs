@@ -189,7 +189,8 @@ fn receipt(id: &str, manager: &str) -> String {
     format!(
         "id = \"{id}\"\nname = \"{id}\"\nversion = \"0.1.0\"\nsource = \"{manager}:{id}\"\n\
          verification = \"package-manager\"\ninstalled_at = 1\n\n\
-         [method]\ntype = \"package\"\nmanager = \"{manager}\"\npackage = \"{id}\"\n"
+         [method]\ntype = \"package\"\nmanager = \"{manager}\"\npackage = \"{id}\"\n\
+         installed_by = \"rustyard\"\n"
     )
 }
 
@@ -640,6 +641,45 @@ fn a_question_nobody_can_answer_ends_with_1() {
         );
         assert_eq!(home.calls(), calls, "{case}");
         assert_eq!(home.0.join("receipts/eza.toml").exists(), installed, "{case}");
+    }
+}
+
+#[test]
+fn an_app_the_user_had_stays_theirs_until_they_uninstall_it() {
+    for leave in [&["unmanage", "eza"][..], &["self", "uninstall", "--apps"]] {
+        let home = Home::new("adopted", "cargo");
+        home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+        std::fs::create_dir_all(home.0.join("cache")).unwrap();
+        home.write(
+            "cache/index.json",
+            &registry_with_a_cargo_package().replace("eza-crate", "eza"),
+        );
+        home.add_stub("ls");
+        let theirs = || home.read("receipts/eza.toml").contains("installed_by = \"user\"");
+
+        let out = home.run(&["install", "eza", "--yes"]);
+        assert!(out.status.success() && theirs(), "{}", said(&out));
+        assert!(
+            home.calls().iter().all(|c| c == "install --list"),
+            "adopting only looks: {:?}",
+            home.calls()
+        );
+        let out = home.run(&["update", "eza", "--yes"]);
+        assert!(out.status.success() && theirs(), "{}", said(&out));
+        let out = home.run(&["replace", "eza", "--yes"]);
+        assert!(out.status.success() && theirs(), "{}", said(&out));
+        assert!(home.script_file().exists());
+
+        let out = home.run(leave);
+
+        assert!(out.status.success(), "{leave:?}: {}", said(&out));
+        assert!(!home.0.join("receipts/eza.toml").exists(), "{leave:?}");
+        assert!(!home.script_file().exists(), "{leave:?}: `ls` is the old one again");
+        assert!(
+            !home.calls().iter().any(|c| c.starts_with("uninstall")),
+            "{leave:?}: {:?}",
+            home.calls()
+        );
     }
 }
 

@@ -451,7 +451,10 @@ pub fn plan_for(
     let Some(r) = installed else {
         return plan(app, host, config, blocked);
     };
-    if let Method::Package { manager, package: pkg } = &r.method {
+    if let Method::Package {
+        manager, package: pkg, ..
+    } = &r.method
+    {
         if !host.managers().contains(manager) {
             bail!(
                 "{} was installed with {}, which is not available on this computer.",

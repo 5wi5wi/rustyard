@@ -163,6 +163,9 @@ pub enum Command {
         #[arg(short, long)]
         yes: bool,
     },
+    /// Stop managing an application that a package manager installed. It stays
+    /// installed; `uninstall` removes it.
+    Unmanage { app: String },
     /// List installed applications.
     List {
         /// Print the list as JSON, for scripts and AI agents.
@@ -199,6 +202,7 @@ pub enum SelfCommand {
     Uninstall {
         /// Also uninstall the apps Rustyard installed, except those that came
         /// with an installer of their own: remove these under Installed apps.
+        /// Apps a package manager had before Rustyard managed them also stay.
         /// Invalid receipts stop removal before it starts.
         #[arg(long)]
         apps: bool,
@@ -257,14 +261,22 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
             if apps {
                 let (mut notes, mut again, mut first) = (Vec::new(), Vec::new(), Vec::new());
                 for r in uninstall_receipts(&paths)? {
-                    match install::remove(&r, &paths, true) {
+                    let stays = r.may_be_the_users();
+                    let done = match stays {
+                        Some(_) => install::forget(&r, &paths).map(|()| install::Removal::default()),
+                        None => install::remove(&r, &paths, true),
+                    };
+                    match done {
                         Ok(out) => {
                             let had_names = replace::has_names(&paths, &r);
                             if let (_, Some(note)) = install::give_back_names(&r, &paths, false) {
                                 again.push((r.clone(), had_names));
                                 first.push(note);
                             }
-                            say(format!("{} uninstalled ({} items removed).", r.name, out.removed.len()));
+                            say(match stays {
+                                Some(why) => format!("{} stays: {why}.", r.name),
+                                None => format!("{} uninstalled ({} items removed).", r.name, out.removed.len()),
+                            });
                             for k in out.kept {
                                 let k = k.display();
                                 say(format!("  left in place, because it is not Rustyard's: {k}"));
@@ -1191,7 +1203,7 @@ pub fn run(cmd: Command) -> Result<()> {
             let Some(r) = receipts::load(&ctx.paths, &id) else {
                 bail!("`{id}` was not installed by Rustyard, so Rustyard will not remove it.");
             };
-            if let Method::Package { manager, package } = &r.method {
+            if let Method::Package { manager, package, .. } = &r.method {
                 say!("  Command: {}", manager.command(Task::Remove, package)?.display());
             }
             if !confirm(&format!("Uninstall {}?", version::titled(&r.name, &r.version)), yes)? {
@@ -1205,6 +1217,13 @@ pub fn run(cmd: Command) -> Result<()> {
             if let Some(m) = out.message {
                 say!("  {m}");
             }
+        }
+        Command::Unmanage { app } => {
+            let id = ctx.installed_id(&app);
+            let Some(r) = receipts::load(&ctx.paths, &id) else {
+                bail!("Rustyard does not manage `{id}`.");
+            };
+            say!("{}", install::stop_managing(&r, &ctx.paths)?);
         }
         Command::List { json } => {
             let installed = receipts::load_all(&ctx.paths);

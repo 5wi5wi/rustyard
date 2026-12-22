@@ -353,13 +353,16 @@ impl Rustyard {
             }
             Dialog::Uninstall(r) => {
                 let command = match &r.method {
-                    Method::Package { manager, package } => {
+                    Method::Package { manager, package, .. } => {
                         manager.command(Job::Remove, package).ok().map(|c| c.display())
                     }
                     _ => None,
                 };
+                let keep = r
+                    .may_be_the_users()
+                    .map(|why| format!("{why}. To keep it, choose Stop managing in My apps instead."));
                 let what = match &r.method {
-                    Method::Package { manager, package } => format!("Rustyard will ask {} to remove `{package}`.", manager.label()),
+                    Method::Package { manager, package, .. } => format!("Rustyard will ask {} to remove `{package}`.", manager.label()),
                     Method::Assisted { .. } => {
                         "Rustyard will delete the installer it downloaded. Remove the application itself where your system lists its apps; on Windows, Rustyard opens that page for you.".into()
                     }
@@ -371,6 +374,7 @@ impl Rustyard {
                 column![
                     text(format!("Uninstall {}?", r.name)).size(20).font(style::SEMIBOLD),
                     muted(what).size(13),
+                    keep.map(|k| muted(k).size(13)),
                     command.map(|c| text(c).size(12).font(style::MONO)),
                     self.buttons("Uninstall", true),
                 ]
