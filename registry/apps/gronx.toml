@@ -1,0 +1,12 @@
+name = "gronx"
+repository = "https://github.com/GabrielMatozo/gronx"
+description = "A Rust port of gron: flatten JSON into greppable assignments and rebuild it with --ungron."
+category = "terminal"
+alternatives_to = ["gron"]
+binaries = ["gronx"]
+keywords = ["json", "grep", "flatten", "ungron"]
+
+[packages]
+homebrew = "gronx"
+cargo = "gronx"
+cargo-binstall = "gronx"

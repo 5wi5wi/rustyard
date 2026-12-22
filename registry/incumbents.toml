@@ -2226,3 +2226,8 @@ name = "Vinyl"
 aliases = ["Vinyl for Mac"]
 apps = ["Vinyl"]
 os = ["macos"]
+
+[[incumbent]]
+id = "gron"
+name = "gron"
+commands = ["gron"]
