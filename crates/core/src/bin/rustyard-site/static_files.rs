@@ -210,6 +210,7 @@ mod tests {
     use crate::generate::pages;
     use crate::home::home;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use rustyard_core::registry::{Index, bundled};
 
     #[test]
@@ -261,7 +262,7 @@ mod tests {
             .unwrap();
         assert!(script.contains(&format!("getItem(\"{key}\")")), "the key {key}");
         let index = Index::parse(bundled().as_bytes()).unwrap();
-        for (path, html) in pages(&index, &Faces::default())
+        for (path, html) in pages(&index, &Faces::default(), &Requests::default())
             .iter()
             .chain([&("404.html".to_string(), not_found())])
         {

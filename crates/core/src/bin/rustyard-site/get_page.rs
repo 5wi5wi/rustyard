@@ -133,6 +133,7 @@ mod tests {
     use crate::generate::pages;
     use crate::home::home;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use crate::static_files::FILES;
     use crate::test_support::{
         ARM_SETUP, ARM_ZIP, RELEASE, SETUP, SETUP_SHA256, SIGNING_LINK, ZIP, index_with, main_of, page_at, without_tags,
@@ -196,7 +197,7 @@ mod tests {
             (&[ZIP, ARM_ZIP, SETUP, ARM_SETUP], &["", "get/"]),
         ] {
             let index = index_with(files);
-            let found: Vec<String> = pages(&index, &Faces::default())
+            let found: Vec<String> = pages(&index, &Faces::default(), &Requests::default())
                 .into_iter()
                 .filter(|(_, html)| html.contains("install.ps1"))
                 .map(|(path, _)| path)

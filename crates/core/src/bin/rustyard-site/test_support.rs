@@ -3,6 +3,7 @@
 use crate::generate::pages;
 use crate::people::{Contributor, Faces};
 use crate::pictures::Picture;
+use crate::requests::{Request, Requests};
 use rustyard_core::features::{Claim, State};
 use rustyard_core::platform::Os;
 use rustyard_core::registry::{Index, bundled};
@@ -31,6 +32,22 @@ pub(super) fn thanks() -> Vec<Contributor> {
             avatar: None,
         },
     ]
+}
+
+/// A request of each kind, on the bundled index: open, being built and ready.
+pub(super) fn requests() -> Requests {
+    let request = |id, name: &str, votes, building| Request {
+        id,
+        name: name.into(),
+        votes,
+        building,
+    };
+    Requests(Some(vec![
+        request(1, "Blender", 14, false),
+        request(2, "Audacity", 9, true),
+        request(3, "Notion", 2, false),
+        request(4, "vscode", 5, false),
+    ]))
 }
 
 pub(super) const RELEASE: &str = "https://github.com/rustyardorg/rustyard/releases/download/v9.0.0/";
@@ -64,7 +81,7 @@ pub(super) const SIGNING_LINK: &str = r#"<a href="/code-signing/">Code signing p
 /// One page as [`pages`] has it.
 pub(super) fn page_at(path: &str) -> String {
     let index = Index::parse(bundled().as_bytes()).unwrap();
-    pages(&index, &Faces::default())
+    pages(&index, &Faces::default(), &Requests::default())
         .into_iter()
         .find(|(p, _)| p == path)
         .unwrap_or_else(|| panic!("no page at /{path}"))

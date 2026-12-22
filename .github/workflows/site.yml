@@ -116,6 +116,11 @@ jobs:
             --jq '.[] | "\(.sha) \(.author.login // "")"' > authors.txt || : > authors.txt
           awk 'NR == FNR { if (NF == 2) login[$1] = $2; next } $1 in login { print $2, login[$1] }' authors.txt added.txt > contributed.txt
           RUSTYARD_CONTRIBUTED=$PWD/contributed.txt
+          if curl --fail --silent --show-error --max-time 20 -o requests.json https://rustyard.store/votes/v1/requests; then
+            export RUSTYARD_REQUESTS=$PWD/requests.json
+          else
+            echo "::warning::App requests could not be read, so their page says so"
+          fi
           export RUSTYARD_STARS RUSTYARD_STAR_TIMES RUSTYARD_CONTRIBUTORS RUSTYARD_CONTRIBUTED
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- index.json _site target/site-web
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

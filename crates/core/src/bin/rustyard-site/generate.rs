@@ -10,6 +10,7 @@ use crate::home::home;
 use crate::layout::{layout, with_script};
 use crate::people::{Faces, contributor_files, local_faces};
 use crate::pictures::{LOGO_NOTICES, local_icons, program_logos};
+use crate::requests::{self, Requests, requests_page};
 use crate::rustyard::{DISCORD_INVITE, SITE};
 use crate::star_chart::{own_star_times, star_chart_files, unix_now};
 use crate::static_files::{FILES, GOOGLE_VERIFICATION, stylesheet, versioned};
@@ -32,7 +33,7 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_co
     // After the API files, which keep the registry's own logo addresses.
     local_icons(&mut index, out)?;
     let faces = local_faces(out);
-    let mut pages = pages(&index, &faces);
+    let mut pages = pages(&index, &faces, &Requests::read());
     let mut not_found = not_found();
     let scripts = match web {
         Some(dir) => Some([script(dir, out, "site")?, script(dir, out, "home")?]),
@@ -157,11 +158,12 @@ pub(super) fn not_found() -> String {
 }
 
 /// Every page as (path, HTML). Paths end in `/` and are empty for the front page.
-pub(super) fn pages(index: &Index, faces: &Faces) -> Vec<(String, String)> {
+pub(super) fn pages(index: &Index, faces: &Faces, requests: &Requests) -> Vec<(String, String)> {
     let mut out = vec![
         (String::new(), home(index)),
         ("get/".into(), get_page(index)),
         ("alternatives/".into(), alternatives_index(index)),
+        (requests::PATH.into(), requests_page(index, requests)),
         ("agents/".into(), agents_page(index)),
         ("about/".into(), about_page(index, faces)),
         ("why/".into(), why_page(index)),
@@ -191,7 +193,7 @@ mod tests {
     use crate::cards::tile;
     use crate::layout::SCRIPT_SLOT;
     use crate::static_files::asset;
-    use crate::test_support::page_at;
+    use crate::test_support::{page_at, requests};
     use rustyard_core::registry::bundled;
     use std::collections::BTreeSet;
 
@@ -241,7 +243,7 @@ mod tests {
     #[test]
     fn every_internal_link_has_a_page() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &requests());
         let paths: BTreeSet<&str> = pages.iter().map(|(p, _)| p.as_str()).collect();
         assert_eq!(paths.len(), pages.len(), "two pages share a path");
         for (path, html) in &pages {
@@ -269,7 +271,7 @@ mod tests {
         let url = app.meta.icon.clone().unwrap();
         // Not fetched: the letter, never the remote file.
         assert!(tile(app).starts_with("<span class=\"tile\""));
-        for (path, html) in pages(&index, &Faces::default()) {
+        for (path, html) in pages(&index, &Faces::default(), &Requests::default()) {
             assert!(!html.contains(&url) && !html.contains("src=\"https:"), "{path}");
             assert!(html.contains("img-src 'self';"), "{path}");
         }
@@ -292,7 +294,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("{url}"));
             assert_eq!(url, versioned(name, bytes), "{name}");
         }
-        for (path, html) in pages(&index, &Faces::default()) {
+        for (path, html) in pages(&index, &Faces::default(), &Requests::default()) {
             assert!(html.contains("font-src 'self';"), "{path}");
             for font in ["fonts/Geist-Regular.woff2", "fonts/Geist-SemiBold.woff2"] {
                 assert!(
@@ -334,7 +336,7 @@ mod tests {
     #[test]
     fn the_sitemap_has_every_page_and_the_code_signing_policy() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let map = sitemap(&pages);
         assert_eq!(map.matches("<url>").count(), pages.len());
         assert!(map.contains("<loc>https://rustyard.store/code-signing/</loc>"));

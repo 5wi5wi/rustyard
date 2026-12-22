@@ -496,13 +496,14 @@ mod tests {
     use super::*;
     use crate::generate::pages;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use crate::test_support::{EVIDENCE, index_with_a_claim};
     use rustyard_core::registry::bundled;
 
     #[test]
     fn app_pages_link_to_starring_their_own_repository() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         for app in &index.apps {
             let path = format!("apps/{}/", app.id());
             let (_, html) = pages.iter().find(|(p, _)| *p == path).expect(&path);
@@ -575,7 +576,7 @@ mod tests {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
         app.manifest.description = Some("🖥 Remote </script> desktop".into());
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let page = |p: &str| &pages.iter().find(|(path, _)| path == p).unwrap().1;
         let rustdesk = page("apps/rustdesk/");
         assert!(rustdesk.contains("alternative written in Rust</title>"));
@@ -598,7 +599,7 @@ mod tests {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let id = index.apps[0].id().to_string();
         let page = |index: &Index| {
-            pages(index, &Faces::default())
+            pages(index, &Faces::default(), &Requests::default())
                 .into_iter()
                 .find(|(p, _)| *p == format!("apps/{id}/"))
                 .unwrap()
@@ -624,7 +625,7 @@ mod tests {
         ));
         assert!(!html.contains("Sneaky") && !html.contains("javascript:"));
         // Not on the catalogue cards.
-        let (_, home) = pages(&index, &Faces::default())
+        let (_, home) = pages(&index, &Faces::default(), &Requests::default())
             .into_iter()
             .find(|(p, _)| p.is_empty())
             .unwrap();
@@ -636,7 +637,7 @@ mod tests {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         index.apps[0].manifest.description = Some("<script>alert(1)</script> \"x' & y".into());
         index.apps[0].meta.homepage = Some("javascript:alert(1)".into());
-        for (path, html) in pages(&index, &Faces::default()) {
+        for (path, html) in pages(&index, &Faces::default(), &Requests::default()) {
             assert!(
                 !html.contains("<script>alert") && !html.contains("javascript:"),
                 "{path}"

@@ -22,7 +22,7 @@ pub(super) fn tile(app: &App) -> String {
 }
 
 /// The first letter of `name`, where there is no logo to show.
-fn letter_tile(name: &str) -> String {
+pub(super) fn letter_tile(name: &str) -> String {
     let letter: String = name
         .chars()
         .find(|c| c.is_alphanumeric())
@@ -208,6 +208,7 @@ mod tests {
     use super::*;
     use crate::generate::pages;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use rustyard_core::manifest::Alternative;
     use rustyard_core::registry::bundled;
 
@@ -280,7 +281,7 @@ mod tests {
         app.meta.new_project = true;
         app.meta.stars = 12;
         app.meta.created_at = Some("2026-11-02T10:00:00Z".into());
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(rustdesk.contains("<span class=\"flag new\""), "{rustdesk}");
         let note = rustdesk
@@ -292,11 +293,11 @@ mod tests {
     #[test]
     fn a_verified_build_is_labelled_on_its_page_and_card() {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
-        let plain = pages(&index, &Faces::default());
+        let plain = pages(&index, &Faces::default(), &Requests::default());
         assert!(plain.iter().all(|(_, html)| !html.contains("Verified build")));
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
         app.meta.verified_build = Some(true);
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(
             rustdesk.contains("<span class=\"flag ok\" title=\"Verified build: every file"),
@@ -324,7 +325,7 @@ mod tests {
         let app = index.apps.iter_mut().find(|a| a.id() == "rustdesk").unwrap();
         app.meta.verified_build = Some(false);
         app.meta.large_repo = true;
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(
             rustdesk
@@ -353,7 +354,7 @@ mod tests {
         let app = index.app("rustdesk").unwrap();
         assert!(!flags(app, Place::Card).contains("Vulnerable dependencies"));
         assert!(!card(&index, app).contains("Vulnerable dependencies"));
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let rustdesk = &pages.iter().find(|(path, _)| path == "apps/rustdesk/").unwrap().1;
         assert!(rustdesk.contains(">Unverified build</span>"), "{rustdesk}");
         assert!(!rustdesk.contains(">Verified build</span>"));

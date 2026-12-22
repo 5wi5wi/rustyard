@@ -362,6 +362,7 @@ mod tests {
     use crate::cards::card;
     use crate::generate::pages;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use crate::test_support::main_of;
     use rustyard_core::manifest::Alternative;
     use rustyard_core::platform::Os;
@@ -448,7 +449,7 @@ mod tests {
     #[test]
     fn an_alternatives_page_labels_a_card_for_its_own_program() {
         let index = Index::parse(bundled().as_bytes()).unwrap();
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let card_on = |path: &str| {
             let (_, html) = pages.iter().find(|(p, _)| p == path).unwrap();
             let end = html.split(r#"data-id="wezterm""#).nth(1).expect("WezTerm is listed");
@@ -556,7 +557,7 @@ mod tests {
             .manifest
             .alternatives_to
             .push(Alternative::Name("teamviewer".into()));
-        let pages = pages(&index, &Faces::default());
+        let pages = pages(&index, &Faces::default(), &Requests::default());
         let page = |p: &str| &pages.iter().find(|(path, _)| path == p).unwrap().1;
         let rustdesk = page("apps/rustdesk/");
         assert!(

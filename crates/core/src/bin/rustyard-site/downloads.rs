@@ -357,6 +357,7 @@ mod tests {
     use crate::generate::pages;
     use crate::get_page::install_command;
     use crate::people::Faces;
+    use crate::requests::Requests;
     use rustyard_core::registry::bundled;
     use serde_json::json;
 
@@ -367,7 +368,7 @@ mod tests {
         for p in Platform::TARGETS {
             assert!(download(app, p).is_some(), "RustDesk for {p}");
         }
-        for (path, mut html) in pages(&index, &Faces::default()) {
+        for (path, mut html) in pages(&index, &Faces::default(), &Requests::default()) {
             if path.is_empty() {
                 for os in Os::ALL {
                     if let Some(cmd) = install_command(os) {
