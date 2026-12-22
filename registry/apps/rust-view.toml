@@ -1,0 +1,15 @@
+name = "Rust-View"
+repository = "https://github.com/raam989/rust-view"
+category = "productivity"
+description = "A fast image viewer and simple editor in the spirit of IrfanView."
+icon = "https://raw.githubusercontent.com/raam989/rust-view/HEAD/assets/icon/rust-view-512.png"
+alternatives_to = [
+  { name = "irfanview", relation = "partial", notes = "Covers fast viewing and folder paging, lossless JPEG rotate and crop, drawing, pixelate, effects, watermarks, batch convert and rename, and EXIF and IPTC editing. Missing: Photoshop 8BF and other filter plugins, and Windows and Linux versions so far. It runs on Apple silicon Macs with macOS 11 or later and is not notarized, so macOS blocks it the first time until you allow it. Video and audio need mpv from Homebrew. Keep IrfanView on Windows, or if you rely on its plugins.", compared_on = "macos", checked = "2026-12-21" },
+]
+keywords = ["image viewer", "photo viewer", "heic", "exif", "batch convert"]
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Rust-View-*-Mac.dmg"
+arches = ["aarch64"]
