@@ -1,4 +1,4 @@
-//! The New app check's commands: `review`, `sandbox` and `verdict`.
+//! The New app check's commands: `review`, `sandbox`, `before-source` and `verdict`.
 
 use super::json::{read_json, write_json};
 use super::{audit, review};
@@ -127,6 +127,12 @@ fn sandbox_check(dir: &Path) -> audit::Check {
             names.join(", ")
         ),
     )
+}
+
+/// Write the review with the free jobs' parts in it to `out`, for the source
+/// review to decide whether it runs (see [`audit::before_source`]).
+pub(super) fn before_source(review: &Path, parts: &Path, out: &Path) -> Result<(), Vec<String>> {
+    write_json(out, &audit::before_source(read_json(review)?, &job_parts(parts)?))
 }
 
 /// Combine the review with the other jobs' parts (every `*.json` in

@@ -69,7 +69,7 @@
 //!
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
-use app_check::{review_files, sandbox_report, verdict};
+use app_check::{before_source, review_files, sandbox_report, verdict};
 use build::{attach, build};
 use claims::{quotes, suggest_claims};
 use resolve::check;
@@ -140,6 +140,7 @@ fn main() -> ExitCode {
             }
             Ok(())
         }
+        ["before-source", review, parts, out] => before_source(Path::new(review), Path::new(parts), Path::new(out)),
         ["verdict", review, parts, others, out, rest @ ..]
             if rest.len() <= 1 && rest.iter().all(|a| *a == "--auto") =>
         {
@@ -161,7 +162,7 @@ fn main() -> ExitCode {
         ["quotes", dir, ids @ ..] => quotes(Path::new(dir), ids),
         ["attach", dir, index, out] => attach(Path::new(dir), Path::new(index), Path::new(out)),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
                 .into(),
         ]),
     };

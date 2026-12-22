@@ -49,7 +49,7 @@ pub fn read(dir: &Path, repo: &str, commit: &str) -> Option<Check> {
 }
 
 /// Keeps a review Claude finished. A review that did not run or could not
-/// finish is not kept, so the next asked run tries again.
+/// finish is not kept, so the next run tries again.
 pub fn write(dir: &Path, repo: &str, commit: &str, check: &Check) {
     if !worth_keeping(check) {
         return;
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn a_review_that_did_not_finish_is_not_kept() {
         let d = dir("unfinished");
-        for detail in ["Not reviewed: Claude did not answer.", "Not run: paused."] {
+        for detail in ["Not reviewed: Claude did not answer.", "Not run: another check failed."] {
             write(&d, "owner/app", SHA, &Check::new(SOURCE, Outcome::Human, detail));
         }
         write(

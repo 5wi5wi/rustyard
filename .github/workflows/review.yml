@@ -9,22 +9,21 @@ name: New app check
 #   in its repository compared with crates.io, fixed rules over its source, and
 #   the crates in its programs compared with that source.
 # - collect and source: Claude reading its source and those copies' changes at
-#   the release tag, unless another check failed. `collect` picks the files, so
-#   that the job with the key handles only their text.
-#   Claude is paid for, so it reads the source only when a maintainer adds
-#   the `merge` label. Every other run reuses the pull request's last review
-#   of the same release, or leaves the source review paused, and the free
-#   checks run as usual.
+#   the release tag. `collect` picks the files, so that the job with the key
+#   handles only their text.
+#   Claude is paid for, so `source` runs last and reads the source only when
+#   every other check is clear: none failed (❌), waits (⏳) or needs a
+#   maintainer (👀), who accepts the last with the `merge` label. It reads each
+#   release once per pull request, and never a draft or one on `hold`.
 # - sandbox: its Linux programs run with --help, --version and no
 #   arguments, with no network and fake credentials, under strace.
 # - verdict: one comment with every check. The job fails only when a check
 #   fails (❌). When a maintainer decides (👀), its comment and the
 #   `waiting on maintainer` label say so.
-# - merge: only after a maintainer adds the `merge` label. That run has
-#   Claude read the source (or reuses its review of the same release), and
-#   the pull request merges once CI passes if no check failed and Claude found
-#   nothing suspicious: adding the label accepts what else a maintainer was
-#   asked to decide. Otherwise it says why and takes the label off. One that
+# - merge: only after a maintainer adds the `merge` label. The pull request
+#   merges once CI passes if no check failed and Claude found nothing
+#   suspicious: adding the label accepts what else a maintainer was asked to
+#   decide. Otherwise it says why and takes the label off. One that
 #   changes more than new apps is merged by hand. An app listed without proof
 #   of its build has no Verified build badge, which the Registry workflow
 #   sets.
@@ -77,6 +76,7 @@ jobs:
       previous: ${{ steps.same.outputs.previous }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
       claude_limit: ${{ steps.limit.outputs.claude_limit }}
+      accepted: ${{ steps.limit.outputs.accepted }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -157,7 +157,7 @@ jobs:
             echo "::notice::No manifest changed since the last check: its verdict ($outcome) stands."
             echo "previous=$outcome" >> "$GITHUB_OUTPUT"
           fi
-      - name: Run Claude only when a maintainer wants it merged
+      - name: Decide whether Claude may read the source
         id: limit
         if: steps.read.outputs.apps != '0'
         env:
@@ -165,18 +165,27 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           LABELED: ${{ github.event.action == 'labeled' && github.event.label.name == 'merge' }}
           ATTEMPT: ${{ github.run_attempt }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HOLD: ${{ contains(github.event.pull_request.labels.*.name, 'hold') }}
         run: |
-          asked=false
+          accepted=false
           if [ "$LABELED" = true ]; then
             if [ "$ATTEMPT" = 1 ]; then
-              asked=true
+              accepted=true
             elif grep -qx 'merge' <<<"$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"; then
-              asked=true
+              accepted=true
             fi
           fi
           limit=""
-          [ "$asked" = true ] || limit="paused. It runs when a maintainer adds the merge label."
-          echo "claude_limit=$limit" >> "$GITHUB_OUTPUT"
+          if [ "$DRAFT" = true ]; then
+            limit="the pull request is a draft. It runs once that is ready for review."
+          elif [ "$HOLD" = true ]; then
+            limit="the pull request is on hold. It runs when a maintainer takes the hold label off and adds recheck."
+          fi
+          {
+            echo "claude_limit=$limit"
+            echo "accepted=$accepted"
+          } >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         if: steps.read.outputs.apps != '0' && steps.same.outputs.previous == ''
         with:
@@ -241,8 +250,10 @@ jobs:
           retention-days: 7
 
   source:
-    needs: [review, collect]
-    if: needs.review.outputs.apps != '0' && needs.review.outputs.previous == ''
+    needs: [review, collect, inspect, sandbox]
+    if: >-
+      !cancelled() && needs.collect.result == 'success' &&
+      needs.review.outputs.apps != '0' && needs.review.outputs.previous == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: {}
@@ -257,15 +268,30 @@ jobs:
         with:
           artifact-ids: ${{ needs.collect.outputs.artifact }}
           path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.inspect.outputs.artifact != ''
+        with:
+          artifact-ids: ${{ needs.inspect.outputs.artifact }}
+          path: free/inspect
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.sandbox.outputs.artifact != ''
+        with:
+          artifact-ids: ${{ needs.sandbox.outputs.artifact }}
+          path: free/sandbox
+      - name: Add the free checks to the review
+        run: |
+          chmod +x review/rustyard-registry
+          review/rustyard-registry before-source review/review.json free checked.json
       - name: Review the source
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_LIMIT: ${{ needs.review.outputs.claude_limit }}
+          MAINTAINER_ACCEPTS: ${{ needs.review.outputs.accepted }}
           SOURCE_REVIEWS: review/source-reviews
         run: |
           chmod +x review/rustyard-app-check
           mkdir -p parts "$SOURCE_REVIEWS"
-          review/rustyard-app-check source review/review.json files/source-files.json parts/source.json
+          review/rustyard-app-check source checked.json files/source-files.json parts/source.json
       # An artifact, because GitHub gives pull_request_target runs a read-only
       # cache. The next run's review job fetches it (kept-reviews.sh).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -588,6 +614,7 @@ jobs:
         id: fits
         if: steps.wait.outputs.ready == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           cargo build -q -p rustyard-core --bin rustyard-registry

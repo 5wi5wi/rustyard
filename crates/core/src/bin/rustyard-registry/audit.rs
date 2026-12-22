@@ -164,6 +164,33 @@ pub const MARKER: &str = "<!-- rustyard-review -->";
 /// Followed by the time to run the check again, for the recheck workflow.
 pub const RECHECK: &str = "<!-- rustyard-review-recheck: ";
 
+/// The later checks `app` gets.
+fn later_checks(app: &AppReview) -> impl Iterator<Item = &'static str> + use<> {
+    let downloads = app.target.as_ref().is_some_and(|t| !t.files.is_empty());
+    LATER_CHECKS.into_iter().chain(downloads.then_some(BUILD))
+}
+
+/// `apps` with every check but the source review, each with the outcome the
+/// comment gives it, so that the paid source review waits for the free ones.
+/// A check that did not run needs a maintainer here, though it does not stop
+/// the listing.
+pub fn before_source(mut apps: Vec<AppReview>, parts: &[Part]) -> Vec<AppReview> {
+    for app in &mut apps {
+        let mut missing = Vec::new();
+        if app.target.is_some() {
+            for name in later_checks(app).filter(|n| *n != SOURCE) {
+                match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
+                    Some(p) => app.checks.push(p.check.clone()),
+                    None => missing.push(Check::new(name, Outcome::Human, "Did not run.")),
+                }
+            }
+        }
+        app.checks.iter_mut().for_each(advise_only);
+        app.checks.append(&mut missing);
+    }
+    apps
+}
+
 /// The comment and the verdict for `apps` with the `parts` other jobs wrote.
 /// `auto`: a maintainer added the `merge` label, so a pull request whose
 /// source review is clean merges once CI passes. `others`: files the pull
@@ -173,9 +200,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
         return None;
     }
     for app in &mut apps {
-        let downloads = app.target.as_ref().is_some_and(|t| !t.files.is_empty());
-        let expected = LATER_CHECKS.into_iter().chain(downloads.then_some(BUILD));
-        for name in expected {
+        for name in later_checks(app) {
             match parts.iter().find(|p| p.app == app.id && p.check.name == name) {
                 Some(p) => app.checks.push(p.check.clone()),
                 None => {
@@ -213,7 +238,7 @@ pub fn verdict(mut apps: Vec<AppReview>, parts: Vec<Part>, auto: bool, others: &
     } else if auto {
         "It merges once CI passes.".to_string()
     } else {
-        "A maintainer adds the `merge` label to merge it.".to_string()
+        "A maintainer merges it, or adds the `merge` label to merge it once CI passes.".to_string()
     };
     let head = match outcome {
         Outcome::Pass => format!("✅ Every check passed. {merges}"),
@@ -929,6 +954,50 @@ mod tests {
     }
 
     #[test]
+    fn the_source_review_waits_for_what_the_comment_would_stop_on() {
+        let target = Target {
+            owner: "o".into(),
+            repo: "r".into(),
+            tag: None,
+            downloads: false,
+            linux: None,
+            files: Vec::new(),
+        };
+        let mut a = app("tool", &[Outcome::Human]);
+        a.target = Some(target);
+        let mut parts = passed("tool");
+        parts.retain(|p| p.check.name != SANDBOX);
+        parts.push(part("tool", SANDBOX, Outcome::Human));
+        let outcomes = |a: &AppReview, parts: &[Part]| -> Vec<(String, Outcome)> {
+            before_source(vec![a.clone()], parts)
+                .remove(0)
+                .checks
+                .into_iter()
+                .map(|c| (c.name, c.outcome))
+                .collect()
+        };
+        assert_eq!(
+            outcomes(&a, &parts),
+            [
+                ("Provenance".to_string(), Outcome::Unproven),
+                (DEPENDENCIES.into(), Outcome::Pass),
+                (FLAGS.into(), Outcome::Pass),
+                (SANDBOX.into(), Outcome::Noted),
+            ]
+        );
+
+        a.checks = vec![Check::new("VirusTotal", Outcome::Human, "Defender flags it.")];
+        assert_eq!(outcomes(&a, &parts)[0].1, Outcome::Human);
+
+        parts.retain(|p| p.check.name != SANDBOX);
+        assert_eq!(
+            outcomes(&a, &parts).last(),
+            Some(&(SANDBOX.to_string(), Outcome::Human)),
+            "a check that crashed is not clear"
+        );
+    }
+
+    #[test]
     fn every_later_check_has_one_job() {
         let mut owned: Vec<&str> = JOBS.iter().flat_map(|(_, checks)| *checks).copied().collect();
         let mut expected: Vec<&str> = LATER_CHECKS.into_iter().chain([BUILD]).collect();
@@ -1303,7 +1372,7 @@ unlink("x") = 0
     }
 
     #[test]
-    fn a_paused_source_review_gives_the_maker_no_tip() {
+    fn a_held_source_review_gives_the_maker_no_tip() {
         let mut a = app("tool", &[Outcome::Pass]);
         a.maker = Some("octo-cat".into());
         let mut parts = passed("tool");
@@ -1313,13 +1382,13 @@ unlink("x") = 0
             check: Check::new(
                 SOURCE,
                 Outcome::Human,
-                "Not run: paused. It runs when a maintainer adds the merge label.",
+                "Not run: another check needs a maintainer first.",
             ),
         });
         let v = verdict(vec![a], parts, true).unwrap();
         assert!(
             v.comment
-                .contains("👀 A maintainer decides on:\n\n- **Source review**: Not run: paused."),
+                .contains("👀 A maintainer decides on:\n\n- **Source review**: Not run: another check needs"),
             "{}",
             v.comment
         );
