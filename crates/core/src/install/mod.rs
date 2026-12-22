@@ -529,7 +529,9 @@ pub fn remove(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> 
     let mut out = Removal::default();
     match &r.method {
         Method::Package { manager, package, .. } => {
-            manager.command(Task::Remove, package)?.run(interactive)?;
+            let command = manager.command(Task::Remove, package)?;
+            manager.check_removal(package)?;
+            command.run(interactive)?;
         }
         Method::Assisted { format } => {
             if cfg!(windows) && matches!(format, Format::Msi | Format::Installer) {

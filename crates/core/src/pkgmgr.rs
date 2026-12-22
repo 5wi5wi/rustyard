@@ -287,6 +287,73 @@ impl Manager {
 }
 
 impl Manager {
+    /// An error if removing `pkg` would also remove packages that need it, or
+    /// if the manager cannot say. APT and DNF remove those without asking when
+    /// told `-y`; the other managers refuse by themselves or have none.
+    pub fn check_removal(self, pkg: &str) -> Result<()> {
+        let (program, args): (_, &[&str]) = match self {
+            Manager::Apt => ("apt-get", &["-s", "remove", "-y", pkg]),
+            // `dnf remove --assumeno` needs root on some systems; this does not.
+            Manager::Dnf => ("rpm", &["-e", "--test", pkg]),
+            _ => return Ok(()),
+        };
+        let label = self.label();
+        let by_hand = format!("`sudo {} remove {pkg}`", self.program());
+        let others = ask(program, args)
+            .and_then(|answer| self.parse_also_removed(pkg, &answer))
+            .ok_or_else(|| {
+                crate::Error::new(format!(
+                    "Rustyard could not check what {label} would remove along with `{pkg}`. Nothing was removed. \
+                     To see it and decide yourself, run {by_hand} in a terminal."
+                ))
+            })?;
+        if others.is_empty() {
+            return Ok(());
+        }
+        bail!(
+            "{label} would also remove packages that need `{pkg}`: {}. Nothing was removed. \
+             To remove them all, run {by_hand} in a terminal.",
+            others.join(", ")
+        );
+    }
+
+    /// The packages that would go along with `pkg`, or `None` if the answer
+    /// does not say.
+    fn parse_also_removed(self, pkg: &str, answer: &Answer) -> Option<Vec<String>> {
+        let mut others: Vec<String> = match self {
+            Manager::Apt if answer.success => answer
+                .stdout
+                .lines()
+                .filter_map(|l| l.strip_prefix("Remv ").or_else(|| l.strip_prefix("Purg ")))
+                .filter_map(|l| l.split_whitespace().next())
+                .filter(|name| name.split(':').next() != Some(pkg))
+                .map(str::to_string)
+                .collect(),
+            Manager::Dnf if answer.success => Vec::new(),
+            Manager::Dnf => {
+                let gone = format!("package {pkg} is not installed");
+                if answer.stderr.lines().any(|l| l.ends_with(&gone)) {
+                    return Some(Vec::new());
+                }
+                let needed_by: Vec<String> = answer
+                    .stderr
+                    .lines()
+                    .filter_map(|l| l.split_once(" is needed by (installed) "))
+                    .filter_map(|(_, package)| package.trim().rsplitn(3, '-').last())
+                    .map(str::to_string)
+                    .collect();
+                if needed_by.is_empty() {
+                    return None;
+                }
+                needed_by
+            }
+            _ => return None,
+        };
+        others.sort();
+        others.dedup();
+        Some(others)
+    }
+
     /// The version of `pkg` this manager has installed, as the project
     /// numbers it. `None` when it cannot tell.
     pub fn installed_version(self, pkg: &str) -> Option<String> {
@@ -463,19 +530,41 @@ pub(crate) fn nothing_newer(args: &[String], code: Option<i32>) -> bool {
 /// Ask a manager something. Its answer, or `None` if that is no, an error, or
 /// the program is missing. Changes nothing and shows no window.
 fn query(program: &str, args: &[&str]) -> Option<String> {
+    let out = quiet(program, args)?
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// What a manager said, in English, whether or not it succeeded.
+struct Answer {
+    success: bool,
+    stdout: String,
+    stderr: String,
+}
+
+/// Like [`query`], for a question whose "no" explains itself.
+fn ask(program: &str, args: &[&str]) -> Option<Answer> {
+    let out = quiet(program, args)?.env("LC_ALL", "C").output().ok()?;
+    Some(Answer {
+        success: out.status.success(),
+        stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+    })
+}
+
+fn quiet(program: &str, args: &[&str]) -> Option<Command> {
     let mut cmd = Command::new(which(program)?);
-    cmd.args(args)
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
+    cmd.args(args).stdin(std::process::Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(crate::platform::CREATE_NO_WINDOW);
     }
-    let out = cmd.output().ok()?;
-    out.status
-        .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    Some(cmd)
 }
 
 /// Find an executable on PATH, honouring PATHEXT on Windows.
@@ -543,6 +632,45 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn reads_what_a_removal_takes_along() {
+        let read = |m: Manager, pkg: &str, success: bool, stdout: &str, stderr: &str| {
+            let answer = Answer {
+                success,
+                stdout: stdout.into(),
+                stderr: stderr.into(),
+            };
+            m.parse_also_removed(pkg, &answer)
+        };
+        let names = |list: &[&str]| Some(list.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+
+        let apt = |pkg, out| read(Manager::Apt, pkg, true, out, "");
+        let git = "The following packages were automatically installed and are no longer required:\n  git-man less\n\
+                   The following packages will be REMOVED:\n  git git-lfs\n\
+                   0 upgraded, 0 newly installed, 2 to remove and 0 not upgraded.\n\
+                   Remv git-lfs [3.6.1-1+deb13u1]\nRemv git [1:2.47.3-0+deb13u1]\n";
+        assert_eq!(apt("git", git), names(&["git-lfs"]));
+        assert_eq!(apt("ripgrep", "Remv ripgrep [14.1.1-1+b4]\n"), names(&[]));
+        assert_eq!(apt("steam", "Purg steam:i386 [1.0]\n"), names(&[]));
+        assert_eq!(
+            apt("fzf", "Package 'fzf' is not installed, so not removed\n"),
+            names(&[])
+        );
+        let unknown = "E: Unable to locate package tool\n";
+        assert_eq!(read(Manager::Apt, "tool", false, "", unknown), None);
+
+        let dnf = |pkg, err| read(Manager::Dnf, pkg, false, "", err);
+        assert_eq!(read(Manager::Dnf, "tree", true, "", ""), names(&[]));
+        let core = "error: Failed dependencies:\n\
+                    \tgit-core = 2.56.1-1.fc45 is needed by (installed) git-core-doc-2.56.1-1.fc45.noarch\n\
+                    \tgit-core = 2.56.1-1.fc45 is needed by (installed) git-2.56.1-1.fc45.aarch64\n\
+                    \tgit-core >= 1.8.5 is needed by (installed) git-lfs-3.7.1-6.fc45.aarch64\n\
+                    \tgit-core is needed by (installed) git-lfs-3.7.1-6.fc45.aarch64\n";
+        assert_eq!(dnf("git-core", core), names(&["git", "git-core-doc", "git-lfs"]));
+        assert_eq!(dnf("tool", "error: package tool is not installed\n"), names(&[]));
+        assert_eq!(dnf("tool", "error: cannot open Packages database\n"), None);
     }
 
     #[test]

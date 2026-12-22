@@ -564,7 +564,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
             let command = manager.command(Task::Remove, package)?.display();
             if let Some(why) = manager_refusal(*manager, package, Task::Remove) {
                 return Ok(Answer::refuse(format!(
-                    "{why} Nothing was removed. Ask the user to run `{command}` in a terminal."
+                    "{why} Nothing was removed. Ask the user to run `rustyard uninstall {id}` in a terminal."
                 )));
             }
             about.push(format!("Command: {command}"));

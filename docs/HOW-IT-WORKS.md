@@ -93,6 +93,8 @@ All three take `--json`. In `compare`, "–" means no claim yet, not that the ap
 
 Rustyard never installs a package manager, and never asks you to.
 
+APT and DNF can remove other packages together with an app, when those packages need it. Rustyard asks them first, and if anything else would go, it removes nothing, names those packages and gives you the command to run yourself. DNF also cleans up dependencies that nothing needs any more, as it always does.
+
 On Windows, windowed apps get a Start menu entry under "Rustyard Apps", and programs that need the files next to them (like Helix) get a small `.cmd` launcher on PATH instead of a copy.
 
 ## Security
