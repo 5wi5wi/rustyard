@@ -1,0 +1,12 @@
+name = "YuiCut"
+repository = "https://github.com/Yuuiichi/YuiCut"
+category = "productivity"
+gui = true
+icon = "https://raw.githubusercontent.com/Yuuiichi/YuiCut/HEAD/assets/app_icon.png"
+binaries = ["YuiCut"]
+keywords = ["video-editor", "ffmpeg", "mp4", "hevc", "srt", "subtitles", "clips", "timeline"]
+
+alternatives_to = [
+  { name = "capcut", relation = "partial", notes = "Covers fast multi-track clip trimming, text, subtitles, transitions, audio polish, and social/Discord export offline with no account. Missing: AI effects, stock library, templates, and cloud sync. Keep CapCut if you rely on those.", compared_on = "windows", checked = "2026-12-22" },
+  { name = "premiere-pro", relation = "partial", notes = "Covers lightweight everyday clip cutting, fades/transitions, basic color, and GPU-accelerated MP4/audio export. Missing: keyframes, motion graphics, advanced color grading, and multi-cam workflows. Keep Premiere Pro for professional post-production.", compared_on = "windows", checked = "2026-12-22" },
+]
