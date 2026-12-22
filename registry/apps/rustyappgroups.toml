@@ -1,0 +1,11 @@
+name = "RustyAppGroups"
+repository = "https://github.com/SalihEfeTosunBayraktar/RustyAppGroups"
+alternatives_to = [{ name = "appgroup", relation = "partial", notes = "Taskbar app groups for Windows 11: pinned group buttons that open a popup of your apps, with import of existing AppGroup data, sections inside a group and a low idle memory footprint. Missing: the extensions and in-app updater of AppGroup 2.0, its grayscale taskbar icon option, support for Windows 10, and its Chinese, Spanish, Brazilian Portuguese, French and German translations (the interface is in English and Turkish only). The download is a portable .exe that is built and attested by GitHub Actions but not code-signed. Keep AppGroup if you use its extensions, run Windows 10 or need another language.", compared_on = "windows", checked = "2026-12-22" }]
+category = "system"
+icon = "https://raw.githubusercontent.com/SalihEfeTosunBayraktar/RustyAppGroups/HEAD/assets/logo.png"
+gui = true
+
+[install.windows]
+type = "binary"
+asset_pattern = "RustyAppGroups.exe"
+arches = ["x86_64"]

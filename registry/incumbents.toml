@@ -1314,6 +1314,13 @@ name = "StartAllBack"
 os = ["windows"]
 
 [[incumbent]]
+id = "appgroup"
+name = "AppGroup"
+maker = "IanDiv"
+os = ["windows"]
+apps = ["AppGroup"]
+
+[[incumbent]]
 id = "start11"
 name = "Start11"
 aliases = ["Stardock Start11"]
