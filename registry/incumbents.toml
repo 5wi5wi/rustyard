@@ -866,6 +866,24 @@ name = "Figma"
 apps = ["Figma"]
 
 [[incumbent]]
+id = "sweet-home-3d"
+name = "Sweet Home 3D"
+aliases = ["SweetHome3D", "SH3D"]
+commands = ["sweethome3d"]
+apps = ["Sweet Home 3D"]
+
+[[incumbent]]
+id = "planner-5d"
+name = "Planner 5D"
+aliases = ["Planner5D"]
+apps = ["Planner 5D", "Planner 5D: AI Home Design"]
+
+[[incumbent]]
+id = "homestyler"
+name = "Homestyler"
+commands = []
+
+[[incumbent]]
 id = "capcut"
 name = "CapCut"
 maker = "ByteDance"

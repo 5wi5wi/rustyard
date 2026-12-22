@@ -1,0 +1,18 @@
+name = "Cozy Nook"
+repository = "https://github.com/giodec2/Cozy-Nook"
+icon = "https://raw.githubusercontent.com/giodec2/Cozy-Nook/HEAD/docs/images/icon.png"
+alternatives_to = [
+  { name = "sweet-home-3d", relation = "partial",
+    notes = "Draw floor plans and furnish rooms in 3D. Cozy Nook imports OBJ-based .sh3f furniture libraries. Keep Sweet Home 3D to open or edit .sh3d projects.",
+    compared_on = "linux", checked = "2026-12-22" },
+  { name = "planner-5d", relation = "partial",
+    notes = "Design rooms in 2D and walk through them in 3D. Cozy Nook saves projects locally. Keep Planner 5D if you need automatic sync between desktop and mobile.",
+    compared_on = "linux", checked = "2026-12-22" },
+  { name = "homestyler", relation = "partial",
+    notes = "Arrange furniture and render interiors locally with Blender Cycles. Keep Homestyler if you need a browser editor or cloud rendering.",
+    compared_on = "linux", checked = "2026-12-22" },
+]
+category = "productivity"
+keywords = ["interior design", "room layout", "architecture", "landscaping", "Blender", "MCP"]
+binaries = ["cozy-nook"]
+gui = true
