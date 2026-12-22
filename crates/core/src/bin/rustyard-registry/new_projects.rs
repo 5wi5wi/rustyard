@@ -1,15 +1,14 @@
-//! Extra checks on a new project's releases: how its files were made, and
-//! whether VirusTotal has scanned them, before they replace the previous ones.
+//! Extra checks on a new project: how each release's files were made, and
+//! whether VirusTotal has scanned them before the project is first listed.
 
 use super::build::same_manifest;
-use super::reconcile::{Alerts, compare, release_blocked, with_repo_facts};
-use super::release_files::{files, offered_files};
-use super::resolve::by_actions;
+use super::reconcile::{Alerts, release_blocked, with_repo_facts};
+use super::release_files::offered_files;
 use super::{review, verified};
 use rustyard_core::policy::Policy;
 use rustyard_core::registry::App;
-use rustyard_core::{github, version, virustotal};
-use std::collections::{BTreeMap, BTreeSet};
+use rustyard_core::virustotal;
+use std::collections::BTreeMap;
 
 /// How a new project's offered files were made, weakest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -86,94 +85,30 @@ pub(super) fn hold_weaker_releases(
     }
 }
 
-/// VirusTotal requests one build may spend on new releases. The free key
-/// allows 4 a minute and 500 a day; releases past it wait for a later build.
+/// VirusTotal requests one build may spend on new listings. The free key
+/// allows 4 a minute and 500 a day; listings past it wait for a later build.
 pub(super) const SCAN_BUDGET: u32 = 72;
 
-/// A new project's new release without the Verified build badge is offered
-/// only once VirusTotal has scanned its files: nothing shows they were built
-/// from the source the New app check read. A flagged release is held for a
-/// maintainer. While one is still being scanned, the newest release between
-/// it and the previous entry that VirusTotal already scanned clean is offered,
-/// else the previous release, so a project that publishes faster than the
-/// daily build still moves forward.
-pub(super) fn hold_unscanned_releases(
+/// A new project without the Verified build badge is listed only once
+/// VirusTotal has scanned its files: nothing shows they were built from the
+/// source the New app check read. Later releases are not scanned, since the
+/// key's daily limit does not cover them.
+pub(super) fn leave_out_unscanned_listings(
     apps: &mut Vec<App>,
     before: &BTreeMap<String, App>,
     policy: &Policy,
     alerts: &mut Alerts,
     vt: &mut dyn review::Scanner,
     budget: &mut u32,
-    gh: &mut dyn Releases,
 ) {
-    let mut order: Vec<usize> = (0..apps.len()).collect();
-    order.sort_by_key(|&i| before.get(apps[i].id()).and_then(|p| p.meta.released_at.clone()));
-    let mut left_out = BTreeSet::new();
-    for i in order {
-        let app = &mut apps[i];
-        let prev = before.get(app.id()).filter(|p| !release_blocked(p, policy));
-        let fresh = app.meta.latest_version.clone().unwrap_or_default();
-        if !app.new_project()
+    apps.retain(|app| {
+        let version = app.meta.latest_version.as_deref().unwrap_or_default();
+        before.contains_key(app.id())
+            || !app.new_project()
             || app.meta.verified_build == Some(true)
-            || prev.is_some_and(|p| same_offer(p, app))
-            || policy.accepts_version(app.id(), &fresh)
-        {
-            continue;
-        }
-        let Some(prev) = prev else {
-            if !scanned_for_listing(app, vt, alerts, budget) {
-                left_out.insert(app.id().to_string());
-            }
-            continue;
-        };
-        let Scans { flagged, unscanned, .. } = scan_offered(app, vt, budget);
-        let old = prev.meta.latest_version.clone().unwrap_or_default();
-        if flagged.is_empty() && unscanned.is_empty() {
-            continue;
-        }
-        let releases = app
-            .manifest
-            .github()
-            .map(|(owner, repo)| gh.recent(owner, repo))
-            .unwrap_or_else(|| Ok(Vec::new()))
-            .unwrap_or_else(|e| {
-                println!("{}: recent releases: {e}", app.id());
-                Vec::new()
-            });
-        if !flagged.is_empty() {
-            alerts.add(
-                app.id(),
-                format!(
-                    "Held: VirusTotal flags {fresh}'s {}. If that is a mistake, add \
-                     `[[accept]] app = \"{}\" version = \"{fresh}\"` to security.toml",
-                    flagged.join(", "),
-                    app.id()
-                ),
-            );
-            alerts.add(
-                app.id(),
-                format!("Rustyard keeps offering {old} until this is resolved."),
-            );
-            *app = kept_with_served_files(prev, app, &releases, policy, alerts, gh);
-            continue;
-        }
-        let waiting = format!("until VirusTotal has scanned {fresh}'s {}", unscanned.join(", "));
-        match newest_release_scanned_clean(prev, app, &releases, policy, vt, budget) {
-            Some(scanned) => {
-                println!(
-                    "{}: offering {} {waiting}",
-                    app.id(),
-                    scanned.meta.latest_version.as_deref().unwrap_or_default()
-                );
-                *app = scanned;
-            }
-            None => {
-                println!("{}: offering {old} {waiting}", app.id());
-                *app = kept_with_served_files(prev, app, &releases, policy, alerts, gh);
-            }
-        }
-    }
-    apps.retain(|a| !left_out.contains(a.id()));
+            || policy.accepts_version(app.id(), version)
+            || scanned_for_listing(app, vt, alerts, budget)
+    });
 }
 
 fn same_offer(prev: &App, fresh: &App) -> bool {
@@ -245,126 +180,6 @@ fn scan_offered(app: &App, vt: &mut dyn review::Scanner, budget: &mut u32) -> Sc
     }
 }
 
-fn newest_release_scanned_clean(
-    prev: &App,
-    fresh: &App,
-    releases: &[github::Release],
-    policy: &Policy,
-    vt: &mut dyn review::Scanner,
-    budget: &mut u32,
-) -> Option<App> {
-    let (Some(old), Some(new)) = (
-        prev.meta.latest_version.as_deref(),
-        fresh.meta.latest_version.as_deref(),
-    ) else {
-        return None;
-    };
-    let mut between: Vec<&github::Release> = releases
-        .iter()
-        .filter(|r| {
-            version::compare(&r.tag_name, old).is_gt()
-                && version::compare(&r.tag_name, new).is_lt()
-                && policy.blocks_version(fresh.id(), &r.tag_name).is_none()
-        })
-        .collect();
-    between.sort_by(|a, b| version::compare(&b.tag_name, &a.tag_name));
-    between
-        .into_iter()
-        .filter_map(|r| entry_for(fresh, r))
-        .filter(|a| {
-            let tag = a.meta.latest_version.as_deref().unwrap_or_default();
-            policy.accepts_version(a.id(), tag)
-                || match (provenance(prev), provenance(a)) {
-                    (Some(was), Some(now)) => now >= was,
-                    _ => true,
-                }
-        })
-        .find(|a| already_scanned_clean(a, vt, budget))
-}
-
-fn entry_for(fresh: &App, release: &github::Release) -> Option<App> {
-    let found = files(&fresh.manifest, Some(release))
-        .inspect_err(|e| println!("{}: {}: {e}", fresh.id(), release.tag_name))
-        .ok()?;
-    let mut app = fresh.clone();
-    app.meta.latest_version = Some(release.tag_name.clone());
-    app.meta.released_at.clone_from(&release.published_at);
-    app.meta.assets = found.assets;
-    app.meta.platforms = found.platforms;
-    app.meta.uploaded_by_actions = by_actions(release);
-    app.meta.attested = Vec::new();
-    app.meta.verified_build = None;
-    Some(app)
-}
-
-fn already_scanned_clean(app: &App, vt: &mut dyn review::Scanner, budget: &mut u32) -> bool {
-    review::files(&app.manifest, &app.meta.assets).iter().all(|f| {
-        let Some(sha) = &f.sha256 else { return false };
-        if *budget == 0 {
-            return false;
-        }
-        *budget -= 1;
-        matches!(vt.lookup(sha), Ok(virustotal::Lookup::Done(scan)) if scan.clean())
-    })
-}
-
-fn kept_with_served_files(
-    prev: &App,
-    fresh: &App,
-    releases: &[github::Release],
-    policy: &Policy,
-    alerts: &mut Alerts,
-    gh: &mut dyn Releases,
-) -> App {
-    let kept = with_repo_facts(prev, fresh);
-    let Some(tag) = kept.meta.latest_version.clone() else {
-        return kept;
-    };
-    let release = match releases.iter().find(|r| r.tag_name == tag) {
-        Some(r) => Some(r.clone()),
-        None => match kept.manifest.github().map(|(owner, repo)| gh.tagged(owner, repo, &tag)) {
-            Some(Ok(r)) => r,
-            Some(Err(e)) => {
-                println!("{}: {tag}: {e}", kept.id());
-                None
-            }
-            None => None,
-        },
-    };
-    let Some(release) = release else { return kept };
-    let served = release.assets();
-    let mut now = kept.clone();
-    for a in &mut now.meta.assets {
-        if let Some(s) = served.iter().find(|s| s.name == a.name) {
-            a.clone_from(s);
-        }
-    }
-    let held = compare(&kept, &now, policy).hold;
-    if held.is_empty() {
-        return now;
-    }
-    for h in held {
-        alerts.add(kept.id(), format!("Held: {h}"));
-    }
-    kept
-}
-
-pub(super) trait Releases {
-    fn recent(&mut self, owner: &str, repo: &str) -> Result<Vec<github::Release>, String>;
-    fn tagged(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<github::Release>, String>;
-}
-
-pub(super) struct GitHubReleases;
-
-impl Releases for GitHubReleases {
-    fn recent(&mut self, owner: &str, repo: &str) -> Result<Vec<github::Release>, String> {
-        github::recent_releases(owner, repo).map_err(|e| e.to_string())
-    }
-    fn tagged(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<github::Release>, String> {
-        github::release_by_tag(owner, repo, tag).map_err(|e| e.to_string())
-    }
-}
-
 fn describe(p: Provenance) -> &'static str {
     match p {
         Provenance::Person => "uploaded by a person",
@@ -427,7 +242,9 @@ pub(super) fn check_attestations(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{NEW, OLD, SHA, TAR, new_project, release};
+    use crate::resolve::by_actions;
+    use crate::test_support::{NEW, SHA, TAR, new_project, release};
+    use rustyard_core::github;
 
     fn attest(apps: &mut [App], before: &BTreeMap<String, App>, answer: bool) -> u32 {
         let mut asked = 0;
@@ -537,52 +354,6 @@ mod tests {
         fn wait(&mut self) {}
     }
 
-    fn scanned(answer: virustotal::Lookup, verified: Option<bool>, budget: u32) -> (App, Alerts) {
-        let before = BTreeMap::from([("tool".to_string(), new_project(&[TAR]))]);
-        let mut fresh = new_project(&[TAR]);
-        fresh.meta.latest_version = Some("v2".into());
-        fresh.meta.verified_build = verified;
-        let mut apps = vec![fresh];
-        let mut alerts = Alerts::default();
-        let mut budget = budget;
-        hold_unscanned_releases(
-            &mut apps,
-            &before,
-            &Policy::default(),
-            &mut alerts,
-            &mut Vt(answer),
-            &mut budget,
-            &mut Gh(Vec::new()),
-        );
-        (apps.remove(0), alerts)
-    }
-
-    struct Gh(Vec<github::Release>);
-
-    impl Releases for Gh {
-        fn recent(&mut self, _: &str, _: &str) -> Result<Vec<github::Release>, String> {
-            Ok(self.0.clone())
-        }
-        fn tagged(&mut self, _: &str, _: &str, tag: &str) -> Result<Option<github::Release>, String> {
-            Ok(self.0.iter().find(|r| r.tag_name == tag).cloned())
-        }
-    }
-
-    struct VtBySha(BTreeMap<String, virustotal::Lookup>);
-
-    impl review::Scanner for VtBySha {
-        fn lookup(&mut self, sha: &str) -> Result<virustotal::Lookup, String> {
-            Ok(self.0.get(sha).cloned().unwrap_or(virustotal::Lookup::Unknown))
-        }
-        fn download(&mut self, _: &str) -> Result<Vec<u8>, String> {
-            Ok(b"file".to_vec())
-        }
-        fn upload(&mut self, _: &str, _: &[u8]) -> Result<(), String> {
-            Ok(())
-        }
-        fn wait(&mut self) {}
-    }
-
     fn sha_of(n: u32) -> String {
         format!("{n:064x}")
     }
@@ -603,35 +374,18 @@ mod tests {
         })
     }
 
-    fn hold_with(before: &App, fresh: App, vt: &mut VtBySha, gh: &mut Gh, policy: &Policy) -> (App, Alerts) {
-        let before = BTreeMap::from([("tool".to_string(), before.clone())]);
-        let mut apps = vec![fresh];
-        let mut alerts = Alerts::default();
-        hold_unscanned_releases(
-            &mut apps,
-            &before,
-            policy,
-            &mut alerts,
-            vt,
-            &mut SCAN_BUDGET.clone(),
-            gh,
-        );
-        (apps.remove(0), alerts)
-    }
-
     fn first_listing(answer: virustotal::Lookup, policy: &Policy, before: &BTreeMap<String, App>) -> (bool, Alerts) {
         let mut fresh = new_project(&[TAR]);
         fresh.meta.latest_version = Some("v2".into());
         let mut apps = vec![fresh];
         let mut alerts = Alerts::default();
-        hold_unscanned_releases(
+        leave_out_unscanned_listings(
             &mut apps,
             before,
             policy,
             &mut alerts,
             &mut Vt(answer),
             &mut SCAN_BUDGET.clone(),
-            &mut Gh(Vec::new()),
         );
         (!apps.is_empty(), alerts)
     }
@@ -672,158 +426,52 @@ mod tests {
     }
 
     #[test]
-    fn a_blocked_previous_release_is_not_offered_while_the_next_is_scanned() {
-        let before = BTreeMap::from([("tool".to_string(), new_project(&[TAR]))]);
-        let policy =
-            Policy::parse("[[block]]\napp = \"tool\"\nversions = [\"v1\"]\nreason = \"x\"\ndate = \"2026-12-17\"\n")
-                .unwrap();
-        assert!(!first_listing(virustotal::Lookup::Unknown, &policy, &before).0);
-    }
-
-    #[test]
-    fn a_file_added_to_an_offered_release_waits_for_a_scan() {
-        let prev = new_project(&[TAR]);
-        let mut fresh = prev.clone();
-        fresh.meta.assets[0].name = "tool-x86_64-linux.tar.gz".into();
-        fresh.meta.assets[0].digest = Some(format!("sha256:{}", sha_of(2)));
-        let mut gh = Gh(Vec::new());
-        let mut vt = VtBySha(BTreeMap::new());
-        let (app, _) = hold_with(&prev, fresh.clone(), &mut vt, &mut gh, &Policy::default());
-        assert_eq!(app.meta.assets, prev.meta.assets);
-
-        vt.0.insert(sha_of(2), clean(&sha_of(2)));
-        let (app, _) = hold_with(&prev, fresh.clone(), &mut vt, &mut gh, &Policy::default());
-        assert_eq!(app.meta.assets, fresh.meta.assets);
-    }
-
-    #[test]
-    fn a_changed_manifest_offers_other_files_of_the_same_release_at_once() {
-        let prev = new_project(&[TAR]);
-        let mut fresh = prev.clone();
-        fresh.manifest.name = "Tool".into();
-        fresh.meta.assets[0].digest = Some(format!("sha256:{}", sha_of(2)));
-        let (app, _) = hold_with(
-            &prev,
-            fresh.clone(),
-            &mut VtBySha(BTreeMap::new()),
-            &mut Gh(Vec::new()),
-            &Policy::default(),
-        );
-        assert_eq!(app, fresh);
-    }
-
-    #[test]
-    fn the_app_waiting_longest_is_scanned_first() {
-        let entry = |id: &str, released: &str, version: &str| {
-            let mut a = new_project(&[TAR]);
-            a.manifest.id = id.into();
-            a.meta.released_at = Some(released.into());
-            a.meta.latest_version = Some(version.into());
-            a
-        };
-        let before: BTreeMap<String, App> = [entry("aa", NEW, "v1"), entry("zz", OLD, "v1")]
-            .into_iter()
-            .map(|a| (a.id().to_string(), a))
-            .collect();
-        let mut apps = vec![entry("aa", NEW, "v2"), entry("zz", NEW, "v2")];
-        hold_unscanned_releases(
-            &mut apps,
-            &before,
-            &Policy::default(),
-            &mut Alerts::default(),
-            &mut Vt(clean(SHA)),
-            &mut 1,
-            &mut Gh(Vec::new()),
-        );
-        let offered: Vec<_> = apps.iter().map(|a| a.meta.latest_version.as_deref().unwrap()).collect();
-        assert_eq!(offered, ["v1", "v2"]);
-    }
-
-    #[test]
-    fn a_project_releasing_every_day_moves_to_the_newest_release_already_scanned() {
-        let mut offered = new_project(&[TAR]);
-        offered.meta.assets = files(&offered.manifest, Some(&published("v1", &sha_of(1))))
-            .unwrap()
-            .assets;
-        let mut vt = VtBySha(BTreeMap::from([(sha_of(1), clean(&sha_of(1)))]));
-        let mut gh = Gh(vec![published("v1", &sha_of(1))]);
-        for run in 2..6 {
-            let tag = format!("v{run}");
-            gh.0.insert(0, published(&tag, &sha_of(run)));
-            let mut fresh = offered.clone();
-            fresh.meta.latest_version = Some(tag.clone());
-            fresh.meta.assets = files(&fresh.manifest, Some(&gh.0[0])).unwrap().assets;
-            let (app, alerts) = hold_with(&offered, fresh, &mut vt, &mut gh, &Policy::default());
-            assert!(alerts.0.is_empty(), "{:?}", alerts.0);
-            let expected = if run == 2 {
-                "v1".to_string()
-            } else {
-                format!("v{}", run - 1)
-            };
-            assert_eq!(app.meta.latest_version.as_deref(), Some(expected.as_str()), "run {run}");
-            let sha = format!("sha256:{}", sha_of(if run == 2 { 1 } else { run - 1 }));
-            assert_eq!(app.meta.assets[0].digest.as_deref(), Some(sha.as_str()));
-            vt.0.insert(sha_of(run), clean(&sha_of(run)));
-            offered = app;
+    fn a_new_release_of_a_listed_app_is_not_scanned() {
+        struct NoScans;
+        impl review::Scanner for NoScans {
+            fn lookup(&mut self, sha: &str) -> Result<virustotal::Lookup, String> {
+                panic!("looked up {sha}")
+            }
+            fn download(&mut self, url: &str) -> Result<Vec<u8>, String> {
+                panic!("downloaded {url}")
+            }
+            fn upload(&mut self, name: &str, _: &[u8]) -> Result<(), String> {
+                panic!("uploaded {name}")
+            }
+            fn wait(&mut self) {}
         }
-    }
-
-    #[test]
-    fn a_kept_release_takes_the_files_github_serves_once_accepted() {
-        let prev = new_project(&[TAR]);
+        let before = BTreeMap::from([("tool".to_string(), new_project(&[TAR]))]);
         let mut fresh = new_project(&[TAR]);
         fresh.meta.latest_version = Some("v2".into());
         fresh.meta.assets[0].digest = Some(format!("sha256:{}", sha_of(2)));
-        let mut gh = Gh(vec![published("v2", &sha_of(2)), published("v1", &sha_of(7))]);
-
-        let (app, alerts) = hold_with(
-            &prev,
-            fresh.clone(),
-            &mut VtBySha(BTreeMap::new()),
-            &mut gh,
+        let mut apps = vec![fresh.clone()];
+        let mut alerts = Alerts::default();
+        leave_out_unscanned_listings(
+            &mut apps,
+            &before,
             &Policy::default(),
+            &mut alerts,
+            &mut NoScans,
+            &mut SCAN_BUDGET.clone(),
         );
-        assert_eq!(app.meta.latest_version.as_deref(), Some("v1"));
-        assert_eq!(app.meta.assets[0].digest, prev.meta.assets[0].digest);
-        assert!(alerts.0["tool"][0].starts_with("Held: v1: the file"), "{:?}", alerts.0);
-
-        let accepted = Policy::parse(&format!("[[accept]]\napp = \"tool\"\nsha256 = [\"{}\"]\n", sha_of(7))).unwrap();
-        let (app, alerts) = hold_with(&prev, fresh, &mut VtBySha(BTreeMap::new()), &mut gh, &accepted);
-        assert_eq!(app.meta.latest_version.as_deref(), Some("v1"));
-        let served = format!("sha256:{}", sha_of(7));
-        assert_eq!(app.meta.assets[0].digest.as_deref(), Some(served.as_str()));
-        assert_eq!(app.meta.assets[0].url, "https://example.com/v1.tar.gz");
+        assert_eq!(apps, [fresh]);
         assert!(alerts.0.is_empty(), "{:?}", alerts.0);
     }
 
     #[test]
-    fn a_new_release_without_a_verified_build_waits_for_a_clean_scan() {
-        let scan = |defender: bool| {
-            virustotal::Lookup::Done(virustotal::Scan {
-                sha256: SHA.into(),
-                flagged: u32::from(defender),
-                engines: 60,
-                defender,
-                flagged_by: Vec::new(),
-            })
-        };
-        let version = |(app, _): &(App, Alerts)| app.meta.latest_version.clone().unwrap();
-        assert_eq!(version(&scanned(scan(false), Some(false), 9)), "v2");
-        assert_eq!(version(&scanned(scan(true), Some(true), 9)), "v2");
-
-        let (app, alerts) = scanned(scan(true), Some(false), 9);
-        assert_eq!(app.meta.latest_version.as_deref(), Some("v1"));
-        assert!(
-            alerts.0["tool"][0].starts_with("Held: VirusTotal flags v2's"),
-            "{:?}",
-            alerts.0
+    fn a_new_app_with_a_verified_build_is_listed_without_a_scan() {
+        let mut fresh = new_project(&[TAR]);
+        fresh.meta.verified_build = Some(true);
+        let mut apps = vec![fresh];
+        leave_out_unscanned_listings(
+            &mut apps,
+            &BTreeMap::new(),
+            &Policy::default(),
+            &mut Alerts::default(),
+            &mut Vt(virustotal::Lookup::Unknown),
+            &mut SCAN_BUDGET.clone(),
         );
-
-        for (answer, budget) in [(virustotal::Lookup::Unknown, 9), (scan(false), 0)] {
-            let (app, alerts) = scanned(answer, None, budget);
-            assert_eq!(app.meta.latest_version.as_deref(), Some("v1"));
-            assert!(alerts.0.is_empty(), "a scan that has not finished opens no issue");
-        }
+        assert_eq!(apps.len(), 1);
     }
 
     #[test]

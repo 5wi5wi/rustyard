@@ -196,6 +196,29 @@ fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     Ok(Some(serde_json::from_slice(&resp.bytes()?)?))
 }
 
+#[cfg(not(feature = "net"))]
+fn graphql(_query: &str) -> Result<String> {
+    net::get_text(&format!("{API}/graphql"))
+}
+
+#[cfg(feature = "net")]
+fn graphql(query: &str) -> Result<String> {
+    let mut req = net::client()?
+        .post(format!("{API}/graphql"))
+        .timeout(Duration::from_secs(60))
+        .header("Content-Type", "application/json")
+        .body(serde_json::json!({ "query": query }).to_string());
+    if let Some((_, t)) = token() {
+        req = req.bearer_auth(t);
+    }
+    let resp = req.send()?;
+    let status = resp.status();
+    if !status.is_success() {
+        bail!("GitHub API /graphql: HTTP {status}");
+    }
+    Ok(resp.text()?)
+}
+
 #[derive(Deserialize)]
 struct Attestations {
     #[serde(default)]
@@ -259,6 +282,93 @@ pub fn latest_release(owner: &str, name: &str) -> Result<Option<Release>> {
         return Ok(latest);
     }
     Ok(recent_releases(owner, name)?.into_iter().next().or(latest))
+}
+
+/// The release GitHub marks as the latest, without its files' details.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatestRelease {
+    pub tag: String,
+    /// When it was published or last had a file uploaded, whichever is later.
+    pub changed_at: String,
+}
+
+/// The latest release of each repository, in order, in one request. `None`
+/// for a repository that is gone or has no release. Needs a token.
+pub fn latest_releases(repos: &[(&str, &str)]) -> Result<Vec<Option<LatestRelease>>> {
+    read_latest_releases(&graphql(&latest_releases_query(repos))?, repos.len())
+}
+
+fn latest_releases_query(repos: &[(&str, &str)]) -> String {
+    let quoted = |s: &str| serde_json::Value::from(s).to_string();
+    let fields: String = repos
+        .iter()
+        .enumerate()
+        .map(|(i, (owner, name))| {
+            format!(
+                "r{i}: repository(owner: {}, name: {}) {{ latestRelease {{ tagName publishedAt \
+                 releaseAssets(first: 100) {{ nodes {{ updatedAt }} }} }} }}\n",
+                quoted(owner),
+                quoted(name)
+            )
+        })
+        .collect();
+    format!("{{ {fields} }}")
+}
+
+#[derive(Deserialize)]
+struct GraphReply {
+    #[serde(default)]
+    data: Option<BTreeMap<String, Option<GraphRepo>>>,
+    #[serde(default)]
+    errors: Vec<GraphError>,
+}
+
+#[derive(Deserialize)]
+struct GraphError {
+    message: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphRepo {
+    latest_release: Option<GraphRelease>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphRelease {
+    tag_name: String,
+    published_at: Option<String>,
+    release_assets: GraphFiles,
+}
+
+#[derive(Deserialize)]
+struct GraphFiles {
+    nodes: Vec<GraphFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphFile {
+    updated_at: String,
+}
+
+fn read_latest_releases(reply: &str, count: usize) -> Result<Vec<Option<LatestRelease>>> {
+    let reply: GraphReply = serde_json::from_str(reply)?;
+    let Some(mut data) = reply.data else {
+        let why: Vec<String> = reply.errors.into_iter().map(|e| e.message).collect();
+        return Err(crate::Error::new(format!("GitHub API /graphql: {}", why.join("; "))));
+    };
+    Ok((0..count)
+        .map(|i| {
+            let release = data.remove(&format!("r{i}"))??.latest_release?;
+            let files = release.release_assets.nodes.into_iter().map(|f| f.updated_at);
+            Some(LatestRelease {
+                tag: release.tag_name,
+                changed_at: files.chain(release.published_at).max().unwrap_or_default(),
+            })
+        })
+        .collect())
 }
 
 #[derive(Deserialize)]
@@ -403,6 +513,46 @@ mod tests {
         );
         let releases = serde_json::from_str(&json).unwrap();
         assert_eq!(stable_with_files(releases)[0].tag_name, "v2");
+    }
+
+    #[test]
+    fn one_query_asks_for_every_repository() {
+        let q = latest_releases_query(&[("a", "one"), ("b", "two\"")]);
+        assert!(q.contains(r#"r0: repository(owner: "a", name: "one")"#), "{q}");
+        assert!(q.contains(r#"r1: repository(owner: "b", name: "two\"")"#), "{q}");
+    }
+
+    #[test]
+    fn a_missing_repository_does_not_hide_the_others() {
+        let reply = r#"{"data": {
+            "r0": null,
+            "r1": {"latestRelease": null},
+            "r2": {"latestRelease": {"tagName": "v2", "publishedAt": "2026-12-21T10:00:00Z", "releaseAssets": {"nodes": [
+                {"updatedAt": "2026-12-21T10:20:00Z"}, {"updatedAt": "2026-12-21T09:00:00Z"}]}}},
+            "r3": {"latestRelease": {"tagName": "v3", "publishedAt": "2026-12-21T10:00:00Z", "releaseAssets": {"nodes": []}}}
+        }, "errors": [{"message": "Could not resolve to a Repository"}]}"#;
+        let release = |tag: &str, at: &str| {
+            Some(LatestRelease {
+                tag: tag.into(),
+                changed_at: at.into(),
+            })
+        };
+        assert_eq!(
+            read_latest_releases(reply, 4).unwrap(),
+            [
+                None,
+                None,
+                release("v2", "2026-12-21T10:20:00Z"),
+                release("v3", "2026-12-21T10:00:00Z")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reply_without_data_is_an_error_with_githubs_reason() {
+        let reply = r#"{"errors": [{"message": "API rate limit exceeded"}]}"#;
+        let e = read_latest_releases(reply, 1).unwrap_err().to_string();
+        assert!(e.contains("API rate limit exceeded"), "{e}");
     }
 
     #[test]

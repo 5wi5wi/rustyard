@@ -16,6 +16,9 @@ on:
     paths: ["registry/**", "crates/core/**", "!crates/core/src/bin/rustyard-site.rs", "!crates/core/src/bin/rustyard-site/**"]
   schedule:
     - cron: "17 4 * * *"
+    # Looks up only applications with a new release. GitHub skips many
+    # scheduled runs, so expect a few of these a day, not 24.
+    - cron: "47 * * * *"
   # release.yml starts this after publishing: the index is what tells installed
   # copies about a new Rustyard. compat.yml starts it after publishing new
   # compatibility tests.
@@ -87,16 +90,17 @@ jobs:
           cargo run -q -p rustyard-core --bin rustyard-registry -- check registry "${ids[@]}"
       # Looking up every application takes at least three GitHub requests each.
       # The daily run does that (or run this by hand with `full`); others look
-      # up the manifests that differ from the published index.
+      # up the manifests that differ from the published index and the
+      # applications with a new release, found 50 to a request.
       # Both read the published index: to reuse entries, and to compare against.
       - name: Resolve repositories and release assets
         if: github.event_name != 'pull_request'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A new project's new release without the Verified build badge is
-          # offered once VirusTotal has scanned it.
+          # A new project without the Verified build badge is listed once
+          # VirusTotal has scanned it. Its later releases are not scanned.
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
-          FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
+          FULL: ${{ github.event.schedule == '17 4 * * *' || inputs.full == true }}
           FIRST_RUN: ${{ inputs.first_run == true }}
         run: |
           from=()
@@ -105,7 +109,11 @@ jobs:
             bash .github/registry-file.sh compat.json compat.json
             from=(previous.json --compat compat.json)
           fi
-          [ "$FULL" = true ] && from+=(--full)
+          if [ "$FULL" = true ]; then
+            from+=(--full)
+          elif [ "$FIRST_RUN" != true ]; then
+            from+=(--releases)
+          fi
           cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json "${from[@]}"
           if [ -f alerts.md ]; then
             { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
@@ -151,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum index.json > index.json.sha256
-          gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated daily by the Registry workflow." --prerelease
+          gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated through the day by the Registry workflow." --prerelease
           gh release upload registry index.json.gz --clobber
           gh release upload registry index.json index.json.sha256 --clobber
       # One open issue per application. A later run comments only with lines

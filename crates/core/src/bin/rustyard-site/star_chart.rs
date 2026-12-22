@@ -4,6 +4,7 @@ use crate::layout::{github_mark, project_links};
 use crate::rustyard::{REPO, TO_REPO, own_stars};
 use crate::static_files::versioned;
 use crate::text::stars;
+use rustyard_core::policy::unix_time;
 use std::fmt::Write;
 
 /// When each of Rustyard's stars was given, as Unix seconds, oldest first.
@@ -22,26 +23,7 @@ pub(super) fn own_star_times() -> Vec<i64> {
     times
 }
 
-/// GitHub's "2026-12-17T12:03:04Z" as Unix seconds.
-fn unix_time(s: &str) -> Option<i64> {
-    let (date, clock) = s.trim().strip_suffix('Z')?.split_once('T')?;
-    let mut d = date.split('-').map(str::parse::<i64>);
-    let (year, month, day) = (d.next()?.ok()?, d.next()?.ok()?, d.next()?.ok()?);
-    let mut c = clock.split(':').map(str::parse::<i64>);
-    let (h, m, s) = (c.next()?.ok()?, c.next()?.ok()?, c.next()?.ok()?);
-    Some(days_from_civil(year, month, day) * 86_400 + h * 3600 + m * 60 + s)
-}
-
-/// Days since 1970-01-01, by Howard Hinnant's `days_from_civil`.
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let yoe = year - era * 400;
-    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
-}
-
-/// The inverse of [`days_from_civil`]: year, month (1 to 12) and day.
+/// Days since 1970-01-01 as year, month (1 to 12) and day.
 fn civil_from_days(days: i64) -> (i64, usize, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

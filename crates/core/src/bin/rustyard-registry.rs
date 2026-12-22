@@ -4,7 +4,7 @@
 //!       Offline checks: every manifest parses and validates, ids match file
 //!       names, no duplicate applications, incumbents are well-formed.
 //!
-//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json]
+//!   rustyard-registry build <registry-dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json]
 //!       Everything `validate` does, plus for each application: confirm the
 //!       repository exists and is mainly Rust, fetch its metadata and newest
 //!       release that is not blocked, check that
@@ -12,7 +12,8 @@
 //!       write the compact index clients download.
 //!       Applications whose manifest is the same in `previous.json` are taken
 //!       from there, which saves GitHub's hourly request limit; `--full` looks
-//!       them all up, and `--sample N` also looks up N applications spread
+//!       them all up, `--releases` those with a release `previous.json`
+//!       does not offer yet (one request for 50 of them), and `--sample N` also looks up N applications spread
 //!       evenly over the registry, so a change to the lookup code meets real
 //!       releases without the cost of a full build. Every application looked up is compared with
 //!       `previous.json`: one whose repository was re-created or changed owner,
@@ -94,6 +95,8 @@ mod icon;
 mod json;
 #[path = "rustyard-registry/new_projects.rs"]
 mod new_projects;
+#[path = "rustyard-registry/new_releases.rs"]
+mod new_releases;
 #[path = "rustyard-registry/reconcile.rs"]
 mod reconcile;
 #[path = "rustyard-registry/release_files.rs"]
@@ -128,7 +131,7 @@ fn main() -> ExitCode {
         ["build", dir, out, rest @ ..] => match build_options(rest) {
             Some(o) => build(Path::new(dir), Path::new(out), &o),
             None => Err(vec![
-                "usage: build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json]".into(),
+                "usage: build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json]".into(),
             ]),
         },
         ["check", dir, ids @ ..] => check(Path::new(dir), ids),
@@ -162,7 +165,7 @@ fn main() -> ExitCode {
         ["quotes", dir, ids @ ..] => quotes(Path::new(dir), ids),
         ["attach", dir, index, out] => attach(Path::new(dir), Path::new(index), Path::new(out)),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
                 .into(),
         ]),
     };
@@ -180,6 +183,7 @@ fn main() -> ExitCode {
 struct BuildOptions<'a> {
     previous: Option<&'a Path>,
     full: bool,
+    releases: bool,
     sample: usize,
     compat: Option<&'a Path>,
 }
@@ -188,6 +192,7 @@ fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
     let mut o = BuildOptions {
         previous: None,
         full: false,
+        releases: false,
         sample: 0,
         compat: None,
     };
@@ -195,6 +200,7 @@ fn build_options<'a>(args: &[&'a str]) -> Option<BuildOptions<'a>> {
     while let Some(arg) = args.next() {
         match arg {
             "--full" => o.full = true,
+            "--releases" => o.releases = true,
             "--sample" => o.sample = args.next()?.parse().ok()?,
             "--compat" => o.compat = Some(Path::new(args.next()?)),
             flag if flag.starts_with("--") => return None,
@@ -247,7 +253,8 @@ mod tests {
         let o = build_options(&["prev.json", "--compat", "compat.json", "--full", "--sample", "40"]).unwrap();
         assert_eq!(o.previous, Some(Path::new("prev.json")));
         assert_eq!(o.compat, Some(Path::new("compat.json")));
-        assert!(o.full);
+        assert!(o.full && !o.releases);
+        assert!(build_options(&["prev.json", "--releases"]).unwrap().releases);
         assert_eq!(o.sample, 40);
         assert_eq!(build_options(&[]).unwrap().sample, 0);
         assert!(build_options(&["--sample"]).is_none());

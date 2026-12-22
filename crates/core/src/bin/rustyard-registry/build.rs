@@ -3,9 +3,8 @@
 
 use super::BuildOptions;
 use super::json::write_json;
-use super::new_projects::{
-    GitHubReleases, SCAN_BUDGET, check_attestations, hold_unscanned_releases, hold_weaker_releases,
-};
+use super::new_projects::{SCAN_BUDGET, check_attestations, hold_weaker_releases, leave_out_unscanned_listings};
+use super::new_releases::with_new_releases;
 use super::reconcile::{Alerts, keep_failed, reconcile, release_blocked};
 use super::resolve::resolve_each;
 use super::validate::{features, validate, without_blocked};
@@ -83,6 +82,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     let BuildOptions {
         previous,
         full,
+        releases,
         sample: sample_size,
         compat,
     } = *options;
@@ -96,21 +96,25 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         }
         None => None,
     };
-    let previous = match previous {
+    let (previous, written) = match previous {
         Some(p) => {
             let at = |e: String| vec![format!("{}: {e}", p.display())];
             let bytes = std::fs::read(p).map_err(|e| at(e.to_string()))?;
-            Index::parse(&bytes).map_err(|e| at(e.to_string()))?.apps
+            let index = Index::parse(&bytes).map_err(|e| at(e.to_string()))?;
+            (index.apps, index.generated_at)
         }
-        None => Vec::new(),
+        None => (Vec::new(), String::new()),
     };
     let before: BTreeMap<String, App> = previous.iter().map(|a| (a.manifest.id.clone(), a.clone())).collect();
     let manifests = without_blocked(manifests, &policy);
     let (mut apps, changed) = if full {
         (Vec::new(), manifests)
     } else {
-        let sampled = sample(&manifests, sample_size);
-        let (fresh, rest): (Vec<_>, Vec<_>) = manifests.into_iter().partition(|m| sampled.contains(&m.id));
+        let mut chosen = sample(&manifests, sample_size);
+        if releases {
+            chosen.extend(with_new_releases(&previous, &written, now_secs()));
+        }
+        let (fresh, rest): (Vec<_>, Vec<_>) = manifests.into_iter().partition(|m| chosen.contains(&m.id));
         let (apps, mut changed) = reuse(rest, previous, &policy);
         changed.extend(fresh);
         (apps, changed)
@@ -146,17 +150,9 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     match review::VirusTotal::from_env() {
         Some(mut vt) => {
             let mut budget = SCAN_BUDGET;
-            hold_unscanned_releases(
-                &mut apps,
-                &before,
-                &policy,
-                &mut alerts,
-                &mut vt,
-                &mut budget,
-                &mut GitHubReleases,
-            );
+            leave_out_unscanned_listings(&mut apps, &before, &policy, &mut alerts, &mut vt, &mut budget);
         }
-        None => println!("VIRUSTOTAL_API_KEY is not set: new releases are offered without a scan"),
+        None => println!("VIRUSTOTAL_API_KEY is not set: new listings are offered without a scan"),
     }
     let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
         .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
