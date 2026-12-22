@@ -178,10 +178,17 @@ fn found<'a>(index: &'a Index, query: &str, q: &str, os: Option<Os>) -> (Vec<Hit
                 None if whole > 0 => (whole, whole_replaces),
                 None => {
                     let base = by_one_word(app, &one_word);
-                    match &one_term {
-                        Some(term) => (AppWords::new(&incumbents, app, os).one_word_term(term, base), None),
-                        None => (base, None),
-                    }
+                    let words = one_term.as_ref().map(|_| AppWords::new(&incumbents, app, os));
+                    let (score, lacks) = match (&one_term, &words) {
+                        (Some(term), Some(words)) => (words.one_word_term(term, base), words.lacks(term.feature)),
+                        _ => (base, false),
+                    };
+                    let part = if !lacks && name_contains(app, q) {
+                        PART_OF_NAME
+                    } else {
+                        0
+                    };
+                    (score.max(part), None)
                 }
             };
             (score > 0).then_some(Hit { app, score, replaces })
@@ -194,6 +201,8 @@ fn found<'a>(index: &'a Index, query: &str, q: &str, os: Option<Os>) -> (Vec<Hit
     };
     (hits, reading)
 }
+
+const PART_OF_NAME: i64 = 60;
 
 /// Lifts what matches a query of several words as one name above all that
 /// matches it word by word (at most 895), keeping its own order.
@@ -276,7 +285,7 @@ fn whole_query(incumbents: &Incumbents, app: &App, q: &str) -> (i64, Option<(Str
         900
     } else if name.starts_with(q) || id.starts_with(q) {
         700
-    } else if q.len() >= 3 && (name.contains(q) || id.contains(q)) {
+    } else if name_contains(app, q) && (q.len() > 3 || says_or_has_a_word_edged_by(app, q)) {
         500
     } else {
         0
@@ -306,25 +315,46 @@ fn whole_query(incumbents: &Incumbents, app: &App, q: &str) -> (i64, Option<(Str
     (score, replaces.map(|(label, relation)| (label.to_string(), relation)))
 }
 
+fn name_contains(app: &App, q: &str) -> bool {
+    q.len() >= 3 && (normal_form(&app.manifest.name).contains(q) || normal_form(app.id()).contains(q))
+}
+
+fn says_or_has_a_word_edged_by(app: &App, q: &str) -> bool {
+    [app.manifest.name.as_str(), app.id()]
+        .into_iter()
+        .flat_map(words_of)
+        .any(|w| w.starts_with(q) || w.ends_with(q))
+        || raw_words(app.description()).any(|w| normalizes_to(w, q))
+}
+
 /// One word that names nothing: its category, keywords and description.
 fn by_one_word(app: &App, words: &[String]) -> i64 {
     let Some(w) = words.first() else {
         return 0;
     };
     let mut score = 0;
-    if app.keywords().iter().any(|k| normalizes_to(k, w)) {
-        score += 100;
-    }
-    if app.manifest.category.as_deref().is_some_and(|c| normalizes_to(c, w)) {
+    score += alike(app.keywords().iter().map(|k| normal_form(k)), w);
+    if app
+        .manifest
+        .category
+        .as_deref()
+        .is_some_and(|c| same_word(&normal_form(c), w))
+    {
         score += 150;
     }
     if special(app, w) {
         score += 150;
     }
-    if raw_words(app.description()).any(|d| normalizes_to(d, w)) {
-        score += 100;
-    }
+    score += alike(raw_words(app.description()).map(normal_form), w);
     score
+}
+
+fn alike<'a>(words: impl Iterator<Item = Cow<'a, str>>, w: &str) -> i64 {
+    words
+        .filter(|word| same_word(word, w))
+        .map(|word| if word == w || is_plural(w) { 100 } else { 75 })
+        .max()
+        .unwrap_or(0)
 }
 
 /// What an app says about itself, as the words a query of several is
@@ -443,7 +473,7 @@ impl<'a> AppWords<'a> {
     /// The word says something the app says about itself, not counting
     /// what it replaces.
     fn mentions(&self, w: &str) -> bool {
-        same_word(&self.category, w) || self.keywords.iter().any(|k| same_word(k, w)) || self.says(singular(w))
+        same_word(&self.category, w) || self.keywords.iter().any(|k| same_word(k, w)) || self.says(&singular(w))
     }
 
     fn says(&self, w: &str) -> bool {
@@ -477,7 +507,7 @@ impl<'a> AppWords<'a> {
             || ((w == "partial" || w == "partly") && self.partial_rust)
         {
             60
-        } else if self.says(singular(w)) {
+        } else if self.says(&singular(w)) {
             50
         } else if w.len() >= 3 && self.keywords.iter().any(|k| k.starts_with(w)) {
             40
@@ -802,26 +832,25 @@ fn same_word(a: &str, b: &str) -> bool {
     !a.is_empty() && (a == b || singular(a) == singular(b))
 }
 
+fn is_plural(w: &str) -> bool {
+    w.len() > 4 && w.ends_with('s') && !w.ends_with("ss")
+}
+
 fn in_singular(w: Cow<str>) -> Cow<str> {
     match w {
-        Cow::Borrowed(w) => singular(w).into(),
-        Cow::Owned(mut w) => {
-            w.truncate(singular(&w).len());
-            w.into()
-        }
+        Cow::Borrowed(w) => singular(w),
+        Cow::Owned(w) => singular(&w).into_owned().into(),
     }
 }
 
-pub(crate) fn singular(w: &str) -> &str {
-    let w = if w.len() > 4 && w.ends_with('s') && !w.ends_with("ss") {
-        &w[..w.len() - 1]
-    } else {
-        w
-    };
+pub(crate) fn singular(w: &str) -> Cow<'_, str> {
+    let w = if is_plural(w) { &w[..w.len() - 1] } else { w };
     if w.len() >= 7 && w.ends_with("ing") {
-        &w[..w.len() - 3]
+        Cow::Borrowed(&w[..w.len() - 3])
+    } else if w.len() >= 5 && w.ends_with("ie") {
+        Cow::Owned(format!("{}y", &w[..w.len() - 2]))
     } else {
-        w
+        Cow::Borrowed(w)
     }
 }
 
@@ -1399,6 +1428,75 @@ mod tests {
         assert!(!same_word("less", "les"));
         assert!(!same_word("news", "new"));
         assert!(!same_word("", "s"));
+        assert!(same_word("libraries", "library"));
+        assert!(same_word("queries", "query"));
+        assert!(same_word("movies", "movie"));
+        assert!(same_word("cookies", "cookie"));
+        assert!(!same_word("cookies", "cook"));
+    }
+
+    fn described(apps: &[(&str, &str)]) -> Index {
+        let mut idx = index();
+        idx.features.clear();
+        idx.apps.truncate(apps.len());
+        for (app, (id, description)) in idx.apps.iter_mut().zip(apps) {
+            app.manifest.id = id.to_string();
+            app.manifest.name = id.to_string();
+            app.manifest.description = Some(description.to_string());
+            app.manifest.category = None;
+            app.manifest.alternatives_to.clear();
+            app.manifest.binaries.clear();
+            app.manifest.keywords.clear();
+            app.meta.keywords.clear();
+        }
+        idx
+    }
+
+    fn ids(index: &Index, q: &str) -> Vec<String> {
+        search(index, q, None).iter().map(|h| h.app.id().to_string()).collect()
+    }
+
+    #[test]
+    fn a_plural_alone_finds_what_its_singular_finds() {
+        let mut idx = described(&[
+            ("one", "A fast linter."),
+            ("two", "Keeps every password safe."),
+            ("three", "A photo library."),
+            ("four", "Plays sound."),
+        ]);
+        idx.apps[3].meta.keywords = vec!["dashboard".into()];
+        assert_eq!(ids(&idx, "linters"), ["one"]);
+        assert_eq!(ids(&idx, "passwords"), ["two"]);
+        assert_eq!(ids(&idx, "libraries"), ["three"]);
+        assert_eq!(ids(&idx, "dashboards"), ["four"]);
+    }
+
+    #[test]
+    fn a_singular_ranks_apps_that_say_it_above_those_that_say_the_plural() {
+        let mut idx = described(&[
+            ("one", "Opens and saves photo files."),
+            ("two", "A fast terminal file manager."),
+        ]);
+        idx.apps[0].meta.stars = 1_000_000;
+        assert_eq!(ids(&idx, "file"), ["two", "one"]);
+        assert_eq!(ids(&idx, "files"), ["one", "two"]);
+    }
+
+    #[test]
+    fn three_letters_that_end_a_name_still_find_it_first() {
+        let idx = described(&[("lister", "A tui for lists."), ("gitui", "A terminal client for git.")]);
+        assert_eq!(ids(&idx, "tui"), ["gitui", "lister"]);
+    }
+
+    #[test]
+    fn three_letters_inside_a_word_of_a_name_rank_below_the_word_itself() {
+        let mut idx = described(&[
+            ("video-saver", "Downloads clips."),
+            ("fresh", "Terminal based IDE and text editor."),
+            ("ideas", "Keeps your thoughts."),
+        ]);
+        idx.apps[0].meta.stars = 1_000_000;
+        assert_eq!(ids(&idx, "ide"), ["ideas", "fresh", "video-saver"]);
     }
 
     #[test]

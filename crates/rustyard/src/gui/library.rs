@@ -155,8 +155,8 @@ impl Rustyard {
     pub(super) fn installed<'a>(&'a self) -> Element<'a, Message> {
         let sub = match self.receipts.len() {
             0 => "Apps Rustyard installed, ready to open, update or uninstall.".to_string(),
-            1 => "1 app Rustyard installed and keeps up to date.".to_string(),
-            n => format!("{n} apps Rustyard installed and keeps up to date."),
+            1 => "1 app Rustyard installed.".to_string(),
+            n => format!("{n} apps Rustyard installed."),
         };
         let check = button(
             text(if self.syncing {
@@ -261,10 +261,16 @@ impl Rustyard {
                 Some(s) => actions = actions.push(muted(s).size(13)),
                 None => {
                     let id = r.id.clone();
+                    let auto = self.config.auto_update.contains(&r.id);
+                    let can_auto = match r.method {
+                        Method::Managed { .. } => true,
+                        Method::Assisted { .. } => auto,
+                        Method::Package { .. } => false,
+                    };
                     actions = actions.push(slot(
                         AUTO_UPDATE_SLOT,
-                        (!package).then(|| {
-                            checkbox(self.config.auto_update.contains(&r.id))
+                        can_auto.then(|| {
+                            checkbox(auto)
                                 .label("Auto-update")
                                 .text_size(12.5)
                                 .on_toggle(move |on| Message::AutoUpdate(id.clone(), on))

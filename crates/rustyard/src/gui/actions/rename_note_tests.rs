@@ -105,3 +105,43 @@ fn an_error_and_a_blocked_shell_are_said() {
     let blocked = rename_note(&paths, &app(), &ls(), NameMode::Redirect, Some(&answer));
     assert_eq!(blocked, Some(short_blocked()));
 }
+
+#[test]
+fn a_taken_name_is_on_the_receipt_the_window_reads() {
+    let (_home, paths) = home("receipt");
+    install(&paths);
+    let mut receipt = receipts::load(&paths, "tool").unwrap();
+
+    let note = take_over(&paths, &app(), &ls(), NameMode::Redirect, None, &mut receipt);
+
+    assert_eq!(note, None);
+    let (line, _) = summary(&[receipt], &[], 1, false, &[]);
+    assert_eq!(line, "Tool is installed. Typing ls now opens it.");
+}
+
+#[test]
+fn a_blocked_shell_is_not_said_to_open_the_app() {
+    let (_home, paths) = home("blocked-receipt");
+    install(&paths);
+    let answer = replace::apply(&paths, &app(), &ls(), NameMode::Redirect).unwrap();
+    replace::restore(&paths, "tool").unwrap();
+    let mut receipt = receipts::load(&paths, "tool").unwrap();
+
+    let note = take_over(&paths, &app(), &ls(), NameMode::Redirect, Some(&answer), &mut receipt);
+
+    assert_eq!(note, Some(short_blocked()));
+    let (line, _) = summary(&[receipt], &[], 1, false, &[]);
+    assert_eq!(line, "Tool is installed.");
+}
+
+#[test]
+fn a_retired_name_is_not_said_to_open_the_app() {
+    let (_home, paths) = home("retired");
+    install(&paths);
+    let mut receipt = receipts::load(&paths, "tool").unwrap();
+    take_over(&paths, &app(), &ls(), NameMode::Retire, None, &mut receipt);
+
+    assert_eq!(receipt.replaces.len(), 1);
+    let (line, _) = summary(&[receipt], &[], 1, false, &[]);
+    assert_eq!(line, "Tool is installed.");
+}

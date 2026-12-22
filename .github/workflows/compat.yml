@@ -24,6 +24,10 @@ on:
         description: Test only these application ids (comma-separated) that are due a test
         type: string
         default: ""
+      first_run:
+        description: Start with no earlier results, so every application is tested again
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -52,10 +56,11 @@ jobs:
       - name: Fetch the index and earlier results
         env:
           GH_TOKEN: ${{ github.token }}
+          FIRST_RUN: ${{ inputs.first_run == true }}
         run: |
           mkdir inputs
-          gh release download registry -p index.json -D inputs
-          gh release download registry -p compat.json -D inputs || echo "No results yet."
+          bash .github/registry-file.sh index.json inputs/index.json
+          [ "$FIRST_RUN" = true ] || bash .github/registry-file.sh compat.json inputs/compat.json
       - name: Find the platforms with applications due a test
         id: due
         run: |
@@ -95,6 +100,7 @@ jobs:
 
   test:
     needs: [due, build]
+    if: always() && needs.due.result == 'success' && needs.due.outputs.platforms != '[]'
     strategy:
       fail-fast: false
       matrix:

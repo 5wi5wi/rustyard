@@ -183,6 +183,12 @@ jobs:
             cli=rustyard-cli-${TAG}-${target/%-linux-gnu/-linux-static}
             mkdir "$cli"
             cp README.md LICENSE "target/cli/$cli_target/release/rustyard" "$cli/"
+            if [ "$target" != aarch64-apple-darwin ]; then
+              for program in "$name/rustyard" "$cli/rustyard"; do
+                version=$("$program" --version)
+                [ "$version" = "rustyard ${TAG#v}" ] || { echo "::error::$program says '$version', not rustyard ${TAG#v}"; exit 1; }
+              done
+            fi
             tar czf "dist/$cli.tar.gz" "$cli"
             checksum "$cli.tar.gz"
           done
@@ -328,6 +334,21 @@ jobs:
     outputs:
       newest: ${{ steps.publish.outputs.newest }}
     steps:
+      - name: Warn when a download grew more than 3%
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sizes() {
+            gh release view "$@" -R "$GITHUB_REPOSITORY" --json tagName,assets --jq '(.tagName | ltrimstr("v")) as $v
+              | .assets[] | select(.name | endswith(".sha256") | not) | "\(.name | split($v) | join("*"))\t\(.size)"'
+          }
+          sizes > "$RUNNER_TEMP/latest.tsv"
+          sizes "$TAG" > "$RUNNER_TEMP/this.tsv"
+          awk -F'\t' 'NR == FNR { was[$1] = $2; next }
+            $1 in was && $2 > was[$1] * 1.03 {
+              printf "::warning::%s grew %.1f%%, from %d to %d bytes\n", $1, ($2 / was[$1] - 1) * 100, was[$1], $2
+            }' "$RUNNER_TEMP/latest.tsv" "$RUNNER_TEMP/this.tsv"
       # A release whose Windows signing request waited for approval can be
       # published after a newer one. It is then not the latest, and the
       # package channels below keep the newer version.

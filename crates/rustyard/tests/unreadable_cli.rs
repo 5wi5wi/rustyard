@@ -484,6 +484,131 @@ fn an_update_that_fails_still_tries_every_app_and_ends_with_1() {
     }
 }
 
+#[test]
+fn an_update_lists_a_package_managers_app_without_saying_it_is_not_checked() {
+    let home = Home::new("update-lists", "cargo");
+    home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+
+    let out = home.run(&["update"]);
+
+    assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+    assert!(stdout(&out).contains("0.1.0 → "), "{}", said(&out));
+    assert!(!stdout(&out).contains("not checked"), "{}", said(&out));
+}
+
+#[test]
+fn an_update_the_package_manager_does_not_have_yet_says_so() {
+    for (latest, expected) in [
+        ("v99.0.0", "eza is installed and up to date in Cargo."),
+        (
+            "v100.0.0",
+            "Cargo does not have 100.0.0 yet, so eza 99.0.0 is installed.",
+        ),
+    ] {
+        let home = Home::new("update-behind", "cargo");
+        std::fs::create_dir_all(home.0.join("cache")).unwrap();
+        home.write(
+            "cache/index.json",
+            &registry_with_a_cargo_package().replace("v99.0.0", latest),
+        );
+        home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+
+        let out = home.run(&["update", "eza", "--yes"]);
+
+        assert_eq!(out.status.code(), Some(0), "{}", said(&out));
+        assert!(stdout(&out).contains(expected), "{latest}: {}", said(&out));
+        assert_eq!(
+            stdout(&out).contains("up to date"),
+            latest == "v99.0.0",
+            "{latest}: {}",
+            said(&out)
+        );
+    }
+}
+
+#[test]
+fn a_sync_that_fails_ends_with_1() {
+    let home = Home::new("sync-fails", "cargo");
+    let out = home.run(&["sync"]);
+    assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+    assert!(stderr(&out).contains("refusing non-HTTPS URL"), "{}", said(&out));
+}
+
+#[test]
+fn a_closed_output_does_not_stop_an_update_of_everything() {
+    for (closed, failing) in [("stdout", false), ("stdout", true), ("stderr", false), ("stderr", true)] {
+        let home = Home::new("update-closed", "cargo");
+        for id in ["eza", "ripgrep"] {
+            home.write(&format!("receipts/{id}.toml"), &receipt(id, "cargo"));
+        }
+        if failing {
+            home.write("receipts/bat.toml", &receipt("bat", "homebrew"));
+        }
+        let mut child = home
+            .command(&["update", "--all", "--yes"])
+            .stdin(Stdio::null())
+            .stdout(if closed == "stdout" {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stderr(if closed == "stderr" {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        drop(child.stderr.take());
+        let status = child.wait().unwrap();
+
+        let case = format!("{closed}, failing: {failing}");
+        assert_eq!(
+            home.calls(),
+            [
+                "install --locked eza",
+                "install --list",
+                "install --locked ripgrep",
+                "install --list"
+            ],
+            "{case}"
+        );
+        assert_eq!(status.success(), !failing, "{case}");
+        if closed == "stdout" {
+            assert_eq!(status.code(), Some(i32::from(failing)), "{case}");
+        }
+    }
+}
+
+#[test]
+fn a_closed_output_does_not_stop_an_install_or_uninstall() {
+    for (args, installed) in [
+        (&["install", "eza", "--yes"][..], false),
+        (&["uninstall", "eza", "--yes"], true),
+    ] {
+        let home = Home::new("one-closed", "cargo");
+        home.write("config.toml", &format!("{OFFLINE}install_with = \"cargo\"\n"));
+        std::fs::create_dir_all(home.0.join("cache")).unwrap();
+        home.write("cache/index.json", &registry_with_a_cargo_package());
+        if installed {
+            home.write("receipts/eza.toml", &receipt("eza", "cargo"));
+        }
+        let mut child = home
+            .command(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        let status = child.wait().unwrap();
+
+        assert_eq!(status.code(), Some(0), "{args:?}");
+        assert_eq!(home.0.join("receipts/eza.toml").exists(), !installed, "{args:?}");
+    }
+}
+
 /// A script would take 0 for done, and nothing was. A new install only asks
 /// Cargo what it has, to know whether to offer to manage it instead.
 #[test]
@@ -936,6 +1061,7 @@ fn uninstalling_every_app_ends_with_the_profiles_also_with_a_closed_output() {
             .env_remove("RUSTYARD_HOME")
             .env_remove("XDG_DATA_HOME")
             .env_remove("XDG_CONFIG_HOME")
+            .env_remove("ZDOTDIR")
             .env("XDG_CACHE_HOME", home.0.join("user/cache"))
             .env("HOME", home.0.join("user"))
             .env("SHELL", "/bin/bash")

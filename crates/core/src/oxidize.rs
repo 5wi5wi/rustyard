@@ -44,9 +44,10 @@ fn built_in(command: &str, programs: &Programs) -> Option<PathBuf> {
         .flatten()
 }
 
-/// The file names in every PATH directory. Finds what `which` finds, but a
-/// scan looks for a few hundred commands, and asking the disk for each one in
-/// each directory with each extension takes seconds on a long PATH.
+/// The file names in every PATH directory. Finds what `which` finds, except
+/// the Microsoft Store shortcuts named `python`, but a scan looks for a few
+/// hundred commands, and asking the disk for each one in each directory with
+/// each extension takes seconds on a long PATH.
 struct Programs {
     /// No names for a directory that can be searched but not listed.
     dirs: Vec<(PathBuf, Option<HashSet<String>>)>,
@@ -80,10 +81,24 @@ impl Programs {
             files
                 .iter()
                 .filter(|f| names.as_ref().is_none_or(|n| n.contains(&file_key(f))))
+                .filter(|_| !opens_the_store(command, dir, names.as_ref()))
                 .map(|f| dir.join(f))
                 .find(|p| is_executable(p))
         })
     }
+}
+
+fn opens_the_store(command: &str, dir: &Path, names: Option<&HashSet<String>>) -> bool {
+    let versioned = |n: &String| {
+        n.strip_prefix("python3.")
+            .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    cfg!(windows)
+        && ["python", "python3"].contains(&command)
+        && file_key(&dir.to_string_lossy())
+            .trim_end_matches('\\')
+            .ends_with(r"\microsoft\windowsapps")
+        && !names.is_some_and(|n| n.iter().any(versioned))
 }
 
 /// File names on Windows and macOS are the same in any case.
@@ -261,6 +276,9 @@ mod tests {
             .collect();
         commands.extend(["cargo", "rustc", "no-such-program"]);
         for c in commands {
+            if cfg!(windows) && ["python", "python3"].contains(&c) {
+                continue;
+            }
             assert_eq!(programs.find(c), crate::pkgmgr::which(c), "{c}");
         }
     }
@@ -278,6 +296,25 @@ mod tests {
         let programs = Programs::new([root.join("missing"), a, b.clone()].into_iter());
         assert_eq!(programs.find("tool"), Some(b.join(file)));
         assert_eq!(programs.find("other"), None);
+        std::fs::remove_dir_all(root).ok();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_store_shortcut_for_python_is_not_python() {
+        let root = crate::archive::tests::temp_dir("store python");
+        let dir = root.join("Microsoft").join("WindowsApps");
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["python.exe", "python3.exe", "winget.exe"] {
+            std::fs::write(dir.join(f), "").unwrap();
+        }
+        let find = |c: &str| Programs::new([dir.clone()].into_iter()).find(c);
+        assert_eq!(find("python"), None);
+        assert_eq!(find("python3"), None);
+        assert_eq!(find("winget"), Some(dir.join("winget.exe")));
+        std::fs::write(dir.join("python3.13.exe"), "").unwrap();
+        assert_eq!(find("python"), Some(dir.join("python.exe")));
+        assert_eq!(find("python3"), Some(dir.join("python3.exe")));
         std::fs::remove_dir_all(root).ok();
     }
 

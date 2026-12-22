@@ -253,7 +253,7 @@ impl<'i> Vocabulary<'i> {
         let mut matcher = Matcher::new(&q, &Config::default().max_typos(Some(2)));
         let mut scored: Vec<(u16, &Feature)> = Vec::new();
         for (term, f) in &self.terms {
-            let Some(m) = matcher.match_one(term, 0) else {
+            let Some(m) = matcher.match_one(term.as_str(), 0) else {
                 continue;
             };
             match scored.iter_mut().find(|(_, g)| g.id == f.id) {
@@ -269,7 +269,7 @@ impl<'i> Vocabulary<'i> {
 /// How a run of words is looked up: joined, and in singular, so "split
 /// panes" and "split pane" are one key.
 fn key(words: &[String]) -> String {
-    singular(&words.concat()).to_string()
+    singular(&words.concat()).into_owned()
 }
 
 /// Reads a list from the index, leaving out entries this version does not

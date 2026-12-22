@@ -83,7 +83,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
     let release_by_actions: Vec<String> = release
         .iter()
         .flat_map(|r| &r.assets)
-        .filter(|a| a.uploader.as_ref().is_some_and(|u| u.kind == "Bot"))
+        .filter(|a| a.uploaded_by_actions())
         .map(|a| a.name.clone())
         .collect();
     let uploaded_by_actions = release.as_ref().map(by_actions).unwrap_or_default();
@@ -159,7 +159,7 @@ pub(super) fn by_actions(release: &github::Release) -> Vec<String> {
     release
         .assets
         .iter()
-        .filter(|a| a.uploader.as_ref().is_some_and(|u| u.kind == "Bot"))
+        .filter(|a| a.uploaded_by_actions())
         .filter_map(|a| a.digest.as_deref().and_then(virustotal::sha256_of))
         .map(|sha| sha.to_ascii_lowercase())
         .collect()

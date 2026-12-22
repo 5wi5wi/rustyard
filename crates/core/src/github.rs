@@ -1,7 +1,6 @@
 //! The few GitHub REST calls Rustyard makes. Clients normally need none of
 //! them: the registry index already carries release data. They are used by
-//! the registry builder in CI, and by the client only when an index entry
-//! has no release data. `GITHUB_TOKEN` / `GH_TOKEN` raise the rate limit
+//! the registry builder in CI. `GITHUB_TOKEN` / `GH_TOKEN` raise the rate limit
 //! but are never required.
 
 use crate::assets::Asset;
@@ -37,6 +36,14 @@ pub struct ReleaseAsset {
     pub digest: Option<String>,
     #[serde(default)]
     pub uploader: Option<Account>,
+}
+
+impl ReleaseAsset {
+    pub fn uploaded_by_actions(&self) -> bool {
+        self.uploader
+            .as_ref()
+            .is_some_and(|u| u.kind == "Bot" && u.login == "github-actions[bot]")
+    }
 }
 
 /// A user, organisation or bot account.

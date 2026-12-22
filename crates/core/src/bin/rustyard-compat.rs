@@ -115,7 +115,7 @@ fn due_on<'a>(index: &'a Index, results: &Results, platform: Platform) -> Vec<&'
     let mut apps: Vec<&App> = index
         .apps
         .iter()
-        .filter(|a| results.due(a, platform) && testable_plan(index, a, platform).is_some())
+        .filter(|a| results.due(a, platform, now_secs()) && testable_plan(index, a, platform).is_some())
         .collect();
     apps.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
     apps

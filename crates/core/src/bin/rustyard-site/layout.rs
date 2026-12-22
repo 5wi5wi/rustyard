@@ -129,7 +129,7 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
         .map(|n| format!(r#"<span class="st" aria-hidden="true">★</span> {} · "#, stars(n)))
         .unwrap_or_default();
     let authors = credits::names();
-    let style = asset("style.css");
+    let (theme, style) = (asset("theme.js"), asset("style.css"));
     let (regular, semibold) = (asset("fonts/Geist-Regular.woff2"), asset("fonts/Geist-SemiBold.woff2"));
     let wordmark = asset("art/wordmark.svg");
     let section = path.split('/').next().unwrap_or_default();
@@ -167,6 +167,7 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="{regular}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{semibold}" as="font" type="font/woff2" crossorigin>
+<script src="{theme}"></script>
 <link rel="stylesheet" href="{style}">
 {SCRIPT_SLOT}</head>
 <body{home_class}>

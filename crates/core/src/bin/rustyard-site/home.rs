@@ -251,11 +251,12 @@ fn see_it(index: &Index) -> String {
     format!(
         r#"<section id="app" class="see shelf wrap" aria-labelledby="see-title">
 <div><h2 id="see-title">Or let the app do the looking.</h2><p>It finds the programs on your computer that have a Rust alternative and installs them in one click. Free, and optional.</p>{install}</div>
-<picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}"><img src="{gif}" width="800" height="400" loading="lazy" decoding="async" alt="Containers labelled VS Code, grep and TeamViewer flip to Zed, ripgrep and RustDesk, then come together as the Rustyard logo."></picture>
+<picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}"><source type="image/avif" srcset="{moving}"><img src="{gif}" width="800" height="400" loading="lazy" decoding="async" alt="Containers labelled VS Code, grep and TeamViewer flip to Zed, ripgrep and RustDesk, then come together as the Rustyard logo."></picture>
 </section>
 "#,
         install = install_cta(index),
         still = asset("art/hero.png"),
+        moving = asset("art/hero.avif"),
         gif = asset("art/hero.gif"),
     )
 }
@@ -657,8 +658,9 @@ mod tests {
         )));
         assert!(!html.contains("programs with a Rust alternative"));
         assert!(html.contains(&format!(
-            r#"srcset="{}"><img src="{}""#,
+            r#"<picture><source media="(prefers-reduced-motion: reduce)" srcset="{}"><source type="image/avif" srcset="{}"><img src="{}""#,
             asset("art/hero.png"),
+            asset("art/hero.avif"),
             asset("art/hero.gif")
         )));
         assert!(html.contains(r#"loading="lazy" decoding="async" alt="Containers labelled"#));

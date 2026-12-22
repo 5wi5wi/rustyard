@@ -14,9 +14,7 @@ use std::time::{Duration, Instant};
 const MAX_LINES: usize = 2000;
 /// Homebrew draws a download line for at most as many downloads as the
 /// terminal has rows.
-#[cfg(unix)]
 const ROWS: u16 = 24;
-#[cfg(unix)]
 const COLUMNS: u16 = 100;
 const REPORT_INTERVAL: Duration = Duration::from_millis(100);
 /// How long output may still come after the command ended. Something it
@@ -220,19 +218,20 @@ impl Screen {
             return;
         }
         let n: usize = params.split(';').next().and_then(|p| p.parse().ok()).unwrap_or(0);
+        let down = n.clamp(1, usize::from(ROWS) - 1);
         match last {
             'A' => self.row = self.row.saturating_sub(n.max(1)),
             'B' => {
                 let col = self.col;
-                self.down(n.max(1));
+                self.down(down);
                 self.col = col;
             }
-            'E' => self.down(n.max(1)),
+            'E' => self.down(down),
             'F' => {
                 self.row = self.row.saturating_sub(n.max(1));
                 self.col = 0;
             }
-            'G' => self.col = n.saturating_sub(1),
+            'G' => self.col = n.clamp(1, usize::from(COLUMNS)) - 1,
             'K' => {
                 let col = self.col;
                 let line = self.line();
@@ -719,6 +718,13 @@ mod tests {
     /// Two downloads at once: Homebrew redraws both lines, moving the cursor
     /// back up, and prints finished ones above the rest.
     const BREW_TWO: &[u8] = include_bytes!("../testdata/console/brew-fetch-two-casks.raw");
+
+    #[test]
+    fn far_cursor_moves_stop_at_the_screen_edge() {
+        assert_eq!(screen(b"a\x1b[5000Bb").lines().len(), usize::from(ROWS));
+        assert_eq!(screen(b"a\x1b[5000Eb").lines().len(), usize::from(ROWS));
+        assert_eq!(screen(b"\x1b[5000Gb").lines()[0].chars().count(), usize::from(COLUMNS));
+    }
 
     #[test]
     fn brew_progress_is_one_line_that_fills() {

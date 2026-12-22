@@ -62,7 +62,7 @@ fn compare_pre(a: &str, b: &str) -> Ordering {
                         .cmp(&y.parse::<u64>().unwrap_or(u64::MAX)),
                     (true, false) => Ordering::Less,
                     (false, true) => Ordering::Greater,
-                    (false, false) => x.cmp(y),
+                    (false, false) => compare_suffix(x, y),
                 };
                 if o != Ordering::Equal {
                     return o;
@@ -95,6 +95,28 @@ pub fn compare(a: &str, b: &str) -> Ordering {
     }
 }
 
+fn compare_suffix(a: &str, b: &str) -> Ordering {
+    let runs = |s: &str| -> Vec<Vec<u8>> {
+        s.as_bytes()
+            .chunk_by(|x, y| x.is_ascii_digit() == y.is_ascii_digit())
+            .map(<[u8]>::to_vec)
+            .collect()
+    };
+    let (a, b) = (runs(a), runs(b));
+    for (x, y) in a.iter().zip(&b) {
+        let order = if x[0].is_ascii_digit() && y[0].is_ascii_digit() {
+            let [x, y] = [x, y].map(|n| &n[n.iter().take_while(|d| **d == b'0').count()..]);
+            x.len().cmp(&y.len()).then_with(|| x.cmp(y))
+        } else {
+            x.cmp(y)
+        };
+        if order != Ordering::Equal {
+            return order;
+        }
+    }
+    a.len().cmp(&b.len())
+}
+
 pub fn is_newer(latest: &str, installed: &str) -> bool {
     compare(latest, installed) == Ordering::Greater
 }
@@ -109,6 +131,11 @@ mod tests {
         assert!(is_newer("14.1.1", "14.1.0"));
         assert!(is_newer("0.10.0", "0.9.9"));
         assert!(is_newer("1.0.0", "1.0.0-rc.1"));
+        assert!(is_newer("1.0.0-rc.10", "1.0.0-rc.9"));
+        assert!(is_newer("1.0.0-rc10", "1.0.0-rc9"));
+        assert!(is_newer("1.0.0-beta.1", "1.0.0-alpha.10"));
+        assert!(is_newer("1.0.0-rc.1.1", "1.0.0-rc.1"));
+        assert!(!is_newer("1.0.0-rc.01", "1.0.0-rc.1"));
         assert!(!is_newer("1.0.0", "v1.0.0"));
         assert!(!is_newer("1.0", "1.0.0"));
         assert!(is_newer("jj-v0.25.0", "jj-v0.24.0"));

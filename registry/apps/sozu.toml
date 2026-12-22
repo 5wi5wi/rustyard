@@ -5,3 +5,7 @@ alternatives_to = [{ name = "haproxy", relation = "partial", notes = "Reverse pr
 
 [packages]
 cargo = "sozu"
+
+[install.linux]
+type = "tar.gz"
+asset_pattern = "sozu-*-crypto-ring.tar.gz"

@@ -4,9 +4,11 @@
 //! send pixel deltas pass through untouched; on Windows they send small parts
 //! of a notch and glide too.
 
-use iced::advanced::widget::{Operation, Tree, tree};
+use iced::advanced::widget::operation::Scrollable;
+use iced::advanced::widget::{Id, Operation, Tree, tree};
 use iced::advanced::{Clipboard, Layout, Shell, Widget, layout, mouse, overlay, renderer};
-use iced::{Element, Event, Length, Rectangle, Size, Vector, window};
+use iced::{Element, Event, Length, Rectangle, Size, Vector, touch, window};
+use std::cell::Cell;
 use std::time::Instant;
 
 const NOTCH: f32 = 60.0;
@@ -88,11 +90,32 @@ impl Glide {
 
 pub struct Smooth<'a, M, T, R> {
     content: Element<'a, M, T, R>,
+    released_at: Option<&'a Cell<f32>>,
+}
+
+impl<'a, M, T, R> Smooth<'a, M, T, R> {
+    pub fn released_at(self, offset: &'a Cell<f32>) -> Self {
+        Smooth {
+            released_at: Some(offset),
+            ..self
+        }
+    }
+}
+
+struct Offset(f32);
+
+impl Operation for Offset {
+    fn traverse(&mut self, _: &mut dyn FnMut(&mut dyn Operation)) {}
+
+    fn scrollable(&mut self, _: Option<&Id>, _: Rectangle, _: Rectangle, translation: Vector, _: &mut dyn Scrollable) {
+        self.0 = translation.y;
+    }
 }
 
 pub fn smooth<'a, M, T, R>(content: impl Into<Element<'a, M, T, R>>) -> Smooth<'a, M, T, R> {
     Smooth {
         content: content.into(),
+        released_at: None,
     }
 }
 
@@ -178,6 +201,20 @@ impl<M, T, R: iced::advanced::Renderer> Widget<M, T, R> for Smooth<'_, M, T, R> 
                 shell.capture_event();
                 shell.request_redraw();
                 return;
+            }
+            Event::Mouse(mouse::Event::ButtonPressed(_)) => {
+                state.glide = Glide::default();
+                state.last = None;
+            }
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+            | Event::Touch(touch::Event::FingerLifted { .. }) => {
+                if let Some(released_at) = self.released_at {
+                    let mut offset = Offset(0.0);
+                    self.content
+                        .as_widget_mut()
+                        .operate(&mut tree.children[0], layout, renderer, &mut offset);
+                    released_at.set(offset.0);
+                }
             }
             Event::Window(window::Event::RedrawRequested(now)) if !state.glide.done() => {
                 let dt = state
@@ -328,5 +365,96 @@ mod tests {
             moved += step;
         }
         assert!(glide.done() && (moved - NOTCH).abs() < 0.01);
+    }
+
+    use iced::advanced::clipboard;
+    use iced::widget::{Space, scrollable};
+    use std::time::Duration;
+
+    struct Page {
+        element: Element<'static, ()>,
+        renderer: iced::Renderer,
+        tree: Tree,
+        node: layout::Node,
+        released_at: &'static Cell<f32>,
+    }
+
+    impl Page {
+        fn new() -> Page {
+            let renderer =
+                <iced::Renderer as renderer::Headless>::new(iced::Font::DEFAULT, 16.0.into(), Some("tiny-skia"));
+            let renderer = iced::futures::executor::block_on(renderer).expect("a software renderer");
+            let released_at: &'static Cell<f32> = Box::leak(Box::default());
+            let content = scrollable(Space::new().width(100).height(5000)).height(300);
+            let mut element = Element::from(smooth(content).released_at(released_at));
+            let mut tree = Tree::new(&element);
+            let limits = layout::Limits::new(Size::ZERO, Size::new(100.0, 300.0));
+            let node = element.as_widget_mut().layout(&mut tree, &renderer, &limits);
+            Page {
+                element,
+                renderer,
+                tree,
+                node,
+                released_at,
+            }
+        }
+
+        fn send(&mut self, event: Event) {
+            self.element.as_widget_mut().update(
+                &mut self.tree,
+                &event,
+                Layout::new(&self.node),
+                mouse::Cursor::Available(iced::Point::new(50.0, 150.0)),
+                &self.renderer,
+                &mut clipboard::Null,
+                &mut Shell::new(&mut Vec::new()),
+                &Rectangle::with_size(Size::new(100.0, 300.0)),
+            );
+        }
+
+        fn notch(&mut self) {
+            self.send(Event::Mouse(mouse::Event::WheelScrolled {
+                delta: mouse::ScrollDelta::Lines { x: 0.0, y: -1.0 },
+            }));
+        }
+
+        fn redraw(&mut self, at: Instant) {
+            self.send(Event::Window(window::Event::RedrawRequested(at)));
+        }
+
+        fn offset(&mut self) -> f32 {
+            let mut offset = Offset(f32::NAN);
+            let layout = Layout::new(&self.node);
+            self.element
+                .as_widget_mut()
+                .operate(&mut self.tree, layout, &self.renderer, &mut offset);
+            offset.0
+        }
+    }
+
+    #[test]
+    fn a_click_tells_how_far_the_page_was_scrolled() {
+        let mut page = Page::new();
+        page.notch();
+        page.redraw(Instant::now());
+        assert_eq!(page.released_at.get(), 0.0);
+        page.send(Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)));
+        page.send(Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)));
+        assert!(page.released_at.get() > 0.0);
+        assert_eq!(page.released_at.get(), page.offset());
+    }
+
+    #[test]
+    fn a_click_stops_the_glide() {
+        let mut page = Page::new();
+        page.notch();
+        let now = Instant::now();
+        page.redraw(now);
+        let clicked_at = page.offset();
+        page.send(Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)));
+        for frame in 1..30 {
+            page.redraw(now + Duration::from_millis(16 * frame));
+        }
+        assert_eq!(page.offset(), clicked_at);
     }
 }

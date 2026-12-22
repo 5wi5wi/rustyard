@@ -68,6 +68,9 @@ jobs:
         run: |
           rustup target add ${{ matrix.target }}
           cargo build --release --locked -p rustyard --target ${{ matrix.target }}
+          version=$("target/${{ matrix.target }}/release/rustyard.exe" --version | tr -d '\r')
+          expected="rustyard ${TAG#v}"
+          [ -z "$TAG" ] || [ "$version" = "$expected" ] || { echo "::error::rustyard.exe says '$version', not $expected"; exit 1; }
       # Kept for a week, so a release whose signing request was not approved
       # in time can rerun sign-and-package without building again.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

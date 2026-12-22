@@ -1,4 +1,4 @@
-//! Everything rustyard.store runs in the browser. Every page loads the
+//! What rustyard.store runs in the browser, but for site/theme.js. Every page loads the
 //! `site` build; the front page loads `home`, built with the `search`
 //! feature, which adds the catalog and rustyard-core's own search.
 

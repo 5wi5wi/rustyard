@@ -44,9 +44,11 @@ pub(super) fn compare(prev: &App, fresh: &App, policy: &Policy) -> Verdict {
     if p.latest_version.is_some() && p.latest_version == f.latest_version {
         for fa in &f.assets {
             if let Some(pa) = p.assets.iter().find(|pa| pa.name == fa.name)
-                && let (Some(x), Some(y)) = (&pa.digest, &fa.digest)
-                && x != y
+                && let Some(y) = &fa.digest
+                && pa.digest.as_ref() != Some(y)
+                && (pa.digest.is_some() || installable(&fa.name))
             {
+                let x = pa.digest.as_deref().unwrap_or("no recorded digest");
                 let hex = y.strip_prefix("sha256:").unwrap_or(y);
                 if policy.accepts_sha256(id, hex) {
                     continue;
@@ -286,6 +288,32 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(compare(&prev, &swapped, &other).hold.len(), 1);
+    }
+
+    #[test]
+    fn a_file_replaced_before_github_recorded_digests_is_held_unless_accepted() {
+        let new = "b".repeat(64);
+        let fresh = app("v1", Some(1), Some(9), &[(TAR, &format!("sha256:{new}"))]);
+        let mut prev = fresh.clone();
+        prev.meta.assets[0].digest = None;
+        assert_eq!(compare(&prev, &prev, &Policy::default()), Verdict::default());
+        assert_eq!(compare(&prev, &fresh, &Policy::default()).hold.len(), 1);
+        let accepted = Policy::parse(&format!("[[accept]]\napp = \"tool\"\nsha256 = [\"{new}\"]\n")).unwrap();
+        assert_eq!(compare(&prev, &fresh, &accepted), Verdict::default());
+    }
+
+    #[test]
+    fn a_checksum_file_whose_digest_the_index_drops_is_not_held() {
+        let fresh = app(
+            "v1",
+            Some(1),
+            Some(9),
+            &[(TAR, "sha256:aa"), (&format!("{TAR}.sha256"), "sha256:bb")],
+        );
+        let mut prev = fresh.clone();
+        assets::prune(&prev.manifest, &mut prev.meta.assets);
+        assert!(prev.meta.assets.iter().any(|a| a.digest.is_none()));
+        assert_eq!(compare(&prev, &fresh, &Policy::default()), Verdict::default());
     }
 
     #[test]

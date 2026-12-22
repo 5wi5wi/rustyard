@@ -5,7 +5,7 @@ name: CI
 # The website (site/) is not part of the program; the Site workflow builds it.
 # Two of its files have tests that need Windows or the app, so they run here;
 # the Site search workflow tests the rest, and the registry's other files.
-# The release workflows and the macOS app script are not used by these tests.
+# The workflows left out below are not used by these tests.
 on:
   push:
     branches: [main]
@@ -19,9 +19,20 @@ on:
       - site/install.ps1
       - site/art/band.svg
       - "!**.md"
+      - "!.github/workflows/deps.yml"
+      - "!.github/workflows/install-test.yml"
+      - "!.github/workflows/nix.yml"
       - "!.github/workflows/release.yml"
+      - "!.github/workflows/review.yml"
+      - "!.github/workflows/review-recheck.yml"
       - "!.github/workflows/semantic-release.yml"
+      - "!.github/workflows/site-search.yml"
+      - "!.github/workflows/triage.yml"
       - "!.github/workflows/windows.yml"
+      - "!.github/workflows/worker.yml"
+      - "!.github/workflows/workflows.yml"
+      - "!.github/dependabot.yml"
+      - "!worker/**"
   pull_request:
     paths:
       - "**"
@@ -33,9 +44,20 @@ on:
       - site/install.ps1
       - site/art/band.svg
       - "!**.md"
+      - "!.github/workflows/deps.yml"
+      - "!.github/workflows/install-test.yml"
+      - "!.github/workflows/nix.yml"
       - "!.github/workflows/release.yml"
+      - "!.github/workflows/review.yml"
+      - "!.github/workflows/review-recheck.yml"
       - "!.github/workflows/semantic-release.yml"
+      - "!.github/workflows/site-search.yml"
+      - "!.github/workflows/triage.yml"
       - "!.github/workflows/windows.yml"
+      - "!.github/workflows/worker.yml"
+      - "!.github/workflows/workflows.yml"
+      - "!.github/dependabot.yml"
+      - "!worker/**"
 
 permissions:
   contents: read
@@ -96,8 +118,10 @@ jobs:
           size=$(wc -c < "$bin")
           echo "binary size: $size bytes"
           start=$(date +%s%N); for i in $(seq 20); do "$bin" search grep > /dev/null; done; end=$(date +%s%N)
-          echo "mean 'rustyard search grep': $(( (end - start) / 20000000 )) ms"
+          ms=$(( (end - start) / 20000000 ))
+          echo "mean 'rustyard search grep': $ms ms"
           test "$size" -lt 31457280 || { echo "binary exceeds the 30 MiB budget"; exit 1; }
+          test "$ms" -lt 150 || { echo "the CLI exceeds the 150 ms start budget"; exit 1; }
       - name: Debug build for the install tests
         if: runner.os != 'Linux'
         run: cargo build -p rustyard

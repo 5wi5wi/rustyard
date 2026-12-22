@@ -26,7 +26,15 @@ fn elsewhere(held: &[(String, String)]) -> String {
         .join(" ")
 }
 
-fn warn<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
+fn replace_title(apps: usize, replacing: usize) -> String {
+    match replacing {
+        n if n == apps => format!("Replace {n} tools?"),
+        1 => format!("Install {apps} apps, 1 as a replacement?"),
+        n => format!("Install {apps} apps, {n} as replacements?"),
+    }
+}
+
+pub(super) fn warn<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
     text(s).size(12).style(|t: &Theme| text::Style {
         color: Some(t.palette().warning),
     })
@@ -200,8 +208,10 @@ impl Rustyard {
             } => {
                 let replacing = choices.as_ref().is_some_and(|c| !c.all_alongside());
                 let adopting = plans.iter().all(Plan::adopts);
+                let taking = choices.as_ref().map_or(0, |c| c.takeovers().len());
                 let verb = match (update, replacing) {
                     (true, _) => "Update",
+                    _ if replacing && taking < plans.len() => "Install",
                     (_, true) => "Replace",
                     _ if adopting => "Manage with Rustyard",
                     _ => "Install",
@@ -210,7 +220,7 @@ impl Rustyard {
                     ([p], Some(c)) if replacing => {
                         format!("Replace {} with {}?", c.taken(0).join(", "), p.name)
                     }
-                    (_, Some(_)) if replacing => format!("Replace {} tools?", plans.len()),
+                    (_, Some(_)) if replacing => replace_title(plans.len(), taking),
                     ([p], _) if adopting => format!("Let Rustyard manage {}?", p.name),
                     _ if adopting => format!("Let Rustyard manage {} apps?", plans.len()),
                     ([p], _) => format!("{verb} {}?", version::titled(&p.name, &p.version)),
@@ -368,5 +378,17 @@ impl Rustyard {
                 .into()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_title_counts_only_the_apps_that_replace_something() {
+        assert_eq!(replace_title(3, 3), "Replace 3 tools?");
+        assert_eq!(replace_title(3, 1), "Install 3 apps, 1 as a replacement?");
+        assert_eq!(replace_title(3, 2), "Install 3 apps, 2 as replacements?");
     }
 }

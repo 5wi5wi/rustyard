@@ -13,7 +13,7 @@ use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::net;
 use rustyard_core::policy::{Policy, rfc3339};
 use rustyard_core::registry;
-use rustyard_core::virustotal::{self, Lookup, Scan};
+use rustyard_core::virustotal::{self, Lookup, MAX_OTHER_FLAGS, Scan};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -250,34 +250,37 @@ pub fn provenance(files: &[File], owner: &str, repo: &str, tag: Option<&str>, gh
                     None => (Outcome::Human, "no release tag to check".to_string()),
                     Some(tag) => {
                         let rel = release.get_or_insert_with(|| gh.release(owner, repo, tag));
-                        let uploader = match rel {
-                            Ok(r) => r
-                                .as_ref()
-                                .and_then(|r| r.assets.iter().find(|a| a.name == f.name))
-                                .and_then(|a| a.uploader.clone()),
+                        let asset = match rel {
+                            Ok(r) => r.as_ref().and_then(|r| r.assets.iter().find(|a| a.name == f.name)),
                             Err(_) => None,
                         };
-                        match uploader {
-                            Some(u) if u.kind == "Bot" => {
-                                let who = match u.login.as_str() {
-                                    "github-actions[bot]" => "GitHub Actions".to_string(),
-                                    login => plain(login),
-                                };
+                        match asset.and_then(|a| a.uploader.as_ref()) {
+                            Some(_) if asset.is_some_and(|a| a.uploaded_by_actions()) => {
                                 match on_branch.get_or_insert_with(|| gh.tag_on_default_branch(owner, repo, tag)) {
                                     Ok(true) => (
                                         Outcome::Pass,
                                         format!(
-                                            "{who} uploaded it from {}, which is on the default branch",
+                                            "GitHub Actions uploaded it from {}, which is on the default branch",
                                             plain(tag)
                                         ),
                                     ),
                                     Ok(false) => (
                                         Outcome::Human,
-                                        format!("{who} uploaded it, but {} is not on the default branch", plain(tag)),
+                                        format!(
+                                            "GitHub Actions uploaded it, but {} is not on the default branch",
+                                            plain(tag)
+                                        ),
                                     ),
                                     Err(e) => (Outcome::Human, format!("tag not checked: {}", plain(e))),
                                 }
                             }
+                            Some(u) if u.kind == "Bot" => (
+                                Outcome::Human,
+                                format!(
+                                    "uploaded by the app {}, not GitHub Actions, with no proof it was built from the source",
+                                    plain(&u.login)
+                                ),
+                            ),
                             Some(u) => (
                                 Outcome::Human,
                                 format!(
@@ -406,6 +409,7 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
     let mut outcome = Outcome::Pass;
     let mut flagged = Vec::new();
     let mut only_defender = Vec::new();
+    let mut some_flags = false;
     for f in files {
         let (sha, verdict) = scan_file(f, vt, POLLS);
         let link = sha
@@ -426,15 +430,18 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
                     format!("❌ {} of {} engines flag it: {by}", s.flagged, s.engines),
                 )
             }
-            Verdict::Done(s) if s.flagged > 0 => (
-                Outcome::Pass,
-                format!(
-                    "✅ {} of {} engines flag it: {}",
-                    s.flagged,
-                    s.engines,
-                    engine_list(&s.flagged_by)
-                ),
-            ),
+            Verdict::Done(s) if s.flagged > 0 => {
+                some_flags = true;
+                (
+                    Outcome::Pass,
+                    format!(
+                        "✅ {} of {} engines flag it: {}",
+                        s.flagged,
+                        s.engines,
+                        engine_list(&s.flagged_by)
+                    ),
+                )
+            }
             Verdict::Done(s) => (Outcome::Pass, format!("✅ 0 of {} engines flag it", s.engines)),
             Verdict::Pending => (Outcome::Wait, "⏳ VirusTotal is still analysing it".into()),
             Verdict::Failed(e) => (Outcome::Human, format!("👀 Not scanned: {}", plain(e))),
@@ -444,6 +451,9 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> (
     }
     let n = files.len();
     let detail = match outcome {
+        Outcome::Pass | Outcome::Noted | Outcome::Unproven if some_flags => format!(
+            "No more than {MAX_OTHER_FLAGS} engines flag any of its {n} files, and Microsoft Defender is not one of them."
+        ),
         Outcome::Pass | Outcome::Noted | Outcome::Unproven => format!("No engine flags any of its {n} files."),
         Outcome::Fail => format!("{}.", flagged.join("; ")),
         Outcome::Wait => "Still analysing: see the table below.".to_string(),
@@ -752,7 +762,11 @@ mod tests {
             "{table}"
         );
         assert_eq!(run(flagged(false, &["A", "B", "C"])).0.outcome, Outcome::Fail);
-        assert_eq!(run(flagged(false, &["A", "B"])).0.outcome, Outcome::Pass);
+        let (few, _) = run(flagged(false, &["A", "B"]));
+        assert_eq!(few.outcome, Outcome::Pass);
+        assert!(few.detail.starts_with("No more than 2 engines flag"), "{}", few.detail);
+        let (none, _) = run(flagged(false, &[]));
+        assert_eq!(none.detail, "No engine flags any of its 1 files.");
     }
 
     #[test]
@@ -918,6 +932,18 @@ mod tests {
         gh.compares = 0;
         let c = provenance(&files, "a", "tool", Some("v1"), &mut gh);
         assert_eq!(c.outcome, Outcome::Human);
+    }
+
+    #[test]
+    fn a_file_another_github_app_uploaded_needs_a_maintainer() {
+        let mut gh = FakeGitHub {
+            uploader: Some(("someones-app[bot]", "Bot")),
+            on_default: true,
+            ..FakeGitHub::default()
+        };
+        let c = provenance(&[release_file("tool.zip")], "a", "tool", Some("v1"), &mut gh);
+        assert_eq!(c.outcome, Outcome::Human);
+        assert!(c.detail.contains("not GitHub Actions"), "{}", c.detail);
     }
 
     #[test]

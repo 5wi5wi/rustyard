@@ -13,7 +13,7 @@ use rustyard_core::manifest::Relation;
 use rustyard_core::search::MOST_FEATURES;
 use wasm_bindgen::JsCast;
 use web_sys::{
-    Document, Element, FocusOptions, HtmlElement, HtmlInputElement, HtmlSelectElement, KeyboardEvent, Node,
+    Document, Element, Event, FocusOptions, HtmlElement, HtmlInputElement, HtmlSelectElement, KeyboardEvent, Node,
     ScrollBehavior, ScrollIntoViewOptions, Url, Window,
 };
 
@@ -331,6 +331,17 @@ fn arrange(offered: &[(String, usize)], all: &[&str]) -> Vec<(String, Option<usi
 /// Whether a feature known by `words` matches what was typed to find one.
 fn finds(words: &[String], typed: &str) -> bool {
     typed.is_empty() || words.iter().any(|w| w.contains(typed))
+}
+
+fn goes_to_search(key: &str, command: bool) -> bool {
+    key == "/" && !command
+}
+
+fn types_text(e: &Event) -> bool {
+    e.target().and_then(|t| t.dyn_into::<Element>().ok()).is_some_and(|t| {
+        t.matches("input:not([type=checkbox]), select, textarea")
+            .unwrap_or(false)
+    })
 }
 
 fn js_trim(s: &str) -> String {
@@ -817,6 +828,9 @@ impl Catalog {
         let (Some(f), Some(search)) = (&self.features, &self.search) else {
             return;
         };
+        if f.panel.hidden() {
+            return;
+        }
         let os = parse_os(&self.os.borrow()).or(parse_os(self.system));
         let offered = search.offered(&self.query(), &self.category.borrow(), os);
         let all: Vec<&str> = f.rows.iter().map(|r| r.id.as_str()).collect();
@@ -982,10 +996,10 @@ impl Catalog {
     }
 
     fn listen(self: &Rc<Self>) {
-        let still = FocusOptions::new();
-        still.set_prevent_scroll(true);
         if let Some(more) = &self.more {
-            let (c, still) = (self.clone(), still.clone());
+            let c = self.clone();
+            let still = FocusOptions::new();
+            still.set_prevent_scroll(true);
             on(more, "click", move |_| {
                 let next = c.grid.children().length();
                 c.limit.set(c.limit.get() + PAGE);
@@ -1017,6 +1031,20 @@ impl Catalog {
             }
         }
         if let Some(input) = &self.input {
+            let field = input.clone();
+            on(&self.document, "keydown", move |e| {
+                let Some(k) = e.dyn_ref::<KeyboardEvent>() else {
+                    return;
+                };
+                let command = k.ctrl_key() || k.meta_key() || k.alt_key();
+                if !goes_to_search(&k.key(), command) || types_text(&e) {
+                    return;
+                }
+                e.prevent_default();
+                let _ = field.focus();
+                let end = field.value().encode_utf16().count() as u32;
+                let _ = field.set_selection_range(end, end);
+            });
             let c = self.clone();
             on(input, "focus", move |_| c.show());
             let c = self.clone();
@@ -1097,25 +1125,6 @@ impl Catalog {
             let c = self.clone();
             on(sort, "change", move |_| c.fresh());
         }
-        // The hero's category links filter in place instead of reloading, and
-        // keyboard focus moves along to the filter they set.
-        for link in elements::<Element>(self.document.query_selector_all(".cats [data-category]")) {
-            let (c, still) = (self.clone(), still.clone());
-            let value = data(&link, "category").unwrap_or_default();
-            on(&link, "click", move |e| {
-                e.prevent_default();
-                c.pick(value.clone());
-                c.scroll_to_apps();
-                let category = c.category.borrow().clone();
-                if let Some(chip) = c
-                    .cat_chips
-                    .iter()
-                    .find(|chip| data(chip, "category").as_deref() == Some(&category))
-                {
-                    let _ = chip.focus_with_options(&still);
-                }
-            });
-        }
     }
 }
 
@@ -1146,6 +1155,13 @@ mod tests {
             ],
             "features no app here is known to have follow, without a count"
         );
+    }
+
+    #[test]
+    fn slash_goes_to_the_search_like_the_desktop_app() {
+        assert!(goes_to_search("/", false));
+        assert!(!goes_to_search("/", true));
+        assert!(!goes_to_search("f", false));
     }
 
     #[test]

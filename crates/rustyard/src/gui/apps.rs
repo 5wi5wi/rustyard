@@ -4,6 +4,9 @@ use pixels::Ink;
 use rustyard_core::compat::Outcome;
 use rustyard_core::features::{Claim, State};
 use rustyard_core::manifest::Alternative;
+use std::cell::RefCell;
+use std::hash::Hash;
+use std::thread::LocalKey;
 
 /// A button of an app's page, as wide as its label.
 fn wide<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::widget::Button<'a, Message> {
@@ -46,8 +49,33 @@ pub(super) fn clip(s: &str, n: usize) -> String {
         + "…"
 }
 
+const REMEMBERED_TEXTS: usize = 4096;
+
+thread_local! {
+    static HEADING_WIDTHS: RefCell<HashMap<String, f32>> = RefCell::default();
+    static FITTED_LINES: RefCell<HashMap<(String, [u32; 4]), String>> = RefCell::default();
+}
+
+fn remember<K: Eq + Hash, V>(texts: &'static LocalKey<RefCell<HashMap<K, V>>>, key: K, value: V) {
+    texts.with_borrow_mut(|texts| {
+        if texts.len() >= REMEMBERED_TEXTS {
+            texts.clear();
+        }
+        texts.insert(key, value);
+    });
+}
+
 /// How wide `s` is drawn as a heading of a card, on one line.
 fn heading_width(s: &str) -> f32 {
+    if let Some(width) = HEADING_WIDTHS.with_borrow(|texts| texts.get(s).copied()) {
+        return width;
+    }
+    let width = measure_heading(s);
+    remember(&HEADING_WIDTHS, s.to_string(), width);
+    width
+}
+
+fn measure_heading(s: &str) -> f32 {
     use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
     <iced::Renderer as Renderer>::Paragraph::with_text(Text {
         content: s,
@@ -86,6 +114,17 @@ fn fit_line(s: &str, room: f32) -> String {
 /// `s` on as many whole lines as `room` holds, cut with an ellipsis where it
 /// needs more. Line breaks in it count as spaces.
 fn fit_lines(s: &str, size: f32, line_height: text::LineHeight, room: iced::Size) -> String {
+    let high = line_height.to_absolute(size.into()).0;
+    let key = (s.to_string(), [size, high, room.width, room.height].map(f32::to_bits));
+    if let Some(fitted) = FITTED_LINES.with_borrow(|texts| texts.get(&key).cloned()) {
+        return fitted;
+    }
+    let fitted = cut_to_lines(s, size, line_height, room);
+    remember(&FITTED_LINES, key, fitted.clone());
+    fitted
+}
+
+fn cut_to_lines(s: &str, size: f32, line_height: text::LineHeight, room: iced::Size) -> String {
     use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
     let shape = |s: &str| {
         <iced::Renderer as Renderer>::Paragraph::with_text(Text {
@@ -120,6 +159,26 @@ fn fit_lines(s: &str, size: f32, line_height: text::LineHeight, room: iced::Size
         .filter_map(|end| Some(format!("{}…", s.get(..end)?.trim_end())))
         .find(|cut| shape(cut).buffer().layout_runs().count() <= most)
         .unwrap_or_else(|| "…".to_string())
+}
+
+fn tallest<'a>(texts: impl Iterator<Item = &'a str>, size: f32, line_height: f32, font: iced::Font, width: f32) -> f32 {
+    use iced::advanced::text::{Alignment, Paragraph, Renderer, Text};
+    texts
+        .map(|content| {
+            <iced::Renderer as Renderer>::Paragraph::with_text(Text {
+                content,
+                bounds: iced::Size::new(width, f32::INFINITY),
+                size: size.into(),
+                line_height: line_height.into(),
+                font,
+                align_x: Alignment::Default,
+                align_y: iced::alignment::Vertical::Top,
+                shaping: text::Shaping::default(),
+                wrapping: text::Wrapping::default(),
+            })
+            .min_height()
+        })
+        .fold(0.0, f32::max)
 }
 
 /// What an app is, on as many whole lines as there is room for.
@@ -236,13 +295,7 @@ fn card_body<'a>(
         let tag = pill(shown.clone(), Tone::Neutral);
         marks = marks.push(match shown == whole {
             true => tag,
-            false => tooltip(
-                tag,
-                container(text(whole).size(12)).padding([7, 10]).style(style::hint),
-                tooltip::Position::Bottom,
-            )
-            .gap(6)
-            .into(),
+            false => hint(tag, whole, tooltip::Position::Bottom),
         });
     }
     let mut what = column![card_heading(clip(&app.manifest.name, big), false)];
@@ -697,6 +750,13 @@ impl Rustyard {
         }
         let at = self.featured % list.len();
         let (app, line) = list[at];
+        const LOGO: f32 = 132.0;
+        const SPACE: f32 = 32.0;
+        const SIDE: f32 = 40.0;
+        let room = self.page_width() - LOGO - SPACE - 2.0 * SIDE;
+        let about: Vec<String> = list.iter().map(|(a, _)| clip(a.description(), 150)).collect();
+        let line_height = tallest(list.iter().map(|(_, l)| *l), 36.0, 1.1, style::SEMIBOLD, room);
+        let about_height = tallest(about.iter().map(String::as_str), 15.0, 1.45, style::UI, room);
         let eyebrow = match &app.manifest.category {
             Some(c) => format!("FEATURED  ·  {}", c.to_uppercase()),
             None => "FEATURED".into(),
@@ -707,6 +767,7 @@ impl Rustyard {
                 .size(36)
                 .font(style::SEMIBOLD)
                 .line_height(1.1)
+                .height(line_height)
                 .style(|t: &Theme| text::Style {
                     color: Some(style::heading(t)),
                 }),
@@ -716,7 +777,7 @@ impl Rustyard {
             ]
             .spacing(10)
             .align_y(Alignment::Center),
-            muted(clip(app.description(), 150)).size(15).line_height(1.45),
+            muted(about[at].clone()).size(15).line_height(1.45).height(about_height),
             Space::new().height(4),
             row![
                 self.main_action(app),
@@ -744,14 +805,14 @@ impl Rustyard {
                 .on_press(Message::Feature(Some(i))),
             );
         }
-        let top = row![words, self.framed(app.id(), &app.manifest.name, 132.0)]
-            .spacing(32)
+        let top = row![words, self.framed(app.id(), &app.manifest.name, LOGO)]
+            .spacing(SPACE)
             .align_y(Alignment::Center)
             .padding(iced::Padding {
                 top: 34.0,
-                right: 40.0,
+                right: SIDE,
                 bottom: 8.0,
-                left: 40.0,
+                left: SIDE,
             });
         Some(
             container(column![
@@ -2935,5 +2996,63 @@ mod tests {
             page_name("https://github.com/owner/app/blob/main/docs/a-very-long-page-name-about-features.md"),
             "github.com/owner/app/blob/main/docs/a-very-long-page-na…"
         );
+    }
+
+    #[test]
+    fn a_card_passing_under_the_mouse_does_not_lay_the_page_out_again() {
+        use iced::advanced::{Shell, clipboard};
+        let renderer = software_renderer();
+        let mut index = described();
+        let mut app = index
+            .apps
+            .iter()
+            .find(|a| !a.manifest.alternatives_to.is_empty())
+            .unwrap()
+            .clone();
+        app.meta.unofficial = Some("Made by someone else.".into());
+        index.apps[0] = app;
+        let app = &index.apps[0];
+        let width = card_widths()[1];
+        let room = Size::new(width, CARD_HEIGHT);
+        let (_, texts) = lay_out(body_of(&index, app, width), room, &renderer);
+        let mut card = body_of(&index, app, width);
+        let mut tree = widget::Tree::new(&card);
+        let limits = layout::Limits::new(Size::ZERO, room);
+        let node = card.as_widget_mut().layout(&mut tree, &renderer, &limits);
+        for tag in ["Unofficial", app.manifest.overall_relation().label()] {
+            let at = texts.iter().find(|(t, _)| t == tag).unwrap().1.center();
+            for cursor in [iced::mouse::Cursor::Available(at), iced::mouse::Cursor::Unavailable] {
+                let mut messages = Vec::new();
+                let mut shell = Shell::new(&mut messages);
+                card.as_widget_mut().update(
+                    &mut tree,
+                    &iced::Event::Window(iced::window::Event::RedrawRequested(Instant::now())),
+                    Layout::new(&node),
+                    cursor,
+                    &renderer,
+                    &mut clipboard::Null,
+                    &mut shell,
+                    &Rectangle::with_size(room),
+                );
+                assert!(!shell.is_layout_invalid(), "{tag} with the mouse {cursor:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_page_stays_put_when_the_featured_app_changes() {
+        let renderer = software_renderer();
+        let dir = std::env::temp_dir().join(format!("rustyard-gui-featured-test-{}", std::process::id()));
+        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
+        for window in [860.0, 1000.0, 1180.0, 1920.0] {
+            app.width = window;
+            let mut heights = Vec::new();
+            for at in 0..app.featured_apps().len() {
+                app.featured = at;
+                let room = Size::new(app.page_width(), 2000.0);
+                heights.push(lay_out(app.featured_view().unwrap(), room, &renderer).0.size().height);
+            }
+            assert!(heights.windows(2).all(|h| h[0] == h[1]), "{heights:?} at {window}");
+        }
     }
 }

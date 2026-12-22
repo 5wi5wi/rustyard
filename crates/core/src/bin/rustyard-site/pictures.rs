@@ -51,7 +51,7 @@ fn shrink_icon(bytes: &[u8], side: u32) -> Option<Vec<u8>> {
 /// name from its contents, then point the apps at that copy, so visitors never
 /// load a logo from elsewhere. A logo that cannot be fetched or read is
 /// dropped, and its tile shows a letter instead.
-pub(super) fn local_icons(index: &mut Index, out: &Path) {
+pub(super) fn local_icons(index: &mut Index, out: &Path) -> rustyard_core::Result<()> {
     let urls: BTreeSet<String> = index
         .apps
         .iter()
@@ -61,6 +61,9 @@ pub(super) fn local_icons(index: &mut Index, out: &Path) {
     let urls: Vec<String> = urls.into_iter().collect();
     let icons = local_pictures(&urls, out, "icons");
     println!("fetched {} of {} logos", icons.len(), urls.len());
+    if pictures_setting() == "require" && !enough_logos(icons.len(), urls.len()) {
+        rustyard_core::bail!("too few logos to publish: {} of {}", icons.len(), urls.len());
+    }
     for app in &mut index.apps {
         app.meta.icon = app
             .meta
@@ -69,6 +72,15 @@ pub(super) fn local_icons(index: &mut Index, out: &Path) {
             .and_then(|u| icons.get(u))
             .map(|p| p.path.clone());
     }
+    Ok(())
+}
+
+fn enough_logos(fetched: usize, wanted: usize) -> bool {
+    fetched * 10 >= wanted * 9
+}
+
+fn pictures_setting() -> String {
+    std::env::var("RUSTYARD_PICTURES").unwrap_or_default()
 }
 
 /// Where each logo in [`PROGRAM_LOGOS`] is from and who licensed it.
@@ -227,7 +239,7 @@ pub(super) struct Picture {
 /// out of the map.
 pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTreeMap<String, Picture> {
     let dir = out.join(folder);
-    if urls.is_empty() || std::fs::create_dir_all(&dir).is_err() {
+    if urls.is_empty() || pictures_setting() == "skip" || std::fs::create_dir_all(&dir).is_err() {
         return BTreeMap::new();
     }
     let pictures = parallel::map(urls, 8, |url| {
@@ -250,6 +262,15 @@ pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTree
 mod tests {
     use super::*;
     use crate::test_support::png;
+
+    #[test]
+    fn a_site_that_lost_many_logos_is_not_built() {
+        assert!(enough_logos(400, 401));
+        assert!(enough_logos(361, 401));
+        assert!(!enough_logos(360, 401));
+        assert!(!enough_logos(0, 1));
+        assert!(enough_logos(0, 0));
+    }
 
     #[test]
     fn logos_are_shrunk_and_capped() {

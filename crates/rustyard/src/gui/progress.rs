@@ -200,7 +200,7 @@ pub(super) fn sweep<'a, M: 'a>(phase: f32) -> Element<'a, M> {
     container(bar).width(FILL).height(4).style(style::track).into()
 }
 
-fn bar<'a>(share: f32, girth: f32) -> Element<'a, Message> {
+pub(super) fn bar<'a>(share: f32, girth: f32) -> Element<'a, Message> {
     progress_bar(0.0..=1.0, share).girth(girth).style(style::gauge).into()
 }
 

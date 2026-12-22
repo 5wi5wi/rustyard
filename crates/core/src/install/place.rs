@@ -5,6 +5,7 @@ use super::*;
 use crate::pkgmgr::Streams;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::io::Read;
 
 pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     #[cfg(unix)]
@@ -110,8 +111,10 @@ pub(super) fn still_ours(r: &Receipt, link: &Path, app_dir: &Path) -> bool {
         return fs::read_link(link).is_ok_and(|to| to.starts_with(app_dir));
     }
     if link.extension().is_some_and(|x| x == "cmd") {
-        let start = format!("@echo off\r\n\"{}", app_dir.display());
-        return meta.is_file() && fs::read_to_string(link).is_ok_and(|t| t.starts_with(&start));
+        let (named, found) = launcher_starts(link, app_dir);
+        return meta.is_file()
+            && fs::read_to_string(link)
+                .is_ok_and(|t| t.starts_with(&named) || found.is_some_and(|f| t.starts_with(&f)));
     }
     let name = link.file_name().unwrap_or_default().to_string_lossy();
     if let Some(sha) = r.copies.get(name.as_ref()) {
@@ -182,26 +185,46 @@ pub(super) fn depth(p: &Path) -> usize {
     p.components().count()
 }
 
-pub(super) fn is_program(e: &Extracted, os: Os) -> bool {
-    let name = e
-        .path
+fn named_like_a_program(path: &Path, os: Os) -> bool {
+    let name = path
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if name.contains("uninstall") || (os == Os::Macos && e.path.to_string_lossy().contains(".app/")) {
+    if name.contains("uninstall") || (os == Os::Macos && path.to_string_lossy().contains(".app/")) {
         return false;
     }
     match os {
         Os::Windows => name.ends_with(".exe"),
         _ => {
-            e.executable
-                && ![
-                    ".so", ".dylib", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".py", ".txt", ".md",
-                ]
-                .iter()
-                .any(|x| name.ends_with(x))
+            ![
+                ".so", ".dylib", ".sh", ".bash", ".zsh", ".fish", ".ps1", ".py", ".txt", ".md", ".o", ".node", ".class",
+            ]
+            .iter()
+            .any(|x| name.ends_with(x))
                 && !name.contains(".so.")
         }
+    }
+}
+
+#[derive(PartialEq)]
+enum Content {
+    Native,
+    Script,
+    Other,
+}
+
+fn content_of(path: &Path) -> Content {
+    let mut start = [0; 4];
+    if fs::File::open(path).and_then(|mut f| f.read_exact(&mut start)).is_err() {
+        return Content::Other;
+    }
+    match start {
+        [0x7f, b'E', b'L', b'F']
+        | [0xfe, 0xed, 0xfa, 0xce | 0xcf]
+        | [0xce | 0xcf, 0xfa, 0xed, 0xfe]
+        | [0xca, 0xfe, 0xba, 0xbe] => Content::Native,
+        [b'#', b'!', ..] => Content::Script,
+        _ => Content::Other,
     }
 }
 
@@ -210,33 +233,201 @@ pub(super) fn program_stem(p: &Path) -> String {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    n.strip_suffix(".exe")
-        .or_else(|| n.strip_suffix(".EXE"))
+    [".exe", ".EXE", ".AppImage"]
+        .iter()
+        .find_map(|x| n.strip_suffix(x))
         .unwrap_or(&n)
         .to_string()
 }
 
-/// Programs in an extracted tree that should be exposed, shallowest first.
-pub(super) fn find_executables(app: &App, files: &[Extracted], os: Os) -> Vec<PathBuf> {
-    let wanted = &app.manifest.binaries;
-    let mut cands: Vec<&Extracted> = files
-        .iter()
-        .filter(|e| depth(&e.path) <= 4)
-        .filter(|e| is_program(e, os) || (!wanted.is_empty() && wanted.contains(&program_stem(&e.path))))
-        .collect();
+fn is_platform_word(word: &str) -> bool {
+    const WORDS: [&str; 30] = [
+        "x86",
+        "x64",
+        "amd64",
+        "i686",
+        "i386",
+        "aarch64",
+        "arm64",
+        "armv7",
+        "arm",
+        "apple",
+        "darwin",
+        "macos",
+        "mac",
+        "osx",
+        "intel",
+        "silicon",
+        "universal",
+        "universal2",
+        "unknown",
+        "linux",
+        "linux64",
+        "pc",
+        "windows",
+        "win",
+        "win32",
+        "win64",
+        "msvc",
+        "gnu",
+        "musl",
+        "static",
+    ];
+    WORDS.contains(&word) || word.trim_start_matches('v').bytes().all(|b| b.is_ascii_digit())
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Likeness {
+    Exact,
+    OtherCase,
+    WithPlatform,
+}
+
+fn likeness(stem: &str, wanted: &str) -> Option<Likeness> {
+    if stem == wanted {
+        return Some(Likeness::Exact);
+    }
+    let (stem, wanted) = (stem.to_lowercase(), wanted.to_lowercase());
+    let rest = stem.strip_prefix(&wanted)?;
+    if rest.is_empty() {
+        return Some(Likeness::OtherCase);
+    }
+    let separator = |c: char| "-_.+".contains(c);
+    (rest.starts_with(separator) && rest.split(separator).all(is_platform_word)).then_some(Likeness::WithPlatform)
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) struct Program {
+    pub(super) path: PathBuf,
+    pub(super) name: String,
+}
+
+/// Programs in an extracted tree that should be exposed: those the registry
+/// names, in its order, or else all of them, shallowest first.
+pub(super) fn find_executables(app: &App, files: &[Extracted], content: &Path, os: Os) -> Vec<Program> {
+    let mut cands: Vec<&Extracted> = files.iter().filter(|e| depth(&e.path) <= 4).collect();
     cands.sort_by_key(|e| (depth(&e.path), e.path.clone()));
-    let mut out: Vec<PathBuf> = Vec::new();
+    let mut out: Vec<Program> = Vec::new();
+    if !app.manifest.binaries.is_empty() {
+        for name in &app.manifest.binaries {
+            let best = cands
+                .iter()
+                .filter(|e| !out.iter().any(|p| p.path == e.path))
+                .filter_map(|e| Some((likeness(&program_stem(&e.path), name)?, e)))
+                .filter(|(l, e)| os != Os::Windows && *l == Likeness::Exact || named_like_a_program(&e.path, os))
+                .min_by_key(|(l, _)| *l);
+            if let Some((_, e)) = best {
+                out.push(Program {
+                    path: e.path.clone(),
+                    name: name.clone(),
+                });
+            }
+        }
+        return out;
+    }
+    cands.retain(|e| named_like_a_program(&e.path, os));
+    if os != Os::Windows {
+        let contents: Vec<Content> = cands.iter().map(|e| content_of(&content.join(&e.path))).collect();
+        let pick = |wanted: &dyn Fn(&Extracted, &Content) -> bool| -> Vec<&Extracted> {
+            let both = cands.iter().zip(&contents);
+            both.filter(|(e, c)| wanted(e, c)).map(|(e, _)| *e).collect()
+        };
+        let mut found = pick(&|e, c| e.executable && *c != Content::Other);
+        if found.is_empty() {
+            found = pick(&|_, c| *c == Content::Native);
+        }
+        if found.is_empty() {
+            found = pick(&|e, _| e.executable);
+        }
+        cands = found;
+    }
     for e in cands {
         let stem = program_stem(&e.path);
-        if !wanted.is_empty() && !wanted.contains(&stem) {
+        if out.iter().any(|p| program_stem(&p.path) == stem) {
             continue;
         }
-        if out.iter().any(|p| program_stem(p) == stem) {
-            continue;
-        }
-        out.push(e.path.clone());
+        let file_name = e.path.file_name().unwrap_or_default().to_string_lossy();
+        out.push(Program {
+            path: e.path.clone(),
+            name: if os == Os::Windows {
+                stem
+            } else {
+                file_name.into_owned()
+            },
+        });
     }
     out
+}
+
+pub(super) fn open_nested(
+    content: PathBuf,
+    files: Vec<Extracted>,
+    inner: PathBuf,
+) -> Result<(PathBuf, Vec<Extracted>)> {
+    let [only] = files.as_slice() else {
+        return Ok((content, files));
+    };
+    let name = only.path.file_name().unwrap_or_default().to_string_lossy();
+    let Some(format) = Format::detect(&name).filter(|f| f.is_archive()) else {
+        return Ok((content, files));
+    };
+    let files = archive::extract(&content.join(&only.path), format, &inner)?;
+    Ok((inner, files))
+}
+
+pub(super) fn keep_old_files(paths: &Paths, r: &mut Receipt) {
+    recover(paths, &r.id);
+    let Some(old) = receipts::load(paths, &r.id) else {
+        return;
+    };
+    for p in own_files(&old, paths).0 {
+        if fs::symlink_metadata(&p).is_err() || r.files.contains(&p) {
+            continue;
+        }
+        if old.executables.contains(&p) {
+            r.executables.push(p);
+        } else {
+            r.files.push(p);
+        }
+    }
+    r.copies = old.copies;
+}
+
+pub(super) fn take_turn(paths: &Paths) -> Option<fs::File> {
+    fs::create_dir_all(&paths.data).ok()?;
+    let mut options = fs::OpenOptions::new();
+    let file = options
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(paths.data.join("install.lock"))
+        .ok()?;
+    file.lock().ok()?;
+    Some(file)
+}
+
+fn launcher_starts(link: &Path, dir: &Path) -> (String, Option<String>) {
+    let beside = link
+        .parent()
+        .and_then(Path::parent)
+        .and_then(|data| dir.strip_prefix(data).ok());
+    let found = beside.map(|p| {
+        format!(
+            "@echo off\r\nsetlocal\r\ncall :find\r\n\"%RUSTYARD_BIN%..\\{}",
+            p.display()
+        )
+    });
+    (format!("@echo off\r\n\"{}", dir.display()), found)
+}
+
+#[cfg(not(unix))]
+fn launcher(link: &Path, target: &Path) -> String {
+    match launcher_starts(link, target) {
+        (_, Some(found)) if !link.to_string_lossy().is_ascii() => {
+            format!("{found}\" %*\r\nexit /b %errorlevel%\r\n:find\r\nset \"RUSTYARD_BIN=%~dp0\"\r\nexit /b\r\n")
+        }
+        (named, _) => format!("{named}\" %*\r\n"),
+    }
 }
 
 /// An `.app` bundle in `dir` or one folder down.
@@ -346,7 +537,7 @@ pub(super) fn place(
         return Ok(r);
     }
 
-    let exes = find_executables(app, files, os);
+    let exes = find_executables(app, files, content, os);
     if exes.is_empty() {
         bail!(
             "Rustyard could not find {}'s program in the download, so nothing was installed.",
@@ -361,15 +552,14 @@ pub(super) fn place(
         );
     }
     let mut links = Vec::new();
-    for exe in &exes {
-        let file_name = exe.file_name().unwrap_or_default();
+    for Program { path: exe, name } in &exes {
         // Windows: copy standalone programs; give the rest a `.cmd` shim
         // that runs them in place. Unix: always a symlink.
-        let link = if os == Os::Windows && !is_standalone_exe(&content.join(exe)) {
-            paths.bin.join(format!("{}.cmd", program_stem(exe)))
-        } else {
-            paths.bin.join(file_name)
-        };
+        let link = paths.bin.join(match exe.extension() {
+            _ if os != Os::Windows => name.clone(),
+            Some(ext) if is_standalone_exe(&content.join(exe)) => format!("{name}.{}", ext.to_string_lossy()),
+            _ => format!("{name}.cmd"),
+        });
         if fs::symlink_metadata(&link).is_ok()
             && owned(&link)
             && old.as_ref().is_some_and(|o| !still_ours(o, &link, &target))
@@ -388,13 +578,12 @@ pub(super) fn place(
         links.push((exe.clone(), link));
     }
 
-    let main = app
-        .manifest
-        .binaries
-        .first()
-        .and_then(|b| exes.iter().find(|e| &program_stem(e) == b))
-        .unwrap_or(&exes[0])
-        .clone();
+    if os != Os::Windows {
+        for exe in &exes {
+            make_executable(&content.join(&exe.path))?;
+        }
+    }
+    let main = exes[0].path.clone();
     // What the copies in the bin directory will hash to, known before they
     // are made. Shims and links are recognised by what they point at.
     let mut copies = BTreeMap::new();
@@ -623,8 +812,7 @@ pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
     std::os::unix::fs::symlink(target, link)?;
     #[cfg(not(unix))]
     if link.extension().is_some_and(|x| x == "cmd") {
-        let shim = format!("@echo off\r\n\"{}\" %*\r\n", target.display());
-        fs::write(link, shim)?;
+        fs::write(link, launcher(link, target))?;
     } else if fs::hard_link(target, link).is_err() {
         // A hard link costs no space; copy only across volumes.
         fs::copy(target, link)?;

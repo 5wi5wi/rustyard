@@ -372,6 +372,7 @@ impl Rustyard {
                 tooltip::Position::Right,
             )
             .gap(6)
+            .delay(HINT_DELAY)
             .into(),
             None => row.into(),
         }

@@ -2,6 +2,7 @@
 //! browsers keep them.
 
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
@@ -24,7 +25,7 @@ const INSTALL_PS1: &[u8] = include_bytes!("../../../../../site/install.ps1");
 /// on macOS and Linux.
 const INSTALL_SH: &[u8] = include_bytes!("../../../../../site/install.sh");
 
-/// Fonts and pictures the pages and the stylesheet load, each served at a
+/// Files the pages and the stylesheet load, each served at a
 /// versioned address (see [`asset`]).
 macro_rules! PIXEL_ICON {
     ($name:literal) => {
@@ -35,7 +36,8 @@ macro_rules! PIXEL_ICON {
     };
 }
 
-pub(super) const FILES: [(&str, &[u8]); 33] = [
+pub(super) const FILES: [(&str, &[u8]); 35] = [
+    ("theme.js", include_bytes!("../../../../../site/theme.js")),
     ("install.ps1", INSTALL_PS1),
     ("install.sh", INSTALL_SH),
     (BADGE, LISTED_BADGE),
@@ -88,6 +90,7 @@ pub(super) const FILES: [(&str, &[u8]); 33] = [
         include_bytes!("../../../../../site/art/discord-note.svg"),
     ),
     ("art/hero.gif", include_bytes!("../../../../../docs/assets/hero.gif")),
+    ("art/hero.avif", include_bytes!("../../../../../docs/assets/hero.avif")),
     ("art/hero.png", include_bytes!("../../../../../docs/assets/hero.png")),
     PIXEL_ICON!("agents"),
     PIXEL_ICON!("bubble"),
@@ -181,14 +184,17 @@ fn top_level_rules(css: &str) -> Vec<(&str, &str)> {
 /// keep these files for hours, so a changed file needs a new address to reach
 /// visitors with the pages that need it.
 pub(super) fn asset(name: &str) -> String {
-    let bytes = match name {
-        "style.css" => stylesheet().as_bytes(),
-        _ => match FILES.iter().find(|(n, _)| *n == name) {
-            Some((_, bytes)) => bytes,
-            None => panic!("no asset named {name}"),
-        },
-    };
-    versioned(name, bytes)
+    static ADDRESSES: LazyLock<BTreeMap<&str, String>> = LazyLock::new(|| {
+        FILES
+            .into_iter()
+            .chain([("style.css", stylesheet().as_bytes())])
+            .map(|(name, bytes)| (name, versioned(name, bytes)))
+            .collect()
+    });
+    match ADDRESSES.get(name) {
+        Some(address) => address.clone(),
+        None => panic!("no asset named {name}"),
+    }
 }
 
 pub(super) fn versioned(name: &str, bytes: &[u8]) -> String {
@@ -201,7 +207,9 @@ pub(super) fn versioned(name: &str, bytes: &[u8]) -> String {
 mod tests {
     use super::*;
     use crate::generate::not_found;
+    use crate::generate::pages;
     use crate::home::home;
+    use crate::people::Faces;
     use rustyard_core::registry::{Index, bundled};
 
     #[test]
@@ -237,6 +245,30 @@ mod tests {
             r#"{DEVICE_DARK} .yard {{ background-image: url("{}"); }}"#,
             asset("art/footer-night.svg")
         )));
+    }
+
+    #[test]
+    fn a_picked_theme_is_set_before_the_page_is_drawn() {
+        let (_, script) = FILES.iter().find(|(n, _)| *n == "theme.js").unwrap();
+        let script = std::str::from_utf8(script).unwrap();
+        let theme = include_str!("../../../../site-web/src/theme.rs");
+        let key = theme
+            .split("const KEY: &str = \"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap();
+        assert!(script.contains(&format!("getItem(\"{key}\")")), "the key {key}");
+        let index = Index::parse(bundled().as_bytes()).unwrap();
+        for (path, html) in pages(&index, &Faces::default())
+            .iter()
+            .chain([&("404.html".to_string(), not_found())])
+        {
+            let set = html.find(&format!(r#"<script src="{}"></script>"#, asset("theme.js")));
+            let style = html.find(r#"<link rel="stylesheet""#).unwrap();
+            assert!(set.is_some_and(|set| set < style), "{path}");
+        }
     }
 
     #[test]

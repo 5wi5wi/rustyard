@@ -8,6 +8,7 @@
 //! failed test never stops anyone from installing it.
 
 use crate::platform::{Os, Platform};
+use crate::policy::rfc3339;
 use crate::registry::App;
 use crate::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -17,6 +18,8 @@ pub const SCHEMA: u32 = 1;
 
 /// The longest `detail` kept, in characters.
 pub const DETAIL_MAX: usize = 300;
+
+pub const RETRY_DAYS: u64 = 7;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -170,10 +173,12 @@ impl Results {
             .collect()
     }
 
-    /// Whether `app` needs a test on `platform`: no report describes what it
-    /// offers there now.
-    pub fn due(&self, app: &App, platform: Platform) -> bool {
-        self.get(app.id(), platform).is_none_or(|r| !r.describes(app))
+    /// Whether `app` needs a test on `platform` at `now`: no report describes
+    /// what it offers there, or the one that does failed long enough ago.
+    pub fn due(&self, app: &App, platform: Platform, now: u64) -> bool {
+        let retry = rfc3339(now.saturating_sub(RETRY_DAYS * 86_400));
+        self.get(app.id(), platform)
+            .is_none_or(|r| !r.describes(app) || r.outcome == Outcome::Fails && r.tested_at <= retry)
     }
 }
 
@@ -277,6 +282,8 @@ mod tests {
         arch: Arch::Aarch64,
     };
 
+    const TESTED: u64 = 1_797_588_000;
+
     fn app() -> App {
         let mut app = Index::parse(bundled().as_bytes()).unwrap().apps.remove(0);
         app.meta.latest_version = Some("v1.2.0".into());
@@ -320,14 +327,23 @@ mod tests {
     fn an_app_is_due_until_its_offered_release_was_tested() {
         let app = app();
         let mut results = Results::new();
-        assert!(results.due(&app, LINUX));
+        assert!(results.due(&app, LINUX, TESTED + 7 * 86_400 - 1));
         results.record(app.id(), report(LINUX, "v1.1.0", Outcome::Starts));
-        assert!(results.due(&app, LINUX), "an older release's test does not count");
+        assert!(
+            results.due(&app, LINUX, TESTED + 7 * 86_400 - 1),
+            "an older release's test does not count"
+        );
         results.record(app.id(), report(LINUX, "v1.2.0", Outcome::Fails));
-        assert!(!results.due(&app, LINUX));
-        assert!(results.due(&app, MAC));
+        assert!(!results.due(&app, LINUX, TESTED + 7 * 86_400 - 1));
+        assert!(results.due(&app, MAC, TESTED));
+        assert!(
+            results.due(&app, LINUX, TESTED + 7 * 86_400),
+            "a failure is tried again"
+        );
         assert_eq!(results.apps[app.id()].len(), 1, "one report per platform");
         assert_eq!(results.current(&app).len(), 1);
+        results.record(app.id(), report(LINUX, "v1.2.0", Outcome::Starts));
+        assert!(!results.due(&app, LINUX, TESTED + 365 * 86_400));
     }
 
     #[test]

@@ -4,8 +4,8 @@ Rustyard should feel instantaneous and cost nothing while idle. These are the ta
 
 | Metric | Target | How it is measured |
 |---|---|---|
-| Release binary size | < 30 MiB | CI `Benchmark` step fails above the budget (Linux x86-64 and ARM) |
-| CLI cold start (`rustyard search grep`) | < 150 ms | CI `Benchmark` step: mean of 20 runs |
+| Release binary size | < 30 MiB | CI `Benchmark` step fails above the budget (Linux x86-64 and ARM, built without link-time optimization, so larger than the released file). The Release workflow warns when a download is more than 3% larger than in the latest release |
+| CLI cold start (`rustyard search grep`) | < 150 ms | CI `Benchmark` step fails above the target: mean of 20 runs |
 | GUI first frame | < 500 ms | Manual: time from launch to window content |
 | GUI scrolling | Smooth at the display's refresh rate | Manual: scroll the full Discover list |
 | GUI idle memory | < 80 MiB with the software renderer; GPU renderer reported, not budgeted | Manual: Task Manager / `ps` after start, Discover page |
@@ -52,11 +52,13 @@ Rustyard should feel instantaneous and cost nothing while idle. These are the ta
 
 - **The website's WebAssembly has its own profile** (`site` in `Cargo.toml`): the release profile with rustyard-core back at `"z"`, because every visitor downloads it. With rustyard-core at 3 the front page's file grows from 567 to 638 kB, or 182 to 219 kB gzipped (2026-12-21).
 
+- **One string type for typo search.** frizbee compiles its matcher for every CPU level again for each string type it is called with, about 0.8 MB each time. Both callers pass `&str`, so the program holds one copy. With three, `rustyard.exe` was 12.42 MB; with one it is 10.87 MB, with the same results at the same speed.
+
 ## Measured on Windows 11 x86-64 (2026-12-14)
 
 | Metric | Result |
 |---|---|
-| Release binary (`rustyard.exe`, GUI + CLI) | 9.4 MiB (5.8 MiB with the software renderer only) |
+| Release binary (`rustyard.exe`, GUI + CLI) | 9.4 MiB (5.8 MiB with the software renderer only); 10.4 MiB on 2026-12-22 |
 | CLI `rustyard search grep`, mean of 20 runs | 51 ms |
 | GUI: window created after launch | 26 ms (first frame not separately instrumented) |
 | GUI private memory, idle on Discover, GPU renderer | 206 MB (DirectX 12), 233 MB (Vulkan); mostly graphics-driver allocations |

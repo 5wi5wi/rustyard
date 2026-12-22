@@ -127,14 +127,19 @@ fn target_part(platform: Platform) -> &'static str {
     }
 }
 
+fn is_own(asset: &Asset) -> bool {
+    let plain = |s: &str| {
+        !s.is_empty() && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
+    };
+    let tag = asset.url.strip_prefix(DOWNLOADS).and_then(|rest| rest.split_once('/'));
+    tag.is_some_and(|(tag, name)| plain(tag) && plain(name) && name == asset.name)
+}
+
 /// Rustyard's own assets for `platform`, checksums left out.
 fn own_assets(assets: &[Asset], platform: Platform) -> impl Iterator<Item = &Asset> {
     let part = target_part(platform);
     assets.iter().filter(move |a| {
-        a.url.starts_with(DOWNLOADS)
-            && a.name.contains(part)
-            && !a.name.ends_with(".sha256")
-            && !is_cli_download(&a.name)
+        is_own(a) && a.name.contains(part) && !a.name.ends_with(".sha256") && !is_cli_download(&a.name)
     })
 }
 
@@ -466,26 +471,41 @@ pub fn clean_up(exe: &Path) {
     }
 }
 
-/// `exe` is always either fully old or fully new.
 pub(crate) fn swap(new: &Path, exe: &Path) -> Result<()> {
     let denied = |e: std::io::Error| Error::new(format!("Rustyard cannot change {}: {e}", exe.display()));
     let stamp = format!("{}-{}", std::process::id(), receipts::now());
-    // First into the same folder, so that what remains is two renames.
     let next = exe.with_file_name(format!("{}{stamp}", next_prefix(exe)));
-    let aside = exe.with_file_name(format!("{}{stamp}", aside_prefix(exe)));
     let placed = fs::copy(new, &next)
         .map_err(denied)
         .and_then(|_| install::make_executable(&next))
-        .and_then(|()| fs::rename(exe, &aside).map_err(denied))
-        .and_then(|()| {
-            fs::rename(&next, exe).map_err(|e| {
-                let _ = fs::rename(&aside, exe);
-                denied(e)
-            })
-        });
+        .and_then(|()| flush(&next).map_err(denied))
+        .and_then(|()| take_over(&next, exe, &stamp).map_err(denied));
     if placed.is_err() {
         let _ = fs::remove_file(&next);
-        return placed;
+    }
+    placed
+}
+
+fn flush(file: &Path) -> std::io::Result<()> {
+    match fs::OpenOptions::new().read(true).write(cfg!(windows)).open(file) {
+        Ok(f) => f.sync_all(),
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+#[cfg(not(windows))]
+fn take_over(next: &Path, exe: &Path, _: &str) -> std::io::Result<()> {
+    fs::rename(next, exe)
+}
+
+#[cfg(windows)]
+fn take_over(next: &Path, exe: &Path, stamp: &str) -> std::io::Result<()> {
+    let aside = exe.with_file_name(format!("{}{stamp}", aside_prefix(exe)));
+    fs::rename(exe, &aside)?;
+    if let Err(e) = fs::rename(next, exe) {
+        let _ = fs::rename(&aside, exe);
+        return Err(e);
     }
     let _ = fs::remove_file(&aside);
     Ok(())
@@ -517,7 +537,7 @@ fn programs(release: &Release, edition: Edition) -> Vec<Asset> {
     release
         .assets
         .iter()
-        .filter(|a| a.url.starts_with(DOWNLOADS))
+        .filter(|a| is_own(a))
         .filter(|a| match edition {
             Edition::App => a.name.starts_with("rustyard-") && !is_cli_download(&a.name) && !is_app_bundle(a),
             Edition::Cli => is_cli_download(&a.name),
@@ -689,6 +709,31 @@ mod tests {
         assert!(err.0.contains("no download"), "{err}");
         assert_eq!(fs::read_to_string(&exe).unwrap(), "old");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_path_out_of_our_releases_is_not_ours() {
+        let name = "rustyard-v9.0.0-x86_64-pc-windows-msvc.zip";
+        let offered = |name: &str, url: String| {
+            let mut r = release("v9.0.0", &url);
+            r.assets[0].name = name.into();
+            let own = own_portable_download(&r.assets, Platform::TARGETS[0]).is_some();
+            assert_eq!(own, !programs(&r, Edition::App).is_empty(), "{url}");
+            own
+        };
+        assert!(offered(name, format!("{DOWNLOADS}v9.0.0/{name}")));
+        for up in ["..", "%2e%2e", ".%2E"] {
+            let out = [up; 4].join("/");
+            assert!(!offered(
+                name,
+                format!("{DOWNLOADS}{out}/evil/repo/releases/download/v9/{name}")
+            ));
+            assert!(!offered(name, format!("{DOWNLOADS}{up}/{name}")));
+        }
+        assert!(!offered(name, format!("{DOWNLOADS}v9.0.0\\..\\..\\{name}")));
+        assert!(!offered(name, format!("{DOWNLOADS}v9.0.0/other.zip?{name}")));
+        let climbing = format!("rustyard-/../../../../../evil/{name}");
+        assert!(!offered(&climbing, format!("{DOWNLOADS}v9.0.0/{climbing}")));
     }
 
     #[test]
@@ -888,6 +933,51 @@ mod tests {
         assert!(managed_elsewhere(Path::new(&format!(r"{local}\Links\rustyard.exe"))).is_some());
         assert!(managed_elsewhere(Path::new(r"C:\Program Files\WinGet\Links\rustyard.exe")).is_some());
         assert!(managed_elsewhere(Path::new(r"C:\Users\a\Downloads\rustyard\rustyard.exe")).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_program_is_never_missing_during_a_swap() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let dir = temp_dir("self-swap-gap");
+        let (exe, new) = (dir.join("rustyard"), dir.join("fresh"));
+        fs::write(&exe, "old").unwrap();
+        fs::write(&new, "new").unwrap();
+        let done = AtomicBool::new(false);
+        let missing = std::thread::scope(|s| {
+            let watch = s.spawn(|| {
+                let mut missing = 0;
+                while !done.load(Ordering::Relaxed) {
+                    missing += usize::from(!exe.exists());
+                }
+                missing
+            });
+            for _ in 0..500 {
+                swap(&new, &exe).unwrap();
+            }
+            done.store(true, Ordering::Relaxed);
+            watch.join().unwrap()
+        });
+        assert_eq!(missing, 0);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn swaps_in_a_read_only_copy() {
+        let dir = temp_dir("self-swap-read-only");
+        let (exe, new) = (dir.join("rustyard"), dir.join("fresh"));
+        fs::write(&exe, "old").unwrap();
+        fs::write(&new, "new").unwrap();
+        let writable = fs::metadata(&new).unwrap().permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(&new, read_only).unwrap();
+        swap(&new, &exe).unwrap();
+        assert_eq!(fs::read_to_string(&exe).unwrap(), "new");
+        for f in [&exe, &new] {
+            fs::set_permissions(f, writable.clone()).unwrap();
+        }
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

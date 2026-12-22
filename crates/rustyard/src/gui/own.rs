@@ -2,7 +2,6 @@
 //! how it ended.
 
 use super::*;
-use iced::widget::Row;
 use rustyard_core::console::{Need, Output};
 use rustyard_core::install::Progress;
 use std::time::{Duration, Instant};
@@ -111,7 +110,10 @@ impl OwnRun {
                         .spacing(12)
                         .align_y(Alignment::Center),
                     )
-                    .push(meter(self.output.fraction, self.now.duration_since(self.started)));
+                    .push(match self.output.fraction {
+                        Some(f) => progress::bar(f, 4.0),
+                        None => progress::sweep((self.now.duration_since(self.started).as_secs_f32() / SWEEP).fract()),
+                    });
             }
             Some(Ok(())) => {}
             Some(Err(e)) => {
@@ -228,49 +230,6 @@ fn clock(d: Duration) -> String {
 
 fn mb(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1e6)
-}
-
-/// A bar that fills to `fraction`, or, when nothing says how far along it
-/// is, a short piece that sweeps across to show it is working.
-fn meter<'a>(fraction: Option<f32>, elapsed: Duration) -> Element<'a, Message> {
-    const PARTS: f32 = 1000.0;
-    let fill = |w: u16| {
-        container(Space::new())
-            .width(Length::FillPortion(w))
-            .height(FILL)
-            .style(style::meter)
-    };
-    let gap = |w: u16| Space::new().width(Length::FillPortion(w));
-    let (before, piece, after) = match fraction {
-        Some(f) => {
-            let done = (f.clamp(0.0, 1.0) * PARTS).round();
-            (0.0, done, PARTS - done)
-        }
-        None => {
-            let piece = PARTS / 4.0;
-            // Across and back.
-            let t = (elapsed.as_secs_f32() / SWEEP).fract();
-            let x = if t < 0.5 { t * 2.0 } else { 2.0 - t * 2.0 };
-            let before = (x * (PARTS - piece)).round();
-            (before, piece, PARTS - piece - before)
-        }
-    };
-    let mut bar = Row::new().height(FILL);
-    if before >= 1.0 {
-        bar = bar.push(gap(before as u16));
-    }
-    if piece >= 1.0 {
-        bar = bar.push(fill(piece as u16));
-    }
-    if after >= 1.0 {
-        bar = bar.push(gap(after as u16));
-    }
-    container(bar)
-        .width(FILL)
-        .height(6)
-        .clip(true)
-        .style(style::track)
-        .into()
 }
 
 #[cfg(test)]

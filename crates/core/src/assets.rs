@@ -517,8 +517,8 @@ pub fn site_formats(os: Os) -> &'static [Format] {
 /// Selection on the result is the same as on the full list, because the
 /// winner, its ties and the first checksum and signature file stay, in order.
 /// The digests of checksum and signature files are dropped: nothing reads them.
-/// An empty list would make clients ask the GitHub API for the release, so one
-/// asset stays when nothing is selected.
+/// An empty list makes clients up to 0.47.2 ask the GitHub API for the release,
+/// so one asset stays when nothing is selected.
 pub fn prune(manifest: &Manifest, assets: &mut Vec<Asset>) {
     let mut picked: BTreeSet<&str> = BTreeSet::new();
     let mut side: BTreeSet<&str> = BTreeSet::new();

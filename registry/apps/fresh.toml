@@ -7,3 +7,7 @@ alternatives_to = [{ name = "nano", relation = "partial", notes = "Easy non-moda
 winget = "sinelaw.fresh-editor"
 scoop = "fresh"
 homebrew = "fresh-editor"
+
+[install.windows]
+type = "zip"
+asset_pattern = "fresh-editor-*-pc-windows-msvc.zip"

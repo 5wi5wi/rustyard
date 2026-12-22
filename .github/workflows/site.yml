@@ -7,7 +7,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ["site/**", "crates/core/src/bin/rustyard-site.rs", "crates/core/src/bin/rustyard-site/**", "docs/assets/hero.gif", "docs/assets/hero.png", "crates/rustyard/assets/logo-*.png", "crates/site-web/**", "crates/xtask/src/site_web.rs", "Cargo.lock", ".github/workflows/site.yml"]
+    paths: ["site/**", "crates/core/src/bin/rustyard-site.rs", "crates/core/src/bin/rustyard-site/**", "docs/assets/hero.gif", "docs/assets/hero.avif", "docs/assets/hero.png", "crates/rustyard/assets/logo-*.png", "crates/site-web/**", "crates/xtask/src/site_web.rs", "Cargo.lock", ".github/workflows/site.yml"]
   schedule:
     - cron: "41 * * * *"
   workflow_dispatch:
@@ -86,6 +86,7 @@ jobs:
       - name: Build the pages
         env:
           GH_TOKEN: ${{ github.token }}
+          RUSTYARD_PICTURES: require
         run: |
           # The Registry workflow replaces this asset with --clobber, which
           # leaves a moment without it.
@@ -111,9 +112,8 @@ jobs:
           RUSTYARD_CONTRIBUTORS=$PWD/contributors.txt
           git log --diff-filter=A --format='commit %H' --name-only -- 'registry/apps/*.toml' \
             | awk '/^commit / { sha = $2; next } /\.toml$/ { n = split($0, p, "/"); sub(/\.toml$/, "", p[n]); print sha, p[n] }' > added.txt
-          cut -d' ' -f1 added.txt | sort -u | while read -r sha; do
-            echo "$sha $(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.author.login // empty' || true)"
-          done > authors.txt
+          gh api --paginate "repos/$GITHUB_REPOSITORY/commits?path=registry/apps&per_page=100" \
+            --jq '.[] | "\(.sha) \(.author.login // "")"' > authors.txt || : > authors.txt
           awk 'NR == FNR { if (NF == 2) login[$1] = $2; next } $1 in login { print $2, login[$1] }' authors.txt added.txt > contributed.txt
           RUSTYARD_CONTRIBUTED=$PWD/contributed.txt
           export RUSTYARD_STARS RUSTYARD_STAR_TIMES RUSTYARD_CONTRIBUTORS RUSTYARD_CONTRIBUTED

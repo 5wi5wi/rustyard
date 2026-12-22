@@ -42,6 +42,7 @@ pub(super) struct Walk {
     clock: f32,
     picks: BTreeSet<String>,
     installing: Vec<String>,
+    notes: Vec<String>,
 }
 
 impl Walk {
@@ -55,6 +56,7 @@ impl Walk {
             clock: 0.0,
             picks: BTreeSet::new(),
             installing: Vec::new(),
+            notes: Vec::new(),
         }
     }
 
@@ -70,6 +72,23 @@ impl Walk {
             Stage::Pick => self.t > 2.0,
             // The burst is gone by 2.65 s.
             Stage::Done => self.t > 2.8,
+        }
+    }
+
+    pub(super) fn scanned(&self) -> bool {
+        !matches!(self.stage, Stage::Welcome | Stage::Scan)
+    }
+
+    pub(super) fn way_out(&self) -> Act {
+        match self.stage {
+            Stage::Welcome | Stage::Scan | Stage::Pick => Act::Skip,
+            Stage::Oxidizing | Stage::Done => Act::Finish,
+        }
+    }
+
+    pub(super) fn note(&mut self, notes: &[String]) {
+        if self.stage == Stage::Oxidizing {
+            self.notes.extend_from_slice(notes);
         }
     }
 
@@ -110,6 +129,18 @@ fn fading<'a>(s: impl text::IntoFragment<'a>, a: f32, tone: fn(&Theme) -> Color)
     text(s).style(move |t: &Theme| text::Style {
         color: Some(faded(tone(t), a)),
     })
+}
+
+fn big<'a>(
+    label: impl text::IntoFragment<'a>,
+    font: iced::Font,
+    side: u16,
+    look: ButtonStyle,
+) -> iced::widget::Button<'a, Message> {
+    button(text(label).size(15).font(font).height(FILL).align_y(Alignment::Center))
+        .height(46)
+        .padding([0, side])
+        .style(look)
 }
 
 /// Why some cards start ticked and the rest do not.
@@ -192,6 +223,8 @@ impl Rustyard {
             Act::Start => {
                 if let Some(w) = &mut self.walk {
                     w.enter(Stage::Scan, now);
+                    self.found = None;
+                    return Task::done(Message::Scan);
                 }
             }
             Act::Toggle(id) => {
@@ -218,25 +251,31 @@ impl Rustyard {
                     w.installing = drop_ins.iter().chain(&others).cloned().collect();
                     w.enter(Stage::Oxidizing, now);
                 }
+                self.oxidize_seen();
                 let replace = self.update(Message::Install(drop_ins, Intent::Replace));
                 let copy = self.update(Message::Install(others, Intent::Copy));
                 return Task::batch([replace, copy]);
             }
             Act::Skip | Act::Finish => {
-                self.walk = None;
+                let rescan = self.walk.take().is_some_and(|w| w.scanned());
                 if act == Act::Finish {
                     self.page = Page::Discover;
                     self.detail = None;
                 }
-                if !self.config.oxidize_seen {
-                    self.config.oxidize_seen = true;
-                    if let Err(e) = self.config.save(&self.paths) {
-                        self.notify(format!("Could not save settings: {e}"), true);
-                    }
+                self.oxidize_seen();
+                if rescan {
+                    return Task::done(Message::Scan);
                 }
             }
         }
         Task::none()
+    }
+
+    fn oxidize_seen(&mut self) {
+        if !self.config.oxidize_seen {
+            self.config.oxidize_seen = true;
+            self.save_config();
+        }
     }
 
     /// Moves the walkthrough on by the clock: past the scan once every
@@ -254,10 +293,11 @@ impl Rustyard {
                     t > row_time(n) * n as f32 + 1.4
                 })
                 .map(|_| Stage::Pick),
-            Stage::Oxidizing => {
-                (t > 1.0 && self.dialog.is_none() && w.installing.iter().all(|id| !self.busy.contains_key(id)))
-                    .then_some(Stage::Done)
-            }
+            Stage::Oxidizing => (t > 1.0
+                && self.dialog.is_none()
+                && self.waiting.is_empty()
+                && w.installing.iter().all(|id| !self.busy.contains_key(id)))
+            .then_some(Stage::Done),
             _ => None,
         };
         let picks: Option<BTreeSet<String>> = (next == Some(Stage::Pick)).then(|| {
@@ -306,14 +346,17 @@ impl Rustyard {
                     .style(style::dot(i <= at)),
             );
         }
-        let skip: Option<Element<'_, Message>> =
-            matches!(w.stage, Stage::Welcome | Stage::Scan | Stage::Pick).then(|| {
-                button(text("Skip, just browse").size(13.5))
-                    .padding([6, 12])
-                    .style(style::quiet)
-                    .on_press(Message::Onboard(Act::Skip))
-                    .into()
-            });
+        let leave = match w.stage {
+            Stage::Welcome | Stage::Scan | Stage::Pick => Some("Skip, just browse"),
+            Stage::Oxidizing => Some("Continue in the background"),
+            Stage::Done => None,
+        };
+        let skip = leave.map(|label| {
+            button(text(label).size(13.5))
+                .padding([6, 12])
+                .style(style::quiet)
+                .on_press(Message::Onboard(w.way_out()))
+        });
         let top = stack![
             container(dots).center_x(FILL).height(36).align_y(Alignment::Center),
             container(skip)
@@ -384,28 +427,8 @@ impl Rustyard {
         .align_x(Alignment::Center);
         let buttons: Element<'_, Message> = if t > 1.0 {
             row![
-                button(
-                    text("Not now")
-                        .size(15)
-                        .font(style::MEDIUM)
-                        .height(FILL)
-                        .align_y(Alignment::Center)
-                )
-                .height(46)
-                .padding([0, 22])
-                .style(style::secondary)
-                .on_press(Message::Onboard(Act::Skip)),
-                button(
-                    text("Start")
-                        .size(15)
-                        .font(style::SEMIBOLD)
-                        .height(FILL)
-                        .align_y(Alignment::Center)
-                )
-                .height(46)
-                .padding([0, 34])
-                .style(style::primary)
-                .on_press(Message::Onboard(Act::Start)),
+                big("Not now", style::MEDIUM, 22, style::secondary).on_press(Message::Onboard(Act::Skip)),
+                big("Start", style::SEMIBOLD, 34, style::primary).on_press(Message::Onboard(Act::Start)),
             ]
             .spacing(12)
             .into()
@@ -538,17 +561,8 @@ impl Rustyard {
                 ))
                 .size(16)
                 .align_x(Alignment::Center),
-                button(
-                    text("Explore the marketplace")
-                        .size(15)
-                        .font(style::SEMIBOLD)
-                        .height(FILL)
-                        .align_y(Alignment::Center)
-                )
-                .height(46)
-                .padding([0, 26])
-                .style(style::primary)
-                .on_press(Message::Onboard(Act::Finish)),
+                big("Explore the marketplace", style::SEMIBOLD, 26, style::primary)
+                    .on_press(Message::Onboard(Act::Finish)),
             ]
             .spacing(18)
             .align_x(Alignment::Center)
@@ -635,36 +649,22 @@ impl Rustyard {
             );
         }
         let n = w.picks.len();
-        let go = button(
-            text(match n {
+        let go = big(
+            match n {
                 0 => "Pick something to oxidize".to_string(),
                 1 => "Oxidize 1 app".to_string(),
                 n => format!("Oxidize {n} apps"),
-            })
-            .size(15)
-            .font(style::SEMIBOLD)
-            .height(FILL)
-            .align_y(Alignment::Center),
+            },
+            style::SEMIBOLD,
+            26,
+            style::primary,
         )
-        .height(46)
-        .padding([0, 26])
-        .style(style::primary)
         .on_press_maybe((n > 0).then_some(Message::Onboard(Act::Go)));
         let foot = row![
             faint("The old programs stay installed. Every swap can be undone in My apps.")
                 .size(13)
                 .width(FILL),
-            button(
-                text("Skip")
-                    .size(15)
-                    .font(style::MEDIUM)
-                    .height(FILL)
-                    .align_y(Alignment::Center)
-            )
-            .height(46)
-            .padding([0, 22])
-            .style(style::secondary)
-            .on_press(Message::Onboard(Act::Skip)),
+            big("Skip", style::MEDIUM, 22, style::secondary).on_press(Message::Onboard(Act::Skip)),
             go,
         ]
         .spacing(12)
@@ -766,16 +766,22 @@ impl Rustyard {
         .into()
     }
 
+    fn swapped(&self, w: &Walk) -> Vec<(&Receipt, Vec<&str>)> {
+        if !w.notes.is_empty() {
+            return Vec::new();
+        }
+        w.installing
+            .iter()
+            .filter_map(|id| self.receipt(id))
+            .map(|r| (r, actions::redirected(r)))
+            .filter(|(_, names)| !names.is_empty())
+            .collect()
+    }
+
     fn walk_done<'a>(&'a self, w: &'a Walk) -> Element<'a, Message> {
         let t = w.t;
         let theme = self.theme();
-        let swapped: Vec<(&Receipt, Vec<String>)> = w
-            .installing
-            .iter()
-            .filter_map(|id| self.receipt(id))
-            .filter(|r| !r.replaces.is_empty())
-            .map(|r| (r, self.old_names(&r.id)))
-            .collect();
+        let swapped = self.swapped(w);
         let installed = w.installing.iter().filter(|id| self.receipt(id).is_some()).count();
         let pop = rise(t, 0.0, 0.5);
         let tick = container(text("✓").size(30.0 + 10.0 * pop).font(style::SEMIBOLD))
@@ -861,22 +867,17 @@ impl Rustyard {
                 .into()
         });
         let explore: Element<'_, Message> = if t > 0.8 {
-            button(
-                text("Explore the marketplace")
-                    .size(15)
-                    .font(style::SEMIBOLD)
-                    .height(FILL)
-                    .align_y(Alignment::Center),
-            )
-            .height(46)
-            .padding([0, 28])
-            .style(style::primary)
-            .on_press(Message::Onboard(Act::Finish))
-            .into()
+            big("Explore the marketplace", style::SEMIBOLD, 28, style::primary)
+                .on_press(Message::Onboard(Act::Finish))
+                .into()
         } else {
             Space::new().height(46).into()
         };
-        column![tick, headline, container(lead).max_width(560), terminal, explore]
+        let notes = (!w.notes.is_empty()).then(|| {
+            container(Column::with_children(w.notes.iter().map(|n| dialog::warn(n.as_str()).into())).spacing(6))
+                .max_width(560)
+        });
+        column![tick, headline, container(lead).max_width(560), notes, terminal, explore]
             .spacing(18)
             .align_x(Alignment::Center)
             .into()
@@ -911,5 +912,52 @@ mod tests {
     fn old_commands_get_an_example_to_type() {
         assert_eq!(example("grep"), "grep -r TODO src");
         assert_eq!(example("htop"), "htop");
+    }
+
+    #[test]
+    fn the_end_claims_only_names_that_open_the_new_app() {
+        let dir = std::env::temp_dir().join(format!("rustyard-gui-walk-done-{}", std::process::id()));
+        let mut app = Rustyard::boot_in(Paths::under(dir)).0;
+        let receipt = |id: &str, command: &str, mode| Receipt {
+            id: id.into(),
+            name: id.into(),
+            version: "1".into(),
+            method: Method::Managed {
+                format: rustyard_core::assets::Format::Zip,
+            },
+            source: String::new(),
+            verification: Verification::PublisherChecksum,
+            installed_at: 0,
+            files: Vec::new(),
+            executables: Vec::new(),
+            launch: None,
+            gui: false,
+            replaces: vec![replace::Takeover {
+                command: command.into(),
+                mode,
+                program: id.into(),
+            }],
+            copies: Default::default(),
+            sha256: None,
+        };
+        app.receipts = vec![
+            receipt("eza", "ls", NameMode::Redirect),
+            receipt("bat", "cat", NameMode::Retire),
+        ];
+        let mut walk = Walk::new();
+        walk.installing = vec!["eza".into(), "bat".into()];
+        walk.enter(Stage::Oxidizing, Instant::now());
+        let names = |app: &Rustyard, w: &Walk| -> Vec<String> {
+            app.swapped(w)
+                .into_iter()
+                .flat_map(|(_, n)| n)
+                .map(str::to_string)
+                .collect()
+        };
+        assert_eq!(names(&app, &walk), ["ls"]);
+        walk.note(&["PowerShell blocks profile scripts here.".into()]);
+        assert!(names(&app, &walk).is_empty(), "blocked shells open nothing new");
+        walk.enter(Stage::Done, Instant::now());
+        let _ = app.walk_view(&walk);
     }
 }

@@ -100,3 +100,27 @@ fn restore_with_good_receipts_opens_the_original_again() {
     assert!(!script.exists(), "no takeovers left, yet {} remains", script.display());
     fs::remove_dir_all(dir).ok();
 }
+
+#[test]
+fn a_restore_while_powershell_answers_is_not_undone() {
+    let (dir, paths) = paths_in("restore-during-sync");
+    synced(&paths, &receipt("a-id", "ls", Mode::Redirect));
+    let file = dir.join("profile.ps1");
+    let profile = || Profile {
+        family: Family::PowerShell,
+        file: file.clone(),
+    };
+    let (during, there) = (paths.clone(), profile());
+    let there = std::cell::Cell::new(Some(there));
+    let restored_meanwhile: Allowed = Box::new(move || {
+        let mut r = receipts::load(&during, "a-id").unwrap();
+        r.replaces.clear();
+        receipts::save(&during, &r).unwrap();
+        sync_with(&during, vec![(there.take().unwrap(), Box::new(|| true))]).unwrap();
+        true
+    });
+    sync_with(&paths, vec![(profile(), restored_meanwhile)]).unwrap();
+    assert!(!generated(&paths, Family::PowerShell).exists(), "the script came back");
+    assert!(!file.exists(), "the profile line came back");
+    fs::remove_dir_all(dir).ok();
+}

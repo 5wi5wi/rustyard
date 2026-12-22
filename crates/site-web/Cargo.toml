@@ -1,6 +1,6 @@
 [package]
 name = "rustyard-site-web"
-description = "Everything rustyard.store runs in the browser, in Rust compiled to WebAssembly"
+description = "What rustyard.store runs in the browser, in Rust compiled to WebAssembly"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

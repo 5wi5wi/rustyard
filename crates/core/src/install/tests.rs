@@ -31,6 +31,10 @@ fn ex(p: &str, x: bool) -> Extracted {
 
 #[test]
 fn finds_programs() {
+    let find_executables = |app: &App, files: &[Extracted], os| -> Vec<PathBuf> {
+        let found = place::find_executables(app, files, Path::new("missing"), os);
+        found.into_iter().map(|p| p.path).collect()
+    };
     let files = [
         ex("tool-1.0/doc/README.md", false),
         ex("tool-1.0/complete/tool.bash", true),

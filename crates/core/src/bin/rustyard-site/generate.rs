@@ -18,7 +18,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 /// `web` is the folder `cargo xtask site-web` wrote the site's browser code
-/// to (crates/site-web). Without it the pages run no script.
+/// to (crates/site-web). Without it the pages run only site/theme.js.
 pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_core::Result<usize> {
     // Before anything is written: no website with a logo that may not be on it.
     let logos = program_logos().as_ref().map_err(Clone::clone)?;
@@ -30,7 +30,7 @@ pub(super) fn build(index: &Path, out: &Path, web: Option<&Path>) -> rustyard_co
         std::fs::write(file, bytes)?;
     }
     // After the API files, which keep the registry's own logo addresses.
-    local_icons(&mut index, out);
+    local_icons(&mut index, out)?;
     let faces = local_faces(out);
     let mut pages = pages(&index, &faces);
     let mut not_found = not_found();
@@ -122,9 +122,9 @@ fn sitemap(pages: &[(String, String)]) -> String {
 }
 
 /// Copies the `name` build of crates/site-web from `dir` to the site, and
-/// returns the tag that loads it. wasm-bindgen's loader (`--target web`)
+/// returns the tags that load it. wasm-bindgen's loader (`--target web`)
 /// only exports a start function, so a call to it is added at the end, with
-/// the module's versioned address: the page itself carries no script.
+/// the module's versioned address: no page carries a script inline.
 fn script(dir: &Path, out: &Path, name: &str) -> rustyard_core::Result<String> {
     let wasm = std::fs::read(dir.join(format!("{name}_bg.wasm")))?;
     let wasm_at = versioned(&format!("{name}.wasm"), &wasm);
@@ -134,7 +134,7 @@ fn script(dir: &Path, out: &Path, name: &str) -> rustyard_core::Result<String> {
     std::fs::write(out.join(format!("{name}.wasm")), &wasm)?;
     std::fs::write(out.join(format!("{name}.js")), &glue)?;
     Ok(format!(
-        "<script type=\"module\" src=\"{}\"></script>\n",
+        "<link rel=\"preload\" href=\"{wasm_at}\" as=\"fetch\" type=\"application/wasm\" crossorigin>\n<script type=\"module\" src=\"{}\"></script>\n",
         versioned(&format!("{name}.js"), glue.as_bytes())
     ))
 }
@@ -216,7 +216,12 @@ mod tests {
         );
         assert_eq!(std::fs::read(out.join("home.wasm")).unwrap(), b"home");
         let src = versioned("home.js", served.as_bytes());
-        assert_eq!(tag, format!("<script type=\"module\" src=\"{src}\"></script>\n"));
+        assert_eq!(
+            tag,
+            format!(
+                "<link rel=\"preload\" href=\"{wasm_at}\" as=\"fetch\" type=\"application/wasm\" crossorigin>\n<script type=\"module\" src=\"{src}\"></script>\n"
+            )
+        );
         assert!(
             starting("export default init;", &wasm_at).is_err(),
             "a loader it cannot start"

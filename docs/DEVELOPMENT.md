@@ -9,12 +9,13 @@ Details for working on Rustyard's code. Start with [CONTRIBUTING.md](../CONTRIBU
 | `crates/core` | Registry, search, file matching and the install engine, plus `rustyard-registry`, the tool CI uses to build the index, and `rustyard-site`, which builds rustyard.store. Shared by everything below. |
 | `crates/rustyard` | The CLI, the desktop app (iced) and the local MCP server |
 | `crates/api` | Everything api.rustyard.store answers: REST endpoints and the remote MCP server |
-| `crates/site-web` | Everything rustyard.store runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
+| `crates/site-web` | What rustyard.store runs in the browser (search, filters, theme, downloads), compiled to WebAssembly |
+| `crates/app-check` | The source review in the New app check: cargo-deny, and Claude reading a submitted app's source |
 | `crates/xtask` | Project tasks, below |
 | `worker` | The Cloudflare Worker around `crates/api` ([worker/README.md](../worker/README.md)) |
 | `link-worker` | The Cloudflare Worker that gives contributors their Discord role ([link-worker/README.md](../link-worker/README.md)) |
 | `registry` | App manifests, the programs they replace, and pulled releases |
-| `site` | rustyard.store's stylesheet, pictures, fonts and the OpenAPI file |
+| `site` | rustyard.store's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
 | `packaging` | The AUR package and the `.deb` and `.rpm` builds ([packaging/README.md](../packaging/README.md)) |
 
 `cargo xtask` tasks:
@@ -49,7 +50,9 @@ The Worker workflow checks it.
 | `zip`, `tar`, `flate2`, `lzma-rust2` | Archives, in pure Rust |
 | `dirs` | Platform folders |
 | `image` | Logos, PNG and JPEG only |
-| `windows` | Start menu shortcuts, Windows only |
+| `frizbee` | Search that forgives typos |
+| `libc` | A terminal for package managers to draw their progress on, and file permission checks, macOS and Linux only |
+| `windows` | Start menu shortcuts, the user PATH and the entry in Installed apps, Windows only |
 
 Tokio is not a direct dependency: background work in the app runs on short-lived threads.
 

@@ -10,11 +10,7 @@ fn plan(format: Format, verification: Verification, elevated: bool) -> Plan {
             file_name: "t".into(),
             size: 1,
             format,
-            check: Check {
-                pinned: None,
-                checksum_file: None,
-                digest: None,
-            },
+            check: Check::default(),
         },
         verification,
         notes: Vec::new(),

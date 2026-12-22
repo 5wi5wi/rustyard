@@ -23,7 +23,7 @@ Rustyard checks where software comes from, not what it does. Being open source o
 - Downloads only over HTTPS, from sources in the reviewed registry.
 - Each download is checked against a publisher checksum, a SHA-256 pinned in the registry, or GitHub's upload digest, and Rustyard shows which one before you approve. A mismatch deletes the download and installs nothing.
 - Archives are unpacked with protection against path traversal and symlink tricks.
-- Nothing is installed without your confirmation, and Rustyard never changes or removes a program it did not install.
+- Nothing is installed without your confirmation, and Rustyard never changes or removes a program it did not install, unless you choose to let it manage an app your package manager installed.
 - The registry index is validated on download and older copies are refused.
 
 The full model is in [How Rustyard works](HOW-IT-WORKS.md#security). To report a vulnerability, see [SECURITY.md](../.github/SECURITY.md).

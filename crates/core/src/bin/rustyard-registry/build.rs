@@ -35,7 +35,7 @@ fn reuse(manifests: Vec<Manifest>, previous: Vec<App>, policy: &Policy) -> (Vec<
 }
 
 /// The index's copy of a manifest leaves out what it carries in `meta`.
-fn same_manifest(previous: &App, m: &Manifest) -> bool {
+pub(super) fn same_manifest(previous: &App, m: &Manifest) -> bool {
     let mut known = previous.manifest.clone();
     known.unofficial.clone_from(&previous.meta.unofficial);
     known.keywords.clone_from(&previous.meta.keywords);
@@ -139,7 +139,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     if let Some(a) = apps.iter().find(|a| release_blocked(a, &policy)) {
         return Err(vec![format!("{}: the index would offer a blocked release", a.id())]);
     }
-    check_attestations(&mut apps, &before, &mut |owner, repo, sha| {
+    check_attestations(&mut apps, &before, &policy, &mut |owner, repo, sha| {
         github::attested(owner, repo, sha).map_err(|e| e.to_string())
     });
     hold_weaker_releases(&mut apps, &before, &policy, &mut alerts);

@@ -19,6 +19,7 @@ use crate::{Error, Result, bail, io_at};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -426,6 +427,25 @@ pub fn behind(paths: &Paths) -> bool {
 /// Bring the generated files and profiles in line with the receipts.
 /// Returns why replacing cannot take effect yet, if the system prevents it.
 pub fn sync(paths: &Paths) -> Result<Option<String>> {
+    let here = if paths.isolated { Vec::new() } else { profiles_here() };
+    sync_with(paths, here)
+}
+
+fn writing() -> MutexGuard<'static, ()> {
+    static WRITING: Mutex<()> = Mutex::new(());
+    WRITING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn sync_with(paths: &Paths, here: Vec<(Profile, Allowed)>) -> Result<Option<String>> {
+    let any = !takeovers(paths).is_empty();
+    let here: Vec<(Profile, bool)> = here
+        .into_iter()
+        .map(|(p, allowed)| {
+            let may_run = p.family != Family::PowerShell || (any && allowed());
+            (p, may_run)
+        })
+        .collect();
+    let _writing = writing();
     let takeovers = takeovers(paths);
     // A receipt that fails to parse would look like a takeover that is gone,
     // so no name comes or goes until every receipt reads. A name there that a
@@ -439,16 +459,14 @@ pub fn sync(paths: &Paths) -> Result<Option<String>> {
     }
     let mut blocked = None;
     let mut profiles = Vec::new();
-    if !paths.isolated {
-        for p in profiles_here() {
-            // PowerShell reports an error on every start if a profile exists
-            // that its policy forbids, so none is written until it may run.
-            if p.0.family == Family::PowerShell && !takeovers.is_empty() && !p.1() {
-                blocked = Some(BLOCKED.to_string());
-                continue;
-            }
-            profiles.push(p.0);
+    for (p, may_run) in here {
+        // PowerShell reports an error on every start if a profile exists
+        // that its policy forbids, so none is written until it may run.
+        if !may_run && !takeovers.is_empty() {
+            blocked = Some(BLOCKED.to_string());
+            continue;
         }
+        profiles.push(p);
     }
     write(paths, &takeovers, &profiles)?;
     Ok(blocked)
@@ -488,6 +506,7 @@ fn gone(paths: &Paths, r: &Receipt) -> Vec<Takeover> {
 }
 
 fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<bool> {
+    let _writing = writing();
     let others = takeovers(paths);
     edit_scripts(paths, profiles, |family, name, old| {
         (!goes(gone, &others, family, name, old)).then(|| old.to_string())
@@ -646,7 +665,8 @@ pub const ALLOW_COMMAND: &str = "Set-ExecutionPolicy -Scope CurrentUser RemoteSi
 
 const BLOCKED: &str = "Windows PowerShell does not run profile scripts on this computer, so the old name \
     still opens the old program there. To allow your own scripts, run \
-    `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` in PowerShell, then reopen Rustyard.";
+    `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` in PowerShell, then reopen the Rustyard app \
+    or run the same `rustyard replace` again.";
 
 /// Whether replacing would work now; `Some` explains what stops it.
 pub fn blocked() -> Option<String> {
@@ -677,21 +697,113 @@ fn profiles_here() -> Vec<(Profile, Allowed)> {
         }
         return out;
     }
-    let shell = std::env::var("SHELL").unwrap_or_default();
-    for (name, file) in [("bash", ".bashrc"), ("zsh", ".zshrc")] {
-        if shell.ends_with(name) || home.join(file).exists() {
-            add(Family::Sh, home.join(file), Box::new(|| true));
-        }
-    }
-    // Terminals on macOS start bash as a login shell, which skips .bashrc.
-    if cfg!(target_os = "macos") && home.join(".bash_profile").exists() {
-        add(Family::Sh, home.join(".bash_profile"), Box::new(|| true));
-    }
-    let fish = home.join(".config").join("fish");
-    if shell.ends_with("fish") || fish.exists() {
-        add(Family::Fish, fish.join("config.fish"), Box::new(|| true));
+    let dir = |name| std::env::var_os(name).map(PathBuf::from);
+    let shells = Shells {
+        home,
+        shell: std::env::var("SHELL").unwrap_or_default(),
+        zdotdir: dir("ZDOTDIR"),
+        config: dir("XDG_CONFIG_HOME"),
+        macos: cfg!(target_os = "macos"),
+    };
+    for p in shells.profiles() {
+        add(p.family, p.file, Box::new(|| true));
     }
     out
+}
+
+struct Shells {
+    home: PathBuf,
+    shell: String,
+    zdotdir: Option<PathBuf>,
+    config: Option<PathBuf>,
+    macos: bool,
+}
+
+impl Shells {
+    fn profiles(&self) -> Vec<Profile> {
+        let mut out = Vec::new();
+        self.bash(&mut out);
+        self.zsh(&mut out);
+        self.fish(&mut out);
+        out
+    }
+
+    fn bash(&self, out: &mut Vec<Profile>) {
+        let sh = |file| Profile {
+            family: Family::Sh,
+            file,
+        };
+        let is_shell = self.shell.ends_with("bash");
+        let bashrc = self.home.join(".bashrc");
+        let has_bashrc = is_shell || bashrc.exists();
+        if has_bashrc {
+            out.push(sh(bashrc));
+        }
+        if !self.macos {
+            return;
+        }
+        // Terminals on macOS start bash as a login shell, which skips .bashrc.
+        let logins = [".bash_profile", ".bash_login", ".profile"].map(|f| self.home.join(f));
+        let read = logins.iter().position(|f| f.exists()).unwrap_or(0);
+        for (i, file) in logins.into_iter().enumerate() {
+            let used = i == read && (is_shell || (i == 0 && file.exists()));
+            let loads_bashrc = has_bashrc && runs(&file, ".bashrc");
+            let p = sh(file);
+            if (used && !loads_bashrc) || has_our_line(&p) {
+                out.push(p);
+            }
+        }
+    }
+
+    fn zsh(&self, out: &mut Vec<Profile>) {
+        let usual = self.home.join(".zshrc");
+        let dir = self.zdotdir.as_ref().filter(|d| d.is_absolute());
+        let read = dir.map_or(usual.clone(), |d| d.join(".zshrc"));
+        let used = self.shell.ends_with("zsh") || read.exists() || usual.exists();
+        add_read(out, Family::Sh, used, read, usual);
+    }
+
+    fn fish(&self, out: &mut Vec<Profile>) {
+        let usual = self.home.join(".config").join("fish");
+        let dir = self.config.as_ref().filter(|d| d.is_absolute());
+        let read = dir.map_or(usual.clone(), |d| d.join("fish"));
+        let used = self.shell.ends_with("fish") || read.exists() || usual.exists();
+        let file = |d: PathBuf| d.join("config.fish");
+        add_read(out, Family::Fish, used, file(read), file(usual));
+    }
+}
+
+fn add_read(out: &mut Vec<Profile>, family: Family, used: bool, read: PathBuf, usual: PathBuf) {
+    let moved = read != usual;
+    let name = usual.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let (read, usual) = (Profile { family, file: read }, Profile { family, file: usual });
+    let usual_works = moved && has_our_line(&usual);
+    if (used && !(usual_works && runs(&read.file, &name))) || has_our_line(&read) {
+        out.push(read);
+    }
+    if usual_works {
+        out.push(usual);
+    }
+}
+
+fn has_our_line(p: &Profile) -> bool {
+    has_line(p).unwrap_or(false)
+}
+
+fn runs(file: &Path, name: &str) -> bool {
+    let text = fs::read(file).unwrap_or_default();
+    String::from_utf8_lossy(&text)
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .any(|l| {
+            let words: Vec<&str> = l
+                .split(|c: char| c.is_whitespace() || ";&|(){}".contains(c))
+                .filter(|w| !w.is_empty())
+                .collect();
+            words
+                .windows(2)
+                .any(|w| matches!(w[0], "." | "source") && w[1].trim_matches(['"', '\'']).ends_with(name))
+        })
 }
 
 /// Asks PowerShell for its own policy; Rustyard never changes it.
@@ -1328,3 +1440,6 @@ mod unreadable_tests;
 
 #[cfg(test)]
 mod restore_tests;
+
+#[cfg(test)]
+mod shells_tests;

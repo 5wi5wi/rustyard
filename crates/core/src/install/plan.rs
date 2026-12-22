@@ -107,6 +107,20 @@ pub struct Check {
     pub checksum_file: Option<(String, bool)>,
     /// GitHub's `sha256:<hex>` asset digest.
     pub digest: Option<String>,
+    pub pulled: Vec<Block>,
+}
+
+impl Check {
+    pub(super) fn refuse_pulled(&self, name: &str, sha256: &str) -> Result<()> {
+        match self.pulled.iter().find(|b| b.covers(&b.app, None, Some(sha256))) {
+            Some(b) => Err(pulled_error(name, b)),
+            None => Ok(()),
+        }
+    }
+}
+
+fn pulled_error(what: &str, b: &Block) -> Error {
+    Error::new(format!("{what} was pulled from Rustyard on {}: {}", b.date, b.reason))
 }
 
 impl Plan {
@@ -207,22 +221,6 @@ impl Plan {
             Action::Download { format, .. } => format.is_managed(),
             Action::Package { .. } => true,
         }
-    }
-}
-
-/// Assets and version of the latest release: from the index, or (only if
-/// the index has none) from one GitHub API call.
-pub(super) fn release_data(app: &App) -> Result<(String, Vec<Asset>)> {
-    if let (Some(v), false) = (&app.meta.latest_version, app.meta.assets.is_empty()) {
-        return Ok((v.clone(), app.meta.assets.clone()));
-    }
-    let (owner, repo) = app
-        .manifest
-        .github()
-        .ok_or_else(|| Error::new("not a GitHub repository"))?;
-    match github::latest_release(owner, repo)? {
-        Some(r) => Ok((r.tag_name.clone(), r.assets())),
-        None => Ok((String::new(), Vec::new())),
     }
 }
 
@@ -385,17 +383,11 @@ fn package_plan(app: &App, host: &Host, offers: Offers) -> Option<Plan> {
     None
 }
 
-/// Decide how to install `app` on this machine. May make one GitHub API
-/// call if the index lacks release data; makes no changes. Refuses what
+/// Decide how to install `app` on this machine; makes no changes. Refuses what
 /// maintainers pulled: `blocked` is the index's list.
 pub fn plan(app: &App, host: &Host, config: &Config, blocked: &[Block]) -> Result<Plan> {
     if let Some(b) = blocked.iter().find(|b| b.app == app.id() && b.whole_app()) {
-        bail!(
-            "{} was pulled from Rustyard on {}: {}",
-            app.manifest.name,
-            b.date,
-            b.reason
-        );
+        return Err(pulled_error(&app.manifest.name, b));
     }
     let mut p = plan_with(app, host, config, &|m, pkg| m.offers(pkg))?;
     if let (Action::Download { .. }, Some(test)) = (&p.action, app.tested_on(host.platform))
@@ -428,19 +420,20 @@ pub(super) fn adopt_if_present(mut p: Plan, present: Offers) -> Plan {
     p
 }
 
-fn refuse_pulled(app: &App, p: Plan, blocked: &[Block]) -> Result<Plan> {
-    let digest = match &p.action {
-        Action::Download { check, .. } => check.digest.as_deref().and_then(|d| d.strip_prefix("sha256:")),
-        Action::Package { .. } => None,
-    };
-    if let Some(b) = blocked.iter().find(|b| b.covers(app.id(), Some(&p.version), digest)) {
-        bail!(
-            "{} {} was pulled from Rustyard on {}: {}",
-            app.manifest.name,
-            version::display(&p.version),
-            b.date,
-            b.reason
-        );
+fn refuse_pulled(app: &App, mut p: Plan, blocked: &[Block]) -> Result<Plan> {
+    let name = version::titled(&app.manifest.name, &p.version);
+    if let Some(b) = blocked
+        .iter()
+        .find(|b| b.covers(app.id(), Some(&p.version), p.sha256()))
+    {
+        return Err(pulled_error(&name, b));
+    }
+    if let Action::Download { check, .. } = &mut p.action {
+        check.pulled = blocked
+            .iter()
+            .filter(|b| b.app == app.id() && !b.sha256.is_empty())
+            .cloned()
+            .collect();
     }
     Ok(p)
 }
@@ -565,8 +558,9 @@ fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Resu
         },
     };
 
-    let (version, assets) = release_data(app)?;
-    let failure = match assets::resolve(&assets, host.platform, filter) {
+    let version = app.meta.latest_version.clone().unwrap_or_default();
+    let assets = &app.meta.assets;
+    let failure = match assets::resolve(assets, host.platform, filter) {
         Resolution::Selected {
             asset,
             format,
@@ -578,7 +572,7 @@ fn default_plan(app: &App, host: &Host, config: &Config, offers: Offers) -> Resu
                     host.platform
                 ));
             }
-            let (action, verification) = download_action(&assets, asset, format, &mut notes);
+            let (action, verification) = download_action(assets, asset, format, &mut notes);
             return Ok(finish(app, version, action, verification, notes));
         }
         // The registry's own pattern is wrong; a maintainer has to fix it.

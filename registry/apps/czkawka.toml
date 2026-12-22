@@ -15,3 +15,11 @@ cargo = "czkawka_cli"
 type = "binary"
 asset_pattern = "windows_czkawka_cli.exe"
 arches = ["x86_64"]
+
+[install.linux]
+type = "binary"
+asset_pattern = "linux_czkawka_cli_*64"
+
+[install.macos]
+type = "homebrew"
+package = "czkawka"

@@ -25,6 +25,10 @@ on:
         description: Look up every application, not only changed ones
         type: boolean
         default: false
+      first_run:
+        description: Start from nothing, with no published index or compatibility results to compare with
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -49,6 +53,8 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Validate manifests (offline)
         run: cargo run -q -p rustyard-core --bin rustyard-registry -- validate registry
       - name: Check partial alternatives against the template
@@ -65,23 +71,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           changed=$(git diff --name-only --diff-filter=AMR HEAD^1 HEAD)
-          # Looking up every application costs over 500 of the token's 1,000
-          # requests an hour, so a few pushes would use them all up. A change
+          # Looking up every application costs at least three requests each,
+          # so a few pushes could use up the token's hourly limit. A change
           # to the lookup code is tried on a sample of real applications
           # instead; the rest come from the published index.
           if grep '^crates/core/' <<<"$changed" | grep -qvE '^crates/core/src/bin/rustyard-site(\.rs$|/)'; then
             echo "crates/core changed: looking up 40 applications and the changed manifests."
-            gh release download registry -p index.json -O previous.json || rm -f previous.json
+            bash .github/registry-file.sh index.json previous.json
             cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
-              $(ls previous.json 2>/dev/null) --sample 40
+              previous.json --sample 40
             exit
           fi
           mapfile -t ids < <(sed -n 's#^registry/apps/\([^/]*\)\.toml$#\1#p' <<<"$changed")
           echo "Resolving: ${ids[*]:-(none)}"
           cargo run -q -p rustyard-core --bin rustyard-registry -- check registry "${ids[@]}"
-      # Looking up every application takes over 500 of the 1,000 requests GitHub
-      # allows per hour. The daily run does that (or run this by hand with
-      # `full`); others look up the manifests that differ from the published index.
+      # Looking up every application takes at least three GitHub requests each.
+      # The daily run does that (or run this by hand with `full`); others look
+      # up the manifests that differ from the published index.
       # Both read the published index: to reuse entries, and to compare against.
       - name: Resolve repositories and release assets
         if: github.event_name != 'pull_request'
@@ -91,13 +97,16 @@ jobs:
           # offered once VirusTotal has scanned it.
           VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
           FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
+          FIRST_RUN: ${{ inputs.first_run == true }}
         run: |
-          gh release download registry -p index.json -O previous.json || rm -f previous.json
-          # The Compat workflow's results; they go into the index.
-          gh release download registry -p compat.json -O compat.json || rm -f compat.json
-          cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
-            $(ls previous.json 2>/dev/null) $([ "$FULL" = true ] && echo --full) \
-            $([ -f compat.json ] && echo --compat compat.json)
+          from=()
+          if [ "$FIRST_RUN" != true ]; then
+            bash .github/registry-file.sh index.json previous.json
+            bash .github/registry-file.sh compat.json compat.json
+            from=(previous.json --compat compat.json)
+          fi
+          [ "$FULL" = true ] && from+=(--full)
+          cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json "${from[@]}"
           if [ -f alerts.md ]; then
             { echo "## Applications a maintainer must check"; echo; cat alerts.md; } >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -143,7 +152,8 @@ jobs:
         run: |
           sha256sum index.json > index.json.sha256
           gh release view registry >/dev/null 2>&1 || gh release create registry --title "Registry index" --notes "Generated daily by the Registry workflow." --prerelease
-          gh release upload registry index.json index.json.gz index.json.sha256 --clobber
+          gh release upload registry index.json.gz --clobber
+          gh release upload registry index.json index.json.sha256 --clobber
       # One open issue per application. A later run comments only with lines
       # the issue does not have yet, so a hold that lasts days is not repeated.
       - name: Open issues for held applications
