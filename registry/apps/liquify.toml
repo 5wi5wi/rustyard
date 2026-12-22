@@ -1,0 +1,22 @@
+name = "Liquify"
+repository = "https://github.com/Abbas-AG/liquify"
+category = "productivity"
+icon = "https://raw.githubusercontent.com/Abbas-AG/liquify/HEAD/assets/128x128@2x.png"
+keywords = ["music", "player", "spotify", "youtube-music", "lyrics", "equalizer", "offline", "mp3"]
+alternatives_to = [
+  { name = "spotify", relation = "partial",
+    notes = "Plays your Spotify playlists, covers and likes, Free or Premium. It plays Spotify's own audio through librespot only for Premium accounts Spotify still gives keys to; otherwise it plays the same songs from YouTube Music. It can also save songs for offline listening and as MP3 files, which Spotify's terms do not allow: whether to use that is up to you. It is an unofficial client: it signs in with your own account, changes at Spotify can break it, and Spotify could restrict an account that uses it. The Windows build is early, so keep Spotify for podcasts, Connect and anything that must work. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-22" },
+  { name = "youtube-music", relation = "partial",
+    notes = "Plays YouTube Music with your own account or with none: Home, search, albums, playlists, artists, radio and lyrics. It can also save songs for offline listening and as MP3 files, which YouTube's terms do not allow: whether to use that is up to you. It is an unofficial client: changes at YouTube can break playback or sign-in, and Google could restrict an account that uses it. The Windows build is early. Compared from the project's documentation, not by running it.",
+    compared_on = "windows",
+    checked = "2026-12-22" },
+]
+unofficial = "Spotify and YouTube Music"
+gui = true
+
+[install.windows]
+type = "zip"
+asset_pattern = "liquify-windows-x86_64.zip"
+arches = ["x86_64"]
