@@ -30,12 +30,13 @@ jobs:
     strategy:
       fail-fast: false
       # semantic-release bumps the path crates' versions only in the root
-      # lock file, so worker/Cargo.lock is checked without --locked.
+      # lock file, so the Workers that use them are checked without --locked.
       matrix:
         include:
           - { manifest: Cargo.toml, arguments: --locked }
           - { manifest: worker/Cargo.toml, arguments: "" }
           - { manifest: link-worker/Cargo.toml, arguments: --locked }
+          - { manifest: votes-worker/Cargo.toml, arguments: "" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

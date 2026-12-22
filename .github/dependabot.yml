@@ -12,7 +12,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: cargo
-    directories: [/, /worker, /link-worker]
+    directories: [/, /worker, /link-worker, /votes-worker]
     schedule:
       interval: weekly
     labels: [dependencies]

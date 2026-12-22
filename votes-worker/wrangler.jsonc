@@ -1,0 +1,35 @@
+// Setup and deploy: README.md. CI deploys on main once database_id is set.
+{
+  "name": "rustyard-votes",
+  "main": "build/index.js",
+  "compatibility_date": "2026-12-16",
+  // CI builds first and sets RUSTYARD_PREBUILT, so the deploy step (which
+  // holds the token) runs no build scripts.
+  "build": {
+    "command": "[ -n \"$RUSTYARD_PREBUILT\" ] || (cargo install -q worker-build@0.9.0 && worker-build --release)"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  // A path of the site itself, so its pages need no other address in their
+  // Content-Security-Policy and no CORS.
+  "routes": [{ "pattern": "rustyard.store/votes/*", "zone_name": "rustyard.store" }],
+  "vars": {
+    // The only site whose pages may write.
+    "SITE": "https://rustyard.store"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rustyard-votes",
+      // Zeros until the database is created.
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "ratelimits": [
+    { "name": "RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // The clean-up, just after the day changes in UTC.
+  "triggers": { "crons": ["5 0 * * *"] },
+  // No request logs: a failed search is in the body and an address in the headers.
+  "observability": { "enabled": false }
+}

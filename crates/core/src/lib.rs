@@ -8,6 +8,7 @@ pub mod compat;
 pub mod config;
 pub mod console;
 pub mod credits;
+pub mod failed_search;
 pub mod features;
 pub mod funding;
 pub mod github;

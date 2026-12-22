@@ -14,6 +14,7 @@ Details for working on Rustyard's code. Start with [CONTRIBUTING.md](../CONTRIBU
 | `crates/xtask` | Project tasks, below |
 | `worker` | The Cloudflare Worker around `crates/api` ([worker/README.md](../worker/README.md)) |
 | `link-worker` | The Cloudflare Worker that gives contributors their Discord role ([link-worker/README.md](../link-worker/README.md)) |
+| `votes-worker` | The Cloudflare Worker behind App Requests: votes, new requests and counts of searches that find nothing ([votes-worker/README.md](../votes-worker/README.md)) |
 | `registry` | App manifests, the programs they replace, and pulled releases |
 | `site` | rustyard.store's stylesheet, pictures, fonts, the OpenAPI file and `theme.js`, which sets a picked theme before the page is drawn |
 | `packaging` | The AUR package and the `.deb` and `.rpm` builds ([packaging/README.md](../packaging/README.md)) |
