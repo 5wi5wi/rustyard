@@ -1,0 +1,10 @@
+name = "rustren"
+repository = "https://github.com/sharriffajar/rustren"
+category = "productivity"
+description = "Browserless declarative JSON video render engine in pure Rust with CPU 3D (Jolteon), procedural 2D vectors (Clipen), and MCP server."
+icon = "https://raw.githubusercontent.com/sharriffajar/rustren/HEAD/assets/logo.png"
+binaries = ["rustren"]
+keywords = ["video", "render", "animation", "motion-graphics", "mp4", "ffmpeg", "mcp", "3d"]
+alternatives_to = [
+  { name = "manim", relation = "partial", notes = "Renders declarative JSON scenes to MP4 in a single Rust binary with Flexbox layout, procedural 2D vectors (Clipen), CPU OpenPBR 3D (Jolteon), and AI/MCP layout & snapshot inspection. Missing: Python scene scripting, LaTeX math typesetting (MathTex), and Manim's specialized math/geometry animation API. It needs ffmpeg installed to write MP4 files. Keep Manim if you author math-heavy LaTeX animations in Python.", compared_on = "linux", checked = "2026-12-22" },
+]

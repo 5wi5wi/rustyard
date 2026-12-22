@@ -2196,6 +2196,12 @@ name = "Antigen"
 commands = []
 
 [[incumbent]]
+id = "manim"
+name = "Manim"
+aliases = ["Manim Community", "manimce", "manimgl"]
+commands = ["manim", "manimgl"]
+
+[[incumbent]]
 id = "steam"
 name = "Steam"
 maker = "Valve"
