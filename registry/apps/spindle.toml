@@ -1,0 +1,13 @@
+name = "Spindle"
+repository = "https://github.com/svviitzerland/spindle"
+category = "system"
+icon = "https://raw.githubusercontent.com/svviitzerland/spindle/HEAD/docs/icon.png"
+keywords = ["wallpaper", "live-wallpaper", "turntable", "vinyl", "record", "now-playing", "album-art", "lyrics", "spotify", "apple-music", "menu-bar"]
+alternatives_to = [
+  { name = "vinyl", relation = "partial", notes = "A free, open-source live wallpaper for Mac: a turntable that shows the cover of the song playing in Spotify or Apple Music, with lyrics. Missing: putting the turntable on your own wallpaper, and choosing which displays show it. Keep Vinyl if you need those. The app is not notarized, so macOS blocks it the first time until you allow it. Compared from Vinyl's feature list, not by running it.", compared_on = "macos", checked = "2026-12-22" },
+]
+gui = true
+
+[install.macos]
+type = "dmg"
+asset_pattern = "Spindle-*.dmg"

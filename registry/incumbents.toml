@@ -2206,3 +2206,10 @@ apps = ["Steam"]
 id = "notion"
 name = "Notion"
 apps = ["Notion"]
+
+[[incumbent]]
+id = "vinyl"
+name = "Vinyl"
+aliases = ["Vinyl for Mac"]
+apps = ["Vinyl"]
+os = ["macos"]
