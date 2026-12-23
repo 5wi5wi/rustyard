@@ -2282,3 +2282,25 @@ apps = ["Komga"]
 [[incumbent]]
 id = "kavita"
 name = "Kavita"
+
+[[incumbent]]
+id = "bulk-crap-uninstaller"
+name = "Bulk Crap Uninstaller"
+aliases = ["BCUninstaller", "BCU"]
+apps = ["Bulk Crap Uninstaller", "BCUninstaller"]
+os = ["windows"]
+
+[[incumbent]]
+id = "revo-uninstaller"
+name = "Revo Uninstaller"
+maker = "VS Revo Group"
+aliases = ["Revo Uninstaller Free", "Revo Uninstaller Pro", "Revo"]
+apps = ["Revo Uninstaller", "Revo Uninstaller Pro"]
+os = ["windows"]
+
+[[incumbent]]
+id = "geek-uninstaller"
+name = "Geek Uninstaller"
+aliases = ["GeekUninstaller"]
+apps = ["Geek Uninstaller"]
+os = ["windows"]

@@ -1,0 +1,4 @@
+name = "RBU"
+repository = "https://github.com/5wi5wi/RBU-Rust-Bulk-Uninstaller"
+alternatives_to = ["bulk-crap-uninstaller", "revo-uninstaller"]
+category = "system"
