@@ -279,7 +279,7 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                             }
                             say(match stays {
                                 Some(why) => format!("{} stays: {why}.", r.name),
-                                None => format!("{} uninstalled ({} items removed).", r.name, out.removed.len()),
+                                None => out.headline(&r.name),
                             });
                             for k in out.kept {
                                 let k = k.display();
@@ -1237,7 +1237,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 return Ok(());
             }
             let out = install::uninstall(&r, &ctx.paths, true)?;
-            say!("{} uninstalled ({} items removed).", r.name, out.removed.len());
+            say!("{}", out.headline(&r.name));
             for k in out.kept {
                 say!("  left in place, because it is not Rustyard's: {}", k.display());
             }

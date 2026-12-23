@@ -1597,3 +1597,46 @@ fn an_uninstall_that_removes_only_the_app_goes_ahead() {
         assert!(!home.0.join("receipts/eza.toml").exists(), "{manager}: forgotten");
     }
 }
+
+#[cfg(unix)]
+fn homebrew_with(versions_after_removal: &str) -> Home {
+    let home = Home::new("homebrew-removal", "brew");
+    let listed = if versions_after_removal.is_empty() {
+        "exit 1".to_string()
+    } else {
+        format!("echo 'eza {versions_after_removal}'")
+    };
+    home.write(
+        "stubs/brew",
+        &format!(
+            "#!/bin/sh\necho \"$*\" >> \"${{0%/*}}/calls.txt\"\nif [ \"$1\" = list ]; then {listed}; fi\nexit 0\n"
+        ),
+    );
+    home.write("receipts/eza.toml", &receipt("eza", "homebrew"));
+    home
+}
+
+#[cfg(unix)]
+#[test]
+fn an_older_version_homebrew_leaves_behind_is_reported() {
+    let home = homebrew_with("98.0.0");
+    let out = home.run(&["uninstall", "eza", "--yes"]);
+    assert!(out.status.success(), "{}", said(&out));
+    let told = said(&out);
+    assert!(!told.contains("eza uninstalled"), "{told}");
+    assert!(
+        told.contains("98.0.0") && told.contains("brew uninstall --force eza"),
+        "{told}"
+    );
+    assert_eq!(home.calls(), ["uninstall eza", "list --versions eza"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn an_app_homebrew_removed_completely_is_reported_as_uninstalled() {
+    let home = homebrew_with("");
+    let out = home.run(&["uninstall", "eza", "--yes"]);
+    assert!(out.status.success(), "{}", said(&out));
+    let told = said(&out);
+    assert!(told.contains("eza uninstalled") && !told.contains("--force"), "{told}");
+}

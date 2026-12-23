@@ -579,7 +579,7 @@ impl<R: BufRead, W: Write> Server<R, W> {
             }
         }
         let out = install::uninstall(&r, &self.ctx.paths, false)?;
-        let mut lines = vec![format!("{} uninstalled ({} items removed).", r.name, out.removed.len())];
+        let mut lines = vec![out.headline(&r.name)];
         for k in &out.kept {
             lines.push(format!("Left in place, because it is not Rustyard's: {}", k.display()));
         }

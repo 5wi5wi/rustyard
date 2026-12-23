@@ -587,6 +587,7 @@ fn an_app_found_here_is_taken_over_even_when_a_download_fits() {
     assert!(p.adopts());
     assert_eq!(via(&p), Some((Manager::Apt, "tool", false)));
     assert_eq!(p.command(), None);
+    assert!(!p.elevated, "nothing runs, so no password is asked for");
 
     let pulled = Block {
         app: a.id().into(),

@@ -410,6 +410,7 @@ pub(super) fn adopt_if_present(mut p: Plan, present: Offers) -> Plan {
         && present(*manager, package)
     {
         *job = PackageJob::Adopt;
+        p.elevated = false;
         let label = manager.label();
         p.notes = vec![format!(
             "{} is already installed with {label}, but not by Rustyard. From now on Rustyard updates and \

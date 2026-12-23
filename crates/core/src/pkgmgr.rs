@@ -413,6 +413,12 @@ impl Manager {
         Some(others)
     }
 
+    /// The version still installed after `pkg` was removed. Homebrew removes
+    /// only the newest one when it was told to keep old versions.
+    pub fn version_left_behind(self, pkg: &str) -> Option<String> {
+        (self == Manager::Homebrew).then(|| self.installed_version(pkg))?
+    }
+
     /// The version of `pkg` this manager has installed, as the project
     /// numbers it. `None` when it cannot tell.
     pub fn installed_version(self, pkg: &str) -> Option<String> {

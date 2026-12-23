@@ -698,7 +698,11 @@ impl Rustyard {
                         move || {
                             install::uninstall(&r, &paths, false)
                                 .map(|out| {
-                                    let mut msg = format!("{} was uninstalled.", r.name);
+                                    let mut msg = if out.partial {
+                                        out.headline(&r.name)
+                                    } else {
+                                        format!("{} was uninstalled.", r.name)
+                                    };
                                     if let Some(m) = out.message {
                                         msg = format!("{msg} {m}");
                                     }

@@ -526,6 +526,18 @@ pub struct Removal {
     /// Paths in the receipt that Rustyard refused to touch.
     pub kept: Vec<PathBuf>,
     pub message: Option<String>,
+    /// The package manager still has another version of the app.
+    pub partial: bool,
+}
+
+impl Removal {
+    pub fn headline(&self, name: &str) -> String {
+        if self.partial {
+            format!("{name} is only partly uninstalled.")
+        } else {
+            format!("{name} uninstalled ({} items removed).", self.removed.len())
+        }
+    }
 }
 
 pub fn uninstall(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> {
@@ -546,6 +558,13 @@ pub fn remove(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> 
             let command = manager.command(Task::Remove, package)?;
             manager.check_removal(package)?;
             command.run(interactive)?;
+            if let Some(version) = manager.version_left_behind(package) {
+                out.partial = true;
+                out.message = Some(format!(
+                    "Homebrew removed the newest version, but {version} is still installed. \
+                     To remove every version, run `brew uninstall --force {package}` in a terminal."
+                ));
+            }
         }
         Method::Assisted { format } => {
             if cfg!(windows) && matches!(format, Format::Msi | Format::Installer) {
