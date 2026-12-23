@@ -156,6 +156,27 @@ fn a_launcher_uses_the_icon_and_categories_the_app_ships() {
 }
 
 #[test]
+fn a_shipped_entry_may_quote_its_program_and_give_its_icon_as_a_file() {
+    for exec in ["/usr/bin/tool", "\"/opt/my app/tool\" --new"] {
+        for icon in ["org.a.tool", "org.a.tool.png", "/usr/share/pixmaps/org.a.tool.svg"] {
+            let shipped = format!("[Desktop Entry]\nExec={exec}\nIcon={icon}\nCategories=Office;\n");
+            let (text, target, _cleanup) = launcher(
+                "system",
+                &[
+                    ("tool", true, ELF),
+                    ("share/applications/org.a.tool.desktop", false, shipped.as_bytes()),
+                    ("share/icons/hicolor/64x64/apps/org.a.tool.png", false, b"png"),
+                    ("share/icons/hicolor/64x64/apps/org.a.other.png", false, b"png"),
+                ],
+            );
+            let shown = target.join("share/icons/hicolor/64x64/apps/org.a.tool.png");
+            assert!(has_line(&text, &icon_line(&shown)), "{exec} {icon}: {text}");
+            assert!(has_line(&text, "Categories=Office;"), "{exec} {icon}: {text}");
+        }
+    }
+}
+
+#[test]
 fn a_launcher_without_a_shipped_entry_uses_the_registry_category() {
     let (text, target, _cleanup) = launcher(
         "games",

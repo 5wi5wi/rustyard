@@ -23,7 +23,7 @@ pub(super) fn text(manifest: &Manifest, installed: &Path, program: &Path, files:
             .replace('\\', "\\\\")
             .replace('"', "\\\""),
     );
-    if let Some(icon) = icon(files, value("Icon"), &manifest.id) {
+    if let Some(icon) = icon(files, value("Icon").map(icon_name), &manifest.id) {
         let icon = installed.join(icon);
         if let Some(path) = icon.to_str().filter(|p| !p.contains(char::is_control)) {
             text.push_str(&format!("Icon={}\n", path.replace('\\', "\\\\")));
@@ -42,9 +42,23 @@ fn shipped_entry(installed: &Path, program: &Path, files: &[Extracted]) -> Optio
 
 fn starts(entry: &str, program: &Path) -> bool {
     value(entry, "Exec")
-        .and_then(|exec| exec.split_whitespace().next())
-        .map(|command| Path::new(command.trim_matches('"')))
-        .is_some_and(|command| command.file_name() == program.file_name())
+        .and_then(command)
+        .is_some_and(|command| Path::new(command).file_name() == program.file_name())
+}
+
+fn command(exec: &str) -> Option<&str> {
+    match exec.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next(),
+        None => exec.split_whitespace().next(),
+    }
+}
+
+fn icon_name(icon: &str) -> &str {
+    let name = icon.rsplit('/').next().unwrap_or(icon);
+    [".png", ".svg"]
+        .iter()
+        .find_map(|extension| name.strip_suffix(extension))
+        .unwrap_or(name)
 }
 
 fn value<'a>(entry: &'a str, key: &str) -> Option<&'a str> {
