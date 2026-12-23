@@ -1,10 +1,12 @@
 //! "Oxidize your stack": find well-known software on this machine and
 //! suggest Rust alternatives. Detection looks for executables on PATH and for
 //! applications in the system's app menu; nothing leaves the machine and
-//! nothing is ever uninstalled.
+//! nothing is ever uninstalled. Also finds registry apps that a package
+//! manager installed without Rustyard.
 
-use crate::manifest::Relation;
-use crate::pkgmgr::{extensions, is_executable};
+use crate::install::Host;
+use crate::manifest::{Kind, Relation};
+use crate::pkgmgr::{Manager, extensions, is_executable};
 use crate::registry::{App, Incumbent, Index, normalize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,6 +37,50 @@ pub fn scan(index: &Index) -> Vec<Finding<'_>> {
     .into_iter()
     .filter(|f| f.incumbent.os.is_empty() || os.is_some_and(|o| f.incumbent.os.contains(&o)))
     .collect()
+}
+
+/// An app a package manager has installed, for Rustyard or without it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Present {
+    pub id: String,
+    pub manager: Manager,
+    pub package: String,
+}
+
+/// Which of `apps` a package manager on this computer has installed. Goes by
+/// the package names in the registry: a program that only shares an app's
+/// name can be something else, and Rustyard could not update it.
+pub fn installed<'a>(apps: impl IntoIterator<Item = &'a App>, host: &Host) -> Vec<Present> {
+    installed_with(apps, host, |m, pkgs| m.installed_of(pkgs))
+}
+
+fn installed_with<'a>(
+    apps: impl IntoIterator<Item = &'a App>,
+    host: &Host,
+    list: impl Fn(Manager, &[&'a str]) -> Vec<&'a str>,
+) -> Vec<Present> {
+    let mut left: Vec<&App> = apps
+        .into_iter()
+        .filter(|a| a.manifest.kind == Kind::Application)
+        .collect();
+    let mut found = Vec::new();
+    for &m in Manager::preference(host.platform.os) {
+        let pkgs: Vec<&str> = left.iter().filter_map(|a| a.manifest.package(m)).collect();
+        if pkgs.is_empty() || !host.managers().contains(&m) {
+            continue;
+        }
+        let have = list(m, &pkgs);
+        left.retain(|a| {
+            let package = a.manifest.package(m).filter(|p| have.contains(p));
+            found.extend(package.map(|p| Present {
+                id: a.id().to_string(),
+                manager: m,
+                package: p.to_string(),
+            }));
+            package.is_none()
+        });
+    }
+    found
 }
 
 /// Names PowerShell itself answers to, without a program on PATH.
@@ -228,6 +274,38 @@ mod tests {
         assert!(ids.contains(&"grep") && ids.contains(&"vscode"), "{ids:?}");
         let grep = found.iter().find(|f| f.incumbent.id == "grep").unwrap();
         assert_eq!(grep.alternatives[0].0.id(), "ripgrep");
+    }
+
+    #[test]
+    fn finds_registry_apps_by_their_package() {
+        use crate::platform::{Arch, Os, Platform};
+        let mut index = Index::parse(bundled().as_bytes()).unwrap();
+        for a in index.apps.iter_mut() {
+            a.manifest.packages.clear();
+            if a.id() == "ripgrep" {
+                let packages = [("winget", "Some.Id"), ("cargo", "ripgrep"), ("scoop", "ripgrep")];
+                a.manifest.packages = packages.map(|(m, p)| (m.into(), p.into())).into();
+            }
+        }
+        let windows = Platform {
+            os: Os::Windows,
+            arch: Arch::X86_64,
+        };
+        let host = Host::with_managers(windows, vec![Manager::Winget, Manager::Cargo]);
+        let on = |has: &'static [(Manager, &'static str)]| {
+            installed_with(&index.apps, &host, move |m, pkgs| {
+                pkgs.iter().copied().filter(|p| has.contains(&(m, *p))).collect()
+            })
+        };
+        // Two managers can have it. The one Rustyard prefers is used.
+        let want = Present {
+            id: "ripgrep".into(),
+            manager: Manager::Winget,
+            package: "Some.Id".into(),
+        };
+        assert_eq!(on(&[(Manager::Cargo, "ripgrep"), (Manager::Winget, "Some.Id")]), [want]);
+        // Scoop is not on this computer, and WinGet's package has another name.
+        assert_eq!(on(&[(Manager::Scoop, "ripgrep"), (Manager::Winget, "ripgrep")]), []);
     }
 
     #[test]

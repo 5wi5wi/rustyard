@@ -177,7 +177,7 @@ impl Rustyard {
                 ]
                 .spacing(10)
                 .align_y(Alignment::Center);
-                if installed {
+                if installed || self.unmanaged(id).is_some() {
                     name = name.push(badge("Installed", Tone::Patina));
                 }
                 let mut info = column![name.wrap().vertical_spacing(4)].spacing(2).width(FILL);

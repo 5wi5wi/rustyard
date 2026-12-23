@@ -572,6 +572,33 @@ fn what_the_manager_already_has_is_taken_over_not_installed_again() {
 }
 
 #[test]
+fn an_app_found_here_is_taken_over_even_when_a_download_fits() {
+    let a = packaged(&[]);
+    let h = host(Os::Linux, &[Manager::Apt]);
+    let download = plan_with(&a, &h, &Config::default(), ALL).unwrap();
+    assert!(matches!(download.action, Action::Download { .. }));
+
+    let here = Present {
+        id: a.id().into(),
+        manager: Manager::Apt,
+        package: "tool".into(),
+    };
+    let p = adopt(&a, &here, &[]).unwrap();
+    assert!(p.adopts());
+    assert_eq!(via(&p), Some((Manager::Apt, "tool", false)));
+    assert_eq!(p.command(), None);
+
+    let pulled = Block {
+        app: a.id().into(),
+        versions: Vec::new(),
+        sha256: Vec::new(),
+        reason: "Malware.".into(),
+        date: "2026-12-01".into(),
+    };
+    assert!(adopt(&a, &here, &[pulled]).is_err(), "not when it was pulled");
+}
+
+#[test]
 fn the_chosen_manager_is_used_when_it_has_the_app() {
     let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
     let p = plan_with(&packaged(&[]), &h, &with(Manager::Apt), ALL).unwrap();

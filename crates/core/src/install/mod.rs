@@ -39,7 +39,7 @@ use launch::open_installer;
 pub(crate) use place::make_executable;
 use place::*;
 pub(crate) use plan::download_action;
-pub use plan::{Action, Check, Host, PackageJob, Plan, plan, plan_for};
+pub use plan::{Action, Check, Host, PackageJob, Plan, adopt, plan, plan_for};
 #[cfg(test)]
 use plan::{adopt_if_present, plan_with};
 
@@ -47,6 +47,7 @@ use crate::archive::{self, Extracted};
 use crate::assets::{self, Asset, Filter, Format, Resolution};
 use crate::config::Config;
 use crate::manifest::{Kind, Source, url_file_name};
+use crate::oxidize::Present;
 use crate::paths::Paths;
 use crate::pkgmgr::{Manager, Task, which};
 use crate::platform::{Os, Platform};

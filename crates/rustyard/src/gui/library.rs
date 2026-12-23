@@ -152,11 +152,66 @@ impl Rustyard {
         shown
     }
 
+    /// Registry apps a package manager installed without Rustyard, each with
+    /// a button to manage it here.
+    fn unmanaged_apps(&self) -> Option<Element<'_, Message>> {
+        let q = self.installed_query.trim().to_lowercase();
+        let mut apps: Vec<(&App, &oxidize::Present)> = self
+            .present
+            .iter()
+            .filter(|p| self.unmanaged(&p.id).is_some())
+            .filter_map(|p| Some((self.index.app(&p.id)?, p)))
+            .filter(|(a, _)| q.is_empty() || a.manifest.name.to_lowercase().contains(&q) || a.id().contains(&q))
+            .collect();
+        apps.sort_by_key(|(a, _)| a.manifest.name.to_lowercase());
+        let rows: Vec<Element<'_, Message>> = apps
+            .into_iter()
+            .map(|(app, here)| {
+                let (id, name) = (app.id(), &app.manifest.name);
+                let info = mouse_area(
+                    row![
+                        self.framed(id, name, 40.0),
+                        column![
+                            text(name.clone()).size(15).font(style::SEMIBOLD),
+                            muted(format!("{} package `{}`", here.manager.label(), here.package)).size(12.5),
+                        ]
+                        .spacing(3)
+                        .width(FILL)
+                    ]
+                    .spacing(14)
+                    .align_y(Alignment::Center),
+                )
+                .interaction(mouse::Interaction::Pointer)
+                .on_press(Message::Open(id.to_string()));
+                let action: Element<'_, Message> = match self.busy_label(id) {
+                    Some(s) => muted(s).size(13).into(),
+                    None => small("Manage", style::secondary)
+                        .on_press(Message::Install(vec![id.to_string()], Intent::Copy))
+                        .into(),
+                };
+                row![info, action].spacing(16).align_y(Alignment::Center).into()
+            })
+            .collect();
+        (!rows.is_empty()).then(|| {
+            column![
+                column![
+                    text("Also on this computer").size(17).font(style::SEMIBOLD),
+                    muted("Apps from the marketplace that you installed without Rustyard. Manage one to update and uninstall it from here. It stays as it is: nothing is reinstalled.")
+                        .size(13.5),
+                ]
+                .spacing(2),
+                list(rows, [12, 8]),
+            ]
+            .spacing(12)
+            .into()
+        })
+    }
+
     pub(super) fn installed<'a>(&'a self) -> Element<'a, Message> {
         let sub = match self.receipts.len() {
             0 => "Apps Rustyard installed, ready to open, update or uninstall.".to_string(),
-            1 => "1 app Rustyard installed.".to_string(),
-            n => format!("{n} apps Rustyard installed."),
+            1 => "1 app Rustyard manages.".to_string(),
+            n => format!("{n} apps Rustyard manages."),
         };
         let check = button(
             text(if self.syncing {
@@ -239,7 +294,11 @@ impl Rustyard {
                 .style(style::callout(true)),
             );
         }
+        let unmanaged = self.unmanaged_apps();
         if self.receipts.is_empty() {
+            if unmanaged.is_some() {
+                return col.push(unmanaged).into();
+            }
             return col
                 .push(empty(
                     "Nothing installed yet",
@@ -364,6 +423,7 @@ impl Rustyard {
         if !list_rows.is_empty() {
             col = col.push(list(list_rows, [12, 8]));
         }
+        col = col.push(unmanaged);
         if !pathenv::bin_on_path(&self.paths) && self.receipts.iter().any(|r| !r.executables.is_empty()) {
             col = col.push(
                 row![

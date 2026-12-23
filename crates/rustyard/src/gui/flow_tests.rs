@@ -212,6 +212,38 @@ fn a_new_index_looks_for_replaceable_programs_again() {
 }
 
 #[test]
+fn an_app_found_here_can_be_managed_until_it_has_a_receipt() {
+    let (_home, mut app) = opened("present");
+    let id = ids(&app, 1).remove(0);
+    let here = rustyard_core::oxidize::Present {
+        id: id.clone(),
+        manager: Manager::Cargo,
+        package: id.clone(),
+    };
+    let _ = app.update(Message::Planned(id.clone(), Err("made before the scan".into())));
+    let _ = app.update(Message::Present(vec![here]));
+    assert!(app.plans.is_empty(), "an old plan would install a second copy");
+    assert!(app.unmanaged(&id).is_some());
+
+    app.config.star_asked = false;
+    let _ = app.update(Message::Done {
+        run: 0,
+        update: false,
+        installs: vec![(id.clone(), Ok(receipt(&id, &[])))],
+        notes: Vec::new(),
+    });
+    assert!(app.star_offer.is_none(), "Rustyard did not install it");
+    assert!(app.notice.as_ref().unwrap().0.starts_with("Rustyard now manages"));
+
+    app.receipts = vec![receipt(&id, &[])];
+    assert!(app.unmanaged(&id).is_none(), "Rustyard manages it now");
+
+    // The receipt is gone, and so is the app: not one to manage.
+    let _ = app.update(Message::Uninstalled(id.clone(), Ok(String::new())));
+    assert!(app.receipts.is_empty() && app.unmanaged(&id).is_none());
+}
+
+#[test]
 fn starting_the_walkthrough_scans_again() {
     let (_home, mut app) = opened("walk-scan");
     app.found = Some(Vec::new());
@@ -354,6 +386,11 @@ fn an_app_rustyard_stops_managing_leaves_my_apps() {
     let said = install::stop_managing(&r, &app.paths).map_err(|e| e.to_string());
     let _ = app.update(Message::Unmanaged(id.clone(), said));
     assert!(app.receipts.is_empty() && app.busy.is_empty());
+    assert_eq!(
+        app.unmanaged(&id).map(|p| p.manager),
+        Some(Manager::Homebrew),
+        "still on this computer, also when no scan has seen it"
+    );
     assert!(
         app.notice
             .as_ref()

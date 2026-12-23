@@ -5,6 +5,7 @@
 
 use crate::platform::Os;
 use crate::{Result, bail};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -203,6 +204,64 @@ impl Manager {
             Manager::Pacman => query("pacman", &["-Q", pkg]).is_some(),
             Manager::CargoBinstall | Manager::Cargo => query("cargo", &["install", "--list"])
                 .is_some_and(|list| list.lines().any(|l| l.split(" v").next() == Some(pkg))),
+        }
+    }
+
+    /// Those of `pkgs` that are already on this computer. Asks once for them
+    /// all: [`Manager::has_installed`] can take a second for each.
+    pub fn installed_of<'a>(self, pkgs: &[&'a str]) -> Vec<&'a str> {
+        let (program, args): (&str, &[&str]) = match self {
+            // Reads the disk only.
+            Manager::Scoop => return pkgs.iter().copied().filter(|p| self.has_installed(p)).collect(),
+            Manager::Winget => ("winget", &["list", "--source", "winget", "--disable-interactivity"]),
+            Manager::Homebrew => ("brew", &["list", "--formula", "--full-name"]),
+            Manager::HomebrewCask => ("brew", &["list", "--cask", "--full-name"]),
+            Manager::Flatpak => ("flatpak", &["list", "--app", "--columns=application"]),
+            Manager::Apt => ("dpkg-query", &["-W", "-f=${Package} ${Status}\n"]),
+            Manager::Dnf => ("rpm", &["-qa", "--qf", "%{NAME}\n"]),
+            Manager::Pacman => ("pacman", &["-Qq"]),
+            Manager::CargoBinstall | Manager::Cargo => ("cargo", &["install", "--list"]),
+        };
+        let out = query(program, args).unwrap_or_default();
+        self.listed(&out, pkgs, |p| self.has_installed(p))
+    }
+
+    /// Those of `pkgs` in the list `out`, where `confirm` asks for one alone.
+    fn listed<'a>(self, out: &str, pkgs: &[&'a str], confirm: impl Fn(&str) -> bool) -> Vec<&'a str> {
+        let have = self.parse_list(out);
+        // WinGet can cut a long id to fit its table. The mark it ends with is
+        // not always readable in the console's encoding.
+        let cut: Vec<&str> = have
+            .iter()
+            .filter(|_| self == Manager::Winget)
+            .filter_map(|w| w.strip_suffix(['\u{2026}', '\u{fffd}']))
+            .filter(|start| !start.is_empty())
+            .collect();
+        pkgs.iter()
+            .copied()
+            .filter(|p| have.contains(p) || (cut.iter().any(|start| p.starts_with(start)) && confirm(p)))
+            .collect()
+    }
+
+    fn parse_list(self, out: &str) -> HashSet<&str> {
+        match self {
+            // A table: Name, Id, Version, ... The name can have spaces; the
+            // id is a word of its own.
+            Manager::Winget => out.split_whitespace().collect(),
+            // A removed package can stay listed for its settings.
+            Manager::Apt => out
+                .lines()
+                .filter(|l| l.ends_with(" ok installed"))
+                .filter_map(|l| l.split(' ').next())
+                .collect(),
+            // `tool v1.0.0 (C:\src\tool):` was built from a folder or a
+            // repository. An update would put the published crate over it.
+            Manager::CargoBinstall | Manager::Cargo => out
+                .lines()
+                .filter(|l| !l.contains('('))
+                .filter_map(|l| Some(l.split_once(" v")?.0))
+                .collect(),
+            _ => out.lines().map(str::trim).collect(),
         }
     }
 
@@ -707,6 +766,47 @@ mod tests {
         assert_eq!(read(Cargo, "rustyard", cargo).as_deref(), Some("v0.5.0"));
         assert_eq!(read(Cargo, "ripgrep", cargo), None);
         assert_eq!(read(Homebrew, "ripgrep", "Error: No such keg"), None);
+    }
+
+    #[test]
+    fn reads_what_is_installed() {
+        use Manager::*;
+        let has = |m: Manager, pkg: &str, out: &str| m.parse_list(out).contains(pkg);
+        let winget = "Name          Id          Version Source\n----------------------------------\nZed Editor    Zed.Zed     0.170.4 winget\n";
+        assert!(has(Winget, "Zed.Zed", winget));
+        assert!(!has(Winget, "Zed.Zed.Preview", winget) && !has(Winget, "Zed.Ze", winget));
+        let cargo = "bat v0.24.0:\n    bat\n    batcat\nmine v0.5.0 (C:\\src\\mine):\n    mine\n";
+        assert!(has(Cargo, "bat", cargo));
+        assert!(!has(Cargo, "batcat", cargo), "a program, not a crate");
+        assert!(!has(Cargo, "mine", cargo), "built from a folder");
+        let apt = "fish install ok installed\nbat deinstall ok config-files\n";
+        assert!(has(Apt, "fish", apt) && !has(Apt, "bat", apt));
+        let brew = "ripgrep\nsomeone/tap/tool\n";
+        assert!(has(Homebrew, "someone/tap/tool", brew) && !has(Homebrew, "tool", brew));
+    }
+
+    #[test]
+    fn an_id_winget_cut_off_is_asked_for_by_itself() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let confirm = |p: &str| {
+            asked.borrow_mut().push(p.to_string());
+            p == "BurntSushi.ripgrep.MSVC"
+        };
+        let out = "Name     Id                 Version Source\n\
+                   ------------------------------------------\n\
+                   RipGrep\u{2026} BurntSushi.ripgre\u{2026} 15.1.0  winget\n\
+                   \u{2026}        Zed.Zed            0.170.4 winget\n";
+        let pkgs = [
+            "BurntSushi.ripgrep.MSVC",
+            "BurntSushi.ripgrep.GNU",
+            "Zed.Zed",
+            "astral-sh.uv",
+        ];
+        assert_eq!(
+            Manager::Winget.listed(out, &pkgs, confirm),
+            ["BurntSushi.ripgrep.MSVC", "Zed.Zed"]
+        );
+        assert_eq!(*asked.borrow(), ["BurntSushi.ripgrep.MSVC", "BurntSushi.ripgrep.GNU"]);
     }
 
     #[test]

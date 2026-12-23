@@ -34,7 +34,8 @@ impl Rustyard {
             return self.show_next();
         }
         for (p, ..) in &jobs {
-            self.busy.insert(p.id.clone(), label);
+            self.busy
+                .insert(p.id.clone(), if p.adopts() { "Adding…" } else { label });
             self.progress.remove(&p.id);
         }
         self.runs += 1;
@@ -271,6 +272,20 @@ impl Rustyard {
         self.update(close)
     }
 
+    /// After an uninstall, or after Rustyard stopped managing `id`.
+    fn receipt_gone(&mut self, id: &str, res: Result<String, String>) -> Task<Message> {
+        self.busy.remove(id);
+        self.plans.remove(id);
+        self.receipts = receipts::load_all(&self.paths);
+        self.refresh_updates();
+        match res {
+            Ok(m) => self.notify(m, false),
+            Err(e) => self.notify(e, true),
+        }
+        let open = self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
+        Task::batch([open, self.show_next()])
+    }
+
     fn started(&mut self, id: &str, label: &'static str) -> bool {
         if self.busy.contains_key(id) {
             let name = self.receipt(id).map_or(id, |r| r.name.as_str());
@@ -309,9 +324,16 @@ impl Rustyard {
     /// installed. Runs off the window's thread.
     pub(super) fn planner(&self) -> impl Fn(&App) -> Result<Plan, String> + Send + 'static {
         let (host, config, installed) = (self.host.clone(), self.config.clone(), self.receipts.clone());
-        let pulled = self.index.blocked.clone();
+        let (pulled, present) = (self.index.blocked.clone(), self.present.clone());
         move |app| {
             let receipt = installed.iter().find(|r| r.id == app.id());
+            // It can be gone since the scan.
+            if receipt.is_none()
+                && let Some(here) = present.iter().find(|p| p.id == app.id())
+                && here.manager.has_installed(&here.package)
+            {
+                return install::adopt(app, here, &pulled).map_err(|e| dates::in_text(&e.to_string()));
+            }
             install::plan_for(app, &host, &config, receipt, &pulled).map_err(|e| dates::in_text(&e.to_string()))
         }
     }
@@ -705,7 +727,7 @@ impl Rustyard {
                 let first_new = results.iter().find_map(|(id, r)| {
                     let r = r.as_ref().ok()?;
                     let finished = !matches!(r.method, Method::Assisted { .. });
-                    (finished && self.receipt(id).is_none()).then(|| r.name.clone())
+                    (finished && self.receipt(id).is_none() && self.unmanaged(id).is_none()).then(|| r.name.clone())
                 });
                 if !self.config.star_asked && self.star_offer.is_none() {
                     self.star_offer = first_new;
@@ -726,7 +748,13 @@ impl Rustyard {
                 if let Some(w) = &mut self.walk {
                     w.note(&notes);
                 }
-                let (line, hint) = summary(&installed, &failed, total, update, &self.receipts);
+                let (mut line, hint) = summary(&installed, &failed, total, update, &self.receipts);
+                if let ([r], []) = (installed.as_slice(), failed.as_slice())
+                    && self.unmanaged(&r.id).is_some()
+                    && redirected(r).is_empty()
+                {
+                    line = format!("Rustyard now manages {}.", r.name);
+                }
                 self.receipts = receipts::load_all(&self.paths);
                 self.refresh_updates();
                 let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);
@@ -766,17 +794,24 @@ impl Rustyard {
                     move |res| Message::Unmanaged(id.clone(), res),
                 );
             }
-            Message::Uninstalled(id, res) | Message::Unmanaged(id, res) => {
-                self.busy.remove(&id);
-                self.plans.remove(&id);
-                self.receipts = receipts::load_all(&self.paths);
-                self.refresh_updates();
-                match res {
-                    Ok(m) => self.notify(m, false),
-                    Err(e) => self.notify(e, true),
+            Message::Unmanaged(id, res) => {
+                if res.is_ok()
+                    && let Some(Method::Package { manager, package, .. }) = self.receipt(&id).map(|r| r.method.clone())
+                {
+                    self.present.retain(|p| p.id != id);
+                    self.present.push(oxidize::Present {
+                        id: id.clone(),
+                        manager,
+                        package,
+                    });
                 }
-                let open = self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
-                return Task::batch([open, self.show_next()]);
+                return self.receipt_gone(&id, res);
+            }
+            Message::Uninstalled(id, res) => {
+                if res.is_ok() {
+                    self.present.retain(|p| p.id != id);
+                }
+                return self.receipt_gone(&id, res);
             }
             Message::Launch(id) => {
                 if let Some(r) = self.receipt(&id)
@@ -840,8 +875,11 @@ impl Rustyard {
                 }
             }
             Message::Scan => {
+                let (index, host) = (self.index.clone(), self.host.clone());
+                // On its own: package managers can take seconds to answer.
+                let present = work(move || oxidize::installed(&index.apps, &host), Message::Present);
                 let index = self.index.clone();
-                return work(
+                let programs = work(
                     move || {
                         oxidize::scan(&index)
                             .into_iter()
@@ -860,6 +898,13 @@ impl Rustyard {
                     },
                     Message::Scanned,
                 );
+                return Task::batch([programs, present]);
+            }
+            Message::Present(present) => {
+                self.present = present;
+                // Plans made before may be to install what is already here.
+                self.plans.clear();
+                return self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
             }
             Message::Scanned(_) if self.walk.as_ref().is_some_and(onboard::Walk::scanned) => {}
             Message::Scanned(found) => {

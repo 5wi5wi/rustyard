@@ -658,6 +658,11 @@ fn an_app_the_user_had_stays_theirs_until_they_uninstall_it() {
         let theirs = || home.read("receipts/eza.toml").contains("installed_by = \"user\"");
 
         let out = home.run(&["install", "eza", "--yes"]);
+        assert_eq!(out.status.code(), Some(1), "{}", said(&out));
+        assert!(stderr(&out).contains("--adopt"), "{}", said(&out));
+        assert!(!home.0.join("receipts/eza.toml").exists(), "{}", said(&out));
+
+        let out = home.run(&["install", "eza", "--yes", "--adopt"]);
         assert!(out.status.success() && theirs(), "{}", said(&out));
         assert!(
             home.calls().iter().all(|c| c == "install --list"),

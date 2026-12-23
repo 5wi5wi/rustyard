@@ -420,6 +420,13 @@ pub(super) fn adopt_if_present(mut p: Plan, present: Offers) -> Plan {
     p
 }
 
+/// Take over an app a package manager installed without Rustyard, also when
+/// Rustyard itself would download the app directly.
+pub fn adopt(app: &App, found: &Present, blocked: &[Block]) -> Result<Plan> {
+    let p = package(app, found.manager, &found.package, false, Vec::new());
+    refuse_pulled(app, adopt_if_present(p, &|_, _| true), blocked)
+}
+
 fn refuse_pulled(app: &App, mut p: Plan, blocked: &[Block]) -> Result<Plan> {
     let name = version::titled(&app.manifest.name, &p.version);
     if let Some(b) = blocked

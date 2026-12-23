@@ -160,6 +160,8 @@ It works in PowerShell, Bash, Zsh and Fish, in newly opened terminals, but not i
 
 Finds programs you already have that a Rust application can replace. It looks for commands on PATH and for names in the Start menu, `/Applications` or the Linux app menu. The scan runs on your computer and sends nothing.
 
+The scan also asks the package managers on this computer which registry apps they already installed. My apps lists those Rustyard does not manage under "Also on this computer", and `rustyard oxidize` prints them. **Manage** (or `rustyard install <app>`) lets Rustyard update and uninstall that copy through the same package manager. It changes nothing about the app, and Rustyard does not download a second copy. With `--yes`, `rustyard install` stops there instead, unless you add `--adopt`: a script's yes to an install is not a yes to managing what you already have. Apps are matched by the exact package name in the registry, never by a similar name, so an app you downloaded yourself is found only when a package manager lists it, as WinGet does for many Windows installers. A crate you built from a folder or a Git repository with `cargo install` is left out, because an update would replace it with the published one.
+
 ## Updates
 
 Auto-update is per application and off unless you turn it on (My apps has a checkbox). Only updates that are a verified, portable download needing no administrator rights install on their own; installers, unverified downloads and package-manager installs still ask. Rustyard runs no background service, so automatic updates happen when the app starts and while it is open (it looks once an hour), or when a scheduler you set up runs `rustyard update --auto`.

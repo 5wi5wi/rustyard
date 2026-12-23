@@ -120,6 +120,10 @@ pub enum Command {
         /// Do not ask for confirmation.
         #[arg(short, long)]
         yes: bool,
+        /// With --yes: when a package manager already has the application, let
+        /// Rustyard manage that copy.
+        #[arg(long, requires = "yes")]
+        adopt: bool,
     },
     /// Install an application and let it take over the old program's name in
     /// your terminals ("rustyard replace eza" makes `ls` open eza).
@@ -619,10 +623,33 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
     Ok(())
 }
 
-fn install_one(ctx: &Ctx, id: &str, yes: bool, verb: &str) -> Result<bool> {
+/// `--yes` answers for an install, not for managing what the user already has.
+fn refuse_unasked_adoption(plan: &Plan) -> Result<()> {
+    if !plan.adopts() {
+        return Ok(());
+    }
+    bail!(
+        "{} is already installed with {}, but not by Rustyard, so nothing was installed. `rustyard install {} --yes --adopt` lets Rustyard manage that copy.",
+        plan.name,
+        plan.method_label(),
+        plan.id
+    )
+}
+
+fn install_one(ctx: &Ctx, id: &str, yes: bool, adopt: bool, verb: &str) -> Result<bool> {
     let app = ctx.app(id)?;
     let installed = receipts::load(&ctx.paths, app.id());
-    let plan = install::plan_for(app, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked)?;
+    let mut plan = install::plan_for(app, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked)?;
+    // A download would put a second copy next to one a package manager has.
+    if installed.is_none()
+        && matches!(plan.action, Action::Download { .. })
+        && let [here] = oxidize::installed([app], &ctx.host).as_slice()
+    {
+        plan = install::adopt(app, here, &ctx.index.blocked)?;
+    }
+    if yes && !adopt {
+        refuse_unasked_adoption(&plan)?;
+    }
     if !approve(app, &plan, yes, verb)? {
         return Ok(false);
     }
@@ -957,7 +984,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 say!("{line}");
             }
         }
-        Command::Install { app, yes } => {
+        Command::Install { app, yes, adopt } => {
             ctx.sync();
             let id = ctx.app(&app)?.id().to_string();
             if let Some(r) = receipts::load(&ctx.paths, &id) {
@@ -967,7 +994,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 );
                 return Ok(());
             }
-            install_one(&ctx, &id, yes, "Install")?;
+            install_one(&ctx, &id, yes, adopt, "Install")?;
         }
         Command::Replace { app, retire, yes } => {
             ctx.sync();
@@ -995,7 +1022,7 @@ pub fn run(cmd: Command) -> Result<()> {
                 if receipts::unreadable(&ctx.paths).iter().any(|f| *f != own) {
                     replace::refuse_while_unreadable(&ctx.paths)?;
                 }
-                if !install_one(&ctx, app.id(), yes, "Install")? {
+                if !install_one(&ctx, app.id(), yes, false, "Install")? {
                     return Ok(());
                 }
             }
@@ -1152,7 +1179,7 @@ pub fn run(cmd: Command) -> Result<()> {
                     let id = ctx.app(a)?.id().to_string();
                     let receipt = installed.iter().find(|r| r.id == id);
                     if receipt.is_some_and(|r| matches!(r.method, Method::Package { .. })) {
-                        return install_one(&ctx, &id, yes, "Update").map(|_| ());
+                        return install_one(&ctx, &id, yes, false, "Update").map(|_| ());
                     }
                     updates.into_iter().filter(|u| u.id == id).collect()
                 }
@@ -1273,6 +1300,16 @@ pub fn run(cmd: Command) -> Result<()> {
                 if !f.partial_rust.is_empty() {
                     let ids: Vec<&str> = f.partial_rust.iter().map(|a| a.id()).collect();
                     say!("  Also partly written in Rust: {}", ids.join(", "));
+                }
+            }
+            let unmanaged: Vec<_> = oxidize::installed(&ctx.index.apps, &ctx.host)
+                .into_iter()
+                .filter(|p| !installed.iter().any(|r| r.id == p.id))
+                .collect();
+            if !unmanaged.is_empty() {
+                say!("\nInstalled without Rustyard. `rustyard install <app>` lets Rustyard manage one as it is:");
+                for p in unmanaged {
+                    say!("  {:<14} {} package `{}`", p.id, p.manager.label(), p.package);
                 }
             }
             say!(

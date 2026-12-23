@@ -285,6 +285,8 @@ enum Message {
     Synced(Result<Option<Index>, String>),
     Scan,
     Scanned(Vec<Found>),
+    /// The registry apps package managers have installed here.
+    Present(Vec<oxidize::Present>),
     Pick(String, bool),
     SetTheme(ThemeChoice),
     UsePackageManagers(bool),
@@ -362,6 +364,8 @@ struct Rustyard {
     auto_updated: bool,
     sync_status: String,
     found: Option<Vec<Found>>,
+    /// Registry apps package managers have, as of the last scan.
+    present: Vec<oxidize::Present>,
     picked: BTreeSet<String>,
     path_status: Option<String>,
     /// Rustyard's own Start menu entry; `None` where there is no Start menu.
@@ -1064,6 +1068,7 @@ impl Rustyard {
             auto_updated: false,
             sync_status: "cached".into(),
             found: None,
+            present: Vec::new(),
             picked: BTreeSet::new(),
             path_status: None,
             icons: HashMap::new(),
@@ -1236,6 +1241,11 @@ impl Rustyard {
 
     fn receipt(&self, id: &str) -> Option<&Receipt> {
         self.receipts.iter().find(|r| r.id == id)
+    }
+
+    /// The copy of `id` a package manager installed without Rustyard, if any.
+    fn unmanaged(&self, id: &str) -> Option<&oxidize::Present> {
+        self.present.iter().find(|p| p.id == id && self.receipt(id).is_none())
     }
 
     /// What is happening to `id` right now, if anything.
