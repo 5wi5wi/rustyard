@@ -171,7 +171,7 @@ pub(super) fn reconcile(
             if prev_ok {
                 alerts.add(
                     &id,
-                    format!("Rustyard keeps offering {prev_version} until this is resolved."),
+                    format!("The registry keeps offering {prev_version} until this is resolved."),
                 );
                 apps.push(with_repo_facts(prev, &r.app));
             } else {
@@ -232,7 +232,7 @@ pub(super) fn keep_failed(
                 let version = prev.meta.latest_version.as_deref().unwrap_or("its previous entry");
                 alerts.add(
                     &id,
-                    format!("Rustyard keeps offering {version} until this is resolved."),
+                    format!("The registry keeps offering {version} until this is resolved."),
                 );
                 kept.push(prev.clone());
             }
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(kept, [prev]);
         let md = alerts.markdown();
         assert!(
-            md.contains("### tool\n\n- Not looked up: tool: not mainly Rust\n- Rustyard keeps offering v1"),
+            md.contains("### tool\n\n- Not looked up: tool: not mainly Rust\n- The registry keeps offering v1"),
             "{md}"
         );
         assert!(

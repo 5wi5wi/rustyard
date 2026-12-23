@@ -1,6 +1,7 @@
 //! The New app check's commands: `review`, `sandbox`, `before-source` and `verdict`.
 
 use super::json::{read_json, write_json};
+use super::validate::read_store;
 use super::{audit, flagged, review};
 use rustyard_core::policy::{Policy, now_secs};
 use std::collections::BTreeMap;
@@ -22,7 +23,9 @@ pub(super) fn review_files(dir: &Path, out: &Path, files: &[&str]) -> Result<(),
         Err(_) => Policy::default(),
     };
     let flagged = flagged::read(dir).map_err(|e| vec![format!("{}: {e}", flagged::FILE)])?;
+    let store = read_store(dir)?;
     let lists = review::Lists {
+        store: &store,
         policy: &policy,
         flagged: &flagged,
     };

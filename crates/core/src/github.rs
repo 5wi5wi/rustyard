@@ -254,18 +254,25 @@ struct TreeEntry {
     path: String,
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    size: u64,
 }
 
 /// Paths of the files on `branch`, as many as GitHub lists in one answer
 /// (it stops at 100,000).
 pub fn file_paths(owner: &str, name: &str, branch: &str) -> Result<Vec<String>> {
+    Ok(files(owner, name, branch)?.into_iter().map(|(path, _)| path).collect())
+}
+
+/// [`file_paths`], each with its size in bytes.
+pub fn files(owner: &str, name: &str, branch: &str) -> Result<Vec<(String, u64)>> {
     let tree: Option<Tree> = api(&format!("/repos/{owner}/{name}/git/trees/{branch}?recursive=1"))?;
     Ok(tree
         .map(|t| t.tree)
         .unwrap_or_default()
         .into_iter()
         .filter(|e| e.kind == "blob")
-        .map(|e| e.path)
+        .map(|e| (e.path, e.size))
         .collect())
 }
 

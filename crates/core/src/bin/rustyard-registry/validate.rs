@@ -7,6 +7,7 @@ use rustyard_core::manifest::Manifest;
 use rustyard_core::policy::{Policy, now_secs, rfc3339};
 use rustyard_core::registry::{Incumbent, normalize};
 use rustyard_core::self_update;
+use rustyard_core::store::Store;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -29,6 +30,10 @@ pub(super) fn print_valid(dir: &Path) -> Result<(), Vec<String>> {
         claims.len()
     );
     Ok(())
+}
+
+pub(super) fn read_store(dir: &Path) -> Result<Store, Vec<String>> {
+    Store::read(dir).map_err(|e| vec![e.to_string()])
 }
 
 pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<String>> {
@@ -57,6 +62,16 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
             Ok(m) => manifests.push(m),
             Err(e) => errors.push(format!("apps/{stem}.toml: {e}")),
         }
+    }
+
+    match Store::read(dir) {
+        Ok(store) => {
+            let listed_in = store.language.confirmed_in.as_deref().unwrap_or_default();
+            for m in manifests.iter().filter(|m| store.language.unconfirmed(&m.id)) {
+                errors.push(format!("apps/{}.toml: not confirmed in {listed_in}", m.id));
+            }
+        }
+        Err(e) => errors.push(e.to_string()),
     }
 
     let mut repos: BTreeMap<String, &str> = BTreeMap::new();

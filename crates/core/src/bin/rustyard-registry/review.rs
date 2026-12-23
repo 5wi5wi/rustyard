@@ -14,6 +14,7 @@ use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::net;
 use rustyard_core::policy::{Policy, rfc3339};
 use rustyard_core::registry::{self, App};
+use rustyard_core::store::Store;
 use rustyard_core::virustotal::{self, Lookup, MAX_OTHER_FLAGS, Scan};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -533,6 +534,7 @@ pub struct PullRequest<'a> {
 /// What maintainers have written down about releases and files.
 #[derive(Clone, Copy)]
 pub struct Lists<'a> {
+    pub store: &'a Store,
     pub policy: &'a Policy,
     pub flagged: &'a [Flagged],
 }
@@ -603,7 +605,7 @@ pub fn review_one(
     let why = reason(&manifest, base.as_ref(), pr.recheck)?;
     let added = base.is_none();
     let title = format!("### `{}`\n\n", plain(&manifest.name));
-    let resolved = match enrich(manifest, lists.policy) {
+    let resolved = match enrich(manifest, lists.store, lists.policy) {
         Ok(Some(r)) => r,
         Ok(None) => return Some(failed("Every recent release is blocked.".into())),
         Err(e) => return Some(failed(e)),

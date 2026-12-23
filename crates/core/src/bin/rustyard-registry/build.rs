@@ -7,7 +7,7 @@ use super::new_projects::{SCAN_BUDGET, check_attestations, hold_weaker_releases,
 use super::new_releases::with_new_releases;
 use super::reconcile::{Alerts, keep_failed, reconcile, release_blocked};
 use super::resolve::resolve_each;
-use super::validate::{features, validate, without_blocked};
+use super::validate::{features, read_store, validate, without_blocked};
 use super::{advisories, review, verified};
 use rustyard_core::manifest::Manifest;
 use rustyard_core::policy::{Policy, established, large, now_secs, rfc3339};
@@ -87,6 +87,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         compat,
     } = *options;
     let (manifests, incumbents, policy) = validate(dir)?;
+    let store = read_store(dir)?;
     let (features, mut claims) = features(dir, &manifests, &incumbents)?;
     let compat = match compat {
         Some(p) => {
@@ -121,7 +122,7 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     };
     println!("{} applications unchanged, {} to look up", apps.len(), changed.len());
     let mut alerts = Alerts::default();
-    let (mut resolved, failed) = resolve_each(changed, &policy);
+    let (mut resolved, failed) = resolve_each(changed, &store, &policy);
     apps.extend(keep_failed(failed, &before, &policy, &mut alerts)?);
     let mut budget = verified::BUDGET;
     verified::mark(&mut resolved, &before, &mut verified::GitHub, &mut budget);
@@ -154,12 +155,16 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
         }
         None => println!("VIRUSTOTAL_API_KEY is not set: new listings are offered without a scan"),
     }
-    let rustyard = github::latest_release(self_update::OWNER, self_update::REPO)
-        .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
-        .map(|r| self_update::Release {
-            version: r.tag_name.clone(),
-            assets: r.assets(),
-        });
+    let rustyard = if store.is_rustyard() {
+        github::latest_release(self_update::OWNER, self_update::REPO)
+            .map_err(|e| vec![format!("Rustyard's own release: {e}")])?
+            .map(|r| self_update::Release {
+                version: r.tag_name.clone(),
+                assets: r.assets(),
+            })
+    } else {
+        None
+    };
     // After `reconcile`, so changes are compared with every file of the fresh release.
     for a in &mut apps {
         assets::prune(&a.manifest, &mut a.meta.assets);

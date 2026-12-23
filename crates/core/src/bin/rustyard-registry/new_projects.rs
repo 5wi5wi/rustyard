@@ -79,7 +79,7 @@ pub(super) fn hold_weaker_releases(
         );
         alerts.add(
             app.id(),
-            format!("Rustyard keeps offering {old} until this is resolved."),
+            format!("The registry keeps offering {old} until this is resolved."),
         );
         *app = with_repo_facts(prev, app);
     }

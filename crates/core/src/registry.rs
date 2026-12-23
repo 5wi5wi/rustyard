@@ -12,7 +12,6 @@ use crate::policy::Block;
 use crate::{Error, Result, bail, funding, net, receipts, self_update};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
@@ -210,51 +209,6 @@ pub struct Meta {
         deserialize_with = "crate::features::lenient"
     )]
     pub features: Vec<crate::features::Claim>,
-}
-
-pub const MIN_RUST_PERCENT: u8 = 30;
-
-/// How much of a repository is Rust, judged from GitHub's bytes per language.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RustShare {
-    /// Rust is the largest language.
-    Main,
-    /// Rust is the second largest language: listed as "Partly Rust".
-    Partial,
-}
-
-/// Rust's share of the code in percent and whether it qualifies: Rust must
-/// be at least [`MIN_RUST_PERCENT`] and the largest or second largest
-/// language. Otherwise the reason it does not.
-pub fn rust_share(languages: &BTreeMap<String, u64>) -> std::result::Result<(u8, RustShare), String> {
-    let total: u64 = languages.values().sum();
-    let rust = languages.get("Rust").copied().unwrap_or(0);
-    let percent = (rust * 100).checked_div(total).unwrap_or(0) as u8;
-    let mut larger: Vec<(&str, u64)> = languages
-        .iter()
-        .filter(|(_, b)| **b > rust)
-        .map(|(l, b)| (l.as_str(), *b))
-        .collect();
-    larger.sort_by_key(|a| std::cmp::Reverse(a.1));
-    let share = match larger.len() {
-        _ if rust == 0 => None,
-        0 => Some(RustShare::Main),
-        1 => Some(RustShare::Partial),
-        _ => None,
-    };
-    match share {
-        Some(s) if percent >= MIN_RUST_PERCENT => Ok((percent, s)),
-        _ => Err(format!(
-            "not mainly Rust (Rust is {percent}% of the code; it must be at least {MIN_RUST_PERCENT}% and the largest or second largest language{})",
-            match larger.as_slice() {
-                [] => String::new(),
-                l => format!(
-                    "; larger: {}",
-                    l.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
-                ),
-            }
-        )),
-    }
 }
 
 /// Well-known existing software that Rust applications can replace.
@@ -1204,34 +1158,6 @@ mod tests {
         assert_eq!(hits[1].0.version, "v1.3.0");
         index.blocked.clear();
         assert!(!serde_json::to_string(&index).unwrap().contains("\"blocked\""));
-    }
-
-    #[test]
-    fn rust_must_be_largest_or_second_largest() {
-        let langs = |l: &[(&str, u64)]| l.iter().map(|(n, b)| (n.to_string(), *b)).collect();
-        assert_eq!(
-            rust_share(&langs(&[("Rust", 90), ("C", 10)])),
-            Ok((90, RustShare::Main))
-        );
-        // OpenIDEA on 17 December 2026: TypeScript 45.7 MB, Rust 35.8 MB.
-        let openidea = langs(&[("TypeScript", 45_686_542), ("Rust", 35_759_825), ("CSS", 1_294_385)]);
-        assert_eq!(rust_share(&openidea), Ok((43, RustShare::Partial)));
-        let third = rust_share(&langs(&[("Go", 40), ("TypeScript", 31), ("Rust", 30)])).unwrap_err();
-        assert!(third.contains("larger: Go, TypeScript"), "{third}");
-        assert!(rust_share(&langs(&[("TypeScript", 75), ("Rust", 25)])).is_err());
-        assert!(
-            rust_share(&langs(&[
-                ("Rust", 20),
-                ("C", 10),
-                ("Go", 10),
-                ("Zig", 10),
-                ("Lua", 10),
-                ("Nix", 10)
-            ]))
-            .is_err()
-        );
-        assert!(rust_share(&langs(&[("C", 10)])).is_err());
-        assert!(rust_share(&BTreeMap::new()).is_err());
     }
 
     #[test]

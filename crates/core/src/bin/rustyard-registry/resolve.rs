@@ -3,14 +3,15 @@
 
 use super::icon;
 use super::release_files::{Files, files};
-use super::validate::{select, validate, without_blocked};
+use super::validate::{read_store, select, validate, without_blocked};
 use rustyard_core::manifest::{Kind, Manifest, is_valid_icon};
 use rustyard_core::policy::{Policy, established, large, now_secs};
-use rustyard_core::registry::{self, App, Meta, RustShare};
+use rustyard_core::registry::{App, Meta};
+use rustyard_core::store::{Share, Store};
 use rustyard_core::{funding, github, net, parallel, version, virustotal};
 use std::path::Path;
 
-pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, String> {
+pub(super) fn enrich(m: Manifest, store: &Store, policy: &Policy) -> Result<Option<Resolved>, String> {
     let (owner, repo) = m.github().ok_or("not a GitHub repository")?;
     let at = |e: rustyard_core::Error| format!("{}: {e}", m.id);
     let info = github::repo(owner, repo)
@@ -32,9 +33,20 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
     }
 
     let langs = github::languages(owner, repo).map_err(at)?;
-    let (rust_percent, share) = registry::rust_share(&langs).map_err(|e| format!("{}: {e}", m.id))?;
-    if share == RustShare::Partial {
-        report.push("partly Rust: Rust is the second largest language, so Oxidize will not suggest it".into());
+    let language = &store.language;
+    let sources = if language.extensions.is_empty() {
+        Vec::new()
+    } else {
+        github::files(owner, repo, &info.default_branch).map_err(at)?
+    };
+    let (rust_percent, share) = language
+        .share(&m.id, &language.tally(langs, &sources))
+        .map_err(|e| format!("{}: {e}", m.id))?;
+    if share == Share::Partial {
+        report.push(format!(
+            "partly {0}: another language is larger than {0}, so Oxidize will not suggest it",
+            language.name
+        ));
     }
 
     let crate_name = match m.packages.get("cargo") {
@@ -130,7 +142,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
             icon,
             unofficial: m.unofficial.clone(),
             keywords: m.keywords.clone(),
-            partial_rust: share == RustShare::Partial,
+            partial_rust: share == Share::Partial,
             repo_id: (info.id != 0).then_some(info.id),
             owner_id: Some(info.owner.id),
             created_at: info.created_at,
@@ -248,7 +260,7 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
         );
         return Ok(());
     }
-    let resolved = resolve(chosen, &policy)?;
+    let resolved = resolve(chosen, &read_store(dir)?, &policy)?;
     for r in &resolved {
         for w in &r.warn {
             println!("warning: {}: {w}", r.app.manifest.id);
@@ -316,8 +328,8 @@ fn is_license_name(name: &str) -> bool {
 }
 
 /// Fetch and check every application, printing what each installs per platform.
-fn resolve(manifests: Vec<Manifest>, policy: &Policy) -> Result<Vec<Resolved>, Vec<String>> {
-    let (resolved, failed) = resolve_each(manifests, policy);
+fn resolve(manifests: Vec<Manifest>, store: &Store, policy: &Policy) -> Result<Vec<Resolved>, Vec<String>> {
+    let (resolved, failed) = resolve_each(manifests, store, policy);
     if failed.is_empty() {
         Ok(resolved)
     } else {
@@ -326,8 +338,12 @@ fn resolve(manifests: Vec<Manifest>, policy: &Policy) -> Result<Vec<Resolved>, V
 }
 
 /// Like [`resolve`], with each application that failed apart: its id and why.
-pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Resolved>, Vec<(String, String)>) {
-    let results = parallel::map(&manifests, 8, |m| enrich(m.clone(), policy));
+pub(super) fn resolve_each(
+    manifests: Vec<Manifest>,
+    store: &Store,
+    policy: &Policy,
+) -> (Vec<Resolved>, Vec<(String, String)>) {
+    let results = parallel::map(&manifests, 8, |m| enrich(m.clone(), store, policy));
     let mut resolved = Vec::new();
     let mut failed = Vec::new();
     for (Manifest { id, .. }, r) in manifests.into_iter().zip(results) {
@@ -335,7 +351,7 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
             Ok(Some(r)) => {
                 let app = &r.app;
                 println!(
-                    "{} {} ({}★, {}% Rust)",
+                    "{} {} ({}★, {}% {})",
                     app.manifest.id,
                     app.meta
                         .latest_version
@@ -343,7 +359,8 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
                         .map(version::display)
                         .unwrap_or("no release"),
                     app.meta.stars,
-                    app.meta.rust_percent
+                    app.meta.rust_percent,
+                    store.language.name
                 );
                 for line in &r.report {
                     println!("    {line}");

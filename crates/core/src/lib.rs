@@ -30,6 +30,7 @@ pub mod search;
 pub mod self_install;
 pub mod self_update;
 pub mod start_menu;
+pub mod store;
 pub mod suggest;
 pub mod version;
 pub mod virustotal;
