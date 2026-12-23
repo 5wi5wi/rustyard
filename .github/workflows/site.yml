@@ -101,7 +101,7 @@ jobs:
           [ -s stars.txt ] || echo "::warning::No star times, so the star chart is left out"
           RUSTYARD_STAR_TIMES=$PWD/stars.txt
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=main&per_page=100" \
-            --jq '.[] | select(.merged_at != null and .base.ref == "main" and .user != null) | [.number, .user.login, .user.type, .merged_at, ([.labels[].name] | join(",")), .title] | @tsv' \
+            --jq '.[] | select(.merged_at != null and .base.ref == "main" and .user != null) | [.number, .user.login, .user.type, .merged_at, ([.labels[].name] | join(",")), ([(.body // "") | scan("(?i)\\bidea by @([a-z0-9-]+)") | .[0]] | join(",")), .title] | @tsv' \
             > merged.tsv || : > merged.tsv
           RUSTYARD_MERGED=$PWD/merged.tsv
           # Authors of merged pull requests, most first, then anyone else

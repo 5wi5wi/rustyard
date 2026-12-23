@@ -283,7 +283,7 @@ fn contributors(thanks: &[Contributor]) -> String {
     }
     let crew = crew(thanks);
     let mut out = format!(
-        r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>"#
+        r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug, improved Rustyard or had an idea that someone built. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>"#
     );
     let key: String = STAMPS
         .iter()

@@ -328,6 +328,8 @@ When your pull request is merged, a comment thanks you and shows your level in t
 
 You also collect a stamp the first time you do each kind of work. The pull request's labels decide which.
 
+If you build someone else's idea, write `Idea by @their-login` in the pull request's description, once for each person. When it is merged, they get the 💡 stamp and a place among the contributors, also without a pull request of their own. It does not count towards a level.
+
 | Stamp | For |
 | --- | --- |
 | 📦 Cargo | Adding an app |
@@ -338,6 +340,7 @@ You also collect a stamp the first time you do each kind of work. The pull reque
 | 🎨 Paint | Working on the website or the desktop app |
 | 🏗️ Crane | Working on packaging, CI, the API or MCP |
 | 🧭 Compass | Improving the documentation |
+| 💡 Idea | Having an idea that someone else built |
 
 Fix a bug in Rustyard itself, or improve its code, and you are an **MVP**. The five with the most of these changes are at the top of the contributors in the [README](README.md#contributors) and on [rustyard.store](https://rustyard.store/about/#thanks). There, a **fix** is a bug fixed in Rustyard itself, and an **update** is a change to a listed app.
 

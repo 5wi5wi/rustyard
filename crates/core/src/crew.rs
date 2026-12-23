@@ -55,8 +55,9 @@ pub fn is_thanked(login: &str, kind: &str) -> bool {
 }
 
 /// A jq filter that turns one of GitHub's pull requests into the line
-/// [`Merged::parse`] reads, when it was merged into `main`.
-pub const MERGED_JQ: &str = r#"select(.merged_at != null and .base.ref == "main" and .user != null) | [.number, .user.login, .user.type, .merged_at, ([.labels[].name] | join(",")), .title] | @tsv"#;
+/// [`Merged::parse`] reads, when it was merged into `main`. `Idea by @login` in
+/// the description names who had the idea.
+pub const MERGED_JQ: &str = r#"select(.merged_at != null and .base.ref == "main" and .user != null) | [.number, .user.login, .user.type, .merged_at, ([.labels[].name] | join(",")), ([(.body // "") | scan("(?i)\\bidea by @([a-z0-9-]+)") | .[0]] | join(",")), .title] | @tsv"#;
 
 /// Triage sets this from a title's `feat`. With the scope `registry` the title
 /// describes a listing, not a feature of Rustyard.
@@ -83,7 +84,14 @@ pub struct Stamp {
     pub labels: &'static [&'static str],
 }
 
-pub const STAMPS: [Stamp; 8] = [
+const IDEA: Stamp = Stamp {
+    icon: "💡",
+    name: "Idea",
+    did: "had an idea that someone built",
+    labels: &[],
+};
+
+pub const STAMPS: [Stamp; 9] = [
     Stamp {
         icon: "📦",
         name: "Cargo",
@@ -132,11 +140,15 @@ pub const STAMPS: [Stamp; 8] = [
         did: "improved the documentation",
         labels: &["documentation"],
     },
+    IDEA,
 ];
 
 impl Stamp {
-    pub fn is_on(&self, pull: &Merged) -> bool {
-        self.labels.iter().any(|l| pull.has_label(l))
+    pub fn is_earned_by(&self, login: &str, pull: &Merged) -> bool {
+        if *self == IDEA {
+            return pull.is_idea_of(login);
+        }
+        pull.is_by(login) && self.labels.iter().any(|l| pull.has_label(l))
     }
 }
 
@@ -149,29 +161,36 @@ pub struct Merged {
     /// ISO 8601 in UTC, so it sorts as text.
     pub merged_at: String,
     pub labels: Vec<String>,
+    pub ideas: Vec<String>,
     pub title: String,
 }
 
 impl Merged {
     pub fn parse(line: &str) -> Option<Merged> {
         let mut parts = line.split('\t');
+        let list =
+            |text: &str| -> Vec<String> { text.split(',').filter(|l| !l.is_empty()).map(str::to_string).collect() };
         let mut pull = Merged {
             number: parts.next()?.parse().ok()?,
             login: parts.next()?.to_string(),
             kind: parts.next()?.to_string(),
             merged_at: parts.next()?.to_string(),
-            labels: parts
-                .next()?
-                .split(',')
-                .filter(|l| !l.is_empty())
-                .map(str::to_string)
-                .collect(),
+            labels: list(parts.next()?),
+            ideas: list(parts.next()?),
             title: parts.next()?.to_string(),
         };
         if pull.is_about_a_listing() {
             pull.labels.retain(|l| l != FEATURE_LABEL && l != BUG_LABEL);
         }
         Some(pull)
+    }
+
+    pub fn is_by(&self, login: &str) -> bool {
+        self.login.eq_ignore_ascii_case(login)
+    }
+
+    pub fn is_idea_of(&self, login: &str) -> bool {
+        !self.is_by(login) && self.ideas.iter().any(|i| i.eq_ignore_ascii_case(login))
     }
 
     pub fn has_label(&self, label: &str) -> bool {
@@ -200,7 +219,25 @@ mod tests {
     use super::*;
 
     fn pull(labels: &str, title: &str) -> Merged {
-        Merged::parse(&format!("7\terkamyaman\tUser\t2026-12-20T00:00:07Z\t{labels}\t{title}")).unwrap()
+        Merged::parse(&format!(
+            "7\terkamyaman\tUser\t2026-12-20T00:00:07Z\t{labels}\t\t{title}"
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn an_idea_is_credited_to_who_had_it_and_the_work_to_who_built_it() {
+        let built = Merged::parse(
+            "443\tskidium\tUser\t2026-12-23T02:08:02Z\tenhancement\tRuchir317,skidium\tfeat: find installed apps",
+        )
+        .unwrap();
+        let earned = |login| -> String {
+            let stamps = STAMPS.iter().filter(|s| s.is_earned_by(login, &built));
+            stamps.map(|s| s.icon).collect()
+        };
+        assert_eq!(earned("ruchir317"), "💡");
+        assert_eq!(earned("skidium"), "⚙️", "no idea stamp for naming yourself");
+        assert_eq!(earned("someone"), "");
     }
 
     #[test]

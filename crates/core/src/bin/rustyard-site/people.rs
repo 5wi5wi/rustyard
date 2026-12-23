@@ -29,9 +29,14 @@ fn outside_login(login: &str) -> bool {
         && !PEOPLE.iter().any(|p| p.login.eq_ignore_ascii_case(login))
 }
 
-fn contributors(list: &str) -> Vec<&str> {
+fn people_to_thank<'a>(list: &'a str, merged: &'a [Merged]) -> Vec<&'a str> {
+    let ideas = merged.iter().flat_map(|p| &p.ideas).map(String::as_str);
+    outsiders(list.lines().chain(ideas))
+}
+
+fn outsiders<'a>(logins: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
     let mut seen = BTreeSet::new();
-    list.lines()
+    logins
         .map(str::trim)
         .filter(|l| outside_login(l) && seen.insert(l.to_ascii_lowercase()))
         .collect()
@@ -59,13 +64,14 @@ pub(super) struct Work {
     pub(super) updates: usize,
     pub(super) fixes: usize,
     pub(super) improvements: usize,
+    pub(super) ideas: usize,
     pub(super) on_rustyard: usize,
     pub(super) stamps: Vec<&'static Stamp>,
 }
 
 impl Work {
     fn of(login: &str, merged: &[Merged], contributed: &str) -> Work {
-        let theirs: Vec<&Merged> = merged.iter().filter(|p| p.login.eq_ignore_ascii_case(login)).collect();
+        let theirs: Vec<&Merged> = merged.iter().filter(|p| p.is_by(login)).collect();
         Work {
             merged: theirs.len(),
             apps: contributed
@@ -82,10 +88,11 @@ impl Work {
                 .iter()
                 .filter(|p| p.changes_rustyard() && !p.has_label("bug"))
                 .count(),
+            ideas: merged.iter().filter(|p| p.is_idea_of(login)).count(),
             on_rustyard: theirs.iter().filter(|p| p.changes_rustyard()).count(),
             stamps: STAMPS
                 .iter()
-                .filter(|stamp| theirs.iter().any(|p| stamp.is_on(p)))
+                .filter(|stamp| merged.iter().any(|p| stamp.is_earned_by(login, p)))
                 .collect(),
         }
     }
@@ -104,6 +111,7 @@ impl Work {
             (self.updates, "update", "updates"),
             (self.fixes, "fix", "fixes"),
             (self.improvements, "improvement", "improvements"),
+            (self.ideas, "idea", "ideas"),
         ]
         .into_iter()
         .filter(|(n, _, _)| *n > 0)
@@ -122,14 +130,14 @@ pub(super) struct Faces {
 pub(super) fn local_faces(out: &Path) -> Faces {
     let list = own_contributors();
     let team: Vec<&str> = PEOPLE.iter().map(|p| p.login).collect();
-    let thanks = contributors(&list);
-    let urls: Vec<String> = team.iter().chain(&thanks).map(|l| avatar_url(l)).collect();
-    let avatars = local_pictures(&urls, out, "avatars");
-    println!("fetched {} of {} pictures of people", avatars.len(), urls.len());
     let merged: Vec<Merged> = file_named_by("RUSTYARD_MERGED")
         .lines()
         .filter_map(Merged::parse)
         .collect();
+    let thanks = people_to_thank(&list, &merged);
+    let urls: Vec<String> = team.iter().chain(&thanks).map(|l| avatar_url(l)).collect();
+    let avatars = local_pictures(&urls, out, "avatars");
+    println!("fetched {} of {} pictures of people", avatars.len(), urls.len());
     let contributed = own_contributed();
     let with_pictures = |logins: Vec<&str>| {
         logins
@@ -348,7 +356,7 @@ mod tests {
     #[test]
     fn contributors_leave_out_the_team_and_bots() {
         let list = "byggmesterPRO\nMSKRE\nsemantic-release-bot\ndependabot[bot]\nDamienDrash\n\nerkamyaman\n<script>\ndamiendrash\n";
-        assert_eq!(contributors(list), ["DamienDrash", "erkamyaman"]);
+        assert_eq!(people_to_thank(list, &[]), ["DamienDrash", "erkamyaman"]);
     }
 
     #[test]
@@ -382,19 +390,26 @@ mod tests {
     #[test]
     fn work_counts_a_listing_change_as_an_update_and_not_a_fix() {
         let merged: Vec<Merged> = [
-            "1\tAnn\tUser\t2026-12-20T00:00:01Z\tnew app\tAdd a and b",
-            "2\tann\tUser\t2026-12-20T00:00:02Z\tbug,registry\tfix(registry): use the icon",
-            "3\tann\tUser\t2026-12-20T00:00:03Z\tbug\tfix: compare versions",
-            "4\tbob\tUser\t2026-12-20T00:00:04Z\tbug\tfix: stop",
+            "1\tAnn\tUser\t2026-12-20T00:00:01Z\tnew app\t\tAdd a and b",
+            "2\tann\tUser\t2026-12-20T00:00:02Z\tbug,registry\t\tfix(registry): use the icon",
+            "3\tann\tUser\t2026-12-20T00:00:03Z\tbug\tEve\tfix: compare versions",
+            "4\tbob\tUser\t2026-12-20T00:00:04Z\tbug\tann\tfix: stop",
         ]
         .iter()
         .filter_map(|l| Merged::parse(l))
         .collect();
         let work = Work::of("ann", &merged, "a ann\nb Ann\nc bob\n");
-        assert_eq!((work.merged, work.summary().as_str()), (3, "2 apps, 1 update, 1 fix"));
+        assert_eq!(
+            (work.merged, work.summary().as_str()),
+            (3, "2 apps, 1 update, 1 fix, 1 idea")
+        );
         assert_eq!(work.on_rustyard, 1);
-        assert_eq!(work.stamp_icons(), "📦📋🔧");
-        assert_eq!(Work::of("eve", &merged, "").summary(), "");
+        assert_eq!(work.stamp_icons(), "📦📋🔧💡");
+        let only_an_idea = Work::of("eve", &merged, "");
+        assert_eq!((only_an_idea.merged, only_an_idea.on_rustyard), (0, 0));
+        assert_eq!(only_an_idea.summary(), "1 idea");
+        assert_eq!(Work::of("dan", &merged, "").summary(), "");
+        assert_eq!(people_to_thank("ann\nbob\n", &merged), ["ann", "bob", "Eve"]);
     }
 
     #[test]
