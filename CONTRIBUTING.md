@@ -331,13 +331,13 @@ You also collect a stamp the first time you do each kind of work. The pull reque
 | 📦 Cargo | Adding an app |
 | 🐋 Heavy lift | Adding an app with 1,000 stars or more. With several apps in one pull request, the one with the fewest stars decides |
 | 📋 Manifest | Improving a listed app |
-| 🔧 Wrench | Fixing a bug, in Rustyard or in a listed app's entry |
+| 🔧 Wrench | Fixing a bug in Rustyard itself |
 | ⚙️ Engine | Building a feature for Rustyard |
 | 🎨 Paint | Working on the website or the desktop app |
 | 🏗️ Crane | Working on packaging, CI, the API or MCP |
 | 🧭 Compass | Improving the documentation |
 
-Fix a bug in Rustyard itself, or improve its code, and you are an **MVP**. The five with the most of these changes are at the top of the contributors in the [README](README.md#contributors) and on [rustyard.store](https://rustyard.store/about/#thanks).
+Fix a bug in Rustyard itself, or improve its code, and you are an **MVP**. The five with the most of these changes are at the top of the contributors in the [README](README.md#contributors) and on [rustyard.store](https://rustyard.store/about/#thanks). There, a **fix** is a bug fixed in Rustyard itself, and an **update** is a change to a listed app.
 
 Your first merged pull request also gives you a contributor number, counted in the order of people's first merges. The Rustyard team and bots are not counted. If you added your own app, the comment also has its **Listed on Rustyard** badge for your README.
 

@@ -1,68 +1,9 @@
 use crate::release_thanks::REPO;
-use rustyard_core::crew::{FEATURE_LABEL, Level, MERGED_JQ, Merged, is_thanked, level};
+use rustyard_core::crew::{Level, MERGED_JQ, Merged, STAMPS, is_thanked, level};
 use std::collections::BTreeMap;
 use std::process::Command;
 
 const SITE: &str = "https://rustyard.store";
-
-/// A kind of work to collect, shown by the labels Triage sets.
-struct Stamp {
-    icon: &'static str,
-    name: &'static str,
-    did: &'static str,
-    labels: &'static [&'static str],
-}
-
-const STAMPS: [Stamp; 8] = [
-    Stamp {
-        icon: "📦",
-        name: "Cargo",
-        did: "added an app",
-        labels: &["new app"],
-    },
-    Stamp {
-        icon: "🐋",
-        name: "Heavy lift",
-        did: "added an app with 1,000 stars or more",
-        labels: &["1k-10k stars", "10k+ stars"],
-    },
-    Stamp {
-        icon: "📋",
-        name: "Manifest",
-        did: "improved a listed app",
-        labels: &["registry"],
-    },
-    Stamp {
-        icon: "🔧",
-        name: "Wrench",
-        did: "fixed a bug",
-        labels: &["bug"],
-    },
-    Stamp {
-        icon: "⚙️",
-        name: "Engine",
-        did: "built a feature for Rustyard",
-        labels: &[FEATURE_LABEL],
-    },
-    Stamp {
-        icon: "🎨",
-        name: "Paint",
-        did: "worked on the website or the desktop app",
-        labels: &["website", "desktop app"],
-    },
-    Stamp {
-        icon: "🏗️",
-        name: "Crane",
-        did: "worked on packaging, CI, the API or MCP",
-        labels: &["packaging", "ci", "api & mcp"],
-    },
-    Stamp {
-        icon: "🧭",
-        name: "Compass",
-        did: "improved the documentation",
-        labels: &["documentation"],
-    },
-];
 
 /// Print the comment that thanks the author of merged pull request `number`.
 /// Prints nothing for the team, bots, and one not merged into `main`.
@@ -161,10 +102,6 @@ fn contributor_number(history: &[Merged], login: &str) -> usize {
     seen.len()
 }
 
-fn has_stamp(p: &Merged, stamp: &Stamp) -> bool {
-    stamp.labels.iter().any(|l| p.has_label(l))
-}
-
 fn pull_requests(n: usize) -> String {
     format!("{n} merged pull request{}", if n == 1 { "" } else { "s" })
 }
@@ -198,11 +135,11 @@ fn comment(repo: &str, history: &[Merged], this: &Merged, own: &[&str]) -> Strin
 
     let (mut card, mut fresh) = (Vec::new(), Vec::new());
     for stamp in &STAMPS {
-        if !theirs.iter().any(|p| has_stamp(p, stamp)) {
+        if !theirs.iter().any(|p| stamp.is_on(p)) {
             continue;
         }
         card.push(stamp.icon);
-        if !theirs[..merged - 1].iter().any(|p| has_stamp(p, stamp)) {
+        if !theirs[..merged - 1].iter().any(|p| stamp.is_on(p)) {
             fresh.push(format!("- {} **{}**: {}", stamp.icon, stamp.name, stamp.did));
         }
     }
@@ -218,7 +155,7 @@ fn comment(repo: &str, history: &[Merged], this: &Merged, own: &[&str]) -> Strin
 
     if this.changes_rustyard() && !theirs[..merged - 1].iter().any(|p| p.changes_rustyard()) {
         parts.push(format!(
-            "**You are a Rustyard MVP.** You improved Rustyard itself. The five with the most changes to it lead the [contributors in the README](https://github.com/{repo}#contributors)."
+            "**You are a Rustyard MVP.** You improved Rustyard itself. The five with the most changes to it lead the [contributors]({SITE}/about/#thanks)."
         ));
     }
 
@@ -359,7 +296,9 @@ That makes 4 merged pull requests, Rigger.
         ];
         let text = comment_on_last(&pulls, &[]);
         assert!(text.contains("**Level up!** 3 merged pull requests make you a **Rigger**."));
-        assert!(text.contains("New on your stamp card:\n\n- 🔧 **Wrench**: fixed a bug\n\n📦🔧 2 of 8 stamps"));
+        assert!(
+            text.contains("New on your stamp card:\n\n- 🔧 **Wrench**: fixed a bug in Rustyard\n\n📦🔧 2 of 8 stamps")
+        );
         assert!(!text.contains("MVP"));
     }
 

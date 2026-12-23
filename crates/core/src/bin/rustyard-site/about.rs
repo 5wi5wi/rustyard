@@ -7,6 +7,7 @@ use crate::rustyard::{API, GLAMA_CONNECTOR, REPLACES, REPO, SITE, TO_REPO, rusty
 use crate::static_files::{BADGE, asset};
 use crate::text::{esc, listed};
 use rustyard_core::credits::{self, PEOPLE, Person};
+use rustyard_core::crew::STAMPS;
 use rustyard_core::registry::Index;
 use serde_json::{Value, json};
 use std::fmt::Write;
@@ -291,6 +292,11 @@ fn contributors(thanks: &[Contributor]) -> String {
     let mut out = format!(
         r#"<section id="thanks" class="block contributors"><h2>Contributors</h2><p class="intro">Thank you to everyone who has added an app, fixed a bug or improved Rustyard. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>"#
     );
+    let key: String = STAMPS
+        .iter()
+        .map(|s| format!("<li>{} <b>{}</b> {}</li>", s.icon, s.name, s.did))
+        .collect();
+    let _ = write!(out, r#"<h3>Stamps</h3><ul class="stamps">{key}</ul>"#);
     if !crew.mvps.is_empty() {
         let _ = write!(
             out,
@@ -317,14 +323,27 @@ fn faces_grid(people: &[&Contributor]) -> String {
         .iter()
         .map(|c| {
             format!(
-                r#"<li><a {TO_REPO} href="https://github.com/{0}" title="{0}">{1}<b>{0}</b></a>{2}</li>"#,
+                r#"<li><a {TO_REPO} href="https://github.com/{0}" title="{0}">{1}<b>{0}</b></a>{2}{3}</li>"#,
                 c.login,
                 avatar(c),
-                c.work.summary()
+                c.work.summary(),
+                stamps(c)
             )
         })
         .collect();
     format!(r#"<ul class="faces">{faces}</ul>"#)
+}
+
+fn stamps(c: &Contributor) -> String {
+    if c.work.stamps.is_empty() {
+        return String::new();
+    }
+    let names: Vec<&str> = c.work.stamps.iter().map(|s| s.name).collect();
+    format!(
+        r#"<span class="stamp-card" role="img" aria-label="Stamps: {0}" title="{0}">{1}</span>"#,
+        names.join(", "),
+        c.work.stamp_icons()
+    )
 }
 
 pub(super) fn about_page(index: &Index, faces: &Faces) -> String {
@@ -432,6 +451,9 @@ mod tests {
         let at = |text: &str| html.find(text).unwrap_or_else(|| panic!("no {text} in {html}"));
         assert!(at("MVPs</h3>") < at(r#"href="https://github.com/fixer""#));
         assert!(at("<b>fixer</b>") < at(r#"alt="Rigger""#));
+        assert!(html.contains(
+            r#"1 app<span class="stamp-card" role="img" aria-label="Stamps: Cargo" title="Cargo">📦</span>"#
+        ));
         assert!(at("<b>three</b></a>1 app") < at(r#"alt="Deckhand""#));
         assert!(at(r#"alt="Deckhand""#) < at("<b>one</b>"));
     }

@@ -754,6 +754,9 @@ html:has(.jump) { scroll-padding-top: 68px; }
 span.avatar { display: grid; place-items: center; color: var(--muted); font-weight: 600; }
 .contributors h3 { display: flex; align-items: center; gap: 12px; margin: 32px 0 16px; font-size: 20px; }
 .contributors h3 img { image-rendering: pixelated; }
+.stamps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px 20px; color: var(--muted); font-size: 14px; }
+.stamps b { color: var(--body); font-weight: 600; }
+.stamp-card { display: block; margin-top: 2px; font-size: 15px; letter-spacing: 2px; }
 .faces { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 20px 10px; color: var(--muted); font-size: 13px; text-align: center; }
 .faces li { min-width: 0; }
 .faces a { display: block; border-radius: 12px; color: var(--body); text-decoration: none; }

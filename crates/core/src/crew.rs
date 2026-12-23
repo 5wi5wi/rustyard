@@ -68,9 +68,12 @@ pub const MERGED_JQ: &str = r#"select(.merged_at != null and .base.ref == "main"
 /// describes a listing, not a feature of Rustyard.
 pub const FEATURE_LABEL: &str = "enhancement";
 
+/// The same for a title's `fix`.
+const BUG_LABEL: &str = "bug";
+
 /// Labels of work on Rustyard itself.
 const CODE_LABELS: [&str; 8] = [
-    "bug",
+    BUG_LABEL,
     FEATURE_LABEL,
     "website",
     "desktop app",
@@ -79,6 +82,72 @@ const CODE_LABELS: [&str; 8] = [
     "ci",
     "security",
 ];
+
+/// A kind of work to collect, shown by the labels Triage sets.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Stamp {
+    pub icon: &'static str,
+    pub name: &'static str,
+    pub did: &'static str,
+    pub labels: &'static [&'static str],
+}
+
+pub const STAMPS: [Stamp; 8] = [
+    Stamp {
+        icon: "📦",
+        name: "Cargo",
+        did: "added an app",
+        labels: &["new app"],
+    },
+    Stamp {
+        icon: "🐋",
+        name: "Heavy lift",
+        did: "added an app with 1,000 stars or more",
+        labels: &["1k-10k stars", "10k+ stars"],
+    },
+    Stamp {
+        icon: "📋",
+        name: "Manifest",
+        did: "improved a listed app",
+        labels: &["registry"],
+    },
+    Stamp {
+        icon: "🔧",
+        name: "Wrench",
+        did: "fixed a bug in Rustyard",
+        labels: &[BUG_LABEL],
+    },
+    Stamp {
+        icon: "⚙️",
+        name: "Engine",
+        did: "built a feature for Rustyard",
+        labels: &[FEATURE_LABEL],
+    },
+    Stamp {
+        icon: "🎨",
+        name: "Paint",
+        did: "worked on the website or the desktop app",
+        labels: &["website", "desktop app"],
+    },
+    Stamp {
+        icon: "🏗️",
+        name: "Crane",
+        did: "worked on packaging, CI, the API or MCP",
+        labels: &["packaging", "ci", "api & mcp"],
+    },
+    Stamp {
+        icon: "🧭",
+        name: "Compass",
+        did: "improved the documentation",
+        labels: &["documentation"],
+    },
+];
+
+impl Stamp {
+    pub fn is_on(&self, pull: &Merged) -> bool {
+        self.labels.iter().any(|l| pull.has_label(l))
+    }
+}
 
 /// A pull request merged into `main`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -110,7 +179,7 @@ impl Merged {
             title: parts.next()?.to_string(),
         };
         if pull.is_about_a_listing() {
-            pull.labels.retain(|l| l != FEATURE_LABEL);
+            pull.labels.retain(|l| l != FEATURE_LABEL && l != BUG_LABEL);
         }
         Some(pull)
     }
@@ -128,6 +197,13 @@ impl Merged {
     /// It fixed or improved Rustyard itself, not only what it lists.
     pub fn changes_rustyard(&self) -> bool {
         !self.has_label("new app") && !self.is_about_a_listing() && CODE_LABELS.iter().any(|l| self.has_label(l))
+    }
+
+    /// It corrected or added to what Rustyard says about an app it lists.
+    pub fn updates_a_listing(&self) -> bool {
+        !self.has_label("new app")
+            && !self.changes_rustyard()
+            && (self.is_about_a_listing() || self.has_label("registry"))
     }
 }
 
@@ -164,9 +240,9 @@ mod tests {
     }
 
     #[test]
-    fn a_registry_title_is_no_feature_but_can_fix_a_bug() {
+    fn a_registry_title_is_no_feature_and_no_bug_in_rustyard() {
         let labels = |title| pull("registry,enhancement,bug", title).labels;
-        assert_eq!(labels("fix(registry): correct a download"), ["registry", "bug"]);
+        assert_eq!(labels("fix(registry): correct a download"), ["registry"]);
         assert_eq!(labels("fix: read (registry): notes").len(), 3);
     }
 
@@ -179,5 +255,14 @@ mod tests {
         assert!(!pull("new app,enhancement", "feat: add x").changes_rustyard());
         assert!(!pull("registry", "Rename x").changes_rustyard());
         assert!(!pull("documentation", "docs: fix a typo").changes_rustyard());
+    }
+
+    #[test]
+    fn a_change_to_a_listed_app_updates_a_listing() {
+        assert!(pull("bug,registry", "fix(registry): use the icon").updates_a_listing());
+        assert!(pull("registry", "Rename x").updates_a_listing());
+        assert!(!pull("new app,registry", "feat(registry): add x").updates_a_listing());
+        assert!(!pull("bug,registry", "fix: read incumbents").updates_a_listing());
+        assert!(!pull("documentation", "docs: fix a typo").updates_a_listing());
     }
 }

@@ -215,6 +215,8 @@ If your app is in the registry, add the badge to its README. It links to the app
 
 <p align="center">Thank you to everyone who has added an app, fixed a bug or improved Rustyard. The MVPs made the most changes to Rustyard itself. Everyone else is grouped by <a href="CONTRIBUTING.md#crew-levels-and-stamps">crew level</a>.</p>
 
+<p align="center"><sub>Stamps: 📦 Cargo · 🐋 Heavy lift · 📋 Manifest · 🔧 Wrench · ⚙️ Engine · 🎨 Paint · 🏗️ Crane · 🧭 Compass. <a href="CONTRIBUTING.md#crew-levels-and-stamps">What they are for</a></sub></p>
+
 <p align="center"><a href="https://rustyard.store/about/#thanks">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://rustyard.store/contributors-dark.svg" />
