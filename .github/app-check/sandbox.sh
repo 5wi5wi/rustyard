@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Runs each submitted app's Linux x86-64 programs with --help, --version and
-# no arguments under bubblewrap: no network, the system read-only, as an
-# unprivileged user, in a home holding fake credentials at the paths in
-# <bait-list>. strace watches from outside the sandbox, where the programs
-# cannot reach its logs; `rustyard-registry sandbox` reads them.
-#
 # usage: sandbox.sh <review.json> <runs-dir> <bait-list>
+# strace runs outside the sandbox, where the programs cannot reach its logs.
 set -euo pipefail
 
 review=$1

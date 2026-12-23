@@ -68,16 +68,32 @@
 //!       place of its own. Offline. CI uses it to test feature search on the
 //!       bundled index, which has none.
 //!
+//!   rustyard-registry incumbents-added <base.toml> <head.toml> <app.toml>...
+//!       Passes when `incumbents.toml` only gains programs that a submitted
+//!       app names in `alternatives_to`.
+//!
+//!   rustyard-registry fits-main <pull-request>
+//!       Lays a pull request's changes over the current main's registry and
+//!       validates the result. Run it in a clone of the repository, with `gh`
+//!       signed in.
+//!
+//!   rustyard-registry published-file <name> <out>
+//!       Downloads a file of the `registry` release, and tries again when
+//!       GitHub does not answer.
+//!
 //! Set GITHUB_TOKEN to avoid the anonymous API rate limit.
 
 use app_check::{before_source, review_files, sandbox_report, verdict};
 use build::{attach, build};
 use claims::{quotes, suggest_claims};
+use fits_main::fits_main;
+use incumbents_added::incumbents_added;
+use published_file::published_file;
 use resolve::check;
 use rustyard_core::policy::{now_secs, rfc3339};
 use std::path::Path;
 use std::process::ExitCode;
-use validate::{features, partials, validate};
+use validate::{partials, print_valid};
 
 #[path = "rustyard-registry/advisories.rs"]
 mod advisories;
@@ -89,16 +105,22 @@ mod audit;
 mod build;
 #[path = "rustyard-registry/claims.rs"]
 mod claims;
+#[path = "rustyard-registry/fits_main.rs"]
+mod fits_main;
 #[path = "rustyard-registry/flagged.rs"]
 mod flagged;
 #[path = "rustyard-registry/icon.rs"]
 mod icon;
+#[path = "rustyard-registry/incumbents_added.rs"]
+mod incumbents_added;
 #[path = "rustyard-registry/json.rs"]
 mod json;
 #[path = "rustyard-registry/new_projects.rs"]
 mod new_projects;
 #[path = "rustyard-registry/new_releases.rs"]
 mod new_releases;
+#[path = "rustyard-registry/published_file.rs"]
+mod published_file;
 #[path = "rustyard-registry/reconcile.rs"]
 mod reconcile;
 #[path = "rustyard-registry/release_files.rs"]
@@ -118,18 +140,7 @@ mod verified;
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
-        ["validate", dir] => validate(Path::new(dir)).and_then(|(apps, inc, policy)| {
-            let (features, claims) = features(Path::new(dir), &apps, &inc)?;
-            println!(
-                "{} manifests, {} incumbents, {} blocks, {} features and claims for {} applications are valid.",
-                apps.len(),
-                inc.len(),
-                policy.block.len(),
-                features.len(),
-                claims.len()
-            );
-            Ok(())
-        }),
+        ["validate", dir] => print_valid(Path::new(dir)),
         ["build", dir, out, rest @ ..] => match build_options(rest) {
             Some(o) => build(Path::new(dir), Path::new(out), &o),
             None => Err(vec![
@@ -166,8 +177,11 @@ fn main() -> ExitCode {
         },
         ["quotes", dir, ids @ ..] => quotes(Path::new(dir), ids),
         ["attach", dir, index, out] => attach(Path::new(dir), Path::new(index), Path::new(out)),
+        ["incumbents-added", base, head, apps @ ..] => incumbents_added(Path::new(base), Path::new(head), apps),
+        ["fits-main", pr] => fits_main(pr),
+        ["published-file", name, out] => published_file(name, Path::new(out)).map_err(|e| vec![e]),
         _ => Err(vec![
-            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json>"
+            "usage: rustyard-registry validate <dir> | build <dir> <out.json> [previous.json] [--full] [--releases] [--sample N] [--compat compat.json] | check <dir> [<id>...] | review <dir> <out.json> <manifest.toml>... | sandbox <review.json> <runs-dir> <out.json> | before-source <review.json> <parts-dir> <out.json> | verdict <review.json> <parts-dir> <other-files.txt> <out.md> [--auto] | partials <base-dir> <dir> [<id>...] | suggest <dir> <index.json> [<id>...] [--write | --ignore-claims] | quotes <dir> [<id>...] | attach <dir> <index.json> <out.json> | incumbents-added <base.toml> <head.toml> <app.toml>... | fits-main <pull-request> | published-file <name> <out>"
                 .into(),
         ]),
     };

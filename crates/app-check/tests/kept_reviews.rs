@@ -1,4 +1,4 @@
-//! .github/app-check/kept-reviews.sh with a stand-in for `gh`: it may hand
+//! `rustyard-app-check kept-reviews` with a stand-in for `gh`: it may hand
 //! back only a review that the New app check itself kept.
 
 #![cfg(unix)]
@@ -75,17 +75,15 @@ fn store(dir: &Path, artifacts: &[Artifact]) {
     }
 }
 
-/// The id of the artifact the script fetched, if any.
+/// The id of the artifact it fetched, if any.
 fn fetched(dir: &Path) -> Option<String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();
     std::fs::write(bin.join("gh"), GH).unwrap();
     std::fs::set_permissions(bin.join("gh"), std::fs::Permissions::from_mode(0o755)).unwrap();
     let out = dir.join("out");
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/app-check/kept-reviews.sh");
-    let run = Command::new("bash")
-        .arg(script)
-        .arg("7")
+    let run = Command::new(env!("CARGO_BIN_EXE_rustyard-app-check"))
+        .args(["kept-reviews", "7"])
         .arg(&out)
         .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap()))
         .env("STORE", dir)

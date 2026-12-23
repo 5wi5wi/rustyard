@@ -42,7 +42,7 @@ They are in `src/limits.rs`, but for the calls a minute, which are in `wrangler.
 
 ## Look after requests
 
-`./admin.sh` lists, approves, rejects, marks and renames requests, and shows the searches that failed most. It needs `npx wrangler login` with access to the account. Terms are what people typed: do not publish them.
+`cargo xtask votes` lists, approves, rejects, marks and renames requests, and shows the searches that failed most. It needs `npx wrangler login` with access to the account. Terms are what people typed: do not publish them.
 
 ## Run and test
 

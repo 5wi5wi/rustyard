@@ -17,6 +17,20 @@ struct IncumbentsFile {
     incumbent: Vec<Incumbent>,
 }
 
+pub(super) fn print_valid(dir: &Path) -> Result<(), Vec<String>> {
+    let (apps, incumbents, policy) = validate(dir)?;
+    let (features, claims) = features(dir, &apps, &incumbents)?;
+    println!(
+        "{} manifests, {} incumbents, {} blocks, {} features and claims for {} applications are valid.",
+        apps.len(),
+        incumbents.len(),
+        policy.block.len(),
+        features.len(),
+        claims.len()
+    );
+    Ok(())
+}
+
 pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Policy), Vec<String>> {
     let mut errors = Vec::new();
     let mut manifests = Vec::new();

@@ -25,8 +25,16 @@ case "$1 $2" in
 esac
 "#;
 
-const CARGO: &str = "#!/usr/bin/env bash\necho \"$@\" > \"$STORE.cargo\"\n";
-const SLEEP: &str = "#!/usr/bin/env bash\n";
+const CARGO: &str = r#"#!/usr/bin/env bash
+case " $* " in
+  *" --bin rustyard-registry -- published-file "*) program=$REGISTRY ;;
+  *" --bin rustyard-compat -- published-file "*) program=$COMPAT ;;
+  *) echo "$@" > "$STORE.cargo"; exit ;;
+esac
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$program" "$@"
+"#;
 
 const NEVER: (usize, usize) = (1, 0);
 const ALWAYS: (usize, usize) = (1, 99);
@@ -68,10 +76,10 @@ impl Release {
     fn new(tag: &str, files: &[&str]) -> Release {
         let dir = std::env::temp_dir().join(format!("rustyard-test-registry-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        for sub in ["store", "bin", "work/.github"] {
+        for sub in ["store", "bin", "work"] {
             std::fs::create_dir_all(dir.join(sub)).unwrap();
         }
-        for (name, text) in [("gh", GH), ("cargo", CARGO), ("sleep", SLEEP)] {
+        for (name, text) in [("gh", GH), ("cargo", CARGO)] {
             let program = dir.join("bin").join(name);
             std::fs::write(&program, text).unwrap();
             #[cfg(unix)]
@@ -80,8 +88,6 @@ impl Release {
                 std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
             }
         }
-        let script = std::fs::read_to_string(root().join(".github/registry-file.sh")).unwrap();
-        std::fs::write(dir.join("work/.github/registry-file.sh"), script.replace("\r\n", "\n")).unwrap();
         let release = Release(dir);
         for name in files {
             let old = release.0.join("store").join(name);
@@ -112,6 +118,9 @@ impl Release {
             .current_dir(self.0.join("work"))
             .env("PATH", std::env::join_paths(path).unwrap())
             .env("STORE", self.0.join("store"))
+            .env("REGISTRY", env!("CARGO_BIN_EXE_rustyard-registry"))
+            .env("COMPAT", env!("CARGO_BIN_EXE_rustyard-compat"))
+            .env("RUSTYARD_RETRY_AT_ONCE", "1")
             .env("FAIL_FROM", fail.0.to_string())
             .env("FAIL_TO", fail.1.to_string())
             .env("GITHUB_STEP_SUMMARY", self.0.join("summary"))
@@ -128,7 +137,8 @@ impl Release {
     }
 }
 
-const FETCH: &str = "bash .github/registry-file.sh index.json previous.json\n";
+const FETCH: &str =
+    "cargo run -q -p rustyard-core --bin rustyard-registry -- published-file index.json previous.json\n";
 
 #[test]
 #[cfg_attr(windows, ignore = "slow with Git Bash; the workflow runs on Linux")]

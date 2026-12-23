@@ -80,7 +80,7 @@ jobs:
           # instead; the rest come from the published index.
           if grep '^crates/core/' <<<"$changed" | grep -qvE '^crates/core/src/bin/rustyard-site(\.rs$|/)'; then
             echo "crates/core changed: looking up 40 applications and the changed manifests."
-            bash .github/registry-file.sh index.json previous.json
+            cargo run -q -p rustyard-core --bin rustyard-registry -- published-file index.json previous.json
             cargo run -q -p rustyard-core --bin rustyard-registry -- build registry index.json \
               previous.json --sample 40
             exit
@@ -105,8 +105,8 @@ jobs:
         run: |
           from=()
           if [ "$FIRST_RUN" != true ]; then
-            bash .github/registry-file.sh index.json previous.json
-            bash .github/registry-file.sh compat.json compat.json
+            cargo run -q -p rustyard-core --bin rustyard-registry -- published-file index.json previous.json
+            cargo run -q -p rustyard-core --bin rustyard-registry -- published-file compat.json compat.json
             from=(previous.json --compat compat.json)
           fi
           if [ "$FULL" = true ]; then

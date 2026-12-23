@@ -2,6 +2,9 @@
 //! Rustyard would install. Each command is its own job, so that the one with
 //! the Anthropic key touches nothing of the app but text already collected:
 //!
+//! - `kept-reviews` fetches the source reviews earlier runs kept.
+//! - `clone` fetches each app's source and `crates` lists the crates its
+//!   programs were built with.
 //! - `collect` picks the files Claude reads.
 //! - `inspect` runs the free checks: cargo-deny, the fixed rules and the build.
 //! - `source` has Claude read what `collect` picked, once every other check of
@@ -15,10 +18,14 @@
 //! and check for the `verdict` job. None builds or runs the app's code.
 
 mod build;
+mod clone;
 mod collect;
+mod crates;
 mod deny;
+mod download;
 mod flags;
 mod kept;
+mod kept_reviews;
 mod patches;
 mod review;
 
@@ -48,7 +55,20 @@ struct Target {
     repo: String,
     tag: Option<String>,
     #[serde(default)]
-    files: Vec<serde_json::Value>,
+    files: Vec<File>,
+}
+
+#[derive(Deserialize)]
+pub struct File {
+    name: String,
+    url: String,
+    sha256: Option<String>,
+}
+
+/// An id names folders, so only one that stays inside them is used.
+fn valid_id(id: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
+    !id.is_empty() && !id.starts_with('-') && id.bytes().all(plain)
 }
 
 /// The `verdict` job's `Part`.
@@ -83,7 +103,10 @@ pub const DEPENDENCIES: &str = "Dependencies";
 pub const BUILD: &str = "Build match";
 pub const FLAGS: &str = "Red flags";
 
-const USAGE: &str = "usage: rustyard-app-check collect <review.json> <src-root> <files.json> \
+const USAGE: &str = "usage: rustyard-app-check kept-reviews <pull-request> <out-dir> \
+| clone <review.json> <src-root> \
+| crates <review.json> <out-dir> \
+| collect <review.json> <src-root> <files.json> \
 | inspect <review.json> <src-root> <crates-dir> <deny.toml> <out.json> \
 | source <review.json> <files.json> <out.json>";
 
@@ -99,6 +122,9 @@ async fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args.as_slice() {
+        ["kept-reviews", pr, out] => kept_reviews::fetch(pr, Path::new(out)),
+        ["clone", review, root] => clone::clone_all(review, Path::new(root)),
+        ["crates", review, out] => crates::list_all(review, Path::new(out)),
         ["collect", review, root, out] => collect_all(review, Path::new(root), out).await,
         ["inspect", review, root, crates, deny_toml, out] => {
             inspect_all(review, Path::new(root), Path::new(crates), Path::new(deny_toml), out).await
@@ -307,6 +333,14 @@ mod tests {
 
     fn outcome(held: Option<Held>, earlier: Option<Check>) -> Option<Outcome> {
         gate(held, None, earlier).map(|c| c.outcome)
+    }
+
+    #[test]
+    fn an_id_cannot_leave_its_folder() {
+        assert!(valid_id("ripgrep-2"));
+        for id in ["", "-x", "..", "a/b", "A"] {
+            assert!(!valid_id(id), "{id}");
+        }
     }
 
     #[test]

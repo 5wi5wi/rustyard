@@ -20,6 +20,10 @@
 //!       `out.json`. Lists the failures in `failures.md` next to `out.json`.
 //!       Prints how many reports were taken.
 //!
+//!   rustyard-compat published-file <name> <out>
+//!       Downloads a file of the `registry` release, and tries again when
+//!       GitHub does not answer.
+//!
 //! `compat.json` may be missing: nothing has been tested yet.
 
 use rustyard_core::compat::{self, Exit, Outcome, Report, Results};
@@ -34,6 +38,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::time::{Duration, Instant};
+
+#[path = "rustyard-registry/published_file.rs"]
+mod published_file;
 
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_PROGRAMS: usize = 5;
@@ -52,9 +59,11 @@ fn main() -> ExitCode {
         ["merge", index, results, out, files @ ..] if !files.is_empty() => {
             merge(Path::new(index), Path::new(results), Path::new(out), files)
         }
+        ["published-file", name, out] => published_file::published_file(name, Path::new(out)),
         _ => Err("usage: rustyard-compat due <index.json> <compat.json>\n       \
                   rustyard-compat test <index.json> <compat.json> <out.json> [--minutes N] [--only id,id]\n       \
-                  rustyard-compat merge <index.json> <compat.json> <out.json> <platform>=<results.json>..."
+                  rustyard-compat merge <index.json> <compat.json> <out.json> <platform>=<results.json>...\n       \
+                  rustyard-compat published-file <name> <out>"
             .into()),
     };
     match result {

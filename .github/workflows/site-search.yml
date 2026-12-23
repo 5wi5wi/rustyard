@@ -19,6 +19,7 @@ on:
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/core/src/bin/rustyard-site/**"
       - "crates/site-web/**"
+      - "crates/xtask/src/site_parity.rs"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
       - "registry/features.toml"
@@ -36,6 +37,7 @@ on:
       - "crates/core/src/bin/rustyard-site.rs"
       - "crates/core/src/bin/rustyard-site/**"
       - "crates/site-web/**"
+      - "crates/xtask/src/site_parity.rs"
       - "crates/xtask/src/site_web.rs"
       - "registry/index.json"
       - "registry/features.toml"
@@ -80,10 +82,10 @@ jobs:
           cargo xtask site-web
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- registry/index.json "$RUNNER_TEMP/site" target/site-web
       - name: Website search ranks like rustyard search
-        run: node crates/site-web/tests/parity.mjs target/debug/rustyard "$RUNNER_TEMP/site" target/site-web
+        run: cargo xtask site-parity target/debug/rustyard "$RUNNER_TEMP/site" target/site-web
       - name: Build the pages with the registry's claims
         run: |
           cargo run -q -p rustyard-core --bin rustyard-registry -- attach registry registry/index.json "$RUNNER_TEMP/features.json"
           cargo run -q -p rustyard-core --features site --bin rustyard-site -- "$RUNNER_TEMP/features.json" "$RUNNER_TEMP/site-features" target/site-web
       - name: Website feature search finds like rustyard search --need
-        run: node crates/site-web/tests/parity.mjs target/debug/rustyard "$RUNNER_TEMP/site-features" target/site-web "$RUNNER_TEMP/features.json"
+        run: cargo xtask site-parity target/debug/rustyard "$RUNNER_TEMP/site-features" target/site-web "$RUNNER_TEMP/features.json"
