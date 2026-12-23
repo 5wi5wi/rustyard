@@ -1,0 +1,17 @@
+name = "Maia"
+repository = "https://github.com/yappologistic/Maia"
+description = "A fast, keyboard-first file manager for Linux, written in Rust with egui. One binary of under 8 MB, drawn on the GPU, with split panels, tabs, live filtering, previews and background file operations."
+category = "productivity"
+gui = true
+binaries = ["maia"]
+alternatives_to = [
+  { name = "nautilus", relation = "partial",
+    notes = "Keyboard-first dual-pane file manager with live filtering, tabs and GPU-drawn UI. Missing: full GNOME integration, Places sidebar depth and some desktop portal features of Nautilus (Files). Keep Nautilus if you rely heavily on GNOME extensions or deep desktop integration.",
+    compared_on = "linux",
+    checked = "2026-12-22" },
+  { name = "dolphin", relation = "partial",
+    notes = "Keyboard-first dual-pane file manager with live filtering, tabs and GPU-drawn UI. Missing: KDE-specific features, Dolphin's panel system and some KIO integration. Keep Dolphin if you need deep Plasma integration.",
+    compared_on = "linux",
+    checked = "2026-12-22" },
+]
+keywords = ["file-manager", "file manager", "dual-pane", "split panes", "egui", "nautilus", "dolphin"]

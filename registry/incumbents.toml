@@ -2239,6 +2239,24 @@ name = "Notion"
 apps = ["Notion"]
 
 [[incumbent]]
+id = "nautilus"
+name = "Nautilus"
+maker = "GNOME"
+aliases = ["Files", "GNOME Files", "GNOME Nautilus"]
+commands = ["nautilus"]
+apps = ["Files", "Nautilus"]
+os = ["linux"]
+
+[[incumbent]]
+id = "dolphin"
+name = "Dolphin"
+maker = "KDE"
+aliases = ["KDE Dolphin"]
+commands = ["dolphin"]
+apps = ["Dolphin"]
+os = ["linux"]
+
+[[incumbent]]
 id = "vinyl"
 name = "Vinyl"
 aliases = ["Vinyl for Mac"]
