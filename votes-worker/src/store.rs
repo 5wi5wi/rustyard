@@ -210,17 +210,17 @@ pub fn clean_up(today: &str) -> Vec<Statement> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rusqlite::types::ToSqlOutput;
+    use rusqlite::types::Assign;
     use rusqlite::{Connection, Row, ToSql, params_from_iter};
 
     const TODAY: &str = "2026-12-22";
 
     impl ToSql for Value {
-        fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        fn to_sql(&self, a: Assign) -> rusqlite::Result<()> {
             match self {
-                Self::Text(s) => s.to_sql(),
+                Self::Text(s) => s.to_sql(a),
                 // D1 takes JavaScript numbers, which SQLite reads as REAL.
-                Self::Number(n) => Ok(ToSqlOutput::from(f64::from(*n))),
+                Self::Number(n) => f64::from(*n).to_sql(a),
             }
         }
     }

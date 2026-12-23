@@ -24,7 +24,7 @@ worker = { version = "0.9", features = ["d1"] }
 
 # The limits are SQL, so the tests run it.
 [dev-dependencies]
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 [profile.release]
 opt-level = "z"
