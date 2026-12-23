@@ -1,4 +1,8 @@
 name = "RBU"
 repository = "https://github.com/5wi5wi/RBU-Rust-Bulk-Uninstaller"
-alternatives_to = ["bulk-crap-uninstaller", "revo-uninstaller", "geek-uninstaller"]
+alternatives_to = [
+  "bulk-crap-uninstaller",
+  "geek-uninstaller",
+  { name = "revo-uninstaller", relation = "partial", notes = "Uninstalls programs one at a time or in bulk, forces out broken ones, cleans up leftover files and registry keys, and manages startup programs. It does not record what an installer changes and has no browser extension manager, which Revo Uninstaller Pro has. Keep Revo Uninstaller if you use those. Compared from both projects' documentation, not by running them.", compared_on = "windows", checked = "2026-12-23" },
+]
 category = "system"
