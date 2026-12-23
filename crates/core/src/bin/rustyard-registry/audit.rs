@@ -663,7 +663,7 @@ fn quoted(call: &str) -> Vec<Vec<u8>> {
     out
 }
 
-/// Where people keep keys, tokens, passwords and wallets. `sandbox.sh`
+/// Where people keep keys, tokens, passwords and wallets. `rustyard-app-check sandbox`
 /// plants a fake one at each, under the sandbox's home.
 pub const BAIT: &[&str] = &[
     ".ssh/id_ed25519",

@@ -4,7 +4,7 @@
 //! Writes `<out>/<app>/<n>.txt`: the file's name, then one path per line, or
 //! `unread` on the second line when nothing in the file could be unpacked.
 
-use crate::download::{self, Folder};
+use crate::download::{self, Folder, Purpose};
 use crate::{App, File, read_json, valid_id};
 use regex::bytes::Regex;
 use std::collections::BTreeSet;
@@ -37,7 +37,7 @@ fn crate_paths(file: &File, dir: &Path, crate_path: &Regex) -> Option<BTreeSet<V
     let archive = dir.join("download");
     std::fs::create_dir_all(&unpacked).ok()?;
     download::fetch(file, &archive).ok()?;
-    let _ = download::unpack(&file.name, &archive, &unpacked);
+    let _ = download::unpack(&file.name, &archive, &unpacked, Purpose::Read);
     let files = download::files(&unpacked);
     if files.is_empty() {
         return None;

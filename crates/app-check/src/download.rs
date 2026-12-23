@@ -1,4 +1,4 @@
-//! Downloads and unpacks what a submitted app installs. Nothing in it runs.
+//! Downloads and unpacks what a submitted app installs.
 
 use crate::File;
 use sha2::{Digest, Sha256};
@@ -47,6 +47,14 @@ fn sha256(path: &Path) -> io::Result<String> {
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// What the unpacked files are for. An AppImage is opened to read the programs
+/// in it, but runs as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Read,
+    Run,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Format {
     Tar,
@@ -59,7 +67,7 @@ enum Format {
     Program,
 }
 
-fn format(name: &str) -> Format {
+fn format(name: &str, purpose: Purpose) -> Format {
     let ends = |endings: &[&str]| endings.iter().any(|e| name.ends_with(e));
     if ends(&[
         ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.bz2", ".tbz2", ".tar.zst", ".tar",
@@ -75,8 +83,9 @@ fn format(name: &str) -> Format {
         Format::Gzip
     } else if ends(&[".xz"]) {
         Format::Xz
-    } else if ends(&[".dmg", ".msi", ".AppImage", ".appimage"])
-        || (ends(&[".exe"]) && (name.contains("setup") || name.contains("installer")))
+    } else if purpose == Purpose::Read
+        && (ends(&[".dmg", ".msi", ".AppImage", ".appimage"])
+            || (ends(&[".exe"]) && (name.contains("setup") || name.contains("installer"))))
     {
         Format::SevenZip
     } else {
@@ -84,9 +93,9 @@ fn format(name: &str) -> Format {
     }
 }
 
-pub fn unpack(name: &str, file: &Path, to: &Path) -> io::Result<()> {
+pub fn unpack(name: &str, file: &Path, to: &Path, purpose: Purpose) -> io::Result<()> {
     let program = to.join("program");
-    match format(name) {
+    match format(name, purpose) {
         Format::Tar => run(Command::new("tar")
             .arg("-xf")
             .arg(file)
@@ -198,8 +207,9 @@ mod tests {
             ("a.exe", Format::Program),
             ("setup", Format::Program),
         ] {
-            assert_eq!(format(name), wanted, "{name}");
+            assert_eq!(format(name, Purpose::Read), wanted, "{name}");
         }
+        assert_eq!(format("a.AppImage", Purpose::Run), Format::Program);
     }
 
     #[test]

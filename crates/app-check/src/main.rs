@@ -5,6 +5,7 @@
 //! - `kept-reviews` fetches the source reviews earlier runs kept.
 //! - `clone` fetches each app's source and `crates` lists the crates its
 //!   programs were built with.
+//! - `sandbox` runs each app's Linux programs, cut off from everything.
 //! - `collect` picks the files Claude reads.
 //! - `inspect` runs the free checks: cargo-deny, the fixed rules and the build.
 //! - `source` has Claude read what `collect` picked, once every other check of
@@ -15,7 +16,7 @@
 //! All read the apps from the `review` job's `review.json` (`source` from the
 //! one `rustyard-registry before-source` adds the free checks to) and find each one's
 //! clone in `<src-root>/<id>`. `inspect` and `source` write one part per app
-//! and check for the `verdict` job. None builds or runs the app's code.
+//! and check for the `verdict` job. Only `sandbox` runs any of the app's code.
 
 mod build;
 mod clone;
@@ -28,6 +29,7 @@ mod kept;
 mod kept_reviews;
 mod patches;
 mod review;
+mod sandbox;
 
 use collect::Collected;
 use serde::{Deserialize, Serialize};
@@ -54,6 +56,7 @@ struct Target {
     owner: String,
     repo: String,
     tag: Option<String>,
+    linux: Option<File>,
     #[serde(default)]
     files: Vec<File>,
 }
@@ -106,6 +109,7 @@ pub const FLAGS: &str = "Red flags";
 const USAGE: &str = "usage: rustyard-app-check kept-reviews <pull-request> <out-dir> \
 | clone <review.json> <src-root> \
 | crates <review.json> <out-dir> \
+| sandbox <review.json> <runs-dir> <bait-list> \
 | collect <review.json> <src-root> <files.json> \
 | inspect <review.json> <src-root> <crates-dir> <deny.toml> <out.json> \
 | source <review.json> <files.json> <out.json>";
@@ -125,6 +129,7 @@ async fn main() -> ExitCode {
         ["kept-reviews", pr, out] => kept_reviews::fetch(pr, Path::new(out)),
         ["clone", review, root] => clone::clone_all(review, Path::new(root)),
         ["crates", review, out] => crates::list_all(review, Path::new(out)),
+        ["sandbox", review, runs, bait] => sandbox::run_all(review, Path::new(runs), Path::new(bait)),
         ["collect", review, root, out] => collect_all(review, Path::new(root), out).await,
         ["inspect", review, root, crates, deny_toml, out] => {
             inspect_all(review, Path::new(root), Path::new(crates), Path::new(deny_toml), out).await
