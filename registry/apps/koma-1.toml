@@ -1,0 +1,22 @@
+name = "Koma-1"
+repository = "https://github.com/Nukvah/Koma-1"
+description = "A self-hosted server for manga, comics and books that you read in the browser on a computer, tablet or phone."
+category = "server"
+icon = "https://raw.githubusercontent.com/Nukvah/Koma-1/HEAD/crates/koma/assets/brand/app-512.png"
+gui = true
+alternatives_to = [
+  { name = "komga", relation = "partial",
+    notes = "Covers a manga, comic and book library read in the browser, with an account for each person. Missing: OPDS, Kobo sync, KOReader sync and age restrictions. Keep Komga if you read in other apps or on an e-reader. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-23" },
+  { name = "kavita", relation = "partial",
+    notes = "Covers a manga, comic and book library read in the browser, with an account for each person. Missing: OPDS, Kobo sync, KOReader sync, age restrictions, and highlights and notes in EPUB books. Keep Kavita if you read in other apps or on an e-reader, or annotate books. Compared from both projects' documentation, not by running them.",
+    compared_on = "windows",
+    checked = "2026-12-23" },
+]
+keywords = ["ebooks", "comic reader", "epub", "cbz", "cbr", "media server"]
+
+[install.windows]
+type = "exe"
+asset_pattern = "Koma-1-*-setup.exe"
+arches = ["x86_64"]

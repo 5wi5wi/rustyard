@@ -2273,3 +2273,12 @@ os = ["macos"]
 id = "gron"
 name = "gron"
 commands = ["gron"]
+
+[[incumbent]]
+id = "komga"
+name = "Komga"
+apps = ["Komga"]
+
+[[incumbent]]
+id = "kavita"
+name = "Kavita"
