@@ -1,5 +1,5 @@
 name = "WinRust"
-repository = "https://github.com/The-Rustceeans/WinRust"
+repository = "https://github.com/HuhDept/WinRust"
 alternatives_to = ["file-explorer"]
 category = "system"
 gui = true
