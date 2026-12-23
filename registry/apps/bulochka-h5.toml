@@ -1,0 +1,14 @@
+name = "Bulochka-h5"
+repository = "https://github.com/Atatapupu/bulochka-h5"
+icon = "https://raw.githubusercontent.com/Atatapupu/bulochka-h5/main/icon.png"
+category = "data"
+alternatives_to = [
+  { name = "hand2note", relation = "partial", notes = "Strictly local offline poker hand-history analytics (500M+ hands in memory-mapped .pddb storage + SQLite without PostgreSQL/ClickHouse), custom stat compiler, native and Hand2Note 3-compatible popups, 13x13 range matrices, sizing distributions, visual hand replayer, multi-room parsers (15+ poker sites), Anti-Fraud screening, and an offline Python ctypes SDK. Missing: live HUD at poker tables and real-time hand capture. Keep Hand2Note if you need a real-time HUD while playing.", compared_on = "windows", checked = "2026-12-22" },
+]
+gui = true
+keywords = ["poker", "hud", "hand-history", "popups", "mtt", "replayer"]
+
+[install.windows]
+type = "msi"
+asset_pattern = "Bulochka-h5-Setup-*.msi"
+arches = ["x86_64"]
