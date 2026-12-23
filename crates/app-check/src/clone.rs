@@ -1,6 +1,3 @@
-//! Fetches each submitted app's source at its release tag, for the jobs that
-//! read it. No hook of the repository runs.
-
 use crate::{App, read_json, valid_id};
 use std::path::Path;
 use std::process::Command;

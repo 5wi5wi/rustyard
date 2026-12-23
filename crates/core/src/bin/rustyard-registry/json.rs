@@ -1,5 +1,3 @@
-//! JSON files that commands hand to each other.
-
 use std::path::Path;
 
 pub(super) fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Vec<String>> {

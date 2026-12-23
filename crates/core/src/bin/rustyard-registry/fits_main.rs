@@ -1,6 +1,3 @@
-//! Whether a pull request that changes only files under `registry/` still
-//! fits the current main, which other merges may have changed since its CI ran.
-
 use super::validate::{partials, print_valid};
 use rustyard_core::policy::{now_secs, rfc3339};
 use std::path::{Path, PathBuf};
@@ -8,7 +5,6 @@ use std::process::{Command, Stdio};
 
 const REPO: &str = "rustyardorg/rustyard";
 
-/// Run it in a clone of the repository whose `origin` is that repository.
 pub(super) fn fits_main(pr: &str) -> Result<(), Vec<String>> {
     let work = Folder::new().map_err(|e| vec![e])?;
     let laid = lay_over_main(pr, &work.0).map_err(|e| vec![e])?;
@@ -112,7 +108,7 @@ fn app_id(file: &str) -> Option<&str> {
     (!id.is_empty() && id.bytes().all(plain)).then_some(id)
 }
 
-/// `--depth` would turn a full local clone into a shallow one.
+// EXTERNAL: `git fetch --depth` turns a full local clone into a shallow one.
 fn fetch(what: &str, shallow: bool) -> Result<(), String> {
     let mut args = vec!["fetch", "-q"];
     args.extend(shallow.then_some("--depth=1"));

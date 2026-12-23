@@ -1,12 +1,7 @@
-//! Downloads for several installs at once. Everything after the download
-//! still happens one install at a time, in the order asked for.
-
 use super::*;
 use std::sync::{Mutex, mpsc};
 
 const AT_ONCE: usize = 4;
-/// Downloads under way or waiting for their turn. Without a limit, a slow
-/// install would fill the disk with everything that comes after it.
 const AHEAD: usize = 8;
 
 /// [`fetch`] for each of `plans`, a few at a time, while `place` gets them on
@@ -43,7 +38,7 @@ pub fn fetch_ahead<R: FnMut(Progress)>(
     );
 }
 
-fn in_order<T: Send>(wanted: &[bool], fetch: impl Fn(usize) -> T + Sync, mut place: impl FnMut(usize, Option<T>)) {
+fn in_order<T: Send>(wanted: &[bool], fetch: impl Fn(usize) -> T + Sync, place: impl FnMut(usize, Option<T>)) {
     let (free, room) = mpsc::channel();
     for _ in 0..AHEAD {
         let _ = free.send(());
@@ -77,17 +72,23 @@ fn in_order<T: Send>(wanted: &[bool], fetch: impl Fn(usize) -> T + Sync, mut pla
         for _ in 0..workers {
             s.spawn(work);
         }
-        // Owned here, so that the workers stop waiting for room if `place` panics.
-        let free = free;
-        for (i, download) in waiting.into_iter().enumerate() {
-            let download = download.map(|d| d.recv().expect("the download reports back"));
-            let fetched = download.is_some();
-            place(i, download);
-            if fetched {
-                let _ = free.send(());
-            }
-        }
+        place_each(waiting, free, place);
     });
+}
+
+fn place_each<T>(
+    waiting: Vec<Option<mpsc::Receiver<T>>>,
+    free: mpsc::Sender<()>,
+    mut place: impl FnMut(usize, Option<T>),
+) {
+    for (i, download) in waiting.into_iter().enumerate() {
+        let download = download.map(|d| d.recv().expect("the download reports back"));
+        let fetched = download.is_some();
+        place(i, download);
+        if fetched {
+            let _ = free.send(());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -101,8 +102,6 @@ mod tests {
     use std::io::Write;
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
-    /// Runs `n` pretend downloads and returns the most that ran at once, the
-    /// most kept ahead of the one being placed, and the order they were placed in.
     fn run(wanted: &[bool], first_is_slow: bool) -> (usize, usize, Vec<usize>) {
         let (running, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
         let (held, most_held) = (AtomicUsize::new(0), AtomicUsize::new(0));
@@ -137,6 +136,16 @@ mod tests {
         assert!((2..=AT_ONCE).contains(&most), "{most}");
         assert_eq!(held, AHEAD, "a slow first download does not let the rest fill the disk");
         assert_eq!(placed, (0..20).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_panic_while_placing_stops_the_waiting_downloads() {
+        let (ended, end) = mpsc::channel();
+        thread::spawn(move || {
+            let placing = std::panic::AssertUnwindSafe(|| in_order(&[true; 20], |i| i, |_, _| panic!("cannot place")));
+            let _ = ended.send(std::panic::catch_unwind(placing).is_err());
+        });
+        assert_eq!(end.recv_timeout(Duration::from_secs(10)), Ok(true));
     }
 
     #[test]
@@ -192,8 +201,6 @@ mod tests {
         fs::read_dir(&paths.staging).map_or(0, Iterator::count)
     }
 
-    /// A missing file and one with the wrong bytes fail alone; the apps around
-    /// them, two of them the same app, are installed.
     #[cfg(unix)]
     #[test]
     fn one_failure_does_not_touch_the_others() {

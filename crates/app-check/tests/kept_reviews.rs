@@ -1,14 +1,9 @@
-//! `rustyard-app-check kept-reviews` with a stand-in for `gh`: it may hand
-//! back only a review that the New app check itself kept.
-
 #![cfg(unix)]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Artifact ids and run ids are the same number. `$STORE/<id>.zip` is an
-/// artifact's content and `$STORE/<id>.run` its run.
 const GH: &str = r#"#!/usr/bin/env bash
 case "$2" in
   *"/artifacts?name=source-reviews-7&per_page=100") cat "$STORE/artifacts.json" ;;
@@ -75,7 +70,6 @@ fn store(dir: &Path, artifacts: &[Artifact]) {
     }
 }
 
-/// The id of the artifact it fetched, if any.
 fn fetched(dir: &Path) -> Option<String> {
     let bin = dir.join("bin");
     std::fs::create_dir_all(&bin).unwrap();

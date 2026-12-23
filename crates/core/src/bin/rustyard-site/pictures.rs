@@ -1,5 +1,3 @@
-//! Logos and other pictures from elsewhere, shrunk and served by the site.
-
 use rustyard_core::parallel;
 use rustyard_core::registry::Index;
 use sha2::{Digest, Sha256};
@@ -8,16 +6,10 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::LazyLock;
 
-/// Logos are shown at 44 CSS pixels; twice that stays sharp on high-density
-/// screens.
 pub(super) const ICON_SIZE: u32 = 88;
-/// Logos are other people's files, so their size is capped before and while
-/// decoding them.
 const ICON_MAX_DOWNLOAD: u64 = 4 * 1024 * 1024;
 const ICON_MAX_SIDE: u32 = 4096;
 
-/// Shrink a downloaded picture to at most `side` square (the page shows it
-/// whole, `object-fit: contain`) and encode it as a PNG.
 fn shrink_icon(bytes: &[u8], side: u32) -> Option<Vec<u8>> {
     use image::{ImageFormat, ImageReader, Limits, codecs::png, imageops::FilterType};
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
@@ -33,8 +25,6 @@ fn shrink_icon(bytes: &[u8], side: u32) -> Option<Vec<u8>> {
     if img.width() > side || img.height() > side {
         img = img.resize(side, side, FilterType::Lanczos3);
     }
-    // Most logos are opaque, often with an alpha channel all the same:
-    // dropping it saves a quarter of the pixels.
     let rgba = img.to_rgba8();
     let img = if rgba.pixels().any(|p| p[3] < 255) {
         image::DynamicImage::ImageRgba8(rgba)
@@ -47,10 +37,6 @@ fn shrink_icon(bytes: &[u8], side: u32) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Fetch every logo once, shrink it and write it under `out/icons/` with a
-/// name from its contents, then point the apps at that copy, so visitors never
-/// load a logo from elsewhere. A logo that cannot be fetched or read is
-/// dropped, and its tile shows a letter instead.
 pub(super) fn local_icons(index: &mut Index, out: &Path) -> rustyard_core::Result<()> {
     let urls: BTreeSet<String> = index
         .apps
@@ -83,17 +69,13 @@ fn pictures_setting() -> String {
     std::env::var("RUSTYARD_PICTURES").unwrap_or_default()
 }
 
-/// Where each logo in [`PROGRAM_LOGOS`] is from and who licensed it.
 const LOGO_RECORDS: &str = include_str!("../../../../../site/programs/logos.toml");
 
-/// The licence texts that must go with the logos, as (address, text).
 pub(super) const LOGO_NOTICES: (&str, &str) = (
     "icons/programs/NOTICES.txt",
     include_str!("../../../../../site/programs/NOTICES.txt"),
 );
 
-/// Logos of programs on /alternatives/, by the program's id, as their owners
-/// published them.
 const PROGRAM_LOGOS: [(&str, &[u8]); 12] = [
     ("bash", include_bytes!("../../../../../site/programs/bash.png")),
     (
@@ -118,8 +100,6 @@ const PROGRAM_LOGOS: [(&str, &[u8]); 12] = [
     ("zsh", include_bytes!("../../../../../site/programs/zsh.png")),
 ];
 
-/// The file logos.toml. Its entries are read one by one, so that an error can
-/// name the logo it is about.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LogoRecords {
@@ -127,7 +107,6 @@ struct LogoRecords {
     logo: Vec<toml::Table>,
 }
 
-/// An entry of logos.toml, which explains the fields.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct LogoRecord {
@@ -139,25 +118,18 @@ pub(super) struct LogoRecord {
     statement: String,
 }
 
-/// A program's logo, ready to show and to credit.
 pub(super) struct ProgramLogo {
     pub(super) record: LogoRecord,
-    /// Where the site serves it: `icons/programs/git.png`.
     pub(super) file: String,
-    /// The logo made smaller (see [`shrink_icon`]).
     pub(super) png: Vec<u8>,
 }
 
-/// The logos by program id, or what is wrong with them. [`crate::generate::build`] stops on an
-/// error, so the pages can rely on the logos.
 pub(super) fn program_logos() -> &'static rustyard_core::Result<BTreeMap<String, ProgramLogo>> {
     static LOGOS: LazyLock<rustyard_core::Result<BTreeMap<String, ProgramLogo>>> =
         LazyLock::new(|| read_logos(LOGO_RECORDS, &PROGRAM_LOGOS, LOGO_NOTICES.1));
     &LOGOS
 }
 
-/// Pairs each logo in `files` with its entry in `records`. A logo is only
-/// shown with a complete one, because the licence decides whether it may be.
 fn read_logos(
     records: &str,
     files: &[(&str, &[u8])],
@@ -215,7 +187,6 @@ fn read_logos(
     Ok(logos)
 }
 
-/// Whether there is text under the heading `== <id>`.
 fn has_notice(notices: &str, id: &str) -> bool {
     let heading = format!("== {id}");
     notices
@@ -226,17 +197,12 @@ fn has_notice(notices: &str, id: &str) -> bool {
         .any(|line| !line.trim().is_empty())
 }
 
-/// A picture from elsewhere, shrunk and saved on the site.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Picture {
-    /// Where the site serves it, such as `/icons/0a1b2c3d4e5f6071.png`.
     pub(super) path: String,
     pub(super) png: Vec<u8>,
 }
 
-/// Fetch each picture, shrink it and write it under `out/<folder>/` with a
-/// name from its contents. The ones that cannot be fetched or read are left
-/// out of the map.
 pub(super) fn local_pictures(urls: &[String], out: &Path, folder: &str) -> BTreeMap<String, Picture> {
     let dir = out.join(folder);
     if urls.is_empty() || pictures_setting() == "skip" || std::fs::create_dir_all(&dir).is_err() {

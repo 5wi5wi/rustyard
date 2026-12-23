@@ -1,6 +1,3 @@
-//! Looks applications up on GitHub: the repository, its license and funding,
-//! and the release to offer.
-
 use super::icon;
 use super::release_files::{Files, files};
 use super::validate::{select, validate, without_blocked};
@@ -39,8 +36,7 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
 
     let crate_name = match m.packages.get("cargo") {
         Some(c) => Some(c.clone()),
-        // Versions before this rule install an application from this crate, and
-        // it can be someone else's.
+        // EXTERNAL: Rustyard versions people already have install an application from this crate, and it can be someone else's.
         None if m.kind == Kind::Application => None,
         None => github::raw_file(owner, repo, &info.default_branch, "Cargo.toml")
             .ok()
@@ -154,7 +150,6 @@ pub(super) fn enrich(m: Manifest, policy: &Policy) -> Result<Option<Resolved>, S
     }))
 }
 
-/// The sha256 of each file of `release` that a GitHub Actions bot uploaded.
 pub(super) fn by_actions(release: &github::Release) -> Vec<String> {
     release
         .assets
@@ -165,8 +160,6 @@ pub(super) fn by_actions(release: &github::Release) -> Vec<String> {
         .collect()
 }
 
-/// An icon among the repository's own files, for an application with no
-/// `icon` and no organisation avatar.
 fn repo_icon(owner: &str, repo: &str, branch: &str, m: &Manifest) -> Option<String> {
     let paths = github::file_paths(owner, repo, branch)
         .map_err(|e| eprintln!("{}: listing files for an icon: {e}", m.id))
@@ -184,13 +177,9 @@ fn repo_icon(owner: &str, repo: &str, branch: &str, m: &Manifest) -> Option<Stri
 
 pub(super) struct Resolved {
     pub(super) app: App,
-    /// What installs on each platform, for the log.
     pub(super) report: Vec<String>,
-    /// For a maintainer to look at.
     pub(super) warn: Vec<String>,
-    /// The funding file could not be read, so `app.meta.funding` says nothing.
     pub(super) funding_unknown: bool,
-    /// The name of each release file GitHub Actions uploaded.
     pub(super) by_actions: Vec<String>,
     pub(super) default_branch: String,
 }
@@ -201,9 +190,6 @@ struct Picked {
     all_blocked: bool,
 }
 
-/// The release to offer: `latest`, unless `security.toml` blocks it. Then
-/// the newest recent release that is not blocked. `recent` is called only
-/// when `latest` is blocked.
 fn pick_release(
     id: &str,
     latest: Option<github::Release>,
@@ -258,9 +244,7 @@ pub(super) fn check(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     Ok(())
 }
 
-/// The donation links in the repository's funding file, else in the
-/// owner's `.github` repository, where GitHub also looks. An error when the
-/// answer is unknown, not when there is no file.
+// EXTERNAL: GitHub also looks for the funding file in the owner's `.github` repository.
 fn funding_links(owner: &str, repo: &str, branch: &str) -> rustyard_core::Result<Vec<funding::Link>> {
     let text = funding_text(
         |repo, branch, path| github::raw_file(owner, repo, branch, path),
@@ -270,8 +254,6 @@ fn funding_links(owner: &str, repo: &str, branch: &str) -> rustyard_core::Result
     Ok(text.map(|t| funding::parse(&t)).unwrap_or_default())
 }
 
-/// The funding file `read` finds first. A file that could not be read may be
-/// the one that counts, so it stops the search rather than being skipped.
 fn funding_text(
     read: impl Fn(&str, &str, &str) -> rustyard_core::Result<Option<String>>,
     repo: &str,
@@ -291,10 +273,7 @@ fn funding_text(
     }
 }
 
-/// Rustyard lists open-source applications only. `Ok(Some(_))` is a line
-/// for the reviewer when GitHub cannot tell which license the repository
-/// has. `root` lists the repository's top level, read only when GitHub
-/// found no license, since it misses some layouts (a `LICENSES` folder).
+// EXTERNAL: GitHub finds no license in some layouts, such as a `LICENSES` folder.
 fn license_check(
     license: Option<&github::License>,
     root: impl FnOnce() -> Result<Vec<String>, String>,
@@ -315,7 +294,6 @@ fn is_license_name(name: &str) -> bool {
     ["LICENSE", "LICENCE", "COPYING"].iter().any(|p| n.starts_with(p))
 }
 
-/// Fetch and check every application, printing what each installs per platform.
 fn resolve(manifests: Vec<Manifest>, policy: &Policy) -> Result<Vec<Resolved>, Vec<String>> {
     let (resolved, failed) = resolve_each(manifests, policy);
     if failed.is_empty() {
@@ -325,7 +303,6 @@ fn resolve(manifests: Vec<Manifest>, policy: &Policy) -> Result<Vec<Resolved>, V
     }
 }
 
-/// Like [`resolve`], with each application that failed apart: its id and why.
 pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Resolved>, Vec<(String, String)>) {
     let results = parallel::map(&manifests, 8, |m| enrich(m.clone(), policy));
     let mut resolved = Vec::new();
@@ -364,11 +341,9 @@ pub(super) fn resolve_each(manifests: Vec<Manifest>, policy: &Policy) -> (Vec<Re
     (resolved, failed)
 }
 
-/// Whether the crate `name` on crates.io is the program from this repository.
-/// Anyone can publish a name that another project only uses in its Cargo.toml,
-/// and Rustyard would install it. No answer counts as no.
+// EXTERNAL: anyone can publish a crate under a name that another project only uses in its Cargo.toml.
 fn on_crates_io(name: &str, owner: &str, repo: &str) -> bool {
-    // crates.io allows one request a second.
+    // EXTERNAL: crates.io allows one request a second.
     static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let turn = TURN.lock();
     let reply = net::get_text(&format!("https://crates.io/api/v1/crates/{name}"));
@@ -377,8 +352,6 @@ fn on_crates_io(name: &str, owner: &str, repo: &str) -> bool {
     reply.is_ok_and(|json| is_program_from(&json, owner, repo))
 }
 
-/// Read a crates.io reply: the crate names this repository as its own, and
-/// its default version has a program to install.
 fn is_program_from(json: &str, owner: &str, repo: &str) -> bool {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
         return false;
@@ -404,7 +377,6 @@ mod tests {
 
     #[test]
     fn check_still_validates_the_whole_registry() {
-        // `two` duplicates `one`'s repository, so checking no application at all must still fail.
         let dir = registry("whole", &[("one", "a/one"), ("two", "a/one"), ("three", "a/three")]);
         let errors = check(&dir, &[]).unwrap_err();
         std::fs::remove_dir_all(dir).unwrap();
@@ -539,7 +511,6 @@ mod tests {
         assert!(!ours(r#""https://gitlab.com/owner/tool""#));
         assert!(!ours(r#""https://github.com/owner/tool-fork""#));
         assert!(!ours("null"));
-        // A library with that name has nothing to run.
         let library = reply(r#""https://github.com/owner/tool""#, "[]");
         assert!(!is_program_from(&library, "Owner", "Tool"));
         assert!(!is_program_from(

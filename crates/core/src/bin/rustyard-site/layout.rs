@@ -1,5 +1,3 @@
-//! The page around every page's content, and the parts pages share.
-
 use crate::rustyard::{PRIVACY, REPO, SITE, TO_REPO, own_stars};
 use crate::static_files::asset;
 use crate::text::{esc, stars};
@@ -7,18 +5,14 @@ use rustyard_core::credits;
 use rustyard_core::platform::Os;
 use serde_json::{Value, json};
 
-/// A pixel moon, shown in the light theme, and a pixel sun, shown in the dark.
 const THEME_ICONS: &str = r#"<svg class="moon" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M4 0h4v1h-4zM2 1h3v1h-3zM1 2h3v1h-3zM1 3h2v1h-2zM0 4h3v1h-3zM0 5h3v1h-3zM0 6h3v1h-3zM0 7h3v1h-3zM1 8h3v1h-3zM10 8h1v1h-1zM1 9h4v1h-4zM8 9h3v1h-3zM2 10h8v1h-8zM4 11h4v1h-4z"/></svg><svg class="sun" viewBox="0 0 12 12" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 0h2v1h-2zM1 1h1v1h-1zM5 1h2v1h-2zM10 1h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM4 3h4v1h-4zM3 4h6v1h-6zM0 5h2v1h-2zM3 5h6v1h-6zM10 5h2v1h-2zM0 6h2v1h-2zM3 6h6v1h-6zM10 6h2v1h-2zM3 7h6v1h-6zM4 8h4v1h-4zM2 9h1v1h-1zM9 9h1v1h-1zM1 10h1v1h-1zM5 10h2v1h-2zM10 10h1v1h-1zM5 11h2v1h-2z"/></svg>"#;
 
-/// Where [`layout`] puts the page's script, which [`with_script`] fills in.
 pub(super) const SCRIPT_SLOT: &str = "<!-- script -->\n";
 
 pub(super) fn with_script(page: &str, tag: Option<&str>) -> String {
     page.replacen(SCRIPT_SLOT, tag.unwrap_or_default(), 1)
 }
 
-/// One of the README's pixel-art icons. They are drawn on a grid of 3-pixel
-/// squares, so they stay sharp at 36 and 54 pixels.
 pub(super) fn pixel(name: &str) -> String {
     format!(
         r#"<img class="px" src="{}" width="54" height="54" alt="">"#,
@@ -26,7 +20,6 @@ pub(super) fn pixel(name: &str) -> String {
     )
 }
 
-/// Cards of an icon, a title and a line of HTML, as the README lays them out.
 pub(super) fn features(items: &[(&str, &str, &str)]) -> String {
     let cards: String = items
         .iter()
@@ -35,8 +28,6 @@ pub(super) fn features(items: &[(&str, &str, &str)]) -> String {
     format!("<ul class=\"features\">\n{cards}</ul>\n")
 }
 
-/// A line icon from the site's own set, drawn on a 24-unit grid in the text
-/// colour. Decorative: what it stands for is always in the text beside it.
 pub(super) fn icon(name: &str) -> String {
     let paths = match name {
         "search" => r#"<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>"#,
@@ -54,7 +45,6 @@ pub(super) fn icon(name: &str) -> String {
     format!(r#"<svg class="i" viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>"#)
 }
 
-/// GitHub's mark, filled in the text colour. Decorative like [`icon`].
 pub(super) fn github_mark() -> &'static str {
     r#"<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.83-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>"#
 }
@@ -63,7 +53,6 @@ fn discord_mark() -> &'static str {
     r#"<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"/></svg>"#
 }
 
-/// A star count with its icon, read out as "97.2k GitHub stars".
 pub(super) fn star_count(n: u64) -> String {
     format!(
         r#"<span class="count" title="GitHub stars">{}{}<span class="sr"> GitHub stars</span></span>"#,
@@ -72,7 +61,6 @@ pub(super) fn star_count(n: u64) -> String {
     )
 }
 
-/// "Apps / Terminal / Zed", the last one the current page.
 pub(super) fn trail(steps: &[(&str, Option<&str>)]) -> String {
     let parts: Vec<String> = steps
         .iter()
@@ -87,12 +75,11 @@ pub(super) fn trail(steps: &[(&str, Option<&str>)]) -> String {
     )
 }
 
-/// Facts for search engines (schema.org). `<` is escaped so that no text can
-/// end the script element.
 pub(super) fn json_ld(graph: Vec<Value>) -> String {
     let data = json!({ "@context": "https://schema.org", "@graph": graph });
     format!(
         "<script type=\"application/ld+json\">{}</script>\n",
+        // EXTERNAL: HTML ends a script element at `</script`, even inside a JSON string.
         data.to_string().replace('<', "\\u003c")
     )
 }
@@ -108,16 +95,12 @@ pub(super) fn breadcrumbs(steps: &[(&str, &str)]) -> Value {
     json!({ "@type": "BreadcrumbList", "itemListElement": items })
 }
 
-/// Where to read about and add to the project, for the closing pitch and the
-/// footer.
 pub(super) fn project_links() -> String {
     format!(
         r#"<a href="/agents/#mcp">MCP server</a><a href="/agents/#api">API</a><a {TO_REPO} href="{REPO}/tree/main/registry">Registry</a><a {TO_REPO} href="{REPO}/blob/main/CONTRIBUTING.md">Add an app</a><a href="/discord/">Discord</a>"#
     )
 }
 
-/// The page around `body`: the header, and the footer with its pixel-art
-/// yard. The front page's hero shares the header's warm ground.
 pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> String {
     let (title, description) = (esc(title), esc(description));
     let count = own_stars().map(|n| format!(", {} stars", stars(n))).unwrap_or_default();
@@ -194,7 +177,6 @@ pub(super) fn layout(title: &str, description: &str, path: &str, body: &str) -> 
     )
 }
 
-/// A section's heading, one line on what it holds, and a link to all of it.
 pub(super) fn shelf_head(title: &str, about: &str, more: Option<(&str, &str)>) -> String {
     let more = more
         .map(|(label, href)| {
@@ -217,8 +199,6 @@ pub(super) fn shelf_head(title: &str, about: &str, more: Option<(&str, &str)>) -
     )
 }
 
-/// A command to run in a terminal. crates/site-web adds a button that copies
-/// what is in its `<code>`, so the prompt stays outside.
 pub(super) fn command(cmd: &str, class: &str) -> String {
     let class = if class.is_empty() {
         String::new()
@@ -347,7 +327,6 @@ mod tests {
             assert!(about.contains(&format!(r#"href="{}""#, p.github)), "{}", p.name);
             if let Some(l) = p.linkedin {
                 assert!(about.contains(&format!(r#"href="{l}">LinkedIn</a>"#)), "{}", p.name);
-                // In the structured data too, so search engines link the profiles.
                 assert!(about.contains(&format!(r#""{l}""#)), "{}", p.name);
             }
         }

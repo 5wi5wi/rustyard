@@ -1,14 +1,8 @@
-//! The Worker keeps the last good index. A new one that lost more than half of
-//! its apps or programs is refused: a registry does not shrink like that, a
-//! broken build does.
-
 use rustyard_core::registry::Index;
 
-/// The index is under 1 MB; anything far larger is not the registry.
 pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 
 const REFRESH_MS: f64 = 10.0 * 60.0 * 1000.0;
-/// After a failed first fetch, wait this long before trying again.
 const RETRY_MS: f64 = 60.0 * 1000.0;
 pub const FETCH_TIMEOUT_MS: u64 = 10_000;
 const ABANDONED_MS: f64 = 1.5 * FETCH_TIMEOUT_MS as f64;
@@ -47,7 +41,7 @@ pub fn accept(bytes: &[u8], previous: Option<&Index>) -> Result<Index, String> {
     if let Some(p) = previous {
         shrunk("apps", index.apps.len(), p.apps.len())?;
         shrunk("programs", index.incumbents.len(), p.incumbents.len())?;
-        // RFC 3339 times in UTC compare as text.
+        // EXTERNAL: RFC 3339 times in UTC with the same precision sort by time as text.
         if index.generated_at < p.generated_at {
             return Err(format!(
                 "index.json from {} is older than the copy in use ({})",

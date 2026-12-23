@@ -1,7 +1,3 @@
-//! The front page's search. The page carries the registry cut down to what
-//! search reads; the browser runs the same [`search::search`] and
-//! [`search::find`] as `rustyard search`, so both rank alike.
-
 use rustyard_core::api::{self, Coverage};
 use rustyard_core::features::Feature;
 use rustyard_core::platform::Os;
@@ -11,7 +7,6 @@ use rustyard_core::wording;
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 
-/// The registry the front page carries, ready to search.
 #[wasm_bindgen]
 pub struct Search {
     index: Index,
@@ -19,7 +14,6 @@ pub struct Search {
 
 #[wasm_bindgen]
 impl Search {
-    /// Reads the page's search data (`search_data` in rustyard-site).
     #[wasm_bindgen(constructor)]
     pub fn new(data: &str) -> Result<Search, JsError> {
         Ok(Search::from_index(serde_json::from_str(data)?))
@@ -34,7 +28,7 @@ impl Search {
     }
 
     /// Apps for `query` known to have every feature in `need` (ids, comma
-    /// separated), as `rustyard search --need` finds them, as JSON:
+    /// separated), as JSON:
     /// `{"hits": [{"id", "category", "score", "replaces", "coverage"}],
     /// "unknown_left_out"}`. `category` and `works_on` narrow the apps, and
     /// `unknown_left_out` counts only those.
@@ -73,9 +67,8 @@ fn hit_json(h: &Hit) -> Value {
     })
 }
 
-/// A search for the catalog: `need` holds feature ids, comma separated.
-/// With a system picked in `works_on`, claims are read for that system, as
-/// the API's `os` does, else for the visitor's `os`.
+/// `need` holds feature ids, comma separated. Claims are read for `works_on`
+/// when it is given, else for `os`.
 pub fn query_for(
     text: &str,
     os: Option<Os>,
@@ -98,7 +91,6 @@ pub fn query_for(
     }
 }
 
-/// The ids in a comma-separated list, each once.
 pub fn need_ids(list: &str) -> Vec<String> {
     let mut ids: Vec<String> = Vec::new();
     for id in list.split(',').map(str::trim).filter(|id| !id.is_empty()) {
@@ -122,21 +114,15 @@ impl Search {
         search::find(&self.index, q)
     }
 
-    /// The features `q` needs that the index lists.
     pub fn needed(&self, q: &Query) -> Vec<&Feature> {
         q.need.iter().filter_map(|id| self.index.feature(id)).collect()
     }
 
-    /// What a card says of the features `q` needs, when it does not fully
-    /// have them all: "Split panes partly, Themes unknown".
     pub fn cover_note(&self, coverage: &Coverage) -> String {
         wording::coverage_note(&self.index, coverage, false)
     }
 
-    /// The line under the count when apps are left out, or kept, only
-    /// because no claim says whether they have a needed feature, and what
-    /// its button says. `kept` counts such apps among the hits. `None` when
-    /// no app is.
+    /// The line and its button's label. `kept` counts the hits no claim speaks of.
     pub fn unknown_line(&self, q: &Query, found: &Found, kept: usize) -> Option<(String, &'static str)> {
         let listed = found.hits.len();
         match q.include_unknown {
@@ -150,8 +136,6 @@ impl Search {
         }
     }
 
-    /// What to say when the features `q` needs leave no app. `None` when it
-    /// needs none.
     pub fn nothing_known(&self, q: &Query) -> Option<String> {
         if q.need.is_empty() {
             return None;
@@ -160,9 +144,8 @@ impl Search {
         Some(wording::nothing_known(&self.index, &q.need, narrowed))
     }
 
-    /// The features to offer for the apps the words `text` find in
-    /// `category`, or in every category when it is empty: those some of
-    /// these apps are known to have, with how many, most such apps first.
+    /// Feature ids with how many apps have each. An empty `category` means every
+    /// category.
     pub fn offered(&self, text: &str, category: &str, os: Option<Os>) -> Vec<(String, usize)> {
         let category = Some(category).filter(|c| !c.is_empty());
         api::offered_for_search(&self.index, text, category, os)
@@ -171,8 +154,7 @@ impl Search {
             .collect()
     }
 
-    /// Whether the feature `id` is about apps of `category`. Every feature is
-    /// when no category is picked.
+    /// Always true for a listed feature when `category` is empty.
     pub fn applies(&self, id: &str, category: &str) -> bool {
         self.index
             .feature(id)
@@ -207,8 +189,6 @@ mod tests {
 
     const FEATURES: &str = include_str!("../../../registry/features.toml");
 
-    /// The bundled index with every feature and the claims of a few
-    /// editors and terminals.
     fn with_claims() -> Index {
         let mut index = Index::parse(registry::bundled().as_bytes()).unwrap();
         index.features = features::parse_features(FEATURES, &index.incumbents).unwrap();
@@ -223,8 +203,6 @@ mod tests {
         index
     }
 
-    /// The claims as the front page carries them: no quote, note or
-    /// evidence.
     fn cut_down(index: &Index) -> String {
         let mut data = serde_json::to_value(index).unwrap();
         for app in data["apps"].as_array_mut().unwrap() {

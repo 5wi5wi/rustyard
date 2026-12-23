@@ -4,8 +4,6 @@ use std::process::Command;
 
 pub const REPO: &str = "rustyardorg/rustyard";
 
-/// A merged pull request: its number, its author's login and GitHub's type
-/// for the author (`User` or `Bot`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pull {
     pub number: u64,
@@ -13,9 +11,6 @@ pub struct Pull {
     pub kind: String,
 }
 
-/// Print the release notes' thank-you to the people outside the team whose
-/// merged pull requests are in `range`, a git range such as `v0.30.4..HEAD`.
-/// Prints nothing when there are none.
 pub fn run(range: &str) -> Result<(), String> {
     let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| REPO.to_string());
     let mut pulls = Vec::new();
@@ -74,8 +69,6 @@ fn parse_pull(line: &str) -> Option<Pull> {
     })
 }
 
-/// Markdown that @-mentions each contributor once, with their pull requests,
-/// so GitHub tells them when the release is published.
 pub fn thanks(pulls: &[Pull]) -> String {
     let mut by_login: BTreeMap<String, (String, Vec<u64>)> = BTreeMap::new();
     for p in pulls.iter().filter(|p| is_thanked(&p.login, &p.kind)) {

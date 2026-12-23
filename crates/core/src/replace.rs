@@ -1,14 +1,3 @@
-//! The old program is never touched. Its *name* changes meaning in terminals
-//! people type in: either it opens the new app, or it is retired and says
-//! what to use instead. Programs and scripts that start on their own keep
-//! getting the original, because they do not read shell aliases. (A
-//! PowerShell script run from an open window shares that window's aliases.)
-//!
-//! What is replaced lives in the receipts. From those, [`sync`] generates one
-//! file per shell family in Rustyard's own directory, and keeps one marked
-//! line in the user's shell profile that loads it. With nothing replaced,
-//! both are gone again.
-
 use crate::config::Config;
 use crate::manifest::Relation;
 use crate::paths::Paths;
@@ -24,7 +13,6 @@ use std::sync::{Mutex, MutexGuard};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
-    /// The old name opens the new app.
     #[default]
     Redirect,
     /// The old name stops working and points to the new one.
@@ -86,7 +74,6 @@ fn launch_command(r: &Receipt, app: &App) -> Result<String> {
     )
 }
 
-/// The name on PATH of an app a package manager installed.
 fn package_command(r: &Receipt, app: Option<&App>) -> String {
     app.and_then(|a| a.manifest.binaries.first()).unwrap_or(&r.id).clone()
 }
@@ -116,7 +103,6 @@ pub fn can_take_over(r: &Receipt, app: &App) -> bool {
     launch_command(r, app).is_ok()
 }
 
-/// After an update the program may have moved. True if the shells need to know.
 pub(crate) fn refresh(r: &mut Receipt, app: &App) -> bool {
     if r.replaces.is_empty() {
         return false;
@@ -166,7 +152,6 @@ pub fn apply(paths: &Paths, app: &App, commands: &[String], mode: Mode) -> Resul
     let blocked = match sync(paths) {
         Ok(b) => b,
         Err(e) => {
-            // Nothing half-done: put the previous choices back.
             for r in &before_all {
                 receipts::save(paths, r)?;
             }
@@ -206,8 +191,6 @@ fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
     names.map(|n| format!("`{n}`")).collect::<Vec<_>>().join(", ")
 }
 
-/// `sync` adds and removes no name while a receipt does not read, so a
-/// change of names would be saved, yet not take effect.
 pub fn refuse_while_unreadable(paths: &Paths) -> Result<()> {
     match unreadable_note(paths) {
         Some(note) => bail!(
@@ -218,13 +201,10 @@ pub fn refuse_while_unreadable(paths: &Paths) -> Result<()> {
     }
 }
 
-/// Why `sync` would add and remove no name: some receipt does not read.
 pub fn unreadable_note(paths: &Paths) -> Option<String> {
     unreadable_names(paths).map(|what| format!("{what}, so no old name was added or removed."))
 }
 
-/// What uninstalling `app_name` says when [`release`] did the work because
-/// some other receipt does not read.
 pub fn uninstall_note(paths: &Paths, app_name: &str) -> Option<String> {
     unreadable_names(paths).map(|what| format!("{what}, so only the old names of {app_name} were given back."))
 }
@@ -237,23 +217,17 @@ pub fn has_names(paths: &Paths, r: &Receipt) -> bool {
         .any(|f| fs::read_to_string(generated(paths, f)).is_ok_and(|s| without(f, &s, &gone, &others) != s))
 }
 
-/// `script` without the names that go with `gone`.
 fn without(family: Family, script: &str, gone: &[Takeover], others: &[Takeover]) -> String {
     edited(family, script, |name, text| {
         (!goes(gone, others, family, name, text)).then(|| text.to_string())
     })
 }
 
-/// What uninstalling `r` says when a script or a profile could not be changed.
-/// Rustyard itself `stays` or not: its next start tries again, but only when it
-/// sees a difference. With whether an old name may be left.
 pub(crate) fn left_note(paths: &Paths, r: &Receipt, why: &Error, stays: bool) -> (bool, String) {
     let profiles = (!paths.isolated).then(|| profiles_to_check(dirs::document_dir()));
     left_note_in(paths, r, why, stays, profiles.as_deref())
 }
 
-/// Every profile that may load a script, also of a PowerShell that is no longer
-/// on PATH. `docs` is the user's documents folder.
 fn profiles_to_check(docs: Option<PathBuf>) -> Vec<Profile> {
     let mut all: Vec<Profile> = profiles_here().into_iter().map(|(p, _)| p).collect();
     if let (true, Some(docs)) = (cfg!(windows), docs) {
@@ -265,13 +239,11 @@ fn profiles_to_check(docs: Option<PathBuf>) -> Vec<Profile> {
     all
 }
 
-/// Both PowerShells and their profiles.
 fn powershells(docs: &Path) -> [(&'static str, PathBuf); 2] {
     [("powershell", "WindowsPowerShell"), ("pwsh", "PowerShell")]
         .map(|(exe, dir)| (exe, docs.join(dir).join("profile.ps1")))
 }
 
-/// [`left_note`] with these `profiles`. Without any, every script may be loaded.
 fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: Option<&[Profile]>) -> (bool, String) {
     let unreadable = unreadable_names(paths);
     let (gone, others) = (gone(paths, r), takeovers(paths));
@@ -279,7 +251,6 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
     let (mut scripts, mut outdated, mut locked) = (0, false, false);
     for family in [Family::Sh, Family::Fish, Family::PowerShell] {
         let file = generated(paths, family);
-        // Nothing in a script that no profile loads reaches a terminal.
         let loaded = || profiles.is_none_or(|all| all.iter().any(|p| p.family == family && loads(p)));
         match fs::read_to_string(&file) {
             Ok(s) => {
@@ -303,7 +274,6 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
         scripts += 1;
     }
     let behind = behind(paths);
-    // A script that does not open now is out of date once it does.
     let differs = behind || (unreadable.is_none() && locked);
     let left = outdated || !with_names.is_empty() || !unknown.is_empty();
     let mut note = if left {
@@ -315,8 +285,6 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
         )
     };
     let own = !r.replaces.is_empty() || !with_names.is_empty();
-    // Installed again over a receipt that did not read, it may have names that
-    // its receipt does not know.
     if own || unreadable.is_some() {
         with_names.append(&mut unknown);
     }
@@ -330,8 +298,6 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
             format!("remove any line that opens {} from {files} yourself", r.name)
         })
     } else {
-        // While a script is left, the line in the profile loads it. One that is
-        // missing for other apps failed itself, and has no line.
         (scripts == 0 && !behind).then(|| "remove Rustyard's line from it yourself".to_string())
     };
     if let Some(todo) = [again, by_hand]
@@ -347,15 +313,13 @@ fn left_note_in(paths: &Paths, r: &Receipt, why: &Error, stays: bool, profiles: 
     (left, note)
 }
 
-/// Whether the profile has the line that loads its script, or may have it.
 fn loads(p: &Profile) -> bool {
     has_line(p).unwrap_or(true)
 }
 
-/// Whether the profile has Rustyard's line. Fails when it does not read.
 fn has_line(p: &Profile) -> std::io::Result<bool> {
     match fs::read(&p.file) {
-        // PowerShell also reads UTF-16, which has a NUL beside each of these.
+        // EXTERNAL: a PowerShell profile may be UTF-16, which puts a NUL beside each ASCII character.
         Ok(mut text) => {
             text.retain(|b| *b != 0);
             Ok(String::from_utf8_lossy(&text).contains(MARKER))
@@ -365,7 +329,6 @@ fn has_line(p: &Profile) -> std::io::Result<bool> {
     }
 }
 
-/// The start of a sentence on which receipts could not be read, if any.
 fn unreadable_names(paths: &Paths) -> Option<String> {
     let files = receipts::unreadable(paths);
     if files.contains(&paths.receipts) {
@@ -399,14 +362,11 @@ fn takeovers(paths: &Paths) -> Vec<Takeover> {
     receipts::load_all(paths).into_iter().flat_map(|r| r.replaces).collect()
 }
 
-/// The family whose script is always written while something is replaced.
 fn is_native(family: Family) -> bool {
     (family == Family::PowerShell) == cfg!(windows)
 }
 
-/// Whether the generated scripts differ from the receipts, so `sync` has work.
-/// Uninstall takes its own names out, so this repairs what earlier versions
-/// left behind, and scripts that an update or a restore could not change.
+/// Whether the generated scripts differ from the receipts, so [`sync`] has work.
 /// False while a receipt is unreadable, when `sync` adds and removes no name.
 pub fn behind(paths: &Paths) -> bool {
     if !receipts::unreadable(paths).is_empty() {
@@ -415,12 +375,9 @@ pub fn behind(paths: &Paths) -> bool {
     let takeovers = takeovers(paths);
     [Family::Sh, Family::Fish, Family::PowerShell]
         .into_iter()
-        .any(|family| {
-            match fs::read(generated(paths, family)) {
-                Ok(old) => takeovers.is_empty() || old != script(family, &takeovers).as_bytes(),
-                // Other families are only written for shells that are set up.
-                Err(_) => is_native(family) && !takeovers.is_empty(),
-            }
+        .any(|family| match fs::read(generated(paths, family)) {
+            Ok(old) => takeovers.is_empty() || old != script(family, &takeovers).as_bytes(),
+            Err(_) => is_native(family) && !takeovers.is_empty(),
         })
 }
 
@@ -447,9 +404,6 @@ fn sync_with(paths: &Paths, here: Vec<(Profile, Allowed)>) -> Result<Option<Stri
         .collect();
     let _writing = writing();
     let takeovers = takeovers(paths);
-    // A receipt that fails to parse would look like a takeover that is gone,
-    // so no name comes or goes until every receipt reads. A name there that a
-    // readable receipt has still follows its program, which an update moved.
     if let Some(note) = unreadable_note(paths) {
         edit_scripts(paths, &[], |family, name, old| {
             let new = takeovers.iter().find(|t| t.command == name).map(|t| entry(family, t));
@@ -460,8 +414,7 @@ fn sync_with(paths: &Paths, here: Vec<(Profile, Allowed)>) -> Result<Option<Stri
     let mut blocked = None;
     let mut profiles = Vec::new();
     for (p, may_run) in here {
-        // PowerShell reports an error on every start if a profile exists
-        // that its policy forbids, so none is written until it may run.
+        // EXTERNAL: PowerShell prints an error on every start when a profile exists that its policy forbids.
         if !may_run && !takeovers.is_empty() {
             blocked = Some(BLOCKED.to_string());
             continue;
@@ -472,10 +425,6 @@ fn sync_with(paths: &Paths, here: Vec<(Profile, Allowed)>) -> Result<Option<Stri
     Ok(blocked)
 }
 
-/// Take the old names of the uninstalled `r` out of the generated scripts,
-/// also while some receipt is unreadable and `sync` takes out nothing. Every
-/// other line stays byte for byte: it may belong to the unreadable receipt.
-/// Whether there was anything to take out.
 pub(crate) fn release(paths: &Paths, r: &Receipt) -> Result<bool> {
     let profiles: Vec<Profile> = if paths.isolated {
         Vec::new()
@@ -485,10 +434,7 @@ pub(crate) fn release(paths: &Paths, r: &Receipt) -> Result<bool> {
     release_in(paths, &gone(paths, r), &profiles)
 }
 
-/// The names that go with `r`.
 fn gone(paths: &Paths, r: &Receipt) -> Vec<Takeover> {
-    // Installed again over a receipt that did not read, the app does not know
-    // its names, so they also go by the program they open.
     let mut programs: Vec<String> = r.executables.iter().map(|p| p.to_string_lossy().into_owned()).collect();
     if let Method::Package { .. } = r.method {
         programs.push(package_command(
@@ -513,11 +459,9 @@ fn release_in(paths: &Paths, gone: &[Takeover], profiles: &[Profile]) -> Result<
     })
 }
 
-/// The end of `self uninstall --apps`. A try that removes a script but cannot
-/// change the profile that loads it finds nothing to do the next time, so this
-/// takes Rustyard's line out of each profile whose script is gone. `first` is
-/// what the first tries said and `said` what the user will read. What to add
-/// to that: one note for each profile that cannot be changed.
+/// Takes Rustyard's line out of each profile whose script is gone. `first` is what the
+/// first tries said and `said` what the user will read. Returns what to add to that: one
+/// note for each profile that cannot be changed.
 pub fn clear_lines(paths: &Paths, first: &[String], said: &[String]) -> Vec<String> {
     if paths.isolated {
         return Vec::new();
@@ -526,8 +470,6 @@ pub fn clear_lines(paths: &Paths, first: &[String], said: &[String]) -> Vec<Stri
     clear_lines_in(paths, first, said, &profiles)
 }
 
-/// Safe beside a damaged receipt: its app's names need the script, not only the
-/// line, and `sync` writes both again once the receipt reads.
 fn clear_lines_in(paths: &Paths, first: &[String], said: &[String], profiles: &[Profile]) -> Vec<String> {
     if !takeovers(paths).is_empty() {
         return Vec::new();
@@ -543,9 +485,6 @@ fn clear_lines_in(paths: &Paths, first: &[String], said: &[String], profiles: &[
             continue;
         };
         let why = why.to_string();
-        // Nobody knows what a profile that does not read has. A first try only
-        // needed to change it when Rustyard had a script for it, and may have
-        // failed for another reason.
         let file = p.file.display();
         let tried = tells(first, &format!("{file}:")) || tells(first, &format!("{file} "));
         if tells(said, &why) || (line.is_err() && !tried) {
@@ -560,10 +499,7 @@ fn clear_lines_in(paths: &Paths, first: &[String], said: &[String], profiles: &[
     out
 }
 
-/// Whether the entry `text` for `name` goes with `gone`, where one without a
-/// command stands for every name of its program.
 fn goes(gone: &[Takeover], others: &[Takeover], family: Family, name: &str, text: &str) -> bool {
-    // Two programs with one name retire a name in the same words.
     let others_too = || {
         others
             .iter()
@@ -575,9 +511,6 @@ fn goes(gone: &[Takeover], others: &[Takeover], family: Family, name: &str, text
     })
 }
 
-/// Give each entry of the generated scripts what `change` makes of it, from
-/// its family, its name and its text. A script with no entry left goes, and
-/// so does the line that loads it. Whether anything changed.
 fn edit_scripts(
     paths: &Paths,
     profiles: &[Profile],
@@ -611,7 +544,6 @@ fn edit_scripts(
     all(done).map(|()| changed)
 }
 
-/// Every error in one: a shell that cannot be changed does not stop the rest.
 fn all(done: Vec<Result<()>>) -> Result<()> {
     let failed: Vec<String> = done.into_iter().filter_map(|r| Some(r.err()?.to_string())).collect();
     if failed.is_empty() {
@@ -620,7 +552,6 @@ fn all(done: Vec<Result<()>>) -> Result<()> {
     Err(Error::new(failed.join("; ")))
 }
 
-/// `script` with each entry changed; everything else stays as it is.
 fn edited(family: Family, script: &str, change: impl Fn(&str, &str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut helper = "";
@@ -641,13 +572,12 @@ fn edited(family: Family, script: &str, change: impl Fn(&str, &str) -> Option<St
     out
 }
 
-/// What takes over one name in `family`'s script.
 fn entry(family: Family, t: &Takeover) -> String {
     script(family, std::slice::from_ref(t)).split_off(script(family, &[]).len())
 }
 
-/// Whether the entry `text` sends `command` to `program`. Earlier versions
-/// numbered the PowerShell helpers, so a retired name goes by what it says.
+// EXTERNAL: shipped Rustyard versions numbered the PowerShell helpers, so a retired name in an old script
+// is known only by its message.
 fn opens(family: Family, command: &str, text: &str, program: &str) -> bool {
     let to = |mode| Takeover {
         command: command.into(),
@@ -660,7 +590,6 @@ fn opens(family: Family, command: &str, text: &str, program: &str) -> bool {
         || text.contains(&ps_quote(&retired(&to(Mode::Retire))))
 }
 
-/// What the user can run to let their own PowerShell profile load.
 pub const ALLOW_COMMAND: &str = "Set-ExecutionPolicy -Scope CurrentUser RemoteSigned";
 
 const BLOCKED: &str = "Windows PowerShell does not run profile scripts on this computer, so the old name \
@@ -678,7 +607,6 @@ pub fn blocked() -> Option<String> {
 
 type Allowed = Box<dyn Fn() -> bool>;
 
-/// Profiles of the shells on this computer, and whether they may run.
 fn profiles_here() -> Vec<(Profile, Allowed)> {
     let mut out: Vec<(Profile, Allowed)> = Vec::new();
     let Some(home) = dirs::home_dir() else { return out };
@@ -691,7 +619,6 @@ fn profiles_here() -> Vec<(Profile, Allowed)> {
                 }
             }
         }
-        // Git Bash, for those who have set it up.
         if home.join(".bashrc").exists() {
             add(Family::Sh, home.join(".bashrc"), Box::new(|| true));
         }
@@ -742,7 +669,7 @@ impl Shells {
         if !self.macos {
             return;
         }
-        // Terminals on macOS start bash as a login shell, which skips .bashrc.
+        // EXTERNAL: terminals on macOS start bash as a login shell, which skips .bashrc.
         let logins = [".bash_profile", ".bash_login", ".profile"].map(|f| self.home.join(f));
         let read = logins.iter().position(|f| f.exists()).unwrap_or(0);
         for (i, file) in logins.into_iter().enumerate() {
@@ -806,11 +733,10 @@ fn runs(file: &Path, name: &str) -> bool {
         })
 }
 
-/// Asks PowerShell for its own policy; Rustyard never changes it.
 fn scripts_allowed(exe: &str) -> bool {
     let mut cmd = std::process::Command::new(exe);
     cmd.args(["-NoProfile", "-NonInteractive", "-Command", "Get-ExecutionPolicy"])
-        // Inherited from a parent PowerShell, these describe that process.
+        // EXTERNAL: a parent PowerShell passes these on, and they describe that process.
         .env_remove("PSExecutionPolicyPreference")
         .env_remove("PSModulePath");
     #[cfg(windows)]
@@ -844,12 +770,10 @@ fn write(paths: &Paths, takeovers: &[Takeover], profiles: &[Profile]) -> Result<
         let line = (!takeovers.is_empty()).then(|| load_line(p.family, &generated(paths, p.family)));
         edit_profile(&p.file, line.as_deref())
     };
-    // No new line for a script that was not written: `apply` then fails.
     done.extend(profiles.iter().filter(|p| !failed.contains(&p.family)).map(edit));
     all(done)
 }
 
-/// Set or remove Rustyard's one line, leaving everything else as it is.
 fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
     let (old, existed) = match fs::read(file) {
         Ok(b) => {
@@ -886,18 +810,13 @@ fn edit_profile(file: &Path, line: Option<&str>) -> Result<()> {
     let created = old.lines().any(|l| l.trim_end() == CREATED);
     let symlink = fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_symlink());
     if new.is_empty() && created && !symlink {
-        // Rustyard made this file and only its lines were in it. A profile
-        // that was there before stays, even empty: an empty .zshrc is how
-        // people turn off zsh's setup wizard. A symlink is kept and its
-        // target emptied below: the link belongs to someone's dotfiles setup.
+        // EXTERNAL: zsh starts its setup wizard when there is no .zshrc, so people keep an empty one on purpose.
         fs::remove_file(file).map_err(io_at("remove", file))?;
         return Ok(());
     }
     if let Some(dir) = file.parent() {
         fs::create_dir_all(dir).map_err(io_at("create", dir))?;
     }
-    // Through a temp file next to the link's target, so a symlink into a
-    // dotfiles folder stays a link and a failed write never empties it.
     write_profile(file, new.as_bytes())?;
     Ok(())
 }
@@ -907,27 +826,21 @@ fn write_profile(file: &Path, bytes: &[u8]) -> Result<()> {
     write_profile_with(file, |f| f.write_all(bytes))
 }
 
-/// Write a profile without a moment where it is empty: a temp file beside
-/// the real one replaces it, or, when that cannot be done (no temp file, a
-/// hard-linked profile, a refused replace), a backup is kept before writing
-/// in place.
 fn write_profile_with(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io::Result<()>) -> Result<()> {
     let named = |e: Error| Error::new(format!("could not write {}: {e}", file.display()));
     let real = match fs::canonicalize(file) {
         Ok(p) => p,
-        // A new profile, or a link to a file not there yet: nothing to lose.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             return write_in_place(file, write).map_err(named);
         }
         Err(e) => return Err(named(e.into())),
     };
-    // A rename would replace a read-only profile the user protected, which
-    // an in-place write never did.
+    // EXTERNAL: on Unix a rename replaces even a read-only file.
     if let Err(e) = fs::OpenOptions::new().write(true).open(&real) {
         return Err(named(e.into()));
     }
-    // Dotfiles on Windows are often hard links (symlinks need admin there).
-    // A replace would cut this name off from the others, so write in place.
+    // EXTERNAL: symlinks need admin rights on Windows, so dotfiles there are often hard links, and replacing
+    // one cuts it off from the others.
     if link_count(&real) > 1 {
         backup_once(file, &real);
         return write_in_place(&real, write).map_err(named);
@@ -940,14 +853,11 @@ fn write_profile_with(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io:
     #[cfg(unix)]
     {
         use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-        // Born with the profile's mode, so a 0600 profile's text is never
-        // readable by others, even for a moment.
         opts.mode(meta.permissions().mode() & 0o7777);
     }
     let mut f = match opts.open(&tmp) {
         Ok(f) => f,
         Err(_) => {
-            // Read-only folder, or something in the way.
             backup_once(file, &real);
             return write_in_place(&real, write).map_err(named);
         }
@@ -956,13 +866,12 @@ fn write_profile_with(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io:
         write(&mut f)?;
         f.sync_all()?;
         drop(f);
-        // Again: the umask may have cleared bits the profile has.
+        // EXTERNAL: the umask clears bits from the mode a file is created with.
         fs::set_permissions(&tmp, meta.permissions())?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            // Best effort: only root may give a file away, and a profile we
-            // can write is usually ours already.
+            // EXTERNAL: only root may give a file away.
             let _ = std::os::unix::fs::chown(&tmp, Some(meta.uid()), Some(meta.gid()));
         }
         Ok(())
@@ -972,8 +881,6 @@ fn write_profile_with(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io:
         return Err(named(e));
     }
     if replace_file(&real, &tmp).is_err() {
-        // A profile the user may write but not delete, for one. The new text
-        // is in the temp file already, so copy it over the profile instead.
         backup_once(file, &real);
         let copied = copy_in_place(&real, &tmp);
         let _ = fs::remove_file(&tmp);
@@ -982,10 +889,6 @@ fn write_profile_with(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io:
     Ok(())
 }
 
-/// Keep a copy of the profile before it is written in place. The backup
-/// holds the user's own text, so one already there is never replaced. Best
-/// effort: when the folder refuses it, writing in place is nothing worse
-/// than before temp files were used.
 fn backup_once(file: &Path, real: &Path) {
     let mut bak = file.as_os_str().to_owned();
     bak.push(".rustyard-bak");
@@ -1002,14 +905,12 @@ fn copy_in_place(real: &Path, tmp: &Path) -> Result<()> {
     Ok(())
 }
 
-/// How many names the file has; 1 when that cannot be read.
 #[cfg(unix)]
 fn link_count(path: &Path) -> u64 {
     use std::os::unix::fs::MetadataExt;
     fs::metadata(path).map_or(1, |m| m.nlink())
 }
 
-/// How many names the file has; 1 when that cannot be read.
 #[cfg(windows)]
 fn link_count(path: &Path) -> u64 {
     use std::os::windows::io::AsRawHandle;
@@ -1043,8 +944,7 @@ fn write_in_place(file: &Path, write: impl FnOnce(&mut fs::File) -> std::io::Res
     Ok(())
 }
 
-/// Put `tmp` in `real`'s place. ReplaceFileW keeps the profile's ACL, owner
-/// and attributes such as hidden; a plain rename is the fallback.
+// EXTERNAL: ReplaceFileW keeps the replaced file's ACL, owner and attributes; a rename does not.
 #[cfg(windows)]
 fn replace_file(real: &Path, tmp: &Path) -> Result<()> {
     use std::os::windows::ffi::OsStrExt;
@@ -1085,7 +985,7 @@ fn fish_quote(s: &str) -> String {
 }
 
 fn ps_quote(s: &str) -> String {
-    // PowerShell also treats typographic quotes as quotes.
+    // EXTERNAL: PowerShell also treats typographic quotes as quotes.
     let mut out = String::from("'");
     for c in s.chars() {
         if matches!(c, '\'' | '‘' | '’' | '‚' | '‛') {
@@ -1109,8 +1009,7 @@ fn load_line(family: Family, file: &Path) -> String {
             format!("test -f {q}; and source {q} {MARKER}")
         }
         Family::PowerShell => {
-            // Windows PowerShell may misread non-ASCII user names in a
-            // profile, so the usual location is written without one.
+            // EXTERNAL: Windows PowerShell may misread non-ASCII user names in a profile.
             let local = dirs::data_local_dir().and_then(|d| file.strip_prefix(d).ok().map(Path::to_path_buf));
             let q = match local {
                 Some(rest) => format!("\"$env:LOCALAPPDATA\\{}\"", rest.display()),
@@ -1121,8 +1020,6 @@ fn load_line(family: Family, file: &Path) -> String {
     }
 }
 
-/// How every line that takes over a name starts. Nothing else in that
-/// family's script starts like this.
 fn keyword(family: Family) -> &'static str {
     match family {
         Family::Sh => "alias ",
@@ -1131,8 +1028,6 @@ fn keyword(family: Family) -> &'static str {
     }
 }
 
-/// The line that takes over `command`, up to what it opens. It ends after
-/// the whole name, so `l` is not found in the line of `ls`.
 fn opening(family: Family, command: &str) -> String {
     let start = keyword(family);
     match family {
@@ -1142,8 +1037,7 @@ fn opening(family: Family, command: &str) -> String {
     }
 }
 
-/// PowerShell aliases take no arguments, so each retired name there has a
-/// function, called this and then the name, that says what to use instead.
+// EXTERNAL: a PowerShell alias cannot pass arguments, so a retired name needs a function to print its message.
 const HELPER: &str = "__rustyard_retired_";
 const HELPER_LINE: &str = "function global:__rustyard_retired_";
 
@@ -1186,7 +1080,7 @@ fn script(family: Family, takeovers: &[Takeover]) -> String {
             }
         }
         Family::PowerShell => {
-            // The byte order mark makes Windows PowerShell read it as UTF-8.
+            // EXTERNAL: Windows PowerShell reads a script as UTF-8 only when it starts with a byte order mark.
             s.push_str(
                 "\u{feff}# Generated by Rustyard; changes are overwritten. Undo with `rustyard restore <app>`.\n\
                  # Only for terminals people type in: scripts keep the original programs.\n\
@@ -1206,8 +1100,8 @@ fn script(family: Family, takeovers: &[Takeover]) -> String {
                         ps_quote(&format!("{HELPER}{}", t.command))
                     }
                 };
-                // Names such as `ls` are built-in aliases that must keep
-                // the AllScope option to be changed at all.
+                // EXTERNAL: PowerShell's built-in aliases, such as `ls`, cannot be changed
+                // without their AllScope option.
                 s.push_str(&format!(
                     "{}{target} -Option AllScope -Scope Global -Force\n",
                     opening(family, &t.command)
@@ -1337,7 +1231,6 @@ mod tests {
     #[test]
     fn the_relation_is_that_of_the_names_taken_over() {
         let (menu, winget, grep) = ([], ["winget".to_string()], ["grep".to_string()]);
-        // Found only in the app menu, so it has no name to take over.
         let all = [(Relation::Direct, &menu[..]), (Relation::Partial, &winget[..])];
         assert_eq!(relation(all.iter().copied()), Some(Relation::Partial));
         assert_eq!(names(all.iter().copied()), ["winget"]);

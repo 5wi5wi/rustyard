@@ -1,7 +1,3 @@
-//! The App Requests page: programs people want a Rust version of, most votes
-//! first. The names and counts come from the votes Worker (`votes-worker/`)
-//! when the site is built, so the page works while the Worker is down.
-
 use crate::cards::letter_tile;
 use crate::layout::{icon, layout, shelf_head, trail};
 use crate::text::esc;
@@ -14,7 +10,6 @@ const NOTE: &str = "Votes show what people want. They do not promise that an app
 const EMPTY: &str = "No requests yet.";
 const UNREADABLE: &str = "Requests could not be loaded. Try again later.";
 
-/// The approved requests, or `None` when they could not be read.
 #[derive(Debug, Default)]
 pub(super) struct Requests(pub(super) Option<Vec<Request>>);
 
@@ -32,8 +27,6 @@ struct Answer {
 }
 
 impl Requests {
-    /// What the votes Worker answered, which the Site workflow saves to the
-    /// file `RUSTYARD_REQUESTS` names.
     pub(super) fn read() -> Self {
         let Some(path) = std::env::var_os("RUSTYARD_REQUESTS") else {
             return Self(None);
@@ -52,8 +45,6 @@ impl Requests {
         Ok(Self(Some(answer.requests)))
     }
 
-    /// Those with no alternative listed yet, and those that have one now
-    /// with the program it is for. Each most votes first, then by name.
     fn sorted<'a>(&'a self, index: &'a Index) -> (Vec<&'a Request>, Vec<(&'a Request, &'a Incumbent)>) {
         let mut all: Vec<&Request> = self.0.iter().flatten().collect();
         all.sort_by(|a, b| {

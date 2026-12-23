@@ -33,7 +33,6 @@ impl Rustyard {
             }
             Element::from(r)
         };
-        // Homebrew formulae and casks are two managers with one name.
         let mut labels: Vec<&str> = self.host.managers().iter().map(|m| m.label()).collect();
         labels.dedup();
         let managers = if labels.is_empty() {
@@ -76,9 +75,7 @@ impl Rustyard {
                 }),
             )
         });
-        // Its own line, since some computers have many package managers.
         let choice = self.config.install_with;
-        // A chosen manager stays visible when it has gone.
         let missing = choice.filter(|m| !self.host.has(*m));
         let mut tools = Manager::tools(self.host.managers());
         tools.extend(missing);
@@ -221,7 +218,7 @@ impl Rustyard {
                     vec![
                         muted(format!("MIT license · {}", self.host.platform)).size(12),
                         faint(self.paths.data.display().to_string()).size(11).font(style::MONO),
-                        // CC-BY asks for credit where the logo is distributed.
+                        // EXTERNAL: CC-BY 4.0 asks for credit where the logo is distributed.
                         faint(
                             "Rust logo © Rust Foundation, CC-BY 4.0, from rust-lang/rust-artwork (converted to PNG and recoloured). \
                              Rustyard is not affiliated with or endorsed by the Rust Foundation."
@@ -238,7 +235,6 @@ impl Rustyard {
         .into()
     }
 
-    /// Who makes Rustyard: a name per line with links to their profiles.
     fn credits(&self) -> Element<'static, Message> {
         let link = |label: &'static str, url: &'static str| {
             button(text(label).size(12))

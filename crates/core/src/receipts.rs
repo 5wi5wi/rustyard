@@ -1,7 +1,3 @@
-//! Installation receipts: one small TOML file per managed application,
-//! recording what was installed, how, and exactly which files Rustyard
-//! created. Uninstall removes those files and nothing else.
-
 use crate::assets::Format;
 use crate::paths::Paths;
 use crate::pkgmgr::Manager;
@@ -27,12 +23,10 @@ pub struct Receipt {
     /// Program links/copies placed in the bin directory.
     #[serde(default)]
     pub executables: Vec<PathBuf>,
-    /// What "Open" starts.
     #[serde(default)]
     pub launch: Option<PathBuf>,
     #[serde(default)]
     pub gui: bool,
-    /// Old command names this app has taken over.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub replaces: Vec<crate::replace::Takeover>,
     /// SHA-256 of each copied program in the bin directory, by file name, as
@@ -52,7 +46,6 @@ pub enum Method {
     Managed { format: Format },
     /// The OS installer did the work; Rustyard only kept the verified download.
     Assisted { format: Format },
-    /// Delegated to a package manager.
     Package {
         manager: Manager,
         package: String,
@@ -62,7 +55,6 @@ pub enum Method {
     },
 }
 
-/// Who had the package manager install an app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum InstalledBy {
@@ -197,7 +189,6 @@ fn parse(path: &Path, bytes: &[u8]) -> Option<Receipt> {
     (receipt.id == id || (cfg!(windows) && receipt.id.eq_ignore_ascii_case(id))).then_some(receipt)
 }
 
-/// Only suggest a filename from a complete receipt with a valid application ID.
 pub fn misfiled_hint(path: &Path) -> Option<String> {
     let receipt = decode(&std::fs::read(path).ok()?)?;
     let expected = format!("{}.toml", receipt.id);
@@ -322,7 +313,7 @@ mod tests {
         };
         save(&paths, &pkg).unwrap();
         assert_eq!(load(&paths, "zed").unwrap(), pkg);
-        // Package receipts written before `installed_by` existed still load.
+        // EXTERNAL: shipped Rustyard versions wrote package receipts without `installed_by`.
         let text = toml::to_string(&pkg).unwrap();
         let before = text.replace("installed_by = \"user\"\n", "");
         assert_ne!(before, text);
@@ -334,12 +325,11 @@ mod tests {
         delete(&paths, "zed").unwrap();
         assert!(load(&paths, "zed").is_none());
         assert!(load(&paths, "../evil").is_none());
-        // Receipts written before `sha256` existed still load.
+        // EXTERNAL: shipped Rustyard versions wrote receipts without `sha256`.
         let old = toml::to_string(&Receipt { sha256: None, ..r }).unwrap();
         assert!(!old.contains("sha256"));
         std::fs::write(paths.receipts.join("ripgrep.toml"), &old).unwrap();
         assert_eq!(load(&paths, "ripgrep").map(|r| r.sha256), Some(None));
-        // A receipt filed under another app's name is not that app's.
         let mismatch = paths.receipts.join("zed.toml");
         std::fs::write(&mismatch, &old).unwrap();
         assert!(load(&paths, "zed").is_none());

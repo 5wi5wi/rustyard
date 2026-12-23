@@ -1,6 +1,3 @@
-//! VirusTotal. Clients only link to a file's page. The registry's review of
-//! a newly submitted app looks its files up and uploads unknown ones.
-
 #[cfg(feature = "net")]
 use crate::net;
 use crate::{Result, bail};
@@ -12,17 +9,14 @@ use std::time::Duration;
 #[cfg(feature = "net")]
 const API: &str = "https://www.virustotal.com/api/v3";
 
-/// The largest file VirusTotal accepts.
+// EXTERNAL: VirusTotal accepts files up to 650 MB, and those over 32 MB only at an upload URL it hands out.
 pub const MAX_UPLOAD: u64 = 650 * 1024 * 1024;
 #[cfg(feature = "net")]
 const MAX_DIRECT_UPLOAD: usize = 32 * 1024 * 1024;
 
-/// Engines other than Microsoft Defender that may flag a file before a
-/// review asks a maintainer to look. Generic machine-learning detections on
-/// unsigned installers are common and rarely mean anything.
+// EXTERNAL: antivirus engines often flag unsigned installers on generic machine learning alone.
 pub const MAX_OTHER_FLAGS: u32 = 2;
 
-/// VirusTotal's page for a file: its report, or an offer to scan it.
 pub fn report_url(sha256: &str) -> String {
     format!("https://www.virustotal.com/gui/file/{}", sha256.to_ascii_lowercase())
 }
@@ -34,16 +28,13 @@ pub fn sha256_of(digest: &str) -> Option<&str> {
         .filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-/// What VirusTotal knows about a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Lookup {
     Done(Scan),
-    /// Uploaded, but not analysed yet.
     Pending,
     Unknown,
 }
 
-/// A finished VirusTotal analysis of one file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scan {
     /// Lowercase hex.

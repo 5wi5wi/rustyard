@@ -1,9 +1,3 @@
-//! "Oxidize your stack": find well-known software on this machine and
-//! suggest Rust alternatives. Detection looks for executables on PATH and for
-//! applications in the system's app menu; nothing leaves the machine and
-//! nothing is ever uninstalled. Also finds registry apps that a package
-//! manager installed without Rustyard.
-
 use crate::install::Host;
 use crate::manifest::{Kind, Relation};
 use crate::pkgmgr::{Manager, extensions, is_executable};
@@ -83,19 +77,15 @@ fn installed_with<'a>(
     found
 }
 
-/// Names PowerShell itself answers to, without a program on PATH.
+// EXTERNAL: PowerShell itself answers to these names, without a program on PATH.
 fn built_in(command: &str, programs: &Programs) -> Option<PathBuf> {
     (cfg!(windows) && ["ls", "cat", "diff", "man"].contains(&command))
         .then(|| programs.find("powershell"))
         .flatten()
 }
 
-/// The file names in every PATH directory. Finds what `which` finds, except
-/// the Microsoft Store shortcuts named `python`, but a scan looks for a few
-/// hundred commands, and asking the disk for each one in each directory with
-/// each extension takes seconds on a long PATH.
 struct Programs {
-    /// No names for a directory that can be searched but not listed.
+    // EXTERNAL: a directory can allow searching but not listing.
     dirs: Vec<(PathBuf, Option<HashSet<String>>)>,
     extensions: Vec<String>,
 }
@@ -134,6 +124,7 @@ impl Programs {
     }
 }
 
+// EXTERNAL: Windows puts `python` and `python3` in WindowsApps, which open the Microsoft Store until Python is installed.
 fn opens_the_store(command: &str, dir: &Path, names: Option<&HashSet<String>>) -> bool {
     let versioned = |n: &String| {
         n.strip_prefix("python3.")
@@ -147,7 +138,6 @@ fn opens_the_store(command: &str, dir: &Path, names: Option<&HashSet<String>>) -
         && !names.is_some_and(|n| n.iter().any(versioned))
 }
 
-/// File names on Windows and macOS are the same in any case.
 fn file_key(name: &str) -> String {
     if cfg!(any(windows, target_os = "macos")) {
         name.to_lowercase()
@@ -156,8 +146,6 @@ fn file_key(name: &str) -> String {
     }
 }
 
-/// Applications in the Start menu, in /Applications or with a `.desktop`
-/// file, by normalized name. Only names are read; nothing is opened or run.
 fn installed_apps() -> HashMap<String, PathBuf> {
     let home = dirs::home_dir().unwrap_or_default();
     let (dirs, ext): (Vec<PathBuf>, &str) = if cfg!(windows) {
@@ -185,7 +173,6 @@ fn installed_apps() -> HashMap<String, PathBuf> {
     found
 }
 
-/// Entries ending in `ext` in `dir` and, at most `depth` levels deep, its folders.
 fn collect(dir: &Path, ext: &str, depth: u8, found: &mut HashMap<String, PathBuf>) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let path = e.path();
@@ -204,7 +191,6 @@ fn collect(dir: &Path, ext: &str, depth: u8, found: &mut HashMap<String, PathBuf
     }
 }
 
-/// The lines of a `.desktop` file's main group.
 pub(crate) fn desktop_entry_lines(text: &str) -> impl Iterator<Item = &str> {
     text.lines()
         .map(str::trim)
@@ -213,7 +199,6 @@ pub(crate) fn desktop_entry_lines(text: &str) -> impl Iterator<Item = &str> {
         .take_while(|l| !l.starts_with('['))
 }
 
-/// The untranslated name in a `.desktop` file, unless it is hidden from menus.
 fn desktop_name(text: &str) -> Option<String> {
     let entry = || desktop_entry_lines(text);
     if entry().any(|l| l == "NoDisplay=true" || l == "Hidden=true") {
@@ -297,14 +282,12 @@ mod tests {
                 pkgs.iter().copied().filter(|p| has.contains(&(m, *p))).collect()
             })
         };
-        // Two managers can have it. The one Rustyard prefers is used.
         let want = Present {
             id: "ripgrep".into(),
             manager: Manager::Winget,
             package: "Some.Id".into(),
         };
         assert_eq!(on(&[(Manager::Cargo, "ripgrep"), (Manager::Winget, "Some.Id")]), [want]);
-        // Scoop is not on this computer, and WinGet's package has another name.
         assert_eq!(on(&[(Manager::Scoop, "ripgrep"), (Manager::Winget, "ripgrep")]), []);
     }
 
@@ -335,7 +318,6 @@ mod tests {
             |_| None,
             |a| (a == "TeamViewer").then(|| PathBuf::from("/Applications/TeamViewer.app")),
         );
-        // Listed even when nothing else is left to suggest.
         assert_eq!(found.len(), 1);
         assert!(found[0].alternatives.iter().all(|(a, ..)| a.id() != "rustdesk"));
         assert_eq!(
@@ -369,7 +351,6 @@ mod tests {
         let root = crate::archive::tests::temp_dir("programs");
         let (a, b) = (root.join("a"), root.join("b"));
         let file = if cfg!(windows) { "tool.exe" } else { "tool" };
-        // A folder with the program's name comes first on PATH.
         std::fs::create_dir_all(a.join(file)).unwrap();
         std::fs::create_dir_all(&b).unwrap();
         std::fs::write(b.join(file), "").unwrap();

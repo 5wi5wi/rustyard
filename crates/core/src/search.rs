@@ -1,9 +1,3 @@
-//! Local, deterministic search over the registry index. Searching for an
-//! incumbent ("vscode", "grep", "Elasticsearch") finds what replaces it;
-//! searching for a name, category or keyword finds applications directly.
-//! A query of several words ("gpu terminal ligatures") ranks apps by how many
-//! of its words they match.
-
 use crate::features::{Feature, Named, State, Vocabulary, state_of};
 use crate::manifest::{Kind, Relation};
 use crate::platform::Os;
@@ -21,8 +15,6 @@ pub struct Hit<'a> {
     pub replaces: Option<(String, Relation)>,
 }
 
-/// Words that say nothing about what an app does: "an app with a gui for
-/// grep" is about grep and a GUI.
 pub(crate) const FILLER: [&str; 30] = [
     "a",
     "an",
@@ -56,9 +48,6 @@ pub(crate) const FILLER: [&str; 30] = [
     "which",
 ];
 
-/// Words that only say a named program is to be replaced: "a postman
-/// alternative". Without a program, or after "and", they mean something:
-/// "search and replace", "find and replace".
 pub(crate) const REPLACING: [&str; 6] = [
     "alternative",
     "alternatives",
@@ -68,8 +57,6 @@ pub(crate) const REPLACING: [&str; 6] = [
     "replaces",
 ];
 
-/// The next word that means something is left out rather than matched:
-/// "without telemetry" must not find apps that mention telemetry.
 pub(crate) const NEGATIONS: [&str; 4] = ["no", "non", "not", "without"];
 
 pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>> {
@@ -77,8 +64,7 @@ pub fn search<'a>(index: &'a Index, query: &str, os: Option<Os>) -> Vec<Hit<'a>>
 }
 
 /// How search reads a query: the features its words name, those they ask to
-/// leave out and the other words it matches. It is the reading [`search`]
-/// ranks by, made by the same fixed rules; nothing is sent anywhere.
+/// leave out and the other words it matches. [`search`] ranks by it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reading<'a> {
     pub features: Vec<Named<'a>>,
@@ -124,9 +110,6 @@ fn everything(index: &Index) -> Vec<Hit<'_>> {
         .collect()
 }
 
-/// Apps that match a query that is not empty, unordered. A single word must
-/// name something. Several words are also matched one by one, below what
-/// matches the query as one name.
 fn found<'a>(index: &'a Index, query: &str, q: &str, os: Option<Os>) -> (Vec<Hit<'a>>, Reading<'a>) {
     let incumbents = Incumbents::new(index);
     let vocabulary = match incumbents.get_normalized(q) {
@@ -204,11 +187,8 @@ fn found<'a>(index: &'a Index, query: &str, q: &str, os: Option<Os>) -> (Vec<Hit
 
 const PART_OF_NAME: i64 = 60;
 
-/// Lifts what matches a query of several words as one name above all that
-/// matches it word by word (at most 895), keeping its own order.
 const WHOLE_ON_TOP: i64 = 1000;
 
-/// The words of a query, lowercase, without punctuation.
 pub(crate) fn words_of(query: &str) -> impl Iterator<Item = String> + '_ {
     query
         .split(|c: char| !c.is_alphanumeric())
@@ -216,8 +196,6 @@ pub(crate) fn words_of(query: &str) -> impl Iterator<Item = String> + '_ {
         .filter(|w| !w.is_empty())
 }
 
-/// Incumbents by every normalized name they go by. `Index::incumbent` scans
-/// the whole list; search asks once per app and alternative.
 struct Incumbents<'a>(HashMap<Cow<'a, str>, &'a Incumbent>);
 
 impl<'a> Incumbents<'a> {
@@ -247,8 +225,6 @@ fn label<'a>(inc: Option<&'a Incumbent>, alt: &'a str) -> &'a str {
     inc.map_or(alt, |i| i.name.as_str())
 }
 
-/// The query as one name: a program the app replaces, its maker, the app's
-/// own name, id or programs, or one of its keywords.
 fn whole_query(incumbents: &Incumbents, app: &App, q: &str) -> (i64, Option<(String, Relation)>) {
     let mut score = 0;
     let mut replaces = None;
@@ -327,7 +303,6 @@ fn says_or_has_a_word_edged_by(app: &App, q: &str) -> bool {
         || raw_words(app.description()).any(|w| normalizes_to(w, q))
 }
 
-/// One word that names nothing: its category, keywords and description.
 fn by_one_word(app: &App, words: &[String]) -> i64 {
     let Some(w) = words.first() else {
         return 0;
@@ -357,10 +332,7 @@ fn alike<'a>(words: impl Iterator<Item = Cow<'a, str>>, w: &str) -> i64 {
         .unwrap_or(0)
 }
 
-/// What an app says about itself, as the words a query of several is
-/// matched against.
 struct AppWords<'a> {
-    /// Words of the description and the name, in singular.
     description: Vec<Cow<'a, str>>,
     category: Cow<'a, str>,
     keywords: Vec<Cow<'a, str>>,
@@ -368,7 +340,6 @@ struct AppWords<'a> {
     replaced: Vec<Replaced<'a>>,
     unofficial: bool,
     partial_rust: bool,
-    /// What its claims say of each feature on the system searched for.
     claims: Vec<(&'a str, State)>,
 }
 
@@ -413,7 +384,6 @@ impl<'a> AppWords<'a> {
         }
     }
 
-    /// The last claim for a feature decides.
     fn claim(&self, feature: &Feature) -> Option<State> {
         let claimed = self.claims.iter().rev().find(|(id, _)| *id == feature.id);
         claimed.map(|(_, state)| *state)
@@ -423,16 +393,10 @@ impl<'a> AppWords<'a> {
         self.claim(feature).is_some_and(State::has)
     }
 
-    /// Whether the app is known not to have a feature: a "no", or only
-    /// planned.
     fn lacks(&self, feature: &Feature) -> bool {
         matches!(self.claim(feature), Some(State::No | State::Planned))
     }
 
-    /// How much of a feature named among other words the app matches. A
-    /// claim decides it, a "no" included. With none, its own words can
-    /// still name the feature by any of its names, or match the words typed
-    /// for it one by one, as if no feature were named.
     fn term_match(&self, term: &Term) -> Matched {
         let full = |each: i64| Matched {
             weight: term.weight(),
@@ -457,8 +421,6 @@ impl<'a> AppWords<'a> {
         }
     }
 
-    /// The score of a one-word query that names a feature, from `base`, the
-    /// app's score for the word itself.
     fn one_word_term(&self, term: &Term, base: i64) -> i64 {
         match self.claim(term.feature) {
             Some(State::Yes) => base + 150,
@@ -470,8 +432,6 @@ impl<'a> AppWords<'a> {
         }
     }
 
-    /// The word says something the app says about itself, not counting
-    /// what it replaces.
     fn mentions(&self, w: &str) -> bool {
         same_word(&self.category, w) || self.keywords.iter().any(|k| same_word(k, w)) || self.says(&singular(w))
     }
@@ -488,7 +448,6 @@ impl<'a> AppWords<'a> {
             .max_by_key(|r| *r == Relation::Direct)
     }
 
-    /// What the app replaces that one of `words` names, direct first.
     fn replaced_by_word(&self, words: &[String]) -> Option<&Replaced<'a>> {
         self.replaced
             .iter()
@@ -496,7 +455,6 @@ impl<'a> AppWords<'a> {
             .max_by_key(|r| r.relation == Relation::Direct)
     }
 
-    /// How strongly the app matches one word, 0 for not at all.
     fn strength(&self, w: &str) -> i64 {
         if self.replaced.iter().any(|r| r.named_by(w)) || self.names.iter().any(|n| n == w) {
             100
@@ -517,7 +475,6 @@ impl<'a> AppWords<'a> {
     }
 }
 
-/// A program an app replaces, by the name its manifest uses.
 struct Replaced<'a> {
     incumbent: Option<&'a Incumbent>,
     normalized: Cow<'a, str>,
@@ -531,16 +488,10 @@ impl Replaced<'_> {
     }
 }
 
-/// A feature named in a query, with the words its names are made of, so an
-/// app nobody has made a claim for can still match it by what it says of
-/// itself. Names that say "no" or "without" are left out: an app that
-/// mentions telemetry is not one without it.
 struct Term<'a> {
     feature: &'a Feature,
     forms: Vec<Vec<String>>,
-    /// The words typed for it, as typed.
     said: String,
-    /// Those of them that mean something.
     words: Vec<String>,
 }
 
@@ -559,8 +510,6 @@ impl<'a> Term<'a> {
         }
     }
 
-    /// How many words it stands for: a feature named by two words counts
-    /// as two.
     fn width(&self) -> i64 {
         self.words.len().max(1) as i64
     }
@@ -577,48 +526,25 @@ impl<'a> Term<'a> {
     }
 }
 
-/// A word search matches on: not filler, not a negation, two letters or
-/// more.
 fn means_something(w: &str) -> bool {
     w.len() >= 2 && !FILLER.contains(&w) && !NEGATIONS.contains(&w)
 }
 
-/// How strongly a claim matches the words of its feature: below an app
-/// that says the word itself (50 for its description), so that between an
-/// app of the kind asked for and one known to have the feature, the kind
-/// wins: "editor no telemetry" lists editors first.
 const CLAIMED: i64 = 45;
 
-/// How far an app drops that has a feature the query asks to leave out, or
-/// lacks one it asks for: below apps that match as well without that, but
-/// still found.
 const AVOIDED: i64 = 300;
 
-/// A query of several words, read as the programs it names and the other
-/// words that mean something.
 struct Wanted<'a> {
-    /// Programs to replace: "VS Code" in "open source VS Code alternative".
     programs: Vec<&'a Incumbent>,
-    /// The other words that mean something, each once. A negated word is
-    /// left out, unless it is all the query says ("no telemetry").
     needs: Vec<String>,
-    /// The words of the programs' names. Apps that do not replace a program
-    /// can still match them: "markdown editor" names Typora, and markdown
-    /// editors that do not replace it still count.
     named: Vec<String>,
-    /// `needs`, then `named`.
     words: Vec<String>,
-    /// Features it names: "gpu rendering", "vi mode".
     terms: Vec<Term<'a>>,
-    /// Features it asks to leave out: "without telemetry".
     avoid: Vec<Named<'a>>,
-    /// Every word is filler, such as "written in rust": every app fits.
     only_filler: bool,
 }
 
 impl<'a> Wanted<'a> {
-    /// Up to this many words in a row can name one program ("visual studio
-    /// code").
     const LONGEST_NAME: usize = 4;
 
     fn parse(query: &str, incumbents: &Incumbents<'a>, vocabulary: &Vocabulary<'a>, apps: &[AppWords]) -> Self {
@@ -723,10 +649,6 @@ impl<'a> Wanted<'a> {
         }
     }
 
-    /// Apps that replace a named program come first, direct replacements
-    /// before partial ones and then by the other words. Then apps by how
-    /// many of the other words they match: for "terminal file manager", file
-    /// managers before terminal emulators.
     fn score_words(&self, app: &AppWords) -> (i64, Option<(String, Relation)>) {
         let replaced = self
             .programs
@@ -762,16 +684,12 @@ impl<'a> Wanted<'a> {
     }
 }
 
-/// What a word of a query weighs. A feature weighs as much as the words
-/// that named it, so "task runner for the terminal" is about task runners.
 const WORD: i64 = 2;
 
 fn weight(words: usize, terms: &[Term]) -> i64 {
     WORD * words as i64 + terms.iter().map(Term::weight).sum::<i64>()
 }
 
-/// How much of a query an app matches, by [`weight`], and how strongly in
-/// all.
 #[derive(Debug, Clone, Copy, Default)]
 struct Matched {
     weight: i64,
@@ -803,31 +721,20 @@ fn push_new(list: &mut Vec<String>, words: &[String]) {
     }
 }
 
-/// Whether a single word that is also a program's name means that program.
-/// "postman" and "tmux" do. "terminal" and "code" are names too, but far
-/// more apps use them to describe themselves than replace the program. A
-/// query that asks to replace something ("git alternative") always means
-/// the program.
 fn names_a_program(inc: &Incumbent, w: &str, apps: &[AppWords]) -> bool {
     let replacing = apps.iter().filter(|a| a.replaces(inc).is_some()).count();
     let mentioning = apps.iter().filter(|a| a.mentions(w)).count();
     mentioning * 100 < 3 * apps.len() || mentioning <= 3 * replacing
 }
 
-/// The words of a text as written. Every one normalizes to something.
 fn raw_words(text: &str) -> impl Iterator<Item = &str> {
     text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty())
 }
 
-/// Words that find labels rather than text: "unofficial" clients and
-/// "partly" Rust apps.
 fn special(app: &App, w: &str) -> bool {
     (w == "unofficial" && app.unofficial().is_some()) || ((w == "partial" || w == "partly") && app.partial_rust())
 }
 
-/// Equal, or equal once a plural "s" or an "ing" is dropped: "ligatures"
-/// and "ligature", "benchmarking" and "benchmark". Short words keep theirs:
-/// "news" is not "new", "string" is not "str".
 fn same_word(a: &str, b: &str) -> bool {
     !a.is_empty() && (a == b || singular(a) == singular(b))
 }
@@ -1046,11 +953,7 @@ impl LicenseFamily {
     }
 }
 
-/// Apps whose name, program or replaced software is close to `q`, for when
-/// nothing matches it as typed: "zelij" finds zellij, "elastisearch" what
-/// replaces Elasticsearch. Below 70% of what `q` scores against itself,
-/// frizbee's matches on this registry were noise ("dicsord" finding vivid and
-/// servo).
+// EXTERNAL: below 70% of a perfect score, frizbee's matches on this registry were noise: "dicsord" found vivid.
 fn misspelled<'a>(index: &'a Index, incumbents: &Incumbents, q: &str) -> Vec<Hit<'a>> {
     let len = q.chars().count();
     if len < 4 {
@@ -1096,8 +999,6 @@ fn misspelled<'a>(index: &'a Index, incumbents: &Incumbents, q: &str) -> Vec<Hit
         .collect()
 }
 
-/// The best score among `names`, or 0 when none comes within 70% of a
-/// perfect match.
 fn closest<'n>(matcher: &mut Matcher, perfect: i64, names: impl Iterator<Item = &'n str>) -> i64 {
     names
         .filter_map(|n| matcher.match_one(normal_form(n).as_ref(), 0))
@@ -1203,7 +1104,6 @@ mod tests {
     fn partial_rust_is_findable_and_ranks_after_the_rest() {
         let mut index = index();
         assert!(search(&index, "partly", None).is_empty());
-        // The most starred app, which leads an equal-scored list.
         let first = search(&index, "", None)[0].app.id().to_string();
         index
             .apps
@@ -1655,8 +1555,6 @@ aliases = ["ai"]
         }
     }
 
-    /// The bundled index, with a few features and claims for terminals
-    /// and editors.
     pub(crate) fn index() -> Index {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         index.features = parse_features(FEATURES, &index.incumbents).unwrap();

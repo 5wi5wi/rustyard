@@ -1,6 +1,3 @@
-//! Version comparison for release tags such as `v1.2.3`, `14.1.1`,
-//! `jj-v0.24.0` or `2.0.0-rc.1`.
-
 use std::cmp::Ordering;
 
 /// "Zed 1.2.0", or just "Zed" when a package manager decides the version.
@@ -25,8 +22,7 @@ fn parse(tag: &str) -> Option<Parsed> {
         .filter(|s| !s.is_empty())
         .map(|s| s.parse().unwrap_or(u64::MAX))
         .collect();
-    // Build metadata ("+build") is not part of the version and is dropped
-    // before reading the pre-release.
+    // EXTERNAL: SemVer leaves build metadata (`+build`) out of precedence.
     let suffix = rest[end..].split('+').next().unwrap_or("");
     let suffix = suffix.trim_start_matches(['-', '_']);
     let pre = if suffix.is_empty() {
@@ -41,9 +37,8 @@ pub fn display(tag: &str) -> &str {
     tag.strip_prefix('v').unwrap_or(tag)
 }
 
-/// SemVer precedence for dotted prerelease identifiers: numeric ones
-/// compare numerically and rank below alphanumeric ones; when all earlier
-/// identifiers are equal, the one with more identifiers ranks higher.
+// EXTERNAL: SemVer ranks numeric prerelease identifiers below alphanumeric ones and, when all earlier identifiers
+// are equal, the one with more of them higher.
 fn compare_pre(a: &str, b: &str) -> Ordering {
     let mut xs = a.split('.');
     let mut ys = b.split('.');

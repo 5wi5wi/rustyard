@@ -1,7 +1,3 @@
-//! App requests, votes and counts of searches that find nothing, for
-//! rustyard.store. Addresses and device IDs are only ever stored as keyed
-//! hashes. Requests, names, terms and addresses are never logged.
-
 mod hash;
 mod input;
 mod limits;
@@ -124,7 +120,6 @@ struct Voter {
 }
 
 impl Voter {
-    /// `None` when there is no such request.
     async fn vote(&self, db: &D1Database, request: u32, device: &str) -> Result<Option<Value>> {
         let batch = store::vote(&self.day, &self.network, request, &self.key.device(request, device));
         let tally = last::<Tally>(&run(db, batch).await?)?;
@@ -132,9 +127,6 @@ impl Voter {
     }
 }
 
-/// Makes the request, or finds the one with that name, and votes for it. The
-/// two steps are two transactions, since the device's hash needs the id: if
-/// the second fails, asking again finds the request and votes.
 async fn ask(db: &D1Database, voter: &Voter, body: Option<&[u8]>) -> Result<Response> {
     let Some(NewRequest { name, device }) = input::read(body) else {
         return refuse(400, "bad request");
@@ -179,23 +171,20 @@ async fn run(db: &D1Database, batch: Vec<Statement>) -> Result<Vec<D1Result>> {
             .collect();
         prepared.push(db.prepare(s.sql).bind(&values)?);
     }
+    // EXTERNAL: D1 runs a batch as one transaction.
     db.batch(prepared).await
 }
 
-/// The first row of the last statement.
 fn last<T: DeserializeOwned>(results: &[D1Result]) -> Result<Option<T>> {
     let rows = results.last().map(|r| r.results()).transpose()?;
     Ok(rows.and_then(|rows| rows.into_iter().next()))
 }
 
-/// The day in UTC, as `2026-12-22`.
 fn today() -> String {
     let now = String::from(worker::js_sys::Date::new_0().to_iso_string());
     now[..10].to_string()
 }
 
-/// The request body, or `None` when it is over the cap, declared or not, so
-/// a large one is never held in memory.
 async fn read_capped(req: &mut Request) -> Result<Option<Vec<u8>>> {
     let mut body = Vec::new();
     let mut stream = req.stream()?;

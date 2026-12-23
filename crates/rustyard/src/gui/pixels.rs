@@ -1,13 +1,7 @@
-//! The pixel look of rustyard.store, drawn from plain quads: a dissolve along
-//! the top edge of a card, and small pixel icons. Every cell comes from a
-//! small deterministic function, so the art is the same on every frame and
-//! every computer, and fits any width.
-
 use iced::advanced::widget::Tree;
 use iced::advanced::{Layout, Widget, layout, mouse, renderer};
 use iced::{Color, Element, Length, Rectangle, Size, Theme, color};
 
-/// The pixel art palette of the website.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ink {
     Orange,
@@ -16,7 +10,6 @@ pub enum Ink {
 }
 
 impl Ink {
-    /// Base, shade and light.
     pub fn colors(self) -> [Color; 3] {
         match self {
             Ink::Orange => [color!(0xfd5501), color!(0xc23e02), color!(0xff7f3a)],
@@ -25,8 +18,6 @@ impl Ink {
         }
     }
 
-    /// The base colour as it shows on a theme's cards. Char takes its light
-    /// shade in the dark, or a card would look disabled.
     pub fn base(self, theme: &Theme) -> Color {
         let [base, _, light] = self.colors();
         match self {
@@ -35,7 +26,6 @@ impl Ink {
         }
     }
 
-    /// The colour of a category's cards, as in the website's catalog.
     pub fn for_category(category: Option<&str>) -> Ink {
         match category {
             Some("productivity" | "data") => Ink::Rust,
@@ -48,7 +38,6 @@ impl Ink {
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Paint {
     Base(Ink),
-    /// The base colour a third (1) or two thirds (2) of the way to the page.
     Fade(Ink, u8),
 }
 
@@ -79,15 +68,12 @@ fn hash(x: u32, y: u32, seed: u32) -> u32 {
     h ^ (h >> 15)
 }
 
-/// A number in 0..1 for a cell.
 fn unit(x: u32, y: u32, seed: u32) -> f32 {
     (hash(x, y, seed) >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// How many cells of each row are filled, from the edge inwards.
 const DISSOLVE: [f32; 4] = [1.0, 0.5, 0.26, 0.08];
 
-/// A dissolve that is solid at its top row and thins out downwards.
 fn dissolve_cell(ink: Ink, col: u32, row: u32, seed: u32) -> Option<Paint> {
     let density = *DISSOLVE.get(row as usize)?;
     if unit(col, row, seed) >= density {
@@ -101,22 +87,15 @@ fn dissolve_cell(ink: Ink, col: u32, row: u32, seed: u32) -> Option<Paint> {
     })
 }
 
-/// A strip of pixel art as wide as its place and a fixed number of cells tall.
 pub struct Pixels {
     ink: Ink,
     cell: f32,
     seed: u32,
-    /// The radius of the card corners the strip sits in; cells outside them
-    /// are left out.
     corner: f32,
-    /// Drawn on a card rather than on the page, which the faded cells
-    /// blend towards.
     paper: bool,
-    /// How much of the ink shows, from 0 to 1; the rest is the ground.
     strength: f32,
 }
 
-/// The dissolve along the top edge of a card.
 pub fn dissolve(ink: Ink, seed: u32) -> Pixels {
     Pixels {
         ink,
@@ -137,12 +116,10 @@ impl Pixels {
         Pixels { paper: true, ..self }
     }
 
-    /// Cells of `size` pixels; 4 unless set.
     pub fn cell(self, size: f32) -> Self {
         Pixels { cell: size, ..self }
     }
 
-    /// Shows `strength` of the ink over the ground.
     pub fn strength(self, strength: f32) -> Self {
         Pixels {
             strength: strength.clamp(0.0, 1.0),
@@ -159,8 +136,6 @@ impl Pixels {
         DISSOLVE.len() as u32
     }
 
-    /// Whether any of the cell from `x0` to `x1`, `y0` down, lies outside
-    /// the rounded corners: its outer top corner is the part that sticks out.
     fn outside_corner(&self, x0: f32, x1: f32, y0: f32, width: f32) -> bool {
         let r = self.corner;
         if r <= 0.0 || y0 >= r {
@@ -246,12 +221,8 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Pixels> for Element<'a, M
     }
 }
 
-/// The row of shipping containers from the website's front page, read from
-/// its own `site/art/band.svg`: rows of 6 px cells, one path per colour.
 const BAND: &str = include_str!("../../assets/art/band.svg");
 const BAND_CELL: u32 = 6;
-/// The website's page colour and the speckles on the ground in the art;
-/// the app paints them in the page and line colours of its theme.
 const GROUND: Color = color!(0xfaf9f5);
 const SPECKLE: Color = color!(0xe7dccb);
 
@@ -312,7 +283,6 @@ static YARD_ART: std::sync::LazyLock<Art> = std::sync::LazyLock::new(|| parse(BA
 pub struct Yard {
     cell: f32,
     sunk: f32,
-    /// The radius of the bottom corners of the card the band stands in.
     corner: f32,
 }
 
@@ -325,8 +295,6 @@ pub fn yard(cell: f32) -> Yard {
 }
 
 impl Yard {
-    /// Drawn `by` pixels lower, cut off at the bottom, as the band rises
-    /// into view.
     pub fn sunk(self, by: f32) -> Self {
         Yard {
             sunk: by.max(0.0),
@@ -334,7 +302,6 @@ impl Yard {
         }
     }
 
-    /// Follows the bottom corners, of this radius, of the card it stands in.
     pub fn corner(self, radius: f32) -> Self {
         Yard { corner: radius, ..self }
     }
@@ -344,8 +311,6 @@ impl Yard {
     }
 }
 
-/// The parts of `rect` inside an area of `size` whose bottom corners have the
-/// radius `corner`: the whole of it, or strips a pixel high along a curve.
 fn above_corners(rect: Rectangle, size: Size, corner: f32) -> Vec<Rectangle> {
     let curve = size.height - corner;
     let bottom = rect.y + rect.height;
@@ -450,13 +415,11 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Yard> for Element<'a, M, 
     }
 }
 
-/// A small pixel icon in the text colour, from rows of `#` and `.`.
 pub struct Glyph {
     rows: &'static [&'static str],
     cell: f32,
 }
 
-/// A sun, for the header's switch to the light theme.
 pub const SUN: &[&str] = &[
     "....#....",
     ".#.....#.",
@@ -469,7 +432,6 @@ pub const SUN: &[&str] = &[
     "....#....",
 ];
 
-/// A crescent moon, for the switch to the dark theme.
 pub const MOON: &[&str] = &[
     "...###...",
     "..##.....",
@@ -638,15 +600,12 @@ impl<'a, M: 'a, R: iced::advanced::Renderer + 'a> From<Glyph> for Element<'a, M,
     }
 }
 
-/// How sparks move: drifting down without end, or thrown up once and
-/// falling, as confetti.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fall {
     Drift,
     Burst,
 }
 
-/// Small rust-coloured squares over a whole area, placed by `t` seconds.
 pub struct Sparks {
     t: f32,
     fall: Fall,
@@ -661,20 +620,15 @@ pub fn sparks(t: f32, fall: Fall) -> Sparks {
     }
 }
 
-/// The area drifting sparks fall through before they start over: the window as
-/// it opens, and 20 px out of view above and below it. It stays the same when
-/// the window is resized, or every spark would move with the edge.
 const FIELD: Size = Size::new(1180.0, 780.0 + 2.0 * ABOVE);
 const ABOVE: f32 = 20.0;
 
-/// A number from 0 to 1 for spark `i`, a different one for each `property`.
 fn spark(i: u32, property: u32) -> f32 {
     let h = (i.wrapping_mul(2_654_435_761) ^ property.wrapping_mul(40_503)).wrapping_mul(2_246_822_519);
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
 impl Sparks {
-    /// Where spark `i` is and how strongly it shows, in an area of `size`.
     fn place(&self, i: u32, size: Size) -> Option<(f32, f32, f32, f32)> {
         let cell = if spark(i, 2) > 0.6 { 8.0 } else { 5.0 };
         match self.fall {
@@ -699,11 +653,8 @@ impl Sparks {
         }
     }
 
-    /// Every square to draw in an area of `size`.
     fn squares(&self, size: Size) -> Vec<(Rectangle, Color)> {
         let inks = [Ink::Orange, Ink::Rust, Ink::Orange];
-        // A wider window adds sparks on the right, a taller one the same sparks
-        // again below, so what leaves one field enters the next.
         let (columns, rows) = match self.fall {
             Fall::Drift => (
                 (size.width / FIELD.width).ceil() as u32,
@@ -910,20 +861,16 @@ mod tests {
         }
     }
 
-    /// Where the window opens; see `chrome::settings`.
     const OPENED: Size = Size::new(1180.0, 780.0);
 
     #[test]
     fn resizing_the_window_moves_no_drifting_spark() {
         for t in [2.0, 10.0, 120.0, 600.0] {
-            // 39 px taller, the next field down has only begun to show.
             for step in [0.0, 1.0, 20.0, 39.0, 120.0, -1.0, -20.0, -120.0] {
                 for size in [
                     Size::new(OPENED.width, OPENED.height + step),
                     Size::new(OPENED.width + step, OPENED.height),
                 ] {
-                    // The clock stands still, so if every window shows its part
-                    // of one huge window, nothing moves from one to another.
                     let seen = |window| {
                         let mut squares = sparks(t, Fall::Drift).squares(window);
                         squares.retain(|(s, _)| s.intersects(&Rectangle::with_size(size)));
@@ -939,7 +886,6 @@ mod tests {
 
     #[test]
     fn drifting_sparks_cover_any_window_as_densely() {
-        // Per spark in a window as it opens, 40 px of fall are out of view.
         let each = OPENED.width * (OPENED.height + 40.0) / 34.0;
         for size in [
             Size::new(860.0, 560.0),
@@ -980,7 +926,6 @@ mod tests {
                 let (from, to) = (drift(t), drift(t + 1.0));
                 for i in 0..34 {
                     let speed = 18.0 + spark(i, 3) * 34.0;
-                    // Each spark in view that does not leave it in this second.
                     for (a, _) in from.iter().filter(|(s, _)| s.x == spark(i, 1) * OPENED.width) {
                         let fallen = a.y + speed;
                         assert!(

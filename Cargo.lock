@@ -5526,9 +5526,11 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "hex",
+ "proc-macro2",
  "rustyard-core",
  "serde_json",
  "sha2",
+ "syn 2.0.119",
  "tar",
 ]
 

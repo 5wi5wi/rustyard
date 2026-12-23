@@ -1,31 +1,20 @@
-//! Rustyard updating itself: what the update is doing while it runs, and
-//! how it ended.
-
 use super::*;
 use rustyard_core::console::{Need, Output};
 use rustyard_core::install::Progress;
 use std::time::{Duration, Instant};
 
-/// How often the window redraws a running update when nothing else changes,
-/// so the activity bar moves and the clock counts.
 pub(super) const TICK: Duration = Duration::from_millis(80);
-/// Output lines shown without opening the whole log.
 const TAIL: usize = 6;
-/// The tallest the whole log gets before it scrolls.
 const LOG_HEIGHT: f32 = 260.0;
-/// How long the activity bar takes to cross the track.
 const SWEEP: f32 = 1.6;
 
 #[derive(Debug, Clone)]
 pub(super) struct OwnRun {
     started: Instant,
     now: Instant,
-    /// The package manager's command, as the user would type it.
     command: Option<String>,
     output: Output,
-    /// `None` while it runs.
     ended: Option<Result<(), String>>,
-    /// The whole log is open.
     pub(super) open: bool,
 }
 
@@ -45,7 +34,6 @@ impl OwnRun {
         }
     }
 
-    /// A report from the update, or `None` for time passing.
     pub(super) fn take(&mut self, p: Option<Progress>) {
         if self.ended.is_some() {
             return;
@@ -88,7 +76,6 @@ impl OwnRun {
         all.join("\n")
     }
 
-    /// The live status under the banner's sentence.
     pub(super) fn view(&self) -> Element<'_, Message> {
         let elapsed = clock(self.now.duration_since(self.started));
         let mut col = Column::new().spacing(10);
@@ -135,7 +122,6 @@ impl OwnRun {
                 );
             }
         }
-        // Only while it runs: a failed update says the same in its error.
         if let (None, Some(need)) = (&self.ended, self.output.needs) {
             col = col.push(self.needs(need));
         }
@@ -143,7 +129,6 @@ impl OwnRun {
         if lines.is_empty() {
             return col.into();
         }
-        // Once it worked, the log is there for whoever wants it.
         let tail = if matches!(self.ended, Some(Ok(()))) { 0 } else { TAIL };
         let shown: Vec<&String> = if self.open {
             lines.iter().collect()
@@ -194,10 +179,7 @@ impl OwnRun {
         .into()
     }
 
-    /// The command waits for something only the user can give.
     fn needs(&self, need: Need) -> Element<'_, Message> {
-        // On macOS the password is asked for in a dialog, so seeing `sudo`
-        // complain means it was cancelled or wrong.
         let mut line = row![text(need.sentence(cfg!(target_os = "macos"))).size(13).width(FILL)]
             .spacing(8)
             .align_y(Alignment::Center);

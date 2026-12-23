@@ -1,8 +1,3 @@
-//! What applications can do: a shared list of features
-//! (`registry/features.toml`) and, per application, claims about which of
-//! them it has (`registry/claims/<id>.toml`). Every claim links to where the
-//! project says so. A feature with no claim is unknown, never "no".
-
 use crate::manifest::{Manifest, hides_text, is_valid_id};
 use crate::platform::Os;
 use crate::registry::{App, Incumbent, normalize};
@@ -11,7 +6,6 @@ use frizbee::{Config, Matcher};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-/// The categories a feature can be limited to.
 pub const CATEGORIES: [&str; 8] = [
     "data",
     "development",
@@ -29,18 +23,15 @@ pub const TEXT_MAX: usize = 240;
 /// The longest evidence link a claim may carry.
 pub const URL_MAX: usize = 300;
 
-/// A feature applications can have, such as "GPU rendering".
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Feature {
     pub id: String,
     pub name: String,
-    /// What the feature also goes by in a query: "gpu", "wgpu".
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub aliases: Vec<String>,
     /// The categories it is about. Empty means every category.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub applies_to: Vec<String>,
-    /// One plain line on what having it means.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Ids it had before, so old claims point to it.
@@ -54,7 +45,6 @@ impl Feature {
     }
 }
 
-/// How far an application has a feature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum State {
@@ -82,13 +72,10 @@ impl State {
     }
 }
 
-/// Who made a claim.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Source {
-    /// A Rustyard maintainer.
     Maintainer,
-    /// The application's own author.
     Author,
     /// Read from the project's own pages; the quote must be exact.
     Extracted,
@@ -107,7 +94,6 @@ impl Source {
     }
 }
 
-/// That an application has, or does not have, one feature.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claim {
     pub feature: String,
@@ -166,7 +152,6 @@ impl Claim {
 }
 
 impl Feature {
-    /// Its id, name and aliases: every way a query can name it.
     pub fn terms(&self) -> impl Iterator<Item = &str> {
         [self.id.as_str(), self.name.as_str()]
             .into_iter()
@@ -191,11 +176,9 @@ pub fn state_of(app: &App, feature: &str, os: Option<Os>) -> Option<State> {
 pub struct Vocabulary<'i> {
     by_key: HashMap<String, &'i Feature>,
     longest: usize,
-    /// Every term normalized but whole, to find the closest to a typo.
     terms: Vec<(String, &'i Feature)>,
 }
 
-/// A feature read from a query, with the words that named it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Named<'i> {
     pub feature: &'i Feature,
@@ -266,15 +249,11 @@ impl<'i> Vocabulary<'i> {
     }
 }
 
-/// How a run of words is looked up: joined, and in singular, so "split
-/// panes" and "split pane" are one key.
 fn key(words: &[String]) -> String {
     singular(&words.concat()).into_owned()
 }
 
-/// Reads a list from the index, leaving out entries this version does not
-/// understand, so a registry can add a state, a source or a field without
-/// older clients refusing the whole index.
+// EXTERNAL: a newer registry may hold states, sources or fields that shipped clients do not know.
 pub(crate) fn lenient<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -289,8 +268,6 @@ where
 
 const FEATURE_FIELDS: [&str; 6] = ["id", "name", "aliases", "applies_to", "description", "renamed_from"];
 
-/// Code hosts that serve every project: a claims file cannot name them as
-/// its own site. Its repository on GitHub needs no `sites` entry.
 const SHARED_HOSTS: [&str; 8] = [
     "github.com",
     "raw.githubusercontent.com",
@@ -302,18 +279,14 @@ const SHARED_HOSTS: [&str; 8] = [
     "bitbucket.org",
 ];
 
-/// `registry/features.toml`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FeaturesFile {
     feature: Vec<toml::Table>,
 }
 
-/// `registry/claims/<id>.toml`.
 #[derive(Debug, Deserialize)]
 struct ClaimsFile {
-    /// Sites of the project's own besides its repository, such as
-    /// `https://wezterm.org/`, that evidence may link to.
     #[serde(default)]
     sites: Vec<String>,
     #[serde(flatten)]
@@ -558,7 +531,6 @@ pub fn is_day(day: &str) -> bool {
     year >= 2000 && (1..=days).contains(&d)
 }
 
-/// `https://host/` for a site given as `https://host` or `https://host/`.
 fn site_root(site: &str) -> Option<String> {
     let host = site.strip_prefix("https://")?.trim_end_matches('/');
     let shared = SHARED_HOSTS.contains(&host) || host == "github.io" || host.ends_with(".githubusercontent.com");
@@ -573,7 +545,6 @@ fn is_host(host: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.')
 }
 
-/// In the application's GitHub repository, or on one of its own sites.
 fn evidence_allowed(url: &str, app: &Manifest, sites: &[String]) -> bool {
     if url
         .chars()
@@ -599,8 +570,8 @@ fn evidence_allowed(url: &str, app: &Manifest, sites: &[String]) -> bool {
     sites.iter().any(|s| url.starts_with(s.as_str()))
 }
 
-/// No step that a browser would resolve to somewhere else: `.` or `..`
-/// segments, also percent-encoded, or encoded and back slashes.
+// EXTERNAL: browsers and servers resolve `.` and `..` segments, also percent-encoded, and may read an encoded or
+// back slash as a slash.
 fn plain_path(path: &str) -> bool {
     let path = path.split(['?', '#']).next().unwrap_or_default();
     let lower = path.to_ascii_lowercase();

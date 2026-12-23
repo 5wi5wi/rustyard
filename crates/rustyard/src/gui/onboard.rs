@@ -1,7 +1,3 @@
-//! Oxidize, the walkthrough on first start: it finds the programs here that
-//! have a Rust version, lets the user pick, installs them and shows what
-//! changed. Every step can be skipped, and it can be run again later.
-
 use super::apps::{clip, description, grid, seed};
 use super::progress::sweep;
 use super::*;
@@ -24,7 +20,6 @@ const STAGES: usize = 5;
 pub(super) enum Act {
     Open,
     Start,
-    /// Close it without installing anything.
     Skip,
     Toggle(String),
     Go,
@@ -36,8 +31,6 @@ pub(super) struct Walk {
     pub stage: Stage,
     since: Instant,
     opened: Instant,
-    /// Seconds into this stage, and since the walkthrough opened, as of the
-    /// latest frame.
     t: f32,
     clock: f32,
     picks: BTreeSet<String>,
@@ -60,17 +53,11 @@ impl Walk {
         }
     }
 
-    /// Whether this stage has finished coming in, so only slow motion is
-    /// left (the drifting sparks, the welcome glow) and a lower frame rate
-    /// looks the same. The scan and the installs keep every frame.
     pub(super) fn settled(&self) -> bool {
         match self.stage {
-            // The band rises by 1.2 s, the glow starts pulsing by 1.9 s.
             Stage::Welcome => self.t > 2.0 && self.clock > 1.3,
             Stage::Scan | Stage::Oxidizing => false,
-            // Cards come in 0.06 s apart.
             Stage::Pick => self.t > 2.0,
-            // The burst is gone by 2.65 s.
             Stage::Done => self.t > 2.8,
         }
     }
@@ -99,8 +86,6 @@ impl Walk {
     }
 }
 
-/// How long each program found takes to come up on the scan, and the
-/// longest the whole list may take.
 const ROW_TIME: f32 = 0.32;
 const SCAN_TIME: f32 = 6.0;
 
@@ -115,8 +100,6 @@ fn ease(x: f32) -> f32 {
     1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3)
 }
 
-/// How far an entrance that starts `delay` seconds in and lasts `length`
-/// has come at `t`, from 0 to 1.
 fn rise(t: f32, delay: f32, length: f32) -> f32 {
     ease((t - delay) / length)
 }
@@ -143,7 +126,6 @@ fn big<'a>(
         .style(look)
 }
 
-/// Why some cards start ticked and the rest do not.
 fn pick_lead(drop_ins: usize, similar: usize) -> String {
     let similar_part = match similar {
         1 => "The one below works differently, so it starts unticked.".to_string(),
@@ -164,7 +146,6 @@ fn pick_lead(drop_ins: usize, similar: usize) -> String {
     }
 }
 
-/// What someone might type for an old command, to show the new one answer.
 fn example(old: &str) -> String {
     match old {
         "grep" => "grep -r TODO src".into(),
@@ -189,7 +170,6 @@ impl Rustyard {
         }
     }
 
-    /// Each program found, with the Rust app suggested for it here, if any.
     fn scan_rows(&self) -> Vec<(String, Option<&App>)> {
         let os = self.host.platform.os;
         self.found
@@ -206,8 +186,6 @@ impl Rustyard {
             .collect()
     }
 
-    /// Apps the walkthrough offers: what they stand in for, the app, and
-    /// whether it is a drop-in that can answer to the old names.
     fn candidates(&self) -> Vec<(String, &App, bool)> {
         self.swap_rows()
             .into_iter()
@@ -278,8 +256,6 @@ impl Rustyard {
         }
     }
 
-    /// Moves the walkthrough on by the clock: past the scan once every
-    /// program has come up, past the installs once they have ended.
     pub(super) fn walk_tick(&mut self) {
         let now = self.now;
         let Some(w) = &self.walk else { return };
@@ -318,7 +294,6 @@ impl Rustyard {
         }
     }
 
-    /// The scan finished: its programs come up one by one from now on.
     pub(super) fn walk_scanned(&mut self) {
         if let Some(w) = &mut self.walk
             && w.stage == Stage::Scan

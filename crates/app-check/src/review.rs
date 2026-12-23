@@ -1,5 +1,3 @@
-//! Claude reads the source for what an app store reviewer would worry about.
-
 use crate::collect::{Collected, Priority};
 use crate::{Check, Outcome, SOURCE, plain};
 use anthropic::types::messages::{
@@ -9,8 +7,7 @@ use anthropic::types::messages::{
 use std::hash::{BuildHasher, RandomState};
 
 const MODEL: &str = "claude-haiku-5-5";
-/// Claude Haiku 5.5 bills a prompt over this many tokens at five times the
-/// rate, for its input and its output.
+// EXTERNAL: Claude Haiku 5.5 bills a prompt over this many tokens at five times the rate, for its input and its output.
 const PRICE_LINE: i64 = 100_000;
 
 const SYSTEM: &str = "\
@@ -144,7 +141,6 @@ async fn ask(client: &anthropic::Client, prompt: &str) -> Result<Review, String>
     message.parse_output::<Review>().map_err(|e| e.to_string())
 }
 
-/// One review of every part: the worst verdict, with every part's findings.
 fn merge(reviews: Vec<Review>) -> Review {
     let verdict = reviews.iter().map(|r| r.verdict).max().unwrap_or(Verdict::Clean);
     let mut summaries: Vec<String> = Vec::new();
@@ -206,7 +202,6 @@ fn prompt(repo: &str, c: &Collected, part: usize, boundary: &str) -> String {
     p
 }
 
-/// The check for Claude's review of the files in `c`.
 fn judge(r: &Review, c: &Collected) -> Check {
     let mut read = format!("Claude read {} files.", c.files().count());
     if c.left_out > 0 {

@@ -1,13 +1,9 @@
-//! The Linux menu entry (`.desktop` file) of an installed app. Its icon and
-//! menu categories come from the files the app ships.
-
 use crate::archive::Extracted;
 use crate::manifest::Manifest;
 use crate::oxidize::desktop_entry_lines;
 use std::fs;
 use std::path::{Component, Path};
 
-/// The entry that starts `program`; it and `files` are relative to `installed`.
 pub(super) fn text(manifest: &Manifest, installed: &Path, program: &Path, files: &[Extracted]) -> String {
     let shipped = shipped_entry(installed, program, files);
     let value = |key: &str| shipped.as_deref().and_then(|entry| value(entry, key));
@@ -85,8 +81,6 @@ fn menu_category(category: Option<&str>) -> &'static str {
     }
 }
 
-/// The sharpest icon called `named`, or else `id`, or else the only one in
-/// the app's icon theme folder.
 fn icon<'a>(files: &'a [Extracted], named: Option<&str>, id: &str) -> Option<&'a Path> {
     let icons: Vec<&Path> = files.iter().map(|f| f.path.as_path()).filter(|p| is_icon(p)).collect();
     let called = |name: &str| {

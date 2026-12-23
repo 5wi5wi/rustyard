@@ -1,11 +1,6 @@
-//! A profile is never left empty or half written: the new text goes to a
-//! temp file that replaces the real one, or, when no temp file can be made,
-//! a backup is kept before writing in place.
-
 use super::*;
 use std::io::Write;
 
-/// Every name in `dir`, sorted.
 fn names_in(dir: &Path) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(dir)
         .unwrap()
@@ -65,14 +60,12 @@ fn no_temp_file_means_a_backup_first_and_it_is_kept() {
     let dir = crate::archive::tests::temp_dir("profile-bak");
     let file = dir.join("rc");
     fs::write(&file, "original\n").unwrap();
-    // A directory where the temp file would go.
     fs::create_dir(dir.join(temp_name(&file))).unwrap();
 
     write_profile(&file, b"first\n").unwrap();
     assert_eq!(fs::read(&file).unwrap(), b"first\n");
     assert_eq!(fs::read(bak_of(&file)).unwrap(), b"original\n");
 
-    // The backup holds the user's own text; a later write never replaces it.
     write_profile(&file, b"second\n").unwrap();
     assert_eq!(fs::read(&file).unwrap(), b"second\n");
     assert_eq!(fs::read(bak_of(&file)).unwrap(), b"original\n");
@@ -152,7 +145,6 @@ fn a_hidden_profile_can_be_edited_and_stays_hidden() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Runs `icacls` on `dir` with `args`; true when it succeeded.
 #[cfg(windows)]
 fn icacls(dir: &Path, args: &[&str]) -> bool {
     std::process::Command::new("icacls")
@@ -163,7 +155,7 @@ fn icacls(dir: &Path, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-/// Root ignores file modes, so tests that rely on them cannot run as root.
+// EXTERNAL: root ignores file modes.
 #[cfg(unix)]
 fn is_root() -> bool {
     // SAFETY: geteuid has no preconditions and cannot fail.
@@ -176,7 +168,7 @@ fn a_folder_that_refuses_new_files_still_gets_the_profile_written_in_place() {
     let dir = crate::archive::tests::temp_dir("profile-nocreate");
     let file = dir.join("rc");
     fs::write(&file, "old\n").unwrap();
-    // Everyone may not add files to the folder; the profile itself stays writable.
+    // EXTERNAL: to icacls, S-1-1-0 is Everyone and WD on a folder is the right to add files.
     assert!(icacls(&dir, &["/deny", "*S-1-1-0:(WD)"]));
 
     let r = write_profile(&file, b"new\n").map_err(|e| e.to_string());
@@ -242,7 +234,6 @@ fn a_profile_that_cannot_be_written_errors_with_its_name_and_stays_unchanged() {
     let bytes = fs::read(&file);
     let names = names_in(&dir);
 
-    // Make everything in the folder writable again so it can be removed.
     for e in fs::read_dir(&dir).unwrap() {
         let path = e.unwrap().path();
         #[cfg(unix)]
@@ -266,7 +257,6 @@ fn a_profile_that_cannot_be_written_errors_with_its_name_and_stays_unchanged() {
     assert!(err.contains("rc"), "error does not name the profile: {err}");
 }
 
-/// True when `names` holds a leftover temp file.
 fn has_temp(names: &[String]) -> bool {
     names.iter().any(|n| n.contains(".rustyard-tmp"))
 }
@@ -301,7 +291,7 @@ fn a_profile_that_may_not_be_deleted_is_written_in_place() {
     let dir = crate::archive::tests::temp_dir("profile-nodelete");
     let file = dir.join("profile.ps1");
     fs::write(&file, "old\n").unwrap();
-    // Everyone may write the profile but neither delete it nor delete it from the folder.
+    // EXTERNAL: to icacls, DE is the right to delete a file and DC the right to delete what is in a folder.
     let denied_file = icacls(&file, &["/deny", "*S-1-1-0:(DE)"]);
     let denied_dir = icacls(&dir, &["/deny", "*S-1-1-0:(DC)"]);
 

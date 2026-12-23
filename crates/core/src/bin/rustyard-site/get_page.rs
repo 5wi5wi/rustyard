@@ -1,5 +1,3 @@
-//! The Get page, where people download Rustyard.
-
 use crate::downloads::{download_buttons, system_name};
 use crate::layout::{command, layout, pixel};
 use crate::rustyard::{INSTALL, INSTALL_LINE, REPO, SAFETY, SITE, TO_REPO, is_setup, own_stars, rustyard_downloads};
@@ -8,7 +6,6 @@ use rustyard_core::platform::Os;
 use rustyard_core::registry::Index;
 use rustyard_core::self_update;
 
-/// The closing panel: Rustyard installs and updates all of this.
 pub(super) fn get_panel() -> String {
     format!(
         "<aside class=\"cta\"><img src=\"/favicon.png\" width=\"44\" height=\"44\" alt=\"\"><div><h2>Install and update them all from one place</h2>\
@@ -17,8 +14,6 @@ pub(super) fn get_panel() -> String {
     )
 }
 
-/// The command that installs Rustyard on `os` by itself, with nothing
-/// downloaded first.
 pub(super) fn install_command(os: Os) -> Option<&'static str> {
     INSTALL
         .iter()
@@ -26,7 +21,6 @@ pub(super) fn install_command(os: Os) -> Option<&'static str> {
         .map(|m| m.how.trim_matches('`'))
 }
 
-/// The systems Rustyard installs on today for `os`, as one phrase.
 pub(super) fn install_systems(os: Os) -> String {
     let mut systems: Vec<&str> = Vec::new();
     for m in INSTALL.iter().filter(|m| m.os == Some(os) && m.ready) {
@@ -41,7 +35,6 @@ pub(super) fn get_page(index: &Index) -> String {
     let releases = format!("{REPO}/releases/latest");
     let found = rustyard_downloads(index);
     let assets = index.rustyard.as_ref().map(|r| r.assets.as_slice()).unwrap_or_default();
-    // With a setup on a Windows button, the zip is the portable option.
     let portable: Vec<String> = found
         .iter()
         .filter(|(_, url)| is_setup(url))
@@ -58,7 +51,6 @@ pub(super) fn get_page(index: &Index) -> String {
             portable.join(", ")
         )
     };
-    // What to do with the file a Windows button gives.
     let step = |url: &str| {
         if is_setup(url) {
             format!(
@@ -76,7 +68,6 @@ pub(super) fn get_page(index: &Index) -> String {
         .filter(|(p, _)| p.os == Os::Windows)
         .map(|(p, url)| (system_name(*p), step(url)))
         .collect();
-    // One step, for "Windows", unless x64 and ARM64 get different files.
     steps.dedup_by(|a, b| a.1 == b.1);
     let windows: String = steps
         .iter()
@@ -145,7 +136,7 @@ mod tests {
         assert_eq!(format!("{SITE}/{name}"), "https://rustyard.store/install.ps1");
         let script = std::str::from_utf8(script).unwrap();
         assert!(INSTALL_LINE.contains(&format!("{SITE}/{name}")));
-        // Run through `irm | iex`: `exit` would close the user's window.
+        // EXTERNAL: In a script run through `irm | iex`, `exit` closes the user's PowerShell window.
         assert!(script.contains(INSTALL_LINE) && script.contains("--silent"));
         assert!(!script.lines().any(|l| l.trim_start().starts_with("exit")));
         let get = get_page_with(&[ZIP, ARM_ZIP, SETUP, ARM_SETUP]);
@@ -154,7 +145,6 @@ mod tests {
         assert!(get.contains("More info") && get.contains("Run anyway"), "{get}");
     }
 
-    /// The Get page when Rustyard's newest release has these files.
     fn get_page_with(names: &[&str]) -> String {
         get_page(&index_with(names))
     }
@@ -170,7 +160,6 @@ mod tests {
         let get = get_page_with(&[ZIP]);
         let button = format!(r#"data-os="windows" data-arch="x86" href="{RELEASE}{ZIP}">"#);
         assert!(get.contains(&button), "{get}");
-        // The button is the zip already.
         assert!(!get.contains(r#"class="hint center portable""#), "{get}");
         assert!(!get.contains("Rustyard setup"), "{get}");
         let step = windows_step(&get);
@@ -189,8 +178,6 @@ mod tests {
             assert!(!llms.contains("the setup from"), "{files:?}: {llms}");
             assert!(llms.contains(&format!("{SITE}/get/")), "{files:?}: {llms}");
         }
-        // Not on any page. With one setup it would fail on the other kind of
-        // PC, so only that setup's step on the Get page has it.
         for (files, with_it) in [
             (&[ZIP, ARM_ZIP][..], &[][..]),
             (&[ZIP, ARM_ZIP, SETUP], &["get/"]),
@@ -204,7 +191,6 @@ mod tests {
                 .collect();
             assert_eq!(found, with_it, "{files:?}");
             assert_eq!(llms(&index).contains("install.ps1"), files.len() == 4, "{files:?}");
-            // The front page still has the download and the other commands.
             let home = home(&index);
             assert!(home.contains(r#"<a class="button big windows""#), "{files:?}");
             assert!(home.contains(r#"<p class="cmd macos">"#), "{files:?}");
@@ -232,15 +218,12 @@ mod tests {
             let zip = step(&get, with_zip);
             assert!(zip.contains("unpack the downloaded zip"), "{zip}");
             assert!(!zip.contains("setup") && !zip.contains("install.ps1"), "{zip}");
-            // The zip is no extra choice where the button gives it already.
             let portable = get.lines().find(|l| l.contains("Or get the portable zip")).unwrap();
             assert!(portable.contains(&format!(">{with_setup}</a>")), "{portable}");
             assert!(!portable.contains(&format!(">{with_zip}</a>")), "{portable}");
         }
-        // No file for Windows on ARM: its button opens the release page.
         let arm = step(&get_page_with(&[ZIP, SETUP]), arm);
         assert!(!arm.contains("downloaded") && !arm.contains("install.ps1"), "{arm}");
-        // The same kind of file for both is one step.
         for files in [&[ZIP, ARM_ZIP][..], &[ZIP, ARM_ZIP, SETUP, ARM_SETUP]] {
             let get = get_page_with(files);
             assert_eq!(get.matches(r#"<li data-os="windows">"#).count(), 1, "{get}");
@@ -266,7 +249,6 @@ mod tests {
             portable.contains(r#"data-os="windows""#) && portable.contains(&zip),
             "{portable}"
         );
-        // No Windows on ARM zip in this release: no link for it.
         assert!(!portable.contains("Windows on ARM"), "{portable}");
     }
 

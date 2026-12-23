@@ -1,7 +1,3 @@
-//! Claude's source reviews, kept by repository and release commit. A later
-//! run of the same pull request reuses the review of the same release instead
-//! of paying for it again.
-
 use crate::{Check, Outcome, SOURCE};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -48,8 +44,6 @@ pub fn read(dir: &Path, repo: &str, commit: &str) -> Option<Check> {
     ))
 }
 
-/// Keeps a review Claude finished. A review that did not run or could not
-/// finish is not kept, so the next run tries again.
 pub fn write(dir: &Path, repo: &str, commit: &str, check: &Check) {
     if !worth_keeping(check) {
         return;

@@ -1,6 +1,3 @@
-//! The window of Rustyard's setup program: it asks, installs, and opens the
-//! installed Rustyard. It looks like the app but shares none of its state.
-
 use super::{ButtonStyle, FILL, Paths, chrome, faint, logo, muted, pixels, progress, style};
 use iced::keyboard::{self, Key, key::Named};
 use iced::widget::{Space, button, column, container, mouse_area, row, scrollable, stack, text};
@@ -17,13 +14,10 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// What the user answered, and how the install went. The exit code and what
-/// a broken window does next both come from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum State {
     Unanswered,
-    /// The plain dialogs ask instead of the window.
     InDialogs,
     Cancelled,
     Installing,
@@ -49,12 +43,9 @@ impl State {
     }
 }
 
-/// The [`State`], shared by the window, the install thread, the dialogs and
-/// the panic hook.
 #[derive(Debug, Default)]
 pub struct Answer {
     state: AtomicU8,
-    /// Why the last install failed.
     error: Mutex<String>,
 }
 
@@ -67,7 +58,6 @@ impl Answer {
         State::ALL[usize::from(self.state.load(Ordering::SeqCst))]
     }
 
-    /// Goes to `to` if the state is one of `from`; whether it did.
     fn step(&self, from: &[State], to: State) -> bool {
         from.iter().any(|f| {
             self.state
@@ -76,7 +66,6 @@ impl Answer {
         })
     }
 
-    /// The plain dialogs may ask: true once, and only before an answer.
     pub fn hand_to_dialogs(&self) -> bool {
         self.step(&[State::Unanswered], State::InDialogs)
     }
@@ -85,8 +74,6 @@ impl Answer {
         self.step(&[State::Unanswered, State::InDialogs], State::Cancelled);
     }
 
-    /// The user pressed Install where `asked_in` says. False when an install
-    /// runs or is done, or someone else has the question.
     pub fn begin(&self, asked_in: State) -> bool {
         let begun = self.step(&[asked_in, State::Failed], State::Installing);
         if begun {
@@ -99,7 +86,6 @@ impl Answer {
         *self.error.lock().unwrap_or_else(|p| p.into_inner()) = error;
     }
 
-    /// Does the install `begin` allowed, on this thread, and notes how it ended.
     pub fn install<T>(&self, work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         INSTALLING_HERE.set(true);
         let done = work();
@@ -115,13 +101,10 @@ impl Answer {
         done
     }
 
-    /// What to do when the window has failed to open or a panic came, on the
-    /// thread that panicked.
     pub fn next(&self) -> Next {
         next(self.get(), INSTALLING_HERE.get())
     }
 
-    /// For the error box. `error` is what broke the window.
     pub fn what_went_wrong(&self, error: &str) -> String {
         if self.get() == State::Installed {
             return format!(
@@ -134,14 +117,10 @@ impl Answer {
     }
 }
 
-/// What to do once the window has broken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Next {
-    /// Ask with the plain dialogs.
     Ask,
-    /// The install still runs on its own thread: let it finish.
     Wait,
-    /// Tell the user, then end.
     Tell,
     End,
 }
@@ -155,9 +134,6 @@ fn next(state: State, installer_died: bool) -> Next {
     }
 }
 
-/// Opens the installed Rustyard. `own_backend`: the setup itself set
-/// `ICED_BACKEND`, which Rustyard would take for the user's choice and stay
-/// on software rendering.
 pub fn open_command(exe: &Path, own_backend: bool) -> Command {
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut cmd = Command::new(exe);
@@ -165,11 +141,10 @@ pub fn open_command(exe: &Path, own_backend: bool) -> Command {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW);
-    // In the setup's own folder it would keep that folder from being deleted.
+    // EXTERNAL: Windows does not delete a folder that is the current directory of a running program.
     if let Some(home) = std::env::home_dir().filter(|d| d.is_dir()) {
         cmd.current_dir(home);
     }
-    // A relative one would mean another folder there than it did here.
     if let Some(Ok(root)) = std::env::var_os("RUSTYARD_HOME").map(std::path::absolute) {
         cmd.env("RUSTYARD_HOME", root);
     }
@@ -179,7 +154,6 @@ pub fn open_command(exe: &Path, own_backend: bool) -> Command {
     cmd
 }
 
-/// Shows the window until the user is done; [`Answer`] says how it went.
 pub fn run(paths: Paths, answer: Arc<Answer>, own_backend: bool) -> Result<(), String> {
     let boot = move || {
         (
@@ -215,7 +189,6 @@ fn settings() -> window::Settings {
             corner_preference: CornerPreference::Round,
             ..PlatformSpecific::default()
         },
-        // `Message::Close` decides: an install is never cut halfway.
         exit_on_close_request: false,
         ..window::Settings::default()
     }
@@ -230,7 +203,6 @@ enum Stage {
     Done {
         exe: PathBuf,
         opening: bool,
-        /// Why Rustyard did not open.
         error: Option<String>,
     },
     Failed(String),
@@ -238,14 +210,12 @@ enum Stage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Focus {
-    /// Cancel or Close.
     Secondary,
     Primary,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Move {
-    /// Tab and Shift+Tab: with two buttons, both go to the other one.
     Other,
     Left,
     Right,
@@ -258,7 +228,6 @@ enum Message {
     Open,
     Opened(Result<(), String>),
     Close,
-    /// Enter or Space, on the focused button.
     Press,
     Focus(Move),
     Tick(Instant),
@@ -275,8 +244,7 @@ impl From<chrome::Op> for Message {
     }
 }
 
-/// Repeats are left out: Enter held since Explorer or SmartScreen must not
-/// install, and one press must not pass two stages.
+// EXTERNAL: Windows sends the repeats of an Enter still held since Explorer or SmartScreen to the new window.
 fn key(event: keyboard::Event) -> Option<Message> {
     let keyboard::Event::KeyPressed {
         key: Key::Named(named),
@@ -300,7 +268,6 @@ fn key(event: keyboard::Event) -> Option<Message> {
     })
 }
 
-/// Runs `work` on its own thread once the window takes the task up.
 fn on_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Task<Result<T, String>> {
     Task::future(async move {
         let (tx, rx) = iced::futures::channel::oneshot::channel();
@@ -313,15 +280,11 @@ fn on_thread<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send 
 struct Setup {
     paths: Paths,
     answer: Arc<Answer>,
-    /// The setup chose the software renderer, not the user.
     own_backend: bool,
     stage: Stage,
     focus: Focus,
-    /// The focus ring shows, from the first time a key moves the focus.
     ring: bool,
-    /// Whether the system is in dark mode, once it has said.
     dark: Option<bool>,
-    /// The latest frame while the bar moves.
     now: Instant,
 }
 
@@ -420,7 +383,6 @@ impl Setup {
         Task::none()
     }
 
-    /// `None` until the system has said light or dark, as in the app.
     fn theme(&self) -> Option<Theme> {
         self.dark.map(style::theme)
     }
@@ -486,7 +448,6 @@ impl Setup {
             ]
             .spacing(4)
         });
-        // The ring around a button reaches into the margin.
         let body = column![container(upper).padding([0.0, RING]).height(FILL), actions]
             .spacing(12)
             .padding(Padding {
@@ -542,16 +503,12 @@ const SECONDARY: &str = "setup-secondary";
 const PRIMARY: &str = "setup-primary";
 const DETAIL: &str = "setup-detail";
 const MARGIN: f32 = 28.0;
-/// The room around a button for its focus ring, always there so that nothing
-/// moves when it shows.
 const RING: f32 = 3.0;
 
-/// The two lines under the heading, as tall at every stage.
 fn words<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(content).width(FILL).height(40).into()
 }
 
-/// The folder or an error in a quiet box, which scrolls when it is long.
 fn detail<'a>(words: text::Text<'a>) -> Element<'a, Message> {
     let bar = scrollable::Scrollbar::new().width(5).scroller_width(5).spacing(8);
     let words = scrollable(words.size(12).width(FILL))
@@ -573,8 +530,6 @@ mod tests {
     use iced::advanced::{Layout, Shell, clipboard, layout, renderer::Headless, widget, widget::Tree};
     use iced::keyboard::{Location, Modifiers, key};
 
-    /// The question, about a folder that does not exist. No task runs, so
-    /// nothing is installed or opened.
     fn opened() -> Setup {
         let root = std::env::temp_dir().join(format!("rustyard-gui-setup-{}", std::process::id()));
         let paths = Paths {
@@ -588,7 +543,6 @@ mod tests {
         PathBuf::from(r"C:\Programs\Rustyard\rustyard.exe")
     }
 
-    /// Ends the install as its thread does, then tells the window.
     fn end_install(s: &mut Setup, result: Result<PathBuf, String>) {
         let result = s.answer.install(|| result);
         let _ = s.update(Message::Installed(result));
@@ -700,7 +654,6 @@ mod tests {
         }
     }
 
-    /// Presses a key; how many tasks that started.
     fn press_with(s: &mut Setup, named: Named, modifiers: Modifiers) -> usize {
         key(event(named, modifiers, false)).map_or(0, |m| s.update(m).units())
     }
@@ -775,7 +728,7 @@ mod tests {
         }
     }
 
-    /// Alt+Space opens the window's menu and Alt+Tab leaves the window.
+    // EXTERNAL: Windows opens the window's menu on Alt+Space and switches windows on Alt+Tab.
     #[test]
     fn keys_with_alt_control_or_windows_do_nothing() {
         for modifiers in [Modifiers::ALT, Modifiers::CTRL, Modifiers::LOGO] {
@@ -815,7 +768,6 @@ mod tests {
 
     #[test]
     fn a_broken_window_asks_again_only_before_an_answer() {
-        // An error from iced, or a panic on any thread but the installing one.
         for (state, then) in [
             (State::Unanswered, Next::Ask),
             (State::InDialogs, Next::Tell),
@@ -826,7 +778,6 @@ mod tests {
         ] {
             assert_eq!(next(state, false), then, "{state:?}");
         }
-        // A panic in the install itself, which nobody can wait for.
         assert_eq!(next(State::Installing, true), Next::Tell);
     }
 
@@ -912,8 +863,6 @@ mod tests {
         );
     }
 
-    /// Runs itself again with a relative `RUSTYARD_HOME`, which other tests
-    /// must not see.
     #[test]
     fn the_opened_rustyard_uses_the_folder_installed_to() {
         const HOME: &str = "RUSTYARD_HOME";
@@ -939,7 +888,6 @@ mod tests {
         assert_eq!(used, installed_to);
     }
 
-    /// The places and words of a drawn window.
     #[derive(Default)]
     struct Seen {
         boxes: Vec<(Option<widget::Id>, Rectangle)>,
@@ -996,7 +944,6 @@ mod tests {
         seen
     }
 
-    /// What a click in the middle of `at` sends.
     fn click(s: &Setup, at: Rectangle) -> Vec<Message> {
         use iced::mouse;
         let renderer = renderer();
@@ -1104,7 +1051,6 @@ mod tests {
         }
     }
 
-    /// The close button in the corner of the frame.
     fn corner() -> Rectangle {
         Rectangle {
             x: SIZE.width - 46.0,

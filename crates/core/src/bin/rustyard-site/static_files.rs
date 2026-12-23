@@ -1,32 +1,22 @@
-//! Files the site serves as they are, and the versioned addresses that let
-//! browsers keep them.
-
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
 const STYLE: &str = include_str!("../../../../../site/style.css");
-/// "Listed on Rustyard", for app makers' READMEs. They link to the plain
-/// address, which never changes; the site's own pages use [`asset`].
+// EXTERNAL: Other projects' READMEs link to this address, so it must not change.
 pub(super) const BADGE: &str = "badge.svg";
 const LISTED_BADGE: &[u8] = include_bytes!("../../../../../site/badge.svg");
 
-/// Proves to Google Search Console that the site is ours. Removing it ends
-/// the verification.
+// EXTERNAL: Google Search Console drops its verification of the site when this file is gone.
 pub(super) const GOOGLE_VERIFICATION: (&str, &[u8]) = (
     "google639c88a330f36e38.html",
     b"google-site-verification: google639c88a330f36e38.html",
 );
 
-/// `irm https://rustyard.store/install.ps1 | iex` installs Rustyard on Windows.
 const INSTALL_PS1: &[u8] = include_bytes!("../../../../../site/install.ps1");
-/// `curl -fsSL https://rustyard.store/install.sh | sh` installs the command
-/// on macOS and Linux.
 const INSTALL_SH: &[u8] = include_bytes!("../../../../../site/install.sh");
 
-/// Files the pages and the stylesheet load, each served at a
-/// versioned address (see [`asset`]).
 macro_rules! PIXEL_ICON {
     ($name:literal) => {
         (
@@ -121,9 +111,6 @@ pub(super) const FILES: [(&str, &[u8]); 40] = [
     CREW_BADGE!("harbourmaster"),
 ];
 
-/// site/style.css with each `"/<file>"` of [`FILES`] it names replaced by
-/// that file's versioned address, so a changed font or picture also gives
-/// the stylesheet a new address.
 pub(super) fn stylesheet() -> &'static str {
     static CSS: LazyLock<String> = LazyLock::new(|| {
         device_dark(&FILES.iter().fold(STYLE.to_string(), |css, (name, bytes)| {
@@ -136,9 +123,6 @@ pub(super) fn stylesheet() -> &'static str {
 const PICKED_DARK: &str = r#":root[data-theme="dark"]"#;
 const DEVICE_DARK: &str = r#":root:not([data-theme="light"])"#;
 
-/// `css` with its dark rules once more, for a device in dark mode where the
-/// visitor has not picked light, so pages follow the device before their
-/// script runs and without it. style.css keeps writing them once.
 fn device_dark(css: &str) -> String {
     let mut copies = String::new();
     for (selectors, body) in top_level_rules(css) {
@@ -155,7 +139,6 @@ fn device_dark(css: &str) -> String {
     format!("{css}\n@media (prefers-color-scheme: dark) {{\n{copies}}}\n")
 }
 
-/// The selectors and bodies of the rules outside any block; at-rules too.
 fn top_level_rules(css: &str) -> Vec<(&str, &str)> {
     let bytes = css.as_bytes();
     let (mut rules, mut depth, mut start, mut open, mut i) = (Vec::new(), 0, 0, 0, 0);
@@ -193,10 +176,7 @@ fn top_level_rules(css: &str) -> Vec<(&str, &str)> {
     rules
 }
 
-/// The address of a stylesheet, script, font or picture, with a version
-/// taken from its contents: `/style.css?v=1a2b3c4d5e`. The host lets browsers
-/// keep these files for hours, so a changed file needs a new address to reach
-/// visitors with the pages that need it.
+// EXTERNAL: Cloudflare tells browsers to keep these files for four hours, so a changed file needs a new address.
 pub(super) fn asset(name: &str) -> String {
     static ADDRESSES: LazyLock<BTreeMap<&str, String>> = LazyLock::new(|| {
         FILES

@@ -1,8 +1,3 @@
-//! A thin shell: it keeps the registry index in memory, reads the request
-//! and writes the response. What the API and the MCP server answer is
-//! `rustyard_api` (`crates/api`), plain Rust over the same core the CLI uses.
-//! Requests, queries and bodies are never logged.
-
 use futures_util::StreamExt;
 use futures_util::future::{Either, select};
 use rustyard_api::data;
@@ -15,8 +10,6 @@ use worker::{
     Result, event,
 };
 
-/// The registry as this isolate last saw it. Workers run one request at a
-/// time per isolate thread, so a thread-local is enough.
 #[derive(Default)]
 struct State {
     index: Option<Rc<Index>>,
@@ -24,6 +17,7 @@ struct State {
     refresh: data::Refresh,
 }
 
+// EXTERNAL: A Workers isolate has one thread, so its requests share a thread-local.
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
@@ -32,7 +26,7 @@ thread_local! {
 async fn fetch(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
     let method = req.method();
     if method != Method::Options {
-        // Cloudflare sets CF-Connecting-IP at the edge; clients cannot.
+        // EXTERNAL: Cloudflare sets CF-Connecting-IP at the edge; clients cannot.
         if let Ok(limiter) = env.rate_limiter("RATE_LIMITER") {
             let key = rustyard_api::limit_key(req.headers().get("cf-connecting-ip")?.as_deref());
             if !limiter.limit(key).await?.success {
@@ -64,8 +58,6 @@ async fn fetch(mut req: Request, env: Env, ctx: Context) -> Result<Response> {
     respond(res)
 }
 
-/// The request body, or `None` when it is larger than the cap (declared or
-/// not), so a large body is never held in memory.
 async fn read_capped(req: &mut Request) -> Result<Option<Vec<u8>>> {
     let max = rustyard_api::MAX_BODY;
     let declared = req
@@ -99,8 +91,6 @@ fn respond(res: rustyard_api::Response) -> Result<Response> {
     Ok(out.with_status(res.status).with_headers(headers))
 }
 
-/// The index to answer with. Waits for the first fetch; afterwards a stale
-/// copy answers at once while a fresh one is fetched in the background.
 async fn current(url: &str, ctx: &Context) -> Option<Rc<Index>> {
     let now = Date::now().as_millis() as f64;
     let (have, due) = STATE.with_borrow_mut(|s| {
@@ -138,9 +128,7 @@ async fn refresh(url: String) {
                 s.index = Some(Rc::new(index));
                 s.etag = etag;
             }
-            // Unchanged, or never published (404 before the first copy).
             Ok(None) => {}
-            // Keep the copy we have. The error only, never a request.
             Err(e) => worker::console_error!("registry refresh failed: {e}"),
         }
     });
@@ -148,8 +136,6 @@ async fn refresh(url: String) {
 
 type Fetched = Option<(Index, Option<String>)>;
 
-/// A new index and its ETag, `None` when nothing changed, or why the new
-/// one was not used.
 async fn fetch_index(url: &str, previous: Option<&Index>, etag: Option<&str>, signal: &AbortSignal) -> Result<Fetched> {
     let headers = Headers::new();
     headers.set("accept", "application/json")?;
@@ -162,8 +148,6 @@ async fn fetch_index(url: &str, previous: Option<&Index>, etag: Option<&str>, si
     let mut res = Fetch::Request(request).send_with_signal(signal).await?;
     match res.status_code() {
         304 if previous.is_some() => return Ok(None),
-        // A file that never existed is absent. One that disappears is more
-        // likely a broken deploy or an outage: keep the copy we have.
         404 if previous.is_none() => return Ok(None),
         200 => {}
         code => return Err(format!("index.json: HTTP {code}").into()),

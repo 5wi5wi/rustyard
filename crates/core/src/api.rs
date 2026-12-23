@@ -1,9 +1,3 @@
-//! The public shape of registry data, for agents and other programs:
-//! `rustyard … --json`, the files under rustyard.store/api/v1/ and the MCP
-//! servers all return these records. They are versioned apart from the
-//! index ([`SCHEMA`]), so the index can change without breaking callers.
-//! Fields are only added within a schema version, never renamed or removed.
-
 use crate::compat::Outcome;
 use crate::features::{Claim, Feature, Source, State, state_of};
 use crate::install::{self, Plan};
@@ -15,6 +9,7 @@ use crate::search::{Found, Hit, Query};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+/// Within one version, fields are only added, never renamed or removed.
 pub const SCHEMA: u32 = 1;
 
 pub const SITE: &str = "https://rustyard.store";
@@ -58,7 +53,6 @@ pub struct AppRecord {
     pub packages: BTreeMap<String, String>,
     pub page: String,
     pub install: String,
-    /// Words the app is also found by.
     pub keywords: Vec<String>,
     /// Features the app is known to have or lack, from `features.json`. A
     /// feature not listed is unknown, not missing.
@@ -76,7 +70,6 @@ pub struct HasFeature {
     pub os: Vec<Os>,
 }
 
-/// Where a feature claim comes from: the project's own words.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FeatureEvidence {
     /// Id in `features.json`.
@@ -84,7 +77,6 @@ pub struct FeatureEvidence {
     /// `extracted` (read from the project's own pages), `maintainer`, `author`
     /// or `upstream` (the project's metadata).
     pub source: Source,
-    /// The page that says so.
     pub url: String,
     /// The words on that page, exactly.
     pub quote: Option<String>,
@@ -94,12 +86,10 @@ pub struct FeatureEvidence {
     pub note: Option<String>,
 }
 
-/// A feature apps can have.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FeatureRecord {
     pub id: String,
     pub name: String,
-    /// Other words for it.
     pub aliases: Vec<String>,
     /// The categories it is about; empty means all.
     pub applies_to: Vec<String>,
@@ -134,7 +124,6 @@ pub struct AppDetail {
     /// Rustyard's compatibility tests of that release, one per platform
     /// tested. A platform missing here was not tested.
     pub tested: Vec<Tested>,
-    /// Where each claim in `features` comes from.
     pub feature_evidence: Vec<FeatureEvidence>,
 }
 
@@ -175,26 +164,21 @@ pub struct SearchResult {
 /// feature is in exactly one list.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Coverage {
-    /// Features the app is known to have.
     pub has: Vec<String>,
     /// Features it has only in part or with a plugin.
     pub partly: Vec<String>,
-    /// Features it is known not to have.
     pub lacks: Vec<String>,
-    /// Features it does not have yet but plans to.
     pub planned: Vec<String>,
     /// Features no claim speaks of for it: unknown, not missing.
     pub unknown: Vec<String>,
 }
 
-/// A feature by id and name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FeatureRef {
     pub id: String,
     pub name: String,
 }
 
-/// How a search used features, so an agent can show what it understood.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct FeaturesAsked {
     /// Features the words name. Apps known to have them rank higher and
@@ -219,7 +203,6 @@ pub struct FeaturesAsked {
 /// A query read as features, without searching.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Resolution {
-    /// Features the words name.
     pub features: Vec<ResolvedFeature>,
     /// Features the words ask to leave out ("without telemetry").
     pub without: Vec<ResolvedFeature>,
@@ -237,7 +220,6 @@ pub struct ResolvedFeature {
     pub words: String,
 }
 
-/// Apps side by side on features.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Comparison {
     pub apps: Vec<ComparedApp>,
@@ -261,7 +243,6 @@ pub struct ComparedFeature {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Cell {
-    /// Id of the app.
     pub app: String,
     /// Null: unknown, no claim yet, which is not the same as `no`.
     pub state: Option<State>,
@@ -277,7 +258,6 @@ pub struct Matched {
     pub relation: Relation,
 }
 
-/// A well-known program and the Rust applications that replace it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct IncumbentRecord {
     pub id: String,
@@ -322,10 +302,8 @@ impl<T> List<T> {
     }
 }
 
-/// Text from other people's repositories, as records carry it: without
-/// control or text-direction characters, on one line, and at most `max`
-/// characters. Agents read it; it should not be able to pass for anything
-/// but a description.
+/// Without control or text-direction characters, on one line, and at most
+/// `max` characters.
 pub fn clean(text: &str, max: usize) -> String {
     let words: Vec<&str> = text.split_whitespace().collect();
     let one_line: String = words
@@ -548,8 +526,6 @@ pub fn found_result(index: &Index, hit: &Hit, found: &Found, q: &Query) -> Searc
     }
 }
 
-/// The features a search ranks or filters by, each once: those needed,
-/// then those the words name.
 fn asked<'a>(index: &'a Index, found: &Found<'a>, q: &Query) -> Vec<&'a Feature> {
     let mut asked: Vec<&Feature> = q.need.iter().filter_map(|id| index.feature(id)).collect();
     for f in &found.read {
@@ -594,8 +570,7 @@ fn feature_ref(f: &Feature) -> FeatureRef {
     }
 }
 
-/// How search reads `text` as features: the reading it ranks by, made by
-/// fixed rules on this machine. No service is called.
+/// Reads `text` by the same rules [`crate::search::search`] ranks by.
 pub fn resolve(index: &Index, text: &str) -> Resolution {
     let reading = crate::search::read(index, text);
     let resolved = |named: Vec<crate::features::Named>| {
@@ -717,8 +692,6 @@ pub struct Installed {
     pub pulled: Option<String>,
 }
 
-/// Rustyard checked the download against a checksum itself. A package
-/// manager's own checks are not counted: Rustyard cannot see them.
 fn checked(v: Verification) -> bool {
     v.is_verified() && v != Verification::PackageManager
 }
@@ -762,7 +735,6 @@ pub struct PlanRecord {
     /// Rustyard finishes the installation itself; otherwise a system
     /// installer opens.
     pub automatic: bool,
-    /// The package manager command that will run.
     pub command: Option<String>,
     pub notes: Vec<String>,
 }

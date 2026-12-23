@@ -238,7 +238,6 @@ fn an_app_found_here_can_be_managed_until_it_has_a_receipt() {
     app.receipts = vec![receipt(&id, &[])];
     assert!(app.unmanaged(&id).is_none(), "Rustyard manages it now");
 
-    // The receipt is gone, and so is the app: not one to manage.
     let _ = app.update(Message::Uninstalled(id.clone(), Ok(String::new())));
     assert!(app.receipts.is_empty() && app.unmanaged(&id).is_none());
 }

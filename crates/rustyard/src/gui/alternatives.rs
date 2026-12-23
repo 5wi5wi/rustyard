@@ -209,8 +209,6 @@ impl Rustyard {
                         .on_press(press),
                 );
             }
-            // Partly Rust alternatives are named, so people know they exist,
-            // but cannot be picked as replacements.
             let partial: Vec<&App> = f.partial.iter().filter_map(|id| self.index.app(id)).collect();
             if !partial.is_empty() {
                 let mut also = row![
@@ -259,8 +257,6 @@ impl Rustyard {
             .collect()
     }
 
-    /// The bar pinned to the bottom of Oxidize once something is picked,
-    /// so picks can be acted on without scrolling to the end.
     pub(super) fn oxidize_bar(&self) -> Option<Element<'_, Message>> {
         if self.page != Page::Oxidize || self.detail.is_some() || self.found.as_ref().is_none_or(|f| f.is_empty()) {
             return None;

@@ -1,11 +1,7 @@
-//! `restore` must not claim the original opens again when `sync` would
-//! change nothing because a receipt could not be read.
-
 use super::*;
 use crate::assets::Format;
 use crate::receipts::Verification;
 
-/// Isolated, so `sync` never touches the profiles of whoever runs the tests.
 fn paths_in(tag: &str) -> (PathBuf, Paths) {
     let dir = crate::archive::tests::temp_dir(tag);
     let paths = Paths {
@@ -43,7 +39,6 @@ fn receipt(id: &str, command: &str, mode: Mode) -> Receipt {
     }
 }
 
-/// Saves a receipt with a takeover and syncs; returns the script's bytes.
 fn synced(paths: &Paths, r: &Receipt) -> Vec<u8> {
     receipts::save(paths, r).unwrap();
     assert_eq!(sync(paths).unwrap(), None);

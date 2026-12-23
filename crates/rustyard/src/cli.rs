@@ -18,7 +18,6 @@ use std::sync::Mutex;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
 
-/// Features one search may need, or leave out.
 pub(crate) const MOST_NEEDED: usize = 10;
 pub(crate) const MOST_COMPARED_APPS: usize = 8;
 pub(crate) const MOST_COMPARED_FEATURES: usize = 30;
@@ -213,7 +212,6 @@ pub enum SelfCommand {
     },
 }
 
-/// `rustyard self install`, also run by the setup program: what was done.
 pub(crate) fn install_self(paths: &Paths) -> Result<self_install::Installed> {
     let Some(exe) = self_update::this_program() else {
         bail!("cannot find where Rustyard is installed");
@@ -245,7 +243,6 @@ fn uninstall_receipts(paths: &Paths) -> Result<Vec<receipts::Receipt>> {
     Ok(apps)
 }
 
-/// Needs neither the registry nor the network.
 fn run_self(cmd: SelfCommand) -> Result<()> {
     let paths = Paths::detect()?;
     match cmd {
@@ -257,8 +254,7 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
             say!("Open Rustyard from the Start menu, or run `rustyard` in a new terminal.");
         }
         SelfCommand::Uninstall { apps } => {
-            // `println!` ends Rustyard when the output is closed, which must not
-            // be before everything is gone.
+            // EXTERNAL: `println!` panics when the output is closed.
             let say = |line: String| drop(writeln!(std::io::stdout(), "{line}"));
             let mut failed = 0;
             let mut names_left = false;
@@ -295,19 +291,14 @@ fn run_self(cmd: SelfCommand) -> Result<()> {
                         }
                     }
                 }
-                // Once more, as no later start of Rustyard repairs what is left,
-                // and a later app may have made the first note untrue.
                 let mut told = false;
                 for (r, had_names) in again {
                     let (left, note) = install::give_back_names(&r, &paths, false);
                     names_left |= left;
                     let given_back = replace::uninstall_note(&paths, &r.name);
-                    // With no name left, what still fails is the same for every
-                    // app by now.
                     if !left && note.is_some() && note != given_back && std::mem::replace(&mut told, true) {
                         continue;
                     }
-                    // The first try may have taken out all it could.
                     notes.extend(note.or(given_back.filter(|_| had_names)));
                 }
                 notes.extend(replace::clear_lines(&paths, &first, &notes));
@@ -339,7 +330,6 @@ pub(crate) struct Ctx {
     pub(crate) config: Config,
     pub(crate) host: Host,
     pub(crate) index: Index,
-    /// What to tell the user once: the settings could not be read.
     pub(crate) notice: Option<String>,
 }
 
@@ -361,8 +351,6 @@ impl Ctx {
         })
     }
 
-    /// Refresh the registry before operations that install software.
-    /// Offline is fine: the cached registry is used.
     pub(crate) fn sync(&mut self) {
         if let Err(e) = self.refresh() {
             warn!("note: using the cached registry ({e})");
@@ -398,8 +386,6 @@ impl Ctx {
         resolve(&self.index, name, self.host.platform.os)
     }
 
-    /// The id an installed app's receipt is stored under. Accepts the same
-    /// names as `install` (display name, binary).
     pub(crate) fn installed_id(&self, name: &str) -> String {
         installed_id(&self.paths, &self.index, name, self.host.platform.os)
     }
@@ -424,16 +410,12 @@ fn resolve<'a>(index: &'a Index, name: &str, os: Os) -> Result<&'a registry::App
 }
 
 fn installed_id(paths: &Paths, index: &Index, name: &str, os: Os) -> String {
-    // An installed app's own id comes first: it may have left the registry,
-    // and its id may be the name of another app's program.
     if receipts::load(paths, name).is_some() {
         return name.to_string();
     }
     resolve(index, name, os).map_or_else(|_| name.to_string(), |a| a.id().to_string())
 }
 
-/// The user's answer. Fails when nobody can give one, as a script would take
-/// "no" for done.
 fn confirm(question: &str, yes: bool) -> Result<bool> {
     if yes {
         return Ok(true);
@@ -447,7 +429,6 @@ fn confirm(question: &str, yes: bool) -> Result<bool> {
     Ok(std::io::stdin().read_line(&mut s).is_ok() && matches!(s.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
-/// Counts the updates that failed, after saying why, so that the rest still run.
 #[derive(Default)]
 struct Failed(usize);
 
@@ -491,16 +472,12 @@ fn progress(p: Progress) {
         Progress::Extract => warn!("  extracting"),
         Progress::Install => warn!("  installing"),
         Progress::Run(cmd) => warn!("  running: {cmd}"),
-        // The command shares the terminal and prints there itself.
         Progress::Output(_) | Progress::Failed(_) => {}
     }
 }
 
-/// One line of progress for downloads that run at the same time. Silent while
-/// an app is put in place, so that the two never mix in the terminal.
 struct Meter {
     done: Vec<u64>,
-    /// 0 when a size is not known.
     total: u64,
     drawn: Option<u64>,
     held: bool,
@@ -546,7 +523,6 @@ impl Meter {
     }
 }
 
-/// Downloads the approved updates together and installs them one by one.
 fn update_each(ctx: &Ctx, jobs: &[(Plan, &registry::App)], failed: &mut Failed) {
     let plans: Vec<&Plan> = jobs.iter().map(|(p, _)| p).collect();
     let meter = Mutex::new(Meter::new(&plans));
@@ -578,7 +554,6 @@ fn update_each(ctx: &Ctx, jobs: &[(Plan, &registry::App)], failed: &mut Failed) 
     });
 }
 
-/// The newer Rustyard this copy can get now.
 fn own_offer(ctx: &Ctx) -> Option<self_update::Release> {
     let managed = self_update::this_program().and_then(|exe| self_update::managed_elsewhere(&exe));
     self_update::offered(&ctx.index, VERSION, managed.as_ref())
@@ -623,7 +598,6 @@ fn update_self(ctx: &Ctx, yes: bool, auto: bool) -> Result<()> {
     Ok(())
 }
 
-/// `--yes` answers for an install, not for managing what the user already has.
 fn refuse_unasked_adoption(plan: &Plan) -> Result<()> {
     if !plan.adopts() {
         return Ok(());
@@ -640,7 +614,6 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, adopt: bool, verb: &str) -> Resul
     let app = ctx.app(id)?;
     let installed = receipts::load(&ctx.paths, app.id());
     let mut plan = install::plan_for(app, &ctx.host, &ctx.config, installed.as_ref(), &ctx.index.blocked)?;
-    // A download would put a second copy next to one a package manager has.
     if installed.is_none()
         && matches!(plan.action, Action::Download { .. })
         && let [here] = oxidize::installed([app], &ctx.host).as_slice()
@@ -658,7 +631,6 @@ fn install_one(ctx: &Ctx, id: &str, yes: bool, adopt: bool, verb: &str) -> Resul
     Ok(true)
 }
 
-/// Says what `plan` does and asks whether to go on.
 fn approve(app: &registry::App, plan: &Plan, yes: bool, verb: &str) -> Result<bool> {
     say!("{}", version::titled(&app.manifest.name, &plan.version));
     say!("  {}", plan.summary());
@@ -745,7 +717,6 @@ fn say_installed(ctx: &Ctx, plan: &Plan, done: Installed, new: bool, verb: &str)
     }
 }
 
-/// Prints an install's note. The install worked; only the old names are behind.
 fn warn_of(note: Option<String>) {
     if let Some(n) = note {
         warn!("warning: {n}");
@@ -772,12 +743,9 @@ pub fn run(cmd: Command) -> Result<()> {
         cmd => cmd,
     };
     let mut ctx = Ctx::new()?;
-    // The MCP server tells the agent in its first answer instead.
     if let Some(notice) = ctx.notice.as_ref().filter(|_| !matches!(cmd, Command::Mcp)) {
         warn!("warning: {notice}");
     }
-    // Best effort and silent: it is not what the user asked for, and stdout
-    // carries the protocol for `mcp`.
     if replace::behind(&ctx.paths) {
         let _ = replace::sync(&ctx.paths);
     }
@@ -1017,7 +985,6 @@ pub fn run(cmd: Command) -> Result<()> {
             }
             let old = names.join(", ");
             if receipts::load(&ctx.paths, app.id()).is_none() {
-                // The app's own receipt is written anew by the install.
                 let own = ctx.paths.receipts.join(format!("{}.toml", app.id()));
                 if receipts::unreadable(&ctx.paths).iter().any(|f| *f != own) {
                     replace::refuse_while_unreadable(&ctx.paths)?;
@@ -1358,9 +1325,6 @@ pub(crate) fn local_detail(ctx: &Ctx, a: &registry::App) -> api::LocalDetail {
     }
 }
 
-/// The "Features" part of `rustyard info`: a feature a line with where the
-/// claim comes from, then the project's words and the page that says so.
-/// Empty when nothing is known.
 fn feature_lines(index: &Index, a: &registry::App) -> Vec<String> {
     if a.meta.features.is_empty() {
         return Vec::new();
@@ -1396,7 +1360,6 @@ fn truncate(s: &str, n: usize) -> String {
     }
 }
 
-/// Feature ids for what was typed after `flag`: ids, names or aliases.
 fn features_named(index: &Index, names: &[String], flag: &str, most: usize) -> Result<Vec<String>> {
     if names.len() > most {
         bail!("{flag} takes at most {most} features");
@@ -1405,7 +1368,6 @@ fn features_named(index: &Index, names: &[String], flag: &str, most: usize) -> R
         .map_err(|e| rustyard_core::Error::new(format!("{e}. `rustyard features` lists them all.")))
 }
 
-/// One of [`CATEGORIES`], however it was capitalized.
 pub(crate) fn category_named(name: &str) -> std::result::Result<&'static str, String> {
     let name = name.trim().to_lowercase();
     CATEGORIES
@@ -1415,7 +1377,6 @@ pub(crate) fn category_named(name: &str) -> std::result::Result<&'static str, St
         .ok_or_else(|| format!("unknown category `{name}`: choose one of {}", CATEGORIES.join(", ")))
 }
 
-/// The applications to compare, each once.
 pub(crate) fn compared_apps<'a>(ctx: &'a Ctx, names: &[String]) -> Result<Vec<&'a registry::App>> {
     let wrong = || format!("compare needs 2 to {MOST_COMPARED_APPS} different applications");
     if names.len() > MOST_COMPARED_APPS {
@@ -1434,8 +1395,6 @@ pub(crate) fn compared_apps<'a>(ctx: &'a Ctx, names: &[String]) -> Result<Vec<&'
     Ok(apps)
 }
 
-/// Says which features the words named, as they only rank and never filter.
-/// An error about features, with `hint` added when a name was unknown.
 pub(crate) fn with_hint(error: String, hint: &str) -> String {
     match error.contains("unknown feature") {
         true => format!("{error}. {hint}"),
@@ -1461,7 +1420,6 @@ fn unknown_line(index: &Index, found: &search::Found, q: &search::Query) -> Opti
         .map(|line| format!("{line} Add --include-unknown to list {them}."))
 }
 
-/// What the words of a search were read as, when that ranks apps.
 fn ranking_lines(found: &search::Found, q: &search::Query) -> Vec<String> {
     let names = |features: &[&Feature], skip: &[String]| -> Vec<String> {
         features
@@ -1583,7 +1541,6 @@ fn cell_text(cell: &api::Cell) -> String {
     }
 }
 
-/// What an empty cell means and where the claims come from.
 fn comparison_notes(c: &api::Comparison) -> Vec<String> {
     let cells = || c.features.iter().flat_map(|f| &f.cells);
     let mut notes = Vec::new();
@@ -1665,7 +1622,6 @@ pub(crate) mod tests {
         assert_eq!(Meter::new(&[&a, &plan(0)]).total, 0);
     }
 
-    /// `install::remove` runs no uninstaller for `Method::Assisted`.
     #[test]
     fn the_help_says_which_apps_self_uninstall_leaves() {
         use clap::CommandFactory;
@@ -1706,12 +1662,10 @@ pub(crate) mod tests {
         let paths = Paths::under(dir.clone());
         let index = Index::parse(bundled().as_bytes()).unwrap();
         let id = |name| installed_id(&paths, &index, name, Os::Linux);
-        // `rustyard install rg` installs ripgrep, so `uninstall rg` must find it.
         assert_eq!(id("rg"), "ripgrep");
         assert_eq!(id("ripgrep"), "ripgrep");
         assert_eq!(id("gone-from-registry"), "gone-from-registry");
 
-        // An installed app called `rg` is not ripgrep.
         let r = receipts::Receipt {
             id: "rg".into(),
             name: "rg".into(),
@@ -1735,7 +1689,6 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
-    /// The bundled registry with "Tabs" known and ripgrep claiming two features.
     fn claimed() -> Index {
         use rustyard_core::features::{Claim, Feature, Source, State};
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
@@ -1842,8 +1795,6 @@ applies_to = ["terminal"]
         }
     }
 
-    /// The bundled registry with four features and claims for a few
-    /// terminals and editors. Nobody has checked any other app.
     pub(crate) fn featured() -> Index {
         use rustyard_core::features::{State, parse_features};
         let mut index = Index::parse(bundled().as_bytes()).unwrap();

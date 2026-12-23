@@ -1,5 +1,3 @@
-//! The front page's shelves: the rankings, the swaps and the store window.
-
 use crate::alternatives::replaced_programs;
 use crate::cards::{Place, flags, replaces, tile};
 use crate::layout::{icon, shelf_head, star_count};
@@ -9,8 +7,6 @@ use rustyard_core::manifest::Relation;
 use rustyard_core::registry::{App, FEATURED, Incumbent, Index};
 use std::fmt::Write;
 
-/// The most starred desktop apps and the newest releases, as two short
-/// ranked lists like the app's Discover page.
 pub(super) fn ranks(index: &Index) -> String {
     let mut desktop: Vec<&App> = index
         .apps
@@ -58,12 +54,8 @@ fn ranked(title: &str, apps: &[&App], fact: impl Fn(&App) -> String) -> String {
     format!("<div class=\"ranked\"><h2>{}</h2><ol>{rows}</ol></div>\n", esc(title))
 }
 
-/// How many programs the front page lists under "Find by the program you use".
 pub(super) const SWAP_ROWS: usize = 12;
 
-/// The programs to find by on the front page: [`FEATURED`] first, as on the
-/// app's Discover page, then those whose best alternative has the most
-/// stars. Each with its alternatives written mainly in Rust, best first.
 fn swap_programs(index: &Index) -> Vec<(&Incumbent, Vec<(&App, Relation)>)> {
     let found = |inc: &Incumbent| -> Vec<(&App, Relation)> {
         index
@@ -93,8 +85,6 @@ fn swap_programs(index: &Index) -> Vec<(&Incumbent, Vec<(&App, Relation)>)> {
     out
 }
 
-/// "Find by the program you use": a program, the logos of what replaces it
-/// and their names, linking to its alternatives page.
 pub(super) fn swaps(index: &Index) -> String {
     let mut out = String::new();
     for (inc, apps) in swap_programs(index) {
@@ -128,27 +118,18 @@ pub(super) fn swaps(index: &Index) -> String {
     )
 }
 
-/// What Rustyard does, beside the animation from the README. The still
-/// picture stands in for it when the visitor asks for less motion.
-/// How many of the most starred apps the store window picks from.
 const POPULAR_POOL: usize = 24;
-/// How many apps the store window shows.
 pub(super) const POPULAR_SHOWN: usize = 6;
 
-/// Days since 1970-01-01 in UTC, so the store window changes once a day.
 pub(super) fn today() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs() / 86_400)
 }
 
-/// How many of the newest apps from contributors the store window picks from.
 const CONTRIBUTED_POOL: usize = 8;
-/// How many of the store window's apps come from contributors.
 const CONTRIBUTED_SHOWN: usize = 1;
 
-/// `shown` of the most starred all-Rust apps with a logo and a program they
-/// replace, leaving out `skip`, a different few each `day`, most starred first.
 fn popular_picks<'a>(index: &'a Index, day: u64, shown: usize, skip: &[&str]) -> Vec<&'a App> {
     let mut pool: Vec<&App> = index
         .apps
@@ -162,7 +143,6 @@ fn popular_picks<'a>(index: &'a Index, day: u64, shown: usize, skip: &[&str]) ->
     pool
 }
 
-/// Keeps `shown` of `pool`, picked by `seed`, the same ones for the same seed.
 fn draw<T>(pool: &mut Vec<T>, shown: usize, mut seed: u64) {
     let shown = shown.min(pool.len());
     for i in 0..shown {
@@ -172,11 +152,8 @@ fn draw<T>(pool: &mut Vec<T>, shown: usize, mut seed: u64) {
     pool.truncate(shown);
 }
 
-/// A store window app, and who added it when that was someone outside the team.
 type Pick<'a> = (&'a App, Option<&'a str>);
 
-/// Today's store window: popular apps, and one of the newest apps from
-/// contributors in a place that changes by day.
 fn store_picks<'a>(index: &'a Index, added: &[(&'a str, &'a str)], day: u64) -> Vec<Pick<'a>> {
     let mut fresh: Vec<(&App, &str)> = added
         .iter()
@@ -199,8 +176,6 @@ fn store_picks<'a>(index: &'a Index, added: &[(&'a str, &'a str)], day: u64) -> 
     picks
 }
 
-/// The next number from SplitMix64, a small seeded generator that gives
-/// the same picks for the same day on every build.
 fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
     let mut z = *state;
@@ -209,8 +184,6 @@ fn splitmix64(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
-/// The store window beside the front page's search: today's picks from the
-/// most starred apps, each linking to its page.
 pub(super) fn popular(index: &Index, apps: usize, added: &[(&str, &str)], day: u64) -> String {
     let mut out = format!(
         r##"<section class="window" aria-labelledby="popular-title"><div class="window-head"><h2 id="popular-title">Popular picks today</h2><a href="#apps">See all {apps}</a></div><ul class="popular">"##

@@ -1,5 +1,3 @@
-//! Downloads and unpacks what a submitted app installs.
-
 use crate::File;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -47,8 +45,6 @@ fn sha256(path: &Path) -> io::Result<String> {
     Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// What the unpacked files are for. An AppImage is opened to read the programs
-/// in it, but runs as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Purpose {
     Read,
@@ -156,7 +152,6 @@ fn succeeded(status: std::process::ExitStatus) -> io::Result<()> {
     }
 }
 
-/// Every regular file under `dir`, without following links.
 pub fn files(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut folders = vec![dir.to_path_buf()];

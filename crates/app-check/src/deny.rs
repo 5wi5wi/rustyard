@@ -1,6 +1,3 @@
-//! cargo-deny on the app's dependencies: serious known vulnerabilities and
-//! crates from outside crates.io.
-
 use crate::patches::Patches;
 use crate::{Check, DEPENDENCIES, Outcome, plain};
 use std::path::{Path, PathBuf};
@@ -83,9 +80,7 @@ impl Drop for SetAside {
     }
 }
 
-/// cargo-deny runs `cargo metadata` in the app's folder, so the app's own
-/// settings must not apply: only these variables are passed on, and they name
-/// the real `cargo` and `rustc`.
+// EXTERNAL: cargo-deny runs `cargo metadata` in the app's folder, where the app's own settings could choose the cargo and rustc.
 fn command(deny: &str, manifest: &Path, config: &Path, bin: &Path) -> Command {
     let mut c = Command::new(deny);
     c.current_dir(std::env::temp_dir());
@@ -128,20 +123,14 @@ const NO_RUSTC_WRAPPER: [&str; 4] = [
     "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
 ];
 
-/// cargo-deny's codes for a crate with an advisory or a yanked release.
-/// Only a serious vulnerability is told; the rest do not concern the
-/// listing. A crate from outside crates.io still needs a look.
 const ADVISORY_CODES: [&str; 5] = ["vulnerability", "unmaintained", "unsound", "notice", "yanked"];
 
-/// A CVSS vector for a flaw reachable over the network that can expose or
-/// change data: the registry's rule for Vulnerable dependencies.
 fn serious(vector: &str) -> bool {
     let part = |key: &str| vector.split('/').find_map(|p| p.strip_prefix(key));
     let high = |keys: [&str; 4]| keys.iter().any(|k| part(k) == Some("H"));
     part("AV:") == Some("N") && high(["C:", "I:", "VC:", "VI:"])
 }
 
-/// The check for cargo-deny's JSON lines on stderr and whether it succeeded.
 fn judge(stderr: &str, success: bool) -> Check {
     let mut errors = Vec::new();
     let mut only_advisories = true;
@@ -222,8 +211,7 @@ fn judge(stderr: &str, success: bool) -> Check {
     )
 }
 
-/// The cargo-deny check with what cargo-deny cannot see: crates the app
-/// builds from copies in its own repository.
+// EXTERNAL: cargo-deny takes a crate built from a copy in the repository for the app's own code and never checks it.
 fn with_patches(check: Check, p: &Patches) -> Check {
     if p.copies.is_empty() && p.unchecked.is_empty() {
         return check;

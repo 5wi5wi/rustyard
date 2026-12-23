@@ -1,7 +1,3 @@
-//! Stricter than installing an application: the files must come from
-//! Rustyard's own releases whatever the index says, must match a published
-//! checksum, and the new program must start before it takes over.
-
 use crate::assets::{self, Asset, Filter, Resolution};
 use crate::install::{self, Action, ChecksumFetch, Cleanup, Progress};
 use crate::paths::Paths;
@@ -20,7 +16,6 @@ pub const REPO: &str = "rustyard";
 pub const ID: &str = "rustyard";
 const DOWNLOADS: &str = "https://github.com/rustyardorg/rustyard/releases/download/";
 
-/// Which of Rustyard's own downloads a program came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edition {
     /// The desktop app, which has every command too.
@@ -31,7 +26,6 @@ pub enum Edition {
 
 const CLI_PREFIX: &str = "rustyard-cli-";
 
-/// Whether `asset_name` is a download of the command-line edition.
 pub fn is_cli_download(asset_name: &str) -> bool {
     asset_name.starts_with(CLI_PREFIX)
 }
@@ -49,15 +43,13 @@ pub fn available<'a>(index: &'a Index, current: &str) -> Option<&'a Release> {
         .filter(|r| version::is_newer(&r.version, current))
 }
 
-/// The release this copy can update to now. Homebrew takes up a release some
-/// time after it is published, so a copy it put here is offered what
-/// Homebrew has, which can be older than the index's release.
+// EXTERNAL: Homebrew takes up a release some time after it is published, so a copy it installed is offered what
+// Homebrew has.
 pub fn offered(index: &Index, current: &str, managed: Option<&Managed>) -> Option<Release> {
     let latest = available(index, current)?;
     let Some(package) = managed.and_then(Managed::homebrew_package) else {
         return Some(latest.clone());
     };
-    // When Homebrew's version cannot be read, the upgrade itself still finds out.
     let Some(has) = in_homebrew(package) else {
         return Some(latest.clone());
     };
@@ -67,7 +59,6 @@ pub fn offered(index: &Index, current: &str, managed: Option<&Managed>) -> Optio
     })
 }
 
-/// The version Homebrew installs for `package`, read where Homebrew reads it.
 fn in_homebrew(package: &str) -> Option<String> {
     const TAP: &str = "https://raw.githubusercontent.com/rustyardorg/homebrew-tap/main";
     let text = match package {
@@ -80,7 +71,6 @@ fn in_homebrew(package: &str) -> Option<String> {
     homebrew_version(&text)
 }
 
-/// The version in a cask, a formula or an entry of Homebrew's API.
 fn homebrew_version(text: &str) -> Option<String> {
     #[derive(Deserialize)]
     struct ApiEntry {
@@ -98,10 +88,7 @@ fn homebrew_version(text: &str) -> Option<String> {
         .or_else(|| text.lines().find_map(|l| quoted(l, "/releases/download/v", '/')))
 }
 
-/// The part of an asset name that marks the platform.
-/// The newest Rustyard to update to. The registry is fetched again first, so
-/// an update started from an index read hours ago goes to the latest
-/// release, not to one in between. If the fetch fails, `known` stands.
+/// Fetches the registry again first. If that fails, `known` stands.
 pub fn newest(paths: &Paths, url: &str, index: &Index, known: &Release) -> Release {
     let fresh = match crate::registry::sync(paths, url, index) {
         Ok(crate::registry::SyncOutcome::Updated(i)) => i.rustyard,
@@ -110,7 +97,6 @@ pub fn newest(paths: &Paths, url: &str, index: &Index, known: &Release) -> Relea
     later(fresh, known)
 }
 
-/// `fresh` when it is newer than `known`, otherwise `known`.
 fn later(fresh: Option<Release>, known: &Release) -> Release {
     fresh
         .filter(|r| version::is_newer(&r.version, &known.version))
@@ -135,7 +121,6 @@ fn is_own(asset: &Asset) -> bool {
     tag.is_some_and(|(tag, name)| plain(tag) && plain(name) && name == asset.name)
 }
 
-/// Rustyard's own assets for `platform`, checksums left out.
 fn own_assets(assets: &[Asset], platform: Platform) -> impl Iterator<Item = &Asset> {
     let part = target_part(platform);
     assets.iter().filter(move |a| {
@@ -162,9 +147,9 @@ pub fn own_portable_download(assets: &[Asset], platform: Platform) -> Option<&As
     own_assets(assets, platform).find(|a| a.name.ends_with(".zip"))
 }
 
-/// Homebrew starts it through a link, which an update must not replace.
+// EXTERNAL: Homebrew starts it through a link, which an update must not replace.
 pub fn this_program() -> Option<PathBuf> {
-    // After an update Linux answers with the old file's new name.
+    // EXTERNAL: after an update Linux answers with the old file's new name.
     static AT_START: OnceLock<Option<PathBuf>> = OnceLock::new();
     AT_START
         .get_or_init(|| {
@@ -178,14 +163,12 @@ pub fn this_program() -> Option<PathBuf> {
         .clone()
 }
 
-/// Our tap's cask, by its full name: Homebrew loads a tap's cask by its
-/// short name only once the user trusts the tap.
+// EXTERNAL: Homebrew loads a tap's cask by its short name only once the user trusts the tap.
 const TAP_CASK: &str = "rustyardorg/tap/rustyard";
 const OFFICIAL_TAP: &str = "homebrew/cask";
 const FORMULA: &str = "rustyard-cli";
 const TAP_FORMULA: &str = "rustyardorg/tap/rustyard-cli";
 
-/// The page with every release, for copies nothing else updates.
 pub const RELEASES: &str = "https://github.com/rustyardorg/rustyard/releases/latest";
 
 /// How a copy that something else put here gets a new version.
@@ -219,7 +202,6 @@ impl Managed {
         }
     }
 
-    /// Rustyard itself can run the update.
     fn through(advice: &'static str, manager: Manager, package: &'static str) -> Self {
         Managed {
             package: Some((manager, package)),
@@ -228,7 +210,6 @@ impl Managed {
         }
     }
 
-    /// The Homebrew cask or formula that updates this copy.
     pub fn homebrew_package(&self) -> Option<&'static str> {
         match self.package {
             Some((Manager::Homebrew | Manager::HomebrewCask, package)) => Some(package),
@@ -244,8 +225,7 @@ impl Managed {
     }
 }
 
-/// The Caskroom folder of the `rustyard` cask, when Homebrew installed it.
-/// Homebrew puts the app in /Applications and keeps the record of it there.
+// EXTERNAL: Homebrew puts the app in /Applications and keeps the record of it in the Caskroom.
 fn homebrew_caskroom() -> Option<PathBuf> {
     pkgmgr::which("brew")
         .and_then(|brew| brew.parent()?.parent().map(|prefix| prefix.join("Caskroom").join(ID)))
@@ -262,8 +242,7 @@ struct CaskSource {
     tap: Option<String>,
 }
 
-/// The name `brew upgrade` needs for the cask in `caskroom`, from the tap
-/// Homebrew's install receipt says it came from.
+// EXTERNAL: Homebrew's install receipt says which tap a cask came from.
 fn cask_name(caskroom: &Path) -> &'static str {
     let tap = fs::read(caskroom.join(".metadata").join("INSTALL_RECEIPT.json"))
         .ok()
@@ -276,9 +255,8 @@ fn cask_name(caskroom: &Path) -> &'static str {
     }
 }
 
-/// `<prefix>/opt/rustyard-cli/bin/rustyard` for a copy of the formula in
-/// `<prefix>/Cellar/rustyard-cli/<version>/bin`: that link moves to the new
-/// version, while the folder `exe` is in is removed.
+// EXTERNAL: an upgrade removes `<prefix>/Cellar/<formula>/<version>` and moves the link `<prefix>/opt/<formula>` to the
+// new version.
 fn formula_link(exe: &Path) -> Option<PathBuf> {
     let keg = exe.ancestors().find(|dir| {
         dir.file_name().is_some_and(|n| n == FORMULA)
@@ -288,8 +266,7 @@ fn formula_link(exe: &Path) -> Option<PathBuf> {
     Some(prefix.join("opt").join(FORMULA).join("bin").join(exe.file_name()?))
 }
 
-/// Whether this user may not replace the app bundle `exe` is in. Homebrew
-/// then moves it with `sudo`, which asks for an administrator password.
+// EXTERNAL: Homebrew moves an app bundle this user may not replace with `sudo`, which asks for an administrator password.
 fn locked(exe: &Path) -> bool {
     let Some(bundle) = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")) else {
         return false;
@@ -323,7 +300,7 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
         .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
         .collect();
     let has = |name: &str| parts.iter().any(|p| p == name);
-    // Scoop will not replace a program that is running.
+    // EXTERNAL: Scoop will not replace a program that is running.
     let scoop = || {
         Managed::runs(
             "It was installed with Scoop. Close Rustyard first.",
@@ -333,7 +310,7 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     Some(if scoop_layout(&parts) {
         scoop()
     } else if parts.iter().any(|p| p.ends_with(".app")) {
-        // Changing a file inside the bundle would break its signature.
+        // EXTERNAL: changing a file inside an app bundle breaks its signature.
         if let Some(caskroom) = homebrew_caskroom() {
             Managed {
                 admin: locked(exe),
@@ -352,8 +329,7 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
             "cargo install --git https://github.com/rustyardorg/rustyard --locked rustyard",
         )
     } else if has("winget") {
-        // Windows cannot replace a running program, so the user runs it
-        // with Rustyard closed.
+        // EXTERNAL: Windows cannot replace a running program.
         Managed::runs(
             "It was installed with WinGet. Close Rustyard first.",
             "winget upgrade --exact --id Rustyard.Rustyard",
@@ -361,7 +337,6 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     } else if exe.starts_with("/nix") {
         Managed::runs("It was installed with Nix.", "nix profile upgrade rustyard")
     } else if exe.starts_with("/usr/bin") {
-        // The .deb and .rpm from the release page, the AUR, or a distribution.
         Managed::says(
             "It was installed as a system package. Update it with your package manager, or install the new .deb or .rpm from the release page.",
         )
@@ -376,7 +351,6 @@ pub fn managed_elsewhere(exe: &Path) -> Option<Managed> {
     })
 }
 
-/// Whether Scoop put this copy here.
 pub fn is_scoop_copy(exe: &Path) -> bool {
     let parts: Vec<String> = exe
         .components()
@@ -385,14 +359,12 @@ pub fn is_scoop_copy(exe: &Path) -> bool {
     scoop_layout(&parts)
 }
 
-/// `<root>\\apps\\rustyard\\<version or current>\\rustyard.exe`, which is where
-/// Scoop puts it whatever root the user chose.
+// EXTERNAL: Scoop puts it in `<root>\apps\rustyard\<version or current>\rustyard.exe`, whatever root the user chose.
 fn scoop_layout(parts: &[String]) -> bool {
     let n = parts.len();
     n >= 4 && parts[n - 1] == "rustyard.exe" && parts[n - 3] == ID && parts[n - 4] == "apps"
 }
 
-/// What to tell someone who asks how to update this copy of Rustyard.
 pub fn how_to_update(exe: Option<&Path>) -> String {
     match exe.and_then(managed_elsewhere) {
         Some(m) if m.package.is_none() => m.sentence(),
@@ -411,15 +383,14 @@ fn update_through(
     let before = running_version(exe);
     let mut cmd = manager.command(Task::Update, package)?;
     if matches!(manager, Manager::Homebrew | Manager::HomebrewCask) {
-        // On its own Homebrew refreshes its taps once a day, and would miss
-        // a version the tap took up since.
+        // EXTERNAL: on its own Homebrew refreshes its taps once a day, and would miss a version the tap took up since.
         cmd.env.push(("HOMEBREW_AUTO_UPDATE_SECS".into(), "0".into()));
     }
     progress(Progress::Run(cmd.display()));
     if interactive {
         cmd.run(true)?;
     } else {
-        // Without a terminal, `sudo` asks in a dialog.
+        // EXTERNAL: without a terminal, `sudo` needs a helper program to ask for the password.
         let askpass = console::askpass(&paths.cache)?;
         cmd.run_watched(askpass.as_deref(), &mut |out| progress(Progress::Output(out)))?;
     }
@@ -447,13 +418,11 @@ fn exe_name(exe: &Path) -> String {
     exe.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-/// Windows cannot delete a running program, so an update leaves the old one
-/// beside the new under this name until the next start.
+// EXTERNAL: Windows cannot delete a running program, only rename it.
 pub(crate) fn aside_prefix(exe: &Path) -> String {
     format!(".{}.old-", exe_name(exe))
 }
 
-/// The name a new copy has in the same folder before it takes over.
 pub(crate) fn next_prefix(exe: &Path) -> String {
     format!(".{}.new-", exe_name(exe))
 }
@@ -619,7 +588,6 @@ pub fn update(
     progress(Progress::Install);
     swap(&new, exe)?;
     if crate::self_install::is_installed_copy(paths, exe) {
-        // The update itself succeeded; a stale Installed apps entry is no reason to fail it.
         let _ = crate::self_install::record_update_here(paths, version::display(&release.version));
     }
     Ok(version::display(&release.version).to_string())
@@ -747,8 +715,6 @@ mod tests {
             "aarch64-unknown-linux-gnu.tar.gz",
             "x86_64-unknown-linux-gnu.tar.gz",
         ];
-        // The Linux packages sit in the same release. They belong to the
-        // system package manager and must never be taken as the update.
         let packages = [
             "rustyard_1.0.0-1_amd64.deb",
             "rustyard_1.0.0-1_arm64.deb",
@@ -785,8 +751,7 @@ mod tests {
                 }
             }
         }
-        // Copies from before the command-line edition existed filter nothing
-        // out, and still pick the app: its name is the shorter one.
+        // EXTERNAL: Rustyard versions from before the command-line edition do not filter it out, and pick the shorter name.
         let unfiltered: Vec<Asset> = r.assets.iter().filter(|a| !is_app_bundle(a)).cloned().collect();
         for p in Platform::TARGETS {
             match assets::resolve(&unfiltered, p, Filter::default()) {
@@ -831,9 +796,8 @@ mod tests {
         let exe = dir.join("Rustyard.app/Contents/MacOS/rustyard");
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         assert!(!locked(&exe));
-        // Not a bundle: nothing for Homebrew to move.
         assert!(!locked(Path::new("/usr/bin/rustyard")));
-        // `/` itself is not writable for a user, as `/Applications` can be.
+        // EXTERNAL: root may be able to write to `/`; other users are not.
         assert!(locked(Path::new("/Rustyard.app/Contents/MacOS/rustyard")) || writable(Path::new("/")));
         fs::remove_dir_all(dir).unwrap();
     }
@@ -906,7 +870,7 @@ mod tests {
             assert_eq!(m.command.as_deref(), Some("scoop update rustyard"), "{exe}");
             assert!(m.package.is_none());
         }
-        // Cargo from a rustup that Scoop installed keeps CARGO_HOME in Scoop's folder.
+        // EXTERNAL: Cargo from a rustup that Scoop installed keeps CARGO_HOME in Scoop's folder.
         let cargo = managed_elsewhere(Path::new("C:/Users/a/scoop/persist/rustup/.cargo/bin/rustyard.exe")).unwrap();
         assert!(cargo.command.unwrap().starts_with("cargo install"));
         for exe in [

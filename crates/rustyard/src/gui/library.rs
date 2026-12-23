@@ -12,8 +12,6 @@ fn slot<'a>(width: f32, content: Option<Element<'a, Message>>) -> Element<'a, Me
     }
 }
 
-/// One quiet line about Rustyard itself: an orange mark, what happened, and
-/// the step to take, with the details beside the mouse.
 fn notice<'a>(
     headline: String,
     aside: Option<String>,
@@ -56,8 +54,6 @@ fn notice<'a>(
 }
 
 impl Rustyard {
-    /// One line about a newer Rustyard, with the step to take, and how the
-    /// update goes once it runs.
     pub(super) fn own_update_row(&self) -> Option<Element<'_, Message>> {
         let head = self.own_update_head()?;
         Some(match &self.own_run {
@@ -111,7 +107,6 @@ impl Rustyard {
         Some(notice(headline, Some(have), act, Some(detail)))
     }
 
-    /// What an app replaced, and the way back.
     pub(super) fn replaced<'a>(&self, r: &'a Receipt) -> Element<'a, Message> {
         let names = |mode| {
             let v: Vec<&str> = r
@@ -152,8 +147,6 @@ impl Rustyard {
         shown
     }
 
-    /// Registry apps a package manager installed without Rustyard, each with
-    /// a button to manage it here.
     fn unmanaged_apps(&self) -> Option<Element<'_, Message>> {
         let q = self.installed_query.trim().to_lowercase();
         let mut apps: Vec<(&App, &oxidize::Present)> = self

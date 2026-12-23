@@ -1,13 +1,3 @@
-//! Safe archive extraction for ZIP, tar.gz and tar.xz.
-//!
-//! - Entry paths must be relative and may not contain `..`, a root or a
-//!   drive prefix (no path traversal).
-//! - Symbolic links are created only on Unix, only with relative targets
-//!   that stay inside the extraction directory, and nothing is written
-//!   through them. Hard links, devices and FIFOs are skipped.
-//! - Permission bits are limited to `0o777` (no setuid/setgid/sticky).
-//! - Total size and entry count are capped against decompression bombs.
-
 use crate::assets::Format;
 use crate::{Error, Result, bail, io_at};
 use std::fs::{self, File};
@@ -16,8 +6,8 @@ use std::path::{Component, Path, PathBuf};
 
 const MAX_TOTAL: u64 = 16 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 200_000;
-/// An xz header names the dictionary the decoder must allocate, up to 4 GiB,
-/// before a single byte is written. `xz -9` needs 64 MiB.
+// EXTERNAL: an xz header names the dictionary the decoder must allocate, up to 4 GiB, before a byte is written.
+// `xz -9` needs 64 MiB.
 const XZ_MEMORY_KIB: u32 = 512 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +22,7 @@ pub fn safe_relative(path: &Path) -> Option<PathBuf> {
     let mut out = PathBuf::new();
     for c in path.components() {
         match c {
-            // `name:stream` would write into a hidden part of another file.
+            // EXTERNAL: on Windows `name:stream` writes into a hidden part of another file.
             Component::Normal(p) if cfg!(windows) && p.to_string_lossy().contains(':') => return None,
             Component::Normal(p) => out.push(p),
             Component::CurDir => {}
@@ -42,7 +32,6 @@ pub fn safe_relative(path: &Path) -> Option<PathBuf> {
     (!out.as_os_str().is_empty()).then_some(out)
 }
 
-/// A symlink at `link` (relative to the root) pointing at `target` stays inside the root.
 fn symlink_target_ok(link: &Path, target: &Path) -> bool {
     if target.is_absolute() || target.has_root() {
         return false;
@@ -68,14 +57,10 @@ fn symlink_target_ok(link: &Path, target: &Path) -> bool {
 struct Budget {
     total: u64,
     entries: usize,
-    /// Symlinks created so far, checked again when everything is in place.
     links: Vec<PathBuf>,
 }
 
 impl Budget {
-    /// Nothing may be written at or through a symlink, which would let a
-    /// chain of in-bounds links escape the root. The disk is asked, because
-    /// `Link` and `link` are the same file on most Macs.
     fn entry(&mut self, dest: &Path, rel: &Path) -> Result<()> {
         self.entries += 1;
         if self.entries > MAX_ENTRIES {
@@ -84,6 +69,7 @@ impl Budget {
         let mut at = dest.to_path_buf();
         for part in rel.components() {
             at.push(part);
+            // EXTERNAL: `Link` and `link` are the same file on most Macs, so only the disk knows what is a link.
             match fs::symlink_metadata(&at) {
                 Ok(m) if m.file_type().is_symlink() => bail!(
                     "archive entry `{}` would be written through a symbolic link",
@@ -96,7 +82,6 @@ impl Budget {
         Ok(())
     }
 
-    /// Each link is in bounds by itself, but one may lead through another.
     fn check_links(&self, dest: &Path) -> Result<()> {
         let root = dest.canonicalize()?;
         for l in &self.links {
@@ -151,8 +136,7 @@ fn make_symlink(target: &Path, link: &Path) -> Result<bool> {
 
 #[cfg(not(unix))]
 fn make_symlink(_: &Path, _: &Path) -> Result<bool> {
-    // Creating symlinks on Windows needs special privileges; archives for
-    // Windows practically never need them.
+    // EXTERNAL: creating symlinks on Windows needs special privileges.
     Ok(false)
 }
 
@@ -160,7 +144,7 @@ pub fn extract(archive: &Path, format: Format, dest: &Path) -> Result<Vec<Extrac
     fs::create_dir_all(dest)?;
     match format {
         Format::Zip => extract_zip(archive, dest),
-        // Some tools write a .tar.gz as several gzip members one after another.
+        // EXTERNAL: some tools write a .tar.gz as several gzip members one after another.
         Format::TarGz => extract_tar(
             flate2::read::MultiGzDecoder::new(BufReader::new(File::open(archive)?)),
             dest,
@@ -183,7 +167,7 @@ fn extract_tar(reader: impl Read, dest: &Path) -> Result<Vec<Extracted>> {
             .path()
             .map_err(|e| Error::new(format!("invalid archive path: {e}")))?
             .into_owned();
-        // A `pax_global_header` or `./` entry is not something to extract.
+        // EXTERNAL: tar archives often have an entry for `./` itself.
         let Some(rel) = safe_relative(&raw) else {
             if raw
                 .components()
@@ -219,7 +203,6 @@ fn extract_tar(reader: impl Read, dest: &Path) -> Result<Vec<Extracted>> {
                 budget.links.push(rel);
             }
         }
-        // Hard links, devices, FIFOs and other special entries are skipped.
     }
     budget.check_links(dest)?;
     Ok(out)
@@ -271,10 +254,7 @@ pub(crate) mod tests {
     use super::*;
     use std::io::Write;
 
-    /// A new, empty directory for one test. The counter keeps names apart:
-    /// tests run in parallel, and macOS reads the clock in whole microseconds,
-    /// so two tests that start together could otherwise get the same directory
-    /// and remove each other's files.
+    // EXTERNAL: macOS reads the clock in whole microseconds, so tests that start together can get the same time.
     pub fn temp_dir(tag: &str) -> PathBuf {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -292,7 +272,6 @@ pub(crate) mod tests {
 
     #[test]
     fn temp_dirs_made_at_the_same_moment_differ() {
-        // Threads that start together, as parallel tests do.
         let threads = 16;
         let start = std::sync::Arc::new(std::sync::Barrier::new(threads));
         let dirs: Vec<PathBuf> = (0..threads)
@@ -314,7 +293,7 @@ pub(crate) mod tests {
         assert_eq!(unique.len(), dirs.len());
     }
 
-    /// Build a tar.gz with raw header paths (the `tar` builder refuses `..`).
+    // EXTERNAL: the `tar` builder refuses `..` in paths.
     pub fn tar_gz(entries: &[(&str, &[u8], u32)]) -> Vec<u8> {
         let mut b = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
         for (path, data, mode) in entries {
@@ -412,7 +391,6 @@ pub(crate) mod tests {
             extract(&ar, Format::TarGz, &dir.join(tag))
         };
         assert!(run("fine", &[("a/file", None), ("b", Some("a/file"))]).is_ok());
-        // `a/b/up` is the root, so `out` is the folder above it.
         let chain = [
             ("a/b/file", None),
             ("a/b/up", Some("../..")),
@@ -444,7 +422,6 @@ pub(crate) mod tests {
             }
             b.into_inner().unwrap()
         };
-        // The second file is in the second member.
         let mut ar = Vec::new();
         for part in [&tar[..1024], &tar[1024..]] {
             let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
@@ -469,8 +446,7 @@ pub(crate) mod tests {
             }
             (!c).to_le_bytes()
         }
-        // A stream header, then a block whose one LZMA2 filter asks for a
-        // 4 GiB dictionary (property 40).
+        // EXTERNAL: in the xz format, property 40 of the LZMA2 filter asks for a 4 GiB dictionary.
         let mut xz = vec![0xFD, b'7', b'z', b'X', b'Z', 0, 0, 1];
         xz.extend(crc32(&[0, 1]));
         let block = [2, 0, 0x21, 1, 40, 0, 0, 0];
@@ -504,7 +480,6 @@ pub(crate) mod tests {
         w.start_file("app/tool.exe", opts).unwrap();
         w.write_all(b"GOODDATA").unwrap();
         let mut bytes = w.finish().unwrap().into_inner();
-        // Flip stored bytes so the CRC no longer matches.
         let at = bytes.windows(8).position(|x| x == b"GOODDATA").unwrap();
         bytes[at] = b'B';
         fs::write(dir.join("bad.zip"), bytes).unwrap();

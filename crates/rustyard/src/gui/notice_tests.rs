@@ -1,5 +1,3 @@
-//! A config.toml that could not be read is shown in the window's notice.
-
 use super::*;
 
 fn dir(name: &str) -> std::path::PathBuf {
@@ -30,9 +28,7 @@ fn no_config_shows_no_config_notice() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Older versions left the old name behind when another receipt was
-/// unreadable during an uninstall; the next start after that receipt is gone
-/// clears it.
+// EXTERNAL: older Rustyard versions left the old name behind when another receipt was unreadable during an uninstall.
 #[test]
 fn names_left_by_uninstall_are_cleared_on_boot() {
     let dir = dir("leftover");
@@ -77,7 +73,6 @@ fn names_left_by_uninstall_are_cleared_on_boot() {
     assert!(left().contains("eza"), "the old name must be there before the start");
 
     let _app = Rustyard::boot_in(paths);
-    // The start work runs on its own thread.
     let deadline = Instant::now() + Duration::from_secs(20);
     while left().contains("eza") && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
@@ -97,16 +92,13 @@ fn isolated(dir: &std::path::Path) -> Paths {
     }
 }
 
-/// Sends `message` to an app whose config.toml could not be opened, so it
-/// cannot be saved, and checks that the window says so.
 fn assert_failed_save_is_shown(name: &str, message: Message) {
     let dir = dir(name);
     let paths = isolated(&dir);
-    // Reading a directory fails on every platform, and not with NotFound.
+    // EXTERNAL: reading a directory as a file fails on every platform, and not with NotFound.
     std::fs::create_dir_all(&paths.config_file).unwrap();
     let file = paths.config_file.display().to_string();
     let mut app = Rustyard::boot_in(paths).0;
-    // Only what the message itself says counts, not the notice from boot.
     app.notice = None;
 
     let _ = app.update(message);

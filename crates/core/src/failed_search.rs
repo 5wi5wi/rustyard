@@ -1,6 +1,3 @@
-//! Which searches that found nothing rustyard.store counts. The page checks
-//! before it sends one and the Worker (`votes-worker/`) before it stores one.
-
 const MIN_CHARS: usize = 2;
 const MAX_CHARS: usize = 40;
 const MAX_WORDS: usize = 4;

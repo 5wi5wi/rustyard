@@ -3,8 +3,6 @@ use std::process::{Command, Stdio};
 
 type Result<T = ()> = std::result::Result<T, String>;
 
-/// Every page loads `site`; the front page loads `home` instead, which adds
-/// the search and the catalog, so other pages skip the registry code.
 const BUILDS: [(&str, &[&str]); 2] = [("site", &[]), ("home", &["--features", "search"])];
 
 pub fn run(root: &Path) -> Result {

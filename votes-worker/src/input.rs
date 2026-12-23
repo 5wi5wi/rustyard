@@ -1,5 +1,3 @@
-//! What a caller may send: checked here before anything is stored.
-
 use crate::limits::MAX_BODY;
 use rustyard_core::registry::normalize;
 use serde::Deserialize;
@@ -40,9 +38,7 @@ impl Kind {
     }
 }
 
-/// Whether a page of the site sent this. Browsers set `Origin` themselves on
-/// every call that writes, and ask before another site may send JSON, which
-/// this Worker never allows.
+// EXTERNAL: Browsers set `Origin` themselves on every call that writes, and ask before another site may send JSON.
 pub fn from_the_site(site: &str, origin: Option<&str>, content_type: Option<&str>) -> bool {
     let kind = content_type.unwrap_or_default().split(';').next().unwrap_or_default();
     origin == Some(site) && kind.trim().eq_ignore_ascii_case("application/json")
@@ -52,7 +48,6 @@ pub fn read<'a, T: Deserialize<'a>>(body: Option<&'a [u8]>) -> Option<T> {
     serde_json::from_slice(body.filter(|b| b.len() <= MAX_BODY)?).ok()
 }
 
-/// A `crypto.randomUUID()`, lowercase.
 pub fn device(id: &str) -> Option<String> {
     let parts: Vec<&str> = id.split('-').collect();
     let shaped = parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
@@ -60,9 +55,6 @@ pub fn device(id: &str) -> Option<String> {
     shaped.then(|| id.to_ascii_lowercase())
 }
 
-/// The name to show and the key that makes "VS Code" and "vscode" one
-/// request. `None` for a name that is too short or long, has characters that
-/// cannot be seen, or is a link or an email.
 pub fn name(typed: &str) -> Option<(String, String)> {
     let name = typed.split_whitespace().collect::<Vec<_>>().join(" ");
     let lower = name.to_lowercase();
@@ -75,7 +67,6 @@ pub fn name(typed: &str) -> Option<(String, String)> {
     (!refused && !key.is_empty()).then_some((name, key))
 }
 
-/// Characters that show nothing or turn the text around them.
 fn unseen(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
         | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}' | '\u{e0000}'..='\u{e007f}')

@@ -1,7 +1,3 @@
-//! Everything the Worker asks of its database. The statements that belong
-//! together run as one transaction (a D1 batch), so two calls at the same
-//! moment cannot both slip under a limit.
-
 use crate::input::Kind;
 use crate::limits::{MISSES_PER_DAY, MOST_PENDING, NEW_PER_DAY, TRIES_PER_DAY, TRIES_PER_REQUEST};
 use serde::{Deserialize, Serialize};
@@ -36,7 +32,6 @@ fn statement<const N: usize>(sql: &'static str, values: [Value; N]) -> Statement
     }
 }
 
-/// A public request, as `GET /votes/v1/requests` answers and the site reads.
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
 pub struct Listed {
     pub id: u32,
@@ -46,7 +41,7 @@ pub struct Listed {
     pub building: bool,
 }
 
-/// SQLite has no booleans.
+// EXTERNAL: SQLite has no booleans.
 fn flag<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     Ok(u8::deserialize(d)? != 0)
 }
@@ -61,8 +56,6 @@ pub fn listed() -> Statement {
     )
 }
 
-/// The votes a request has and whether this device's is among them. No row
-/// when there is no such request or it was rejected.
 #[derive(Debug, Deserialize, PartialEq)]
 pub struct Tally {
     pub votes: u32,
@@ -79,8 +72,6 @@ fn tally(request: u32, device: &str) -> Statement {
     )
 }
 
-/// The last statement answers with a [`Tally`]. `voted` is false when a
-/// limit was reached.
 pub fn vote(day: &str, network: &str, request: u32, device: &str) -> Vec<Statement> {
     vec![
         statement(
@@ -109,7 +100,6 @@ pub fn vote(day: &str, network: &str, request: u32, device: &str) -> Vec<Stateme
     ]
 }
 
-/// The last statement answers with a [`Tally`]. Gives no try back.
 pub fn take_back(request: u32, device: &str) -> Vec<Statement> {
     vec![
         statement(
@@ -120,10 +110,8 @@ pub fn take_back(request: u32, device: &str) -> Vec<Statement> {
     ]
 }
 
-/// What came of asking for a name.
 #[derive(Debug, Deserialize, PartialEq)]
 pub struct Asked {
-    /// The request with that name, new or old. None when a limit was reached.
     pub id: Option<u32>,
     pub status: Option<String>,
     pub pending: u32,
@@ -135,8 +123,6 @@ impl Asked {
     }
 }
 
-/// The last statement answers with an [`Asked`]. A name that is already
-/// there uses up none of the network's new requests.
 pub fn ask(day: &str, network: &str, name: &str, key: &str) -> Vec<Statement> {
     vec![
         statement(
@@ -145,8 +131,6 @@ pub fn ask(day: &str, network: &str, name: &str, key: &str) -> Vec<Statement> {
              ON CONFLICT DO UPDATE SET tries = tries + 1",
             [day.into(), network.into(), key.into()],
         ),
-        // The vote that comes with it must fit too, or the request would
-        // start without one.
         statement(
             "INSERT INTO requests (name, key)
              SELECT ?3, ?4
@@ -193,7 +177,6 @@ pub fn miss(day: &str, term: &str, kind: Kind) -> Vec<Statement> {
     ]
 }
 
-/// The daily clean-up, for the `today` it runs on.
 pub fn clean_up(today: &str) -> Vec<Statement> {
     vec![
         statement("DELETE FROM network_use WHERE day < date(?1, '-1 day')", [today.into()]),
@@ -219,7 +202,7 @@ mod tests {
         fn to_sql(&self, a: Assign) -> rusqlite::Result<()> {
             match self {
                 Self::Text(s) => s.to_sql(a),
-                // D1 takes JavaScript numbers, which SQLite reads as REAL.
+                // EXTERNAL: D1 takes JavaScript numbers, which SQLite reads as REAL.
                 Self::Number(n) => f64::from(*n).to_sql(a),
             }
         }
@@ -234,7 +217,6 @@ mod tests {
             Self(db)
         }
 
-        /// Runs a batch and reads the last statement's row.
         fn run<T>(&self, batch: Vec<Statement>, read: impl Fn(&Row) -> rusqlite::Result<T>) -> Option<T> {
             self.0.execute_batch("BEGIN").unwrap();
             let mut last = None;

@@ -26,6 +26,16 @@ How to port:
 5. If rust-anything does not support the language or the case, stop and say so before porting
    another way.
 
+## Comments
+
+Write no comments in Rust or CSS. Make the code say it with a name, a smaller function, a type or a
+test. The exceptions and their markers are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#comments).
+
+- Run `cargo xtask comments` before you finish. The Comments workflow fails on what it finds.
+- `EXTERNAL:` is for facts we cannot change. Never use it to get a comment about our own code past
+  the check: fix the code, or delete the comment.
+- Do not loosen the check in `crates/xtask/src/comments.rs` to make a change pass.
+
 ## Merging a pull request that adds an app
 
 The New app check decides whether an app is safe to list; an agent does not. Before merging such a

@@ -1,9 +1,3 @@
-//! The Verified build badge. An app has it when every file Rustyard
-//! downloads for its offered release passes the New app check's Provenance
-//! rule: GitHub attests its build, or GitHub Actions uploaded it from a tag
-//! on the repository's default branch. Every release is checked again, so
-//! the badge follows the app rather than the day it was listed.
-
 use super::release_files::offered_files;
 use super::resolve::Resolved;
 use rustyard_core::github;
@@ -12,9 +6,6 @@ use rustyard_core::registry::App;
 use rustyard_core::virustotal;
 use std::collections::BTreeMap;
 
-/// GitHub requests one build may spend on the badge. A full build already
-/// makes at least three for each app; apps past the budget are looked up by a
-/// later build.
 pub const BUDGET: u32 = 250;
 
 pub trait Proof {
@@ -33,8 +24,6 @@ impl Proof for GitHub {
     }
 }
 
-/// Set `verified_build` on each looked-up app. An app whose offered files
-/// are the same as in `before` keeps the answer it had.
 pub fn mark(resolved: &mut [Resolved], before: &BTreeMap<String, App>, proof: &mut dyn Proof, budget: &mut u32) {
     for r in resolved {
         let known = before
@@ -47,7 +36,6 @@ pub fn mark(resolved: &mut [Resolved], before: &BTreeMap<String, App>, proof: &m
     }
 }
 
-/// Each file Rustyard downloads: its name and, when GitHub gave one, its sha256.
 fn downloads(app: &App) -> Vec<(String, Option<String>)> {
     offered_files(&app.manifest, &app.meta.assets)
         .into_iter()

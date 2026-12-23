@@ -1,6 +1,3 @@
-//! An application's download buttons, and the files Rustyard installs on each
-//! computer with the checks behind them.
-
 use crate::layout::pixel;
 use crate::rustyard::{REPO, TO_REPO};
 use crate::text::esc;
@@ -15,8 +12,6 @@ use rustyard_core::registry::{App, Index};
 use rustyard_core::version;
 use std::fmt::Write;
 
-/// The file to hand someone on `platform`: something that opens with a
-/// double click if the project publishes it, else what Rustyard would pick.
 pub(super) fn download(app: &App, platform: Platform) -> Option<String> {
     let files = &app.meta.assets;
     let pick = |filter: Filter<'_>| match assets::resolve(files, platform, filter) {
@@ -35,7 +30,6 @@ pub(super) fn download(app: &App, platform: Platform) -> Option<String> {
             Source::Package(_) => None,
         };
     }
-    // `assets::prune` keeps what these queries pick in the index.
     assets::site_formats(platform.os)
         .iter()
         .find_map(|f| {
@@ -47,7 +41,6 @@ pub(super) fn download(app: &App, platform: Platform) -> Option<String> {
         .or_else(|| pick(Filter::default()))
 }
 
-/// What the other computers of a system are called, for the small links.
 pub(super) fn system_name(p: Platform) -> &'static str {
     match (p.os, p.arch) {
         (Os::Windows, Arch::Aarch64) => "Windows on ARM",
@@ -59,8 +52,6 @@ pub(super) fn system_name(p: Platform) -> &'static str {
     }
 }
 
-/// Download buttons. crates/site-web keeps the visitor's own as the one big button
-/// and makes the rest small links; without it they are all buttons.
 pub(super) fn download_buttons(found: &[(Platform, String)]) -> String {
     let mut out = String::from("<div class=\"downloads\">\n");
     for (p, url) in found {
@@ -116,9 +107,6 @@ enum Route {
     Nothing,
 }
 
-/// What the app installs on `host`: the same plan the app and CLI make, with
-/// no package manager on the computer, so the file and its check are the ones
-/// a visitor gets.
 fn route(index: &Index, app: &App, host: &Host) -> Route {
     let os = host.platform.os;
     let m = &app.manifest;
@@ -141,7 +129,6 @@ fn route(index: &Index, app: &App, host: &Host) -> Route {
         };
     }
     let fixed_url = matches!(source, Some(Source::Url(_)));
-    // Without release data the planner would ask GitHub, which a build of the site never does.
     let known = fixed_url || (app.meta.latest_version.is_some() && !app.meta.assets.is_empty());
     let direct = Config {
         use_package_managers: false,
@@ -178,7 +165,6 @@ fn download_file(route: &Route) -> Option<&str> {
     }
 }
 
-/// One route per computer, plus Linux with dpkg or rpm where that changes the file.
 fn routes(index: &Index, app: &App) -> Vec<(String, Route)> {
     let mut out = Vec::new();
     for p in Platform::TARGETS {
@@ -201,7 +187,6 @@ fn routes(index: &Index, app: &App) -> Vec<(String, Route)> {
     out
 }
 
-/// The row label: which computer, said the way people know it.
 fn computer_name(p: Platform) -> &'static str {
     match (p.os, p.arch) {
         (Os::Macos, Arch::Aarch64) => "Mac (Apple silicon)",
@@ -210,7 +195,6 @@ fn computer_name(p: Platform) -> &'static str {
     }
 }
 
-/// Class, short name and what the check means, said once under the list.
 fn verdict(v: Verification) -> (&'static str, &'static str, &'static str) {
     match v {
         Verification::PublisherChecksum => (
@@ -242,8 +226,6 @@ fn verdict(v: Verification) -> (&'static str, &'static str, &'static str) {
     }
 }
 
-/// Where each computer's download comes from and how Rustyard checks it,
-/// so careful visitors can see it before they run anything.
 pub(super) fn sources(index: &Index, app: &App) -> String {
     let mut rows = String::new();
     let mut version = None;

@@ -1,11 +1,3 @@
-//! `rustyard self install`: a lasting home for Rustyard itself on Windows,
-//! like Scoop or rustup. Windows ships only a portable zip, and a program run
-//! from inside it lives in Temp, where Windows search never finds it. Install
-//! copies it to `%LOCALAPPDATA%\Programs\Rustyard`, adds a Start menu
-//! shortcut, an entry in Installed apps and the folder to the user PATH.
-//! Uninstall takes all of that away again, and nothing else: the apps
-//! Rustyard installed stay.
-
 use crate::paths::Paths;
 #[cfg(windows)]
 use crate::start_menu;
@@ -37,7 +29,6 @@ pub fn installed_exe(paths: &Paths) -> PathBuf {
     paths.own_home.join(EXE)
 }
 
-/// Whether `exe` is the copy in Rustyard's own home. Windows paths ignore case.
 pub fn is_installed_copy(paths: &Paths, exe: &Path) -> bool {
     let parts = |p: &Path| -> Vec<String> {
         p.components()
@@ -69,7 +60,6 @@ pub enum Value {
     Number(u32),
 }
 
-/// What Installed apps shows for Rustyard. `size_kb` is the program's size.
 pub fn uninstall_entry(paths: &Paths, version: &str, size_kb: u32) -> Vec<(&'static str, Value)> {
     let exe = installed_exe(paths).to_string_lossy().into_owned();
     let home = paths.own_home.to_string_lossy().into_owned();
@@ -108,7 +98,6 @@ pub trait System {
     }
 }
 
-/// Touches neither the registry nor the PATH.
 struct Untouched(&'static str);
 
 impl System for Untouched {
@@ -143,7 +132,6 @@ pub struct Installed {
     pub steps: Vec<String>,
 }
 
-/// Put `from` in Rustyard's home and make Windows know it.
 pub fn install_with(paths: &Paths, version: &str, from: &Path, sys: &mut dyn System) -> Result<Installed> {
     let home = &paths.own_home;
     let home_text = home.to_string_lossy().into_owned();
@@ -174,8 +162,6 @@ pub fn install_with(paths: &Paths, version: &str, from: &Path, sys: &mut dyn Sys
         steps.push("Listed Rustyard in Installed apps, where it can be uninstalled.".to_owned());
         match with_dir_expanded(&sys.user_path()?, &home_text, &|e| sys.expand(e))? {
             Some(path) => {
-                // Marker before PATH, so a crash or failure never leaves an
-                // unowned entry. Kept across reinstalls: the entry stays Rustyard's.
                 fs::write(path_marker(paths), b"")?;
                 if let Err(e) = sys.set_user_path(&path) {
                     let _ = fs::remove_file(path_marker(paths));
@@ -191,8 +177,6 @@ pub fn install_with(paths: &Paths, version: &str, from: &Path, sys: &mut dyn Sys
     Ok(Installed { exe, steps })
 }
 
-/// Present only when install put own_home on the user PATH, so uninstall
-/// takes away only an entry Rustyard added.
 fn path_marker(paths: &Paths) -> PathBuf {
     paths.own_home.join(".added-to-path")
 }
@@ -225,7 +209,6 @@ pub fn record_update_here(paths: &Paths, version: &str) -> Result<()> {
     Ok(())
 }
 
-/// Copy under a temporary name first, so `exe` is never half written.
 fn copy_in(from: &Path, exe: &Path) -> Result<()> {
     let next = exe.with_file_name(format!(
         "{}{}-{}",
@@ -264,8 +247,6 @@ pub fn uninstall_with(paths: &Paths, sys: &mut dyn System) -> Result<Vec<String>
             steps.push("Removed Rustyard from Installed apps.".to_owned());
         }
         let marker = path_marker(paths);
-        // Literal entries first, so a user's `%VAR%` entry beside ours stays;
-        // expanded only when a PATH editor rewrote ours as `%VAR%`.
         let mut path = sys.user_path()?;
         if marker.exists()
             && let Some(kept) =
@@ -276,7 +257,6 @@ pub fn uninstall_with(paths: &Paths, sys: &mut dyn System) -> Result<Vec<String>
             path = kept;
         }
         let _ = fs::remove_file(&marker);
-        // Any entry still naming home, `%VAR%` forms too, is the user's.
         let expand = |entry: &str| sys.expand(entry);
         if matches!(with_dir_expanded(&path, &home_text, &expand), Ok(None)) {
             steps.push(format!(
@@ -299,8 +279,6 @@ pub fn uninstall_with(paths: &Paths, sys: &mut dyn System) -> Result<Vec<String>
     Ok(steps)
 }
 
-/// Removes Rustyard's own shortcut when it opens the installed copy or
-/// nothing. One that opens another copy stays.
 #[cfg(windows)]
 fn remove_own_shortcut(paths: &Paths) -> Result<bool> {
     let entry = start_menu::own_entry(paths);
@@ -332,21 +310,18 @@ fn delete_exe(exe: &Path, isolated: bool) -> Result<String> {
     Ok(format!("Deleted {}.", exe.display()))
 }
 
-/// Windows cannot delete a running program, but can move it. It goes to
-/// Temp, and a hidden `cmd` deletes it once every Rustyard using it has closed.
+// EXTERNAL: Windows cannot delete a running program, but can move it.
 #[cfg(windows)]
 fn delete_running(exe: &Path, isolated: bool) -> Result<String> {
     let parked = std::env::temp_dir().join(format!("{PARKED_PREFIX}{}.exe", std::process::id()));
     let _ = fs::remove_file(&parked);
     fs::rename(exe, &parked)
         .map_err(|e| Error::new(format!("Rustyard cannot move {} out of the way: {e}", exe.display())))?;
-    // An isolated run never sweeps Temp, so no later run is sure to take it.
     let then = if isolated {
         "it stays there for you to delete"
     } else {
         "it goes at the next Rustyard install or uninstall"
     };
-    // About an hour of tries, two seconds apart: a GUI may still run this copy.
     Ok(match delete_later(&parked, 1800, 2) {
         Ok(_) => format!(
             "Deleted {}. The copy that is running, {}, goes when the last Rustyard window closes. If a window stays open for more than an hour, or you sign out first, {then}.",
@@ -360,33 +335,27 @@ fn delete_running(exe: &Path, isolated: bool) -> Result<String> {
     })
 }
 
-/// Name start of a running copy that uninstall moved to Temp.
 const PARKED_PREFIX: &str = "rustyard-uninstalled-";
 
-/// A `cmd /d /c` line that tries `tries` times, `wait_secs` apart, to delete
-/// `file`, and stops once it is gone. `ping` is the full path of the program
-/// that waits. None when cmd cannot delete `file`: a path that is not Unicode,
-/// that holds `"` or `%`, which cmd would read as its own syntax, or that is
-/// longer than cmd can open.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn delete_later_command(file: &Path, ping: &Path, tries: u32, wait_secs: u32) -> Option<String> {
-    /// Windows' MAX_PATH, which counts the NUL at the end.
+    // EXTERNAL: Windows' MAX_PATH counts the NUL at the end.
     const MAX_PATH: usize = 260;
     let (p, ping) = (file.to_str()?, ping.to_str()?);
+    // EXTERNAL: cmd reads `"` and `%` in a path as its own syntax, and cannot open a longer path.
     if p.contains(['"', '%']) || ping.contains(['"', '%']) || p.encode_utf16().count() >= MAX_PATH {
         return None;
     }
     let pings = wait_secs.saturating_add(1);
-    // `%i`, not `%%i`: this is a command line, not a batch file. Plain `exit`,
-    // because `exit /b` does not break out of `for /l`.
+    // EXTERNAL: a command line takes `%i`, where a batch file takes `%%i`, and `exit /b` does
+    // not break out of `for /l`.
     Some(format!(
         "for /l %i in (1,1,{tries}) do @(if exist \"{p}\" (del /f /q \"{p}\" >nul 2>&1 & \"{ping}\" -n {pings} 127.0.0.1 >nul) else exit 0)"
     ))
 }
 
-/// Starts a hidden `cmd` that runs [`delete_later_command`] and returns its
-/// process. Not through std's `Command`, which always lets the child inherit
-/// handles: it would hold a caller's pipe open for as long as it waits.
+// EXTERNAL: std's `Command` always lets the child inherit handles on Windows, which holds
+// a caller's pipe open for as long as the child runs.
 #[cfg(windows)]
 pub(crate) fn delete_later(file: &Path, tries: u32, wait_secs: u32) -> std::io::Result<OwnedHandle> {
     use std::os::windows::ffi::OsStrExt;
@@ -394,14 +363,13 @@ pub(crate) fn delete_later(file: &Path, tries: u32, wait_secs: u32) -> std::io::
     use windows::Win32::System::Threading::{CREATE_NO_WINDOW, CreateProcessW, PROCESS_INFORMATION, STARTUPINFOW};
     use windows::core::{PCWSTR, PWSTR};
 
-    // Absolute, because `cmd` runs in another folder.
     let file = std::path::absolute(file)?;
     let system = system_dir()?;
     let command = delete_later_command(&file, &system.join("ping.exe"), tries, wait_secs)
         .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "cmd cannot delete this path"))?;
     let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(std::iter::once(0)).collect() };
     let cmd = wide(system.join("cmd.exe").as_os_str());
-    // As the working folder, System32 leaves the caller's folder free.
+    // EXTERNAL: Windows refuses to delete a folder while a program has it as working folder.
     let folder = wide(system.as_os_str());
     let mut line = wide(format!("cmd /d /c {command}").as_ref());
     let startup = STARTUPINFOW {
@@ -432,7 +400,6 @@ pub(crate) fn delete_later(file: &Path, tries: u32, wait_secs: u32) -> std::io::
     }
 }
 
-/// System32, as Windows itself names it.
 #[cfg(windows)]
 fn system_dir() -> std::io::Result<PathBuf> {
     use std::os::windows::ffi::OsStringExt;
@@ -448,8 +415,6 @@ fn system_dir() -> std::io::Result<PathBuf> {
     Ok(std::ffi::OsString::from_wide(&buf[..written]).into())
 }
 
-/// Deletes copies an earlier uninstall left in `dir`. One still in use stays.
-/// Returns how many went.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn clean_parked(dir: &Path) -> usize {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -458,7 +423,6 @@ pub(crate) fn clean_parked(dir: &Path) -> usize {
     entries
         .flatten()
         .filter(|e| {
-            // Only names `delete_running` makes: the prefix, a process id, `.exe`.
             let name = e.file_name().to_string_lossy().into_owned();
             name.strip_prefix(PARKED_PREFIX)
                 .and_then(|rest| rest.strip_suffix(".exe"))
@@ -468,7 +432,6 @@ pub(crate) fn clean_parked(dir: &Path) -> usize {
         .count()
 }
 
-/// What self update left beside the program: old copies and half-made new ones.
 fn remove_leftovers(exe: &Path) {
     let prefixes = [self_update::aside_prefix(exe), self_update::next_prefix(exe)];
     let Some(entries) = exe.parent().and_then(|d| fs::read_dir(d).ok()) else {
@@ -482,14 +445,11 @@ fn remove_leftovers(exe: &Path) {
     }
 }
 
-/// Install `from` as this user's Rustyard.
 #[cfg(windows)]
 pub fn install(paths: &Paths, version: &str, from: &Path) -> Result<Installed> {
     if paths.isolated {
-        // Temp is left alone: copies there may be another install's.
         install_with(paths, version, from, &mut Untouched(ISOLATED))
     } else {
-        // Best effort: a copy an earlier uninstall could not delete goes now.
         clean_parked(&std::env::temp_dir());
         install_with(paths, version, from, &mut Registry::real())
     }
@@ -502,11 +462,9 @@ pub fn install(_: &Paths, _: &str, _: &Path) -> Result<Installed> {
     )
 }
 
-/// Remove this user's installed Rustyard.
 pub fn uninstall(paths: &Paths) -> Result<Vec<String>> {
     #[cfg(windows)]
     if !paths.isolated {
-        // Best effort, as in `install`.
         clean_parked(&std::env::temp_dir());
         return uninstall_with(paths, &mut Registry::real());
     }
@@ -517,8 +475,7 @@ pub fn uninstall(paths: &Paths) -> Result<Vec<String>> {
     uninstall_with(paths, &mut Untouched(why))
 }
 
-/// Installed apps and the user PATH in `HKEY_CURRENT_USER`. The keys are
-/// fields so tests can use a throwaway key.
+/// Installed apps and the user PATH in `HKEY_CURRENT_USER`.
 #[cfg(windows)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
@@ -559,7 +516,6 @@ impl System for Registry {
         Ok(())
     }
 
-    /// Windows' own expansion; on failure the entry as written.
     fn expand(&self, entry: &str) -> String {
         use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
         use windows::core::PCWSTR;
@@ -653,7 +609,6 @@ mod reg {
         Ok(())
     }
 
-    /// Deletes the key and everything under it. A missing key is fine.
     pub fn delete_tree(key: &str) -> Result<()> {
         let name = wide(key);
         // SAFETY: `name` is NUL-terminated and outlives the call.

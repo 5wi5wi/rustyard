@@ -1,5 +1,3 @@
-//! The chart of Rustyard's stars over time, drawn as a pixel-art billboard.
-
 use crate::layout::{github_mark, project_links};
 use crate::rustyard::{REPO, TO_REPO, own_stars};
 use crate::static_files::versioned;
@@ -7,9 +5,6 @@ use crate::text::stars;
 use rustyard_core::policy::unix_time;
 use std::fmt::Write;
 
-/// When each of Rustyard's stars was given, as Unix seconds, oldest first.
-/// The Site workflow saves GitHub's list of them to the file
-/// `RUSTYARD_STAR_TIMES` names, one time a line.
 pub(super) fn own_star_times() -> Vec<i64> {
     let Some(path) = std::env::var_os("RUSTYARD_STAR_TIMES") else {
         return Vec::new();
@@ -23,7 +18,6 @@ pub(super) fn own_star_times() -> Vec<i64> {
     times
 }
 
-/// Days since 1970-01-01 as year, month (1 to 12) and day.
 fn civil_from_days(days: i64) -> (i64, usize, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -36,8 +30,6 @@ fn civil_from_days(days: i64) -> (i64, usize, i64) {
     (yoe + era * 400 + i64::from(month <= 2), month as usize, day)
 }
 
-/// A moment in UTC as "Dec 17", with the hour when the chart spans days and
-/// the year when it spans most of one.
 fn moment(t: i64, span: i64) -> String {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -51,9 +43,6 @@ fn moment(t: i64, span: i64) -> String {
     }
 }
 
-/// The step between the chart's grid lines and how many there are: three to
-/// five steps of 1, 1.5, 2, 2.5, 3 or 5 times a power of ten, with the
-/// lowest top that still clears `total`.
 fn chart_scale(total: usize) -> (usize, usize) {
     let target = total + 1;
     let mut best: Option<(usize, usize)> = None;
@@ -76,12 +65,9 @@ fn chart_scale(total: usize) -> (usize, usize) {
 
 const SCENE_W: i64 = 720;
 const SCENE_H: i64 = 300;
-/// Where the yard art from the site's footer starts; the sky above it is
-/// filled with its top colour.
 const YARD_TOP: i64 = 48;
 const BOARD: (i64, i64, i64, i64) = (16, 14, 452, 214);
 const SCREEN: (i64, i64, i64, i64) = (26, 24, 442, 204);
-/// The width of a character in the chart's 13px monospace labels, rounded up.
 const LABEL_CHAR: i64 = 8;
 const PLOT_RIGHT: i64 = 426;
 const PLOT_TOP: i64 = 64;
@@ -92,8 +78,6 @@ const HEADLINE_X: i64 = 478;
 const HEADLINE_UNITS: std::ops::RangeInclusive<i64> = 3..=6;
 const INK: &str = "#1c1411";
 
-/// One theme of the star chart: the site's dusk yard for light, its night
-/// yard for dark.
 struct Scene {
     file: &'static str,
     yard: &'static str,
@@ -143,15 +127,12 @@ const SCENES: [Scene; 2] = [
     },
 ];
 
-/// The yard art's drawing without its own `<svg>` element, to place inside
-/// the chart.
 fn yard_drawing(svg: &str) -> &str {
     let start = svg.find('>').map_or(0, |i| i + 1);
     let end = svg.rfind("</svg>").unwrap_or(svg.len());
     &svg[start..end]
 }
 
-/// The rows of a glyph in the yard's 5-by-7 stencil type.
 fn stencil(c: char) -> &'static [&'static str; 7] {
     match c {
         '0' => &[".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
@@ -184,8 +165,6 @@ fn stencil(c: char) -> &'static [&'static str; 7] {
     }
 }
 
-/// Text in stencil type as one path of `unit`-sized pixels, and the width
-/// it takes.
 fn stencil_path(text: &str, x: i64, y: i64, unit: i64) -> (String, i64) {
     let mut d = String::new();
     let mut left = x;
@@ -217,15 +196,11 @@ fn stencil_path(text: &str, x: i64, y: i64, unit: i64) -> (String, i64) {
     (d, left - x - unit)
 }
 
-/// Where the plot starts: far enough in that the widest count on its axis
-/// fits on the screen beside it.
 fn plot_left(total: usize) -> i64 {
     let (step, lines) = chart_scale(total);
     SCREEN.0 + 12 + grouped(step * lines).len() as i64 * LABEL_CHAR + 10
 }
 
-/// The largest pixel size for the headline count, its star and their shadow
-/// that still ends inside the scene.
 fn headline_unit(count: &str) -> i64 {
     let fits = |unit: i64| {
         let (_, digits) = stencil_path(count, 0, 0, unit);
@@ -249,8 +224,6 @@ fn grouped(n: usize) -> String {
     out
 }
 
-/// The billboard the graph hangs on: two posts, a rust frame
-/// with bolts and a lid, and two lamps on top.
 fn billboard(svg: &mut String, scene: &Scene) {
     let (left, top, right, bottom) = BOARD;
     for x in POSTS {
@@ -312,10 +285,6 @@ fn billboard(svg: &mut String, scene: &Scene) {
     );
 }
 
-/// How Rustyard's stars added up: a line graph on a billboard in the yard
-/// from the site's footer, at dusk for light and at night for dark, with the
-/// count in the yard's stencil type beside it. Drawn whole with its own
-/// colours, so it also stands alone as an image. Empty without star times.
 fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
     let Some(&first) = times.first() else {
         return String::new();
@@ -431,10 +400,6 @@ fn star_scene(times: &[i64], now: i64, scene: &Scene) -> String {
     svg
 }
 
-/// The star chart as files of its own, `stars-light.svg` and
-/// `stars-dark.svg`, for the README and the home page. GitHub's image proxy
-/// keeps them no longer than the Pages cache allows, so the README's chart
-/// follows each hourly build.
 pub(super) fn star_chart_files(times: &[i64], now: i64) -> Vec<(&'static str, String)> {
     if times.is_empty() {
         return Vec::new();
@@ -442,8 +407,6 @@ pub(super) fn star_chart_files(times: &[i64], now: i64) -> Vec<(&'static str, St
     SCENES.iter().map(|s| (s.file, star_scene(times, now, s))).collect()
 }
 
-/// The star chart for the home page: the light and dark files, shown by
-/// theme, under a layer that names the count at each point on hover.
 fn star_chart(times: &[i64], now: i64) -> String {
     let Some(&first) = times.first() else {
         return String::new();
@@ -484,8 +447,6 @@ pub(super) fn unix_now() -> i64 {
         .map_or(0, |d| d.as_secs() as i64)
 }
 
-/// The closing pitch to star the project, with how its stars added up.
-/// Empty when the build has no star times.
 pub(super) fn star_history() -> String {
     let times = own_star_times();
     let chart = star_chart(&times, unix_now());

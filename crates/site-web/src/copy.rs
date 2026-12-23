@@ -1,6 +1,3 @@
-//! The copy button on each terminal command. It is made here, so a page
-//! without its script, or a browser without a clipboard, shows none.
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -23,7 +20,7 @@ pub fn start(window: &Window, document: &Document) {
     }
 }
 
-/// Browsers leave the clipboard out on pages not served over HTTPS.
+// EXTERNAL: Browsers leave the clipboard out on pages not served over HTTPS.
 fn clipboard(window: &Window) -> Option<Clipboard> {
     Reflect::get(&window.navigator(), &"clipboard".into())
         .ok()?
@@ -31,7 +28,6 @@ fn clipboard(window: &Window) -> Option<Clipboard> {
         .ok()
 }
 
-/// The button's look and name, and what is read out when it changes.
 struct Label {
     button: Element,
     said: Element,

@@ -5,8 +5,6 @@ use std::process::Command;
 
 const SITE: &str = "https://rustyard.store";
 
-/// Print the comment that thanks the author of merged pull request `number`.
-/// Prints nothing for the team, bots, and one not merged into `main`.
 pub fn run(number: &str) -> Result<(), String> {
     let number: u64 = number.parse().map_err(|_| format!("not a number: {number}"))?;
     let repo = std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| REPO.to_string());
@@ -51,7 +49,6 @@ fn gh(path: &str, jq: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// An added app's id and the owner of its repository.
 fn parse_added(line: &str) -> Option<(&str, &str)> {
     let (file, owner) = line.split_once('\t')?;
     let id = file.strip_prefix("registry/apps/")?.strip_suffix(".toml")?;
@@ -60,8 +57,6 @@ fn parse_added(line: &str) -> Option<(&str, &str)> {
         .then_some((id, owner))
 }
 
-/// The added apps whose repository belongs to `login` or to an organisation
-/// they are a public member of.
 fn own_apps<'a>(added: &[(&'a str, &str)], login: &str, orgs: &str) -> Vec<&'a str> {
     added
         .iter()
@@ -74,8 +69,7 @@ fn own_apps<'a>(added: &[(&'a str, &str)], login: &str, orgs: &str) -> Vec<&'a s
         .collect()
 }
 
-/// The pull requests of people to thank up to and including `this`, oldest
-/// first. GitHub's list can lag behind a merge, so `this` is added to it.
+// EXTERNAL: GitHub's list of pull requests can lag behind a merge.
 fn history(this: &Merged, listed: impl Iterator<Item = Merged>) -> Vec<Merged> {
     let mut by_number: BTreeMap<u64, Merged> = listed.map(|p| (p.number, p)).collect();
     by_number.insert(this.number, this.clone());
@@ -88,7 +82,6 @@ fn history(this: &Merged, listed: impl Iterator<Item = Merged>) -> Vec<Merged> {
     pulls
 }
 
-/// Their place among the people to thank, by first merge.
 fn contributor_number(history: &[Merged], login: &str) -> usize {
     let mut seen: Vec<&str> = Vec::new();
     for p in history {

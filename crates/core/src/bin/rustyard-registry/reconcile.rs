@@ -1,6 +1,3 @@
-//! Chooses between an application's fresh entry and its previous one, and
-//! collects the holds a maintainer must decide on.
-
 use super::resolve::Resolved;
 use rustyard_core::assets;
 use rustyard_core::policy::Policy;
@@ -8,12 +5,9 @@ use rustyard_core::registry::App;
 use rustyard_core::version;
 use std::collections::BTreeMap;
 
-/// Changes since the previous index that a maintainer must check.
 #[derive(Debug, Default, PartialEq)]
 pub(super) struct Verdict {
-    /// Keep the previous entry until a maintainer accepts or blocks.
     pub(super) hold: Vec<String>,
-    /// Publish, and say so in the log.
     pub(super) warn: Vec<String>,
 }
 
@@ -93,8 +87,6 @@ fn has_portable(list: &[assets::Asset]) -> bool {
     })
 }
 
-/// The previous entry, with its release, but with what was just learnt
-/// about the repository itself, so a kept entry is labelled like a fresh one.
 pub(super) fn with_repo_facts(prev: &App, fresh: &App) -> App {
     let mut kept = prev.clone();
     kept.meta.stars = fresh.meta.stars;
@@ -112,8 +104,6 @@ pub(super) fn release_blocked(app: &App, policy: &Policy) -> bool {
         .is_some_and(|v| policy.blocks_version(app.id(), v).is_some())
 }
 
-/// Holds per application, for `alerts.md`: the changes that may mean a
-/// hijacked repository or release, which a maintainer must decide on.
 #[derive(Debug, Default)]
 pub(super) struct Alerts(pub(super) BTreeMap<String, Vec<String>>);
 
@@ -123,7 +113,6 @@ impl Alerts {
         self.0.entry(id.to_string()).or_default().push(line);
     }
 
-    /// One `### id` section per application. The workflow opens or updates an issue for each.
     pub(super) fn markdown(&self) -> String {
         self.0
             .iter()
@@ -135,8 +124,6 @@ impl Alerts {
     }
 }
 
-/// Choose each looked-up application's entry: the fresh one, or the previous
-/// one while a change waits for a maintainer, or when the fresh one is older.
 pub(super) fn reconcile(
     resolved: Vec<Resolved>,
     before: &BTreeMap<String, App>,
@@ -183,7 +170,6 @@ pub(super) fn reconcile(
             continue;
         }
         let fresh_version = r.app.meta.latest_version.as_deref();
-        // Never go back to an older release than the index already offered.
         let older = matches!(
             (prev.meta.latest_version.as_deref(), fresh_version),
             (Some(p), Some(f)) if version::compare(f, p) == std::cmp::Ordering::Less
@@ -197,7 +183,6 @@ pub(super) fn reconcile(
                 "{id}: keeping {prev_version} rather than {}",
                 fresh_version.unwrap_or("the new release")
             );
-            // The ids passed the comparison, so record them for the next one.
             let mut kept = with_repo_facts(prev, &r.app);
             kept.meta.repo_id = r.app.meta.repo_id;
             kept.meta.owner_id = r.app.meta.owner_id;
@@ -209,12 +194,8 @@ pub(super) fn reconcile(
     apps
 }
 
-/// More applications than this failing at once is not about them, but
-/// about GitHub or the build (an exhausted rate limit): the build fails.
 const MAX_FAILED: usize = 10;
 
-/// An application that could not be looked up keeps its previous entry, and
-/// a maintainer is told, so one app cannot stop the index for every other.
 pub(super) fn keep_failed(
     failed: Vec<(String, String)>,
     before: &BTreeMap<String, App>,

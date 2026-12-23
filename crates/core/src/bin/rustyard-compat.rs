@@ -1,31 +1,3 @@
-//! Compatibility tests, run by the Compat workflow on a machine of each
-//! platform (see `rustyard_core::compat`).
-//!
-//!   rustyard-compat due <index.json> <compat.json>
-//!       Print, as a JSON array, the keys of the platforms (`linux-x86_64`)
-//!       with at least one application due a test.
-//!
-//!   rustyard-compat test <index.json> <compat.json> <out.json> [--minutes N] [--only id,id]
-//!       On this machine, install every application due a test here, most
-//!       starred first, the way `rustyard install` would but into a folder of
-//!       its own, and start each program it placed once. Write the reports to
-//!       `out.json` after each application, and before it a failed report
-//!       that the test did not finish, which stands if the machine stops. Stops starting new applications
-//!       after `--minutes` (default 45). This runs other people's programs:
-//!       run it only on a throwaway machine with no secrets.
-//!
-//!   rustyard-compat merge <index.json> <compat.json> <out.json> <platform>=<results.json>...
-//!       Take from each results file the reports for its platform about
-//!       applications that were due there, and write the merged results to
-//!       `out.json`. Lists the failures in `failures.md` next to `out.json`.
-//!       Prints how many reports were taken.
-//!
-//!   rustyard-compat published-file <name> <out>
-//!       Downloads a file of the `registry` release, and tries again when
-//!       GitHub does not answer.
-//!
-//! `compat.json` may be missing: nothing has been tested yet.
-
 use rustyard_core::compat::{self, Exit, Outcome, Report, Results};
 use rustyard_core::config::Config;
 use rustyard_core::install::{self, Action, Host, Plan};
@@ -93,10 +65,6 @@ fn write_results(path: &Path, results: &Results) -> Result {
     fs::write(path, json + "\n").map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The plan for `app` on `platform` when the test can follow it: a download
-/// Rustyard places itself, from files the index lists, so planning needs no
-/// GitHub request. Package managers and system installers are left to their
-/// own checks.
 fn testable_plan(index: &Index, app: &App, platform: Platform) -> Option<Plan> {
     let fixed_url = app
         .manifest
@@ -119,7 +87,6 @@ fn testable_plan(index: &Index, app: &App, platform: Platform) -> Option<Plan> {
     }
 }
 
-/// Applications due a test on `platform`, most starred first.
 fn due_on<'a>(index: &'a Index, results: &Results, platform: Platform) -> Vec<&'a App> {
     let mut apps: Vec<&App> = index
         .apps
@@ -214,8 +181,6 @@ fn test(index_path: &Path, results_path: &Path, out: &Path, o: &TestOptions) -> 
     Ok(())
 }
 
-/// Kept if the machine stops while testing an application, so the next run
-/// moves on to the others instead of trying it again.
 fn unfinished(plan: &Plan, platform: Platform) -> Report {
     Report {
         platform,
@@ -265,7 +230,6 @@ fn test_one(app: &App, plan: &Plan, platform: Platform, root: &Path) -> Report {
     }
 }
 
-/// The programs to start: those placed on PATH, else what "Open" starts.
 fn programs(executables: &[PathBuf], launch: Option<&Path>) -> Vec<PathBuf> {
     let mut list: Vec<PathBuf> = executables.iter().take(MAX_PROGRAMS).cloned().collect();
     if list.is_empty()
@@ -276,8 +240,6 @@ fn programs(executables: &[PathBuf], launch: Option<&Path>) -> Vec<PathBuf> {
     list
 }
 
-/// The program inside a macOS `.app` bundle: the one its Info.plist names,
-/// else the only one in `Contents/MacOS`.
 fn bundle_executable(bundle: &Path) -> Option<PathBuf> {
     if bundle.extension().is_none_or(|x| x != "app") {
         return None;
@@ -302,7 +264,6 @@ fn bundle_executable(bundle: &Path) -> Option<PathBuf> {
     })
 }
 
-/// The `<string>` after `<key>key</key>` in an XML property list.
 fn plist_string(plist: &str, key: &str) -> Option<String> {
     let after = &plist[plist.find(&format!("<key>{key}</key>"))?..];
     let start = after.find("<string>")? + "<string>".len();
@@ -310,8 +271,6 @@ fn plist_string(plist: &str, key: &str) -> Option<String> {
     Some(after[start..end].trim().to_string())
 }
 
-/// Start `program` with `--version`, then `--help` if that did not start
-/// it, and say why when neither did.
 fn start(program: &Path, os: Os, home: &Path) -> std::result::Result<(), String> {
     let mut why = String::new();
     for arg in ["--version", "--help"] {
@@ -331,8 +290,6 @@ fn start(program: &Path, os: Os, home: &Path) -> std::result::Result<(), String>
     Err(why)
 }
 
-/// Run `program arg` with no input, a home folder of its own and none of the
-/// CI runner's variables, and stop it after [`START_TIMEOUT`].
 fn run(program: &Path, arg: &str, home: &Path) -> (Exit, String) {
     let _ = fs::create_dir_all(home);
     let stderr_file = home.join(format!("stderr-{}", std::process::id()));
@@ -441,7 +398,6 @@ fn merge(index: &Path, results_path: &Path, out: &Path, files: &[&str]) -> Resul
     Ok(())
 }
 
-/// The failed tests of offered releases, as a Markdown list for maintainers.
 fn failures(index: &Index, results: &Results) -> String {
     let mut lines = Vec::new();
     for app in &index.apps {

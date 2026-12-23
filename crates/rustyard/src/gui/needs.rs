@@ -1,23 +1,15 @@
-//! Feature filters on search results and category pages: a Features menu
-//! to tick the features apps must have, as `rustyard search --need` does,
-//! and what is said about apps no claim speaks of.
-
 use super::*;
 use iced::widget::{Column, Row, checkbox, column};
 use rustyard_core::api::{self, Coverage};
 use rustyard_core::features::{Feature, state_of};
 use rustyard_core::wording;
 
-/// Apps no claim speaks of for a feature asked for: left out of the list,
-/// or listed after the others when asked to.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct Unknown {
     pub left_out: usize,
     pub listed: usize,
 }
 
-/// `note`, at most `room` characters long when it can be: the `names` in it
-/// are cut, never the words around them that say how much is known.
 fn cut_names(note: &str, names: &str, room: usize) -> String {
     if note.chars().count() <= room {
         return note.to_string();
@@ -33,8 +25,6 @@ fn cut_names(note: &str, names: &str, room: usize) -> String {
     }
 }
 
-/// The label of the button under the unknown line, and whether it lists
-/// the apps no claim speaks of or hides them.
 fn unknown_button(unknown: Unknown) -> (&'static str, bool) {
     match unknown.left_out {
         0 => (wording::hide_unknown(unknown.listed), false),
@@ -43,8 +33,6 @@ fn unknown_button(unknown: Unknown) -> (&'static str, bool) {
 }
 
 impl Rustyard {
-    /// The category of the list on screen: a category's page narrows to it,
-    /// search results do not.
     pub(super) fn list_category(&self) -> Option<&str> {
         match self.query.trim().is_empty() {
             true => self.category.as_deref(),
@@ -52,8 +40,6 @@ impl Rustyard {
         }
     }
 
-    /// The features some app the words `text` find in `category`, or any
-    /// app, is known to have, with how many are, the most known first.
     fn offered(&self, text: &str, category: Option<&str>) -> Vec<(String, usize)> {
         let text = text.trim();
         let mut offered = self.offered.borrow_mut();
@@ -76,11 +62,6 @@ impl Rustyard {
         offered.as_ref().map(|o| o.features.clone()).unwrap_or_default()
     }
 
-    /// The features in the Features menu for the list on screen: on a
-    /// category's page those some app in it is known to have, in search
-    /// results those some app the words find is known to have, with how
-    /// many are, the most known first. Those picked that no app here has
-    /// come first, with no count, so they can still be taken off.
     pub(super) fn menu_features(&self) -> Vec<(&Feature, Option<usize>)> {
         let offered = self.offered(&self.query, self.list_category());
         let picked = self
@@ -94,13 +75,10 @@ impl Rustyard {
             .collect()
     }
 
-    /// Whether the feature `id` can be picked: it is picked already, or
-    /// fewer than [`search::MOST_FEATURES`] are.
     pub(super) fn can_press(&self, id: &str) -> bool {
         self.need.iter().any(|n| n == id) || self.need.len() < search::MOST_FEATURES
     }
 
-    /// Requires `id` in the list on screen, or stops requiring it.
     pub(super) fn toggle_need(&mut self, id: String) {
         match self.need.iter().position(|n| *n == id) {
             Some(at) => {
@@ -122,8 +100,6 @@ impl Rustyard {
         self.feature_find.clear();
     }
 
-    /// Keeps the features asked for that some app in `category`, or any
-    /// app, is still known to have.
     pub(super) fn keep_needs_for(&mut self, category: Option<&str>) {
         let offered = self.offered("", category);
         self.need.retain(|id| offered.iter().any(|(o, _)| o == id));
@@ -132,8 +108,6 @@ impl Rustyard {
         }
     }
 
-    /// A search of the index as the list on screen asks for it: `text` in
-    /// `category`, with the features pressed, ranked for this computer.
     pub(super) fn list_query(&self, text: &str, category: Option<&str>, desktop_only: bool) -> search::Query {
         search::Query {
             text: text.to_string(),
@@ -161,24 +135,16 @@ impl Rustyard {
         }
     }
 
-    /// What is known of the features pressed for `app`. `None` when none is
-    /// pressed.
     fn coverage(&self, app: &App) -> Option<Coverage> {
         let needed: Vec<&Feature> = self.need.iter().filter_map(|id| self.index.feature(id)).collect();
         (!needed.is_empty()).then(|| api::coverage(app, &needed, Some(self.host.platform.os)))
     }
 
-    /// What is known of the features pressed for `app`, in the words of
-    /// `rustyard search`: "Split panes partly, Vim keybindings unknown".
-    /// `None` when it is known to have them all, or none is pressed.
     pub(super) fn coverage_note(&self, app: &App) -> Option<String> {
         let note = wording::coverage_note(&self.index, &self.coverage(app)?, false);
         (!note.is_empty()).then_some(note)
     }
 
-    /// The parts of [`Self::coverage_note`], one for each way of having,
-    /// each cut to about `room` characters, with the whole part: the names
-    /// are cut, never "partly" or "unknown".
     pub(super) fn coverage_parts(&self, app: &App, room: usize) -> Vec<(String, String)> {
         let Some(c) = self.coverage(app) else {
             return Vec::new();
@@ -210,8 +176,6 @@ impl Rustyard {
         .collect()
     }
 
-    /// The line under a list about apps no claim speaks of, in the words of
-    /// `rustyard search`. `known` is how many apps the list has besides.
     pub(super) fn unknown_line(&self, known: usize, unknown: Unknown) -> Option<String> {
         match unknown.left_out {
             0 => wording::unknown_line(&self.index, &self.need, unknown.listed, known, true),
@@ -219,8 +183,6 @@ impl Rustyard {
         }
     }
 
-    /// The unknown line with a button to list those apps too, or to hide
-    /// them again.
     pub(super) fn unknown_note(&self, known: usize, unknown: Unknown) -> Option<Element<'_, Message>> {
         let line = self.unknown_line(known, unknown)?;
         let (label, show) = unknown_button(unknown);
@@ -238,10 +200,6 @@ impl Rustyard {
         )
     }
 
-    /// What a list that needs features says when it lists nothing, in the
-    /// words of `rustyard search`. Search results say so when the words
-    /// alone find nothing, and a category's page when "Desktop apps only"
-    /// is what leaves nothing.
     pub(super) fn nothing_listed(&self) -> String {
         if !self.query.trim().is_empty() {
             return match self.words_find() {
@@ -258,9 +216,6 @@ impl Rustyard {
         }
     }
 
-    /// The Features menu's button, a button for each feature picked that
-    /// takes it off, and the menu itself while it is open. `None` when no
-    /// app here is known to have any feature.
     pub(super) fn feature_filters(&self) -> Option<Element<'_, Message>> {
         let features = self.menu_features();
         if features.is_empty() {
@@ -314,8 +269,6 @@ impl Rustyard {
         Some(menu.into())
     }
 
-    /// The open Features menu: a field to find one by name, and a box to
-    /// tick for each, with how many apps here are known to have it.
     fn feature_menu<'a>(&'a self, features: &[(&'a Feature, Option<usize>)]) -> Element<'a, Message> {
         let typed = self.feature_find.trim().to_lowercase();
         let mut list = Column::new().spacing(2);
@@ -347,8 +300,6 @@ impl Rustyard {
         container(body).padding(10).width(340).style(style::panel).into()
     }
 
-    /// A feature's box to tick, with what the feature is on hover. Once
-    /// [`search::MOST_FEATURES`] are picked, the others cannot be.
     fn feature_row<'a>(&self, f: &'a Feature, apps: Option<usize>) -> Element<'a, Message> {
         let id = f.id.clone();
         let check = checkbox(self.need.contains(&f.id))
@@ -379,8 +330,6 @@ impl Rustyard {
     }
 }
 
-/// Whether the feature `f` is found by the lowercase words `typed`, by its
-/// name or another word for it.
 fn finds(f: &Feature, typed: &str) -> bool {
     typed.is_empty()
         || std::iter::once(&f.name)
@@ -392,8 +341,6 @@ fn finds(f: &Feature, typed: &str) -> bool {
 mod tests {
     use super::*;
 
-    /// Four features, and claims for a few terminals and editors, on a Mac:
-    /// one claim holds only on Linux and macOS.
     fn opened() -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-needs-test-{}", std::process::id()));
         let mut app = Rustyard::boot_in(Paths::under(dir)).0;

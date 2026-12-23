@@ -1,15 +1,10 @@
-//! What Rustyard says about features, worded once so the command line, the
-//! app, the website and the MCP servers say the same thing.
-
 use crate::api::Coverage;
 use crate::registry::Index;
 
-/// "a", "a and b", "a, b and c".
 pub fn and_list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
     joined(items, "and")
 }
 
-/// "a", "a or b", "a, b or c".
 pub fn or_list<'a>(items: impl IntoIterator<Item = &'a str>) -> String {
     joined(items, "or")
 }
@@ -86,17 +81,14 @@ pub fn unknown_line(index: &Index, need: &[String], unknown: usize, listed: usiz
     Some(format!("{apps} no claim yet for {features}: unknown, not missing."))
 }
 
-/// The label of the button that lists the apps [`unknown_line`] counts.
 pub fn show_unknown(unknown: usize) -> &'static str {
     if unknown == 1 { "Show it too" } else { "Show them too" }
 }
 
-/// The label of the button that takes those apps out of the list again.
 pub fn hide_unknown(unknown: usize) -> &'static str {
     if unknown == 1 { "Hide it" } else { "Hide them" }
 }
 
-/// Why a feature cannot be pressed while [`MOST_FEATURES`](crate::search::MOST_FEATURES) are.
 pub fn too_many_features() -> String {
     format!(
         "At most {} features at a time. Release one to pick this.",
@@ -104,8 +96,7 @@ pub fn too_many_features() -> String {
     )
 }
 
-/// What to say when a search that needs features lists nothing. `narrowed`
-/// is whether words or other filters narrowed it as well.
+/// `narrowed`: words or other filters narrowed the search as well.
 pub fn nothing_known(index: &Index, need: &[String], narrowed: bool) -> String {
     let needed = feature_names(index, need, |v| and_list(v));
     match narrowed {

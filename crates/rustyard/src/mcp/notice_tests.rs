@@ -1,7 +1,3 @@
-//! A config.toml that could not be read is told to the agent once: in the
-//! first tool answer of a session, as an item of its own, not in every answer
-//! after it.
-
 use super::*;
 use rustyard_core::paths::Paths;
 
@@ -62,7 +58,6 @@ fn the_first_answer_carries_the_notice_and_later_ones_do_not() {
         .collect();
     assert_eq!(out.len(), 3, "{out:?}");
 
-    // Clients that only read the text still get the data as JSON.
     let first = &out[1]["result"];
     let data: Value = serde_json::from_str(&text(&out[1]))
         .unwrap_or_else(|e| panic!("the first answer's text must be JSON ({e}): {}", text(&out[1])));

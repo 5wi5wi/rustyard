@@ -1,16 +1,3 @@
-//! Serious known vulnerabilities in the crates each app's offered release
-//! uses: its `Cargo.lock` at the release tag, against the RustSec advisory
-//! database that cargo-deny and cargo-audit read.
-//!
-//! Most apps use some crate with a recent advisory (in December 2026, 405 of
-//! 489), so that alone tells people nothing. An advisory counts only when it
-//! is serious (CVSS: reachable over the network, with high impact on
-//! confidentiality or integrity), and both the advisory and a fixed version
-//! of the crate on crates.io came out at least [`GRACE_DAYS`] before the
-//! release: the project shipped it after it had time to update. A crate
-//! only the workspace's other members (a server, a test tool) depend on is
-//! left out.
-
 use super::resolve::Resolved;
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::registry::{Advisory, App};
@@ -24,7 +11,6 @@ pub const GRACE_DAYS: i64 = 90;
 
 struct Entry {
     id: String,
-    /// Days since the Unix epoch.
     published: i64,
     patched: Vec<VersionReq>,
     unaffected: Vec<VersionReq>,
@@ -58,7 +44,6 @@ impl Db {
         Ok(db)
     }
 
-    /// Advisory files: Markdown that starts with a TOML block.
     pub fn parse<'a>(files: impl Iterator<Item = &'a str>) -> Db {
         let mut db = Db::default();
         for text in files {
@@ -113,10 +98,6 @@ impl Db {
         db
     }
 
-    /// The advisories for each crates.io package the app's own package in
-    /// `lock` depends on, a `Cargo.lock` of a release that came out on
-    /// `released` (`YYYY-MM-DD…`). `names` are what the app's package may be
-    /// called, most likely first.
     pub fn check(&self, lock: &str, released: &str, names: &[String], versions: &mut dyn Versions) -> Vec<Advisory> {
         let Some(released) = days(released) else {
             return Vec::new();
@@ -165,12 +146,9 @@ impl Db {
 }
 
 pub trait Versions {
-    /// Each version of `krate` on crates.io that is not yanked, with the day
-    /// it came out (days since the Unix epoch). `None` when it cannot be read.
     fn released(&mut self, krate: &str) -> Option<Vec<(Version, i64)>>;
 }
 
-/// The crates.io API, asked once a crate.
 #[derive(Default)]
 pub struct CratesIo(HashMap<String, Option<Vec<(Version, i64)>>>);
 
@@ -189,7 +167,7 @@ fn crates_io_versions(krate: &str) -> Option<Vec<(Version, i64)>> {
     loop {
         let url = format!("https://crates.io/api/v1/crates/{krate}/versions{page}");
         let reply = rustyard_core::net::get_text(&url);
-        // crates.io allows one request a second.
+        // EXTERNAL: crates.io allows one request a second.
         std::thread::sleep(std::time::Duration::from_secs(1));
         let v: serde_json::Value = serde_json::from_str(&reply.ok()?).ok()?;
         all.extend(read_versions(&v));
@@ -217,9 +195,8 @@ struct Package {
     name: String,
     version: String,
     from_crates_io: bool,
-    /// In the workspace or at a path: not from a registry or git.
     local: bool,
-    /// `name`, `name version` or `name version (source)`.
+    // EXTERNAL: Cargo.lock names a dependency as `name`, `name version` or `name version (source)`.
     dependencies: Vec<String>,
 }
 
@@ -255,10 +232,7 @@ impl Package {
     }
 }
 
-/// The packages the app's own package depends on, itself included: a lock
-/// also holds the workspace's other members (servers, test tools) and
-/// their dependencies. Every package when no local package has one of
-/// `names`.
+// EXTERNAL: Cargo.lock also lists the workspace's other members and their dependencies.
 fn used<'a>(packages: &'a [Package], names: &[String]) -> Vec<&'a Package> {
     let same = |a: &str, b: &str| a.replace('_', "-").eq_ignore_ascii_case(&b.replace('_', "-"));
     let root = names
@@ -288,20 +262,16 @@ fn used<'a>(packages: &'a [Package], names: &[String]) -> Vec<&'a Package> {
     packages.iter().zip(seen).filter(|(_, s)| *s).map(|(p, _)| p).collect()
 }
 
-/// A CVSS vector for a flaw reachable over the network that can expose or
-/// change data.
 fn serious(vector: &str) -> bool {
     let part = |key: &str| vector.split('/').find_map(|p| p.strip_prefix(key));
     let high = |keys: [&str; 4]| keys.iter().any(|k| part(k) == Some("H"));
     part("AV:") == Some("N") && high(["C:", "I:", "VC:", "VI:"])
 }
 
-/// Days since the Unix epoch for a date that starts `YYYY-MM-DD`.
 fn days(date: &str) -> Option<i64> {
     let date = date.get(..10)?;
     let mut parts = date.split('-').map(|p| p.parse::<i64>().ok());
     let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
-    // Days-from-civil (Howard Hinnant's algorithm).
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -312,7 +282,6 @@ fn days(date: &str) -> Option<i64> {
 }
 
 pub trait Locks {
-    /// The repository's root `Cargo.lock` at `tag`; `None` when it has none.
     fn cargo_lock(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<String>, String>;
 }
 
@@ -324,9 +293,6 @@ impl Locks for GitHub {
     }
 }
 
-/// Set `advisories` on each looked-up app. Without the database, or when
-/// its `Cargo.lock` cannot be read, an app keeps what it had for the same
-/// release.
 pub fn mark(
     resolved: &mut [Resolved],
     before: &BTreeMap<String, App>,
@@ -357,8 +323,6 @@ pub fn mark(
     }
 }
 
-/// What the app's own package in its `Cargo.lock` may be called, most
-/// likely first.
 fn package_names(app: &App) -> Vec<String> {
     let m = &app.manifest;
     let repo = m.github().map(|(_, repo)| repo);

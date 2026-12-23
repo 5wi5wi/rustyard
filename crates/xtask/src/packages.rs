@@ -144,7 +144,7 @@ fn utc_timestamp(time: SystemTime) -> String {
     )
 }
 
-// Howard Hinnant's days-to-civil algorithm, for days since 1970-01-01.
+// EXTERNAL: https://howardhinnant.github.io/date_algorithms.html#civil_from_days
 fn civil_from_days(days: u64) -> (u64, u64, u64) {
     let z = days + 719_468;
     let era = z / 146_097;

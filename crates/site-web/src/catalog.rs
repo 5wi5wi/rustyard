@@ -1,7 +1,3 @@
-//! The front page's catalog: search, category, feature and system filters,
-//! sort, and the best matches dropped down under the search as the visitor
-//! types. Nothing typed or pressed here leaves the browser.
-
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -26,47 +22,34 @@ const SIMILAR: (&str, &str) = ("Like ", "Covers much of the same, but works its 
 
 struct Card {
     el: HtmlElement,
-    /// What the card says it replaces, which follows what the search matched.
     old: HtmlElement,
-    /// "Drop-in for " or "Like " before `old`.
     lead: Option<HtmlElement>,
     names: String,
     partial: bool,
-    /// What the card says of the features pressed, when it does not fully
-    /// have them all. Only on a page with feature chips.
     cover: Option<HtmlElement>,
 }
 
 struct Hit {
     id: String,
     category: Option<String>,
-    /// The program searched for, and whether this is a partial alternative to it.
     replaces: Option<(String, bool)>,
-    /// What is not fully known of the features pressed: "Split panes partly".
     cover: String,
 }
 
-/// The apps to show, and what is said of the features pressed.
 #[derive(Default)]
 struct Results {
     hits: Vec<Hit>,
-    /// The line under the count with its button when apps are left out, or
-    /// kept, only because no claim speaks of a feature.
     unknown: Option<(String, &'static str)>,
-    /// What to say when the features pressed leave no app.
     nothing: Option<String>,
 }
 
-/// What the catalog says when it shows no app.
 struct Empty {
     el: HtmlElement,
     title: HtmlElement,
-    /// The page's own heading, for a search no feature narrows.
     nothing_found: String,
     hint: Option<HtmlElement>,
 }
 
-/// The line under the count about apps no claim speaks of.
 struct Unknown {
     line: HtmlElement,
     text: HtmlElement,
@@ -81,27 +64,21 @@ struct Catalog {
     none: Empty,
     shelves: Vec<HtmlElement>,
     cat_chips: Vec<HtmlElement>,
-    /// The Features menu, shown once the search has loaded.
     features: Option<Features>,
     unknown: Option<Unknown>,
     os_chips: Vec<HtmlElement>,
     sort: Option<HtmlSelectElement>,
-    /// The sort's first choice: the search's own ranking while something is
-    /// typed, the page's order otherwise.
     sort_default: Option<HtmlElement>,
     more: Option<HtmlElement>,
     input: Option<HtmlInputElement>,
-    /// The search in the catalog's own bar. It always shows what `input` shows.
     filter: Option<HtmlInputElement>,
     suggest: Option<HtmlElement>,
-    /// The cards in the page's own order.
     all: Vec<HtmlElement>,
     cards: HashMap<String, Card>,
     system: &'static str,
     search: Option<Search>,
     limit: Cell<usize>,
     category: RefCell<String>,
-    /// Ids of the features pressed, in the order pressed.
     need: RefCell<Vec<String>>,
     include_unknown: Cell<bool>,
     os: RefCell<String>,
@@ -189,7 +166,6 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
     }
     catalog.press_categories();
     catalog.start_features();
-    // Keep what the visitor typed while the page loaded.
     if catalog.search.is_some() {
         match catalog.fields().find(|f| !f.value().is_empty()) {
             Some(typed) => catalog.mirror(typed),
@@ -200,7 +176,6 @@ pub fn start(window: &Window, document: &Document, system: &'static str) {
             }
         }
     }
-    // Also with nothing typed: apps for this system come first, as in the app.
     catalog.show();
 }
 
@@ -220,7 +195,6 @@ fn load_search(document: &Document, fields: &[&HtmlInputElement]) -> Option<Sear
     }
 }
 
-/// An empty note on a card for what it has of the features pressed.
 fn cover(document: &Document, card: &HtmlElement) -> Option<HtmlElement> {
     let what: Element = first(card.query_selector(".what"))?;
     let cover: HtmlElement = document.create_element("span").ok()?.dyn_into().ok()?;
@@ -249,20 +223,15 @@ fn unknown_line(document: &Document) -> Option<Unknown> {
     })
 }
 
-/// The Features menu in the catalog's bar, and the row under the categories
-/// with a button for each feature picked in it.
 struct Features {
     root: HtmlElement,
     button: HtmlElement,
-    /// How many are picked, on the button.
     count: HtmlElement,
     panel: HtmlElement,
     find: HtmlInputElement,
     list: Element,
     rows: Vec<FeatureRow>,
-    /// Said when nothing in the list is shown.
     none: HtmlElement,
-    /// Said once no more features can be picked.
     full: HtmlElement,
     picked: HtmlElement,
 }
@@ -270,11 +239,9 @@ struct Features {
 struct FeatureRow {
     id: String,
     name: String,
-    /// The name and its other words, lowercase, for finding it.
     words: Vec<String>,
     label: HtmlElement,
     check: HtmlInputElement,
-    /// How many apps here are known to have it.
     apps: HtmlElement,
 }
 
@@ -313,9 +280,6 @@ fn features_menu(document: &Document) -> Option<Features> {
     })
 }
 
-/// The menu's features in the order to list them, each with how many apps
-/// are known to have it where the category `offered` it: those first, most
-/// such apps first, then the rest of `all` in the page's order.
 fn arrange(offered: &[(String, usize)], all: &[&str]) -> Vec<(String, Option<usize>)> {
     let rest = all
         .iter()
@@ -328,7 +292,6 @@ fn arrange(offered: &[(String, usize)], all: &[&str]) -> Vec<(String, Option<usi
         .collect()
 }
 
-/// Whether a feature known by `words` matches what was typed to find one.
 fn finds(words: &[String], typed: &str) -> bool {
     typed.is_empty() || words.iter().any(|w| w.contains(typed))
 }
@@ -354,7 +317,6 @@ fn locale_compare(a: &str, b: &str) -> Ordering {
         .cmp(&0)
 }
 
-/// `Number(s)`, as the sort reads `data-stars`.
 fn number(s: Option<String>) -> f64 {
     wasm_bindgen::JsValue::from_str(&s.unwrap_or_default()).unchecked_into_f64()
 }
@@ -367,7 +329,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     }
 }
 
-/// What the count line says about `n` shown cards.
 fn total(n: usize, query: &str, limit: usize) -> String {
     let total = if query.is_empty() {
         plural(n, "application", "applications")
@@ -390,7 +351,6 @@ impl Catalog {
         self.fields().next().map(|f| f.value()).unwrap_or_default()
     }
 
-    /// Shows what was typed in `from` in the other search too.
     fn mirror(&self, from: &HtmlInputElement) {
         let value = from.value();
         for field in self.fields().filter(|f| !f.is_same_node(Some(from))) {
@@ -434,8 +394,6 @@ impl Catalog {
         }
     }
 
-    /// Apps known to have every feature pressed, as `rustyard search --need`
-    /// finds them.
     fn found(&self, search: &Search, query: &str) -> Results {
         let q = query_for(
             query,
@@ -489,7 +447,6 @@ impl Catalog {
             if !os.is_empty() && !data(&card.el, "os").unwrap_or_default().split(' ').any(|o| o == os) {
                 continue;
             }
-            // Like the app: name what the search matched, and how closely.
             let (names, partial) = match &hit.replaces {
                 Some((name, partial)) => (name.as_str(), *partial),
                 None => (card.names.as_str(), card.partial),
@@ -547,8 +504,6 @@ impl Catalog {
         }
     }
 
-    /// Shows the empty state when `empty`: what no app is known to have when
-    /// features are pressed, else the page's advice on other words.
     fn say_none(&self, empty: bool, nothing: Option<&str>) {
         let none = &self.none;
         none.el.set_hidden(!empty);
@@ -629,8 +584,6 @@ impl Catalog {
         Some(span)
     }
 
-    /// Drops the best matches down under the hero's search. `nothing` is
-    /// what to say when the features pressed leave no app.
     fn offer(&self, query: &str, top: &[HtmlElement], total: usize, nothing: Option<&str>) {
         let (Some(suggest), Some(input)) = (&self.suggest, &self.input) else {
             return;
@@ -684,8 +637,6 @@ impl Catalog {
         let _ = input.remove_attribute("aria-activedescendant");
     }
 
-    /// Keeps the search, category and features in the address, for sharing
-    /// and Back.
     fn remember(&self) {
         let Ok(url) = Url::new(&self.window.location().href().unwrap_or_default()) else {
             return;
@@ -741,8 +692,6 @@ impl Catalog {
         self.features.as_ref()?.rows.iter().find(|r| r.id == id)
     }
 
-    /// Keeps the features asked for in the address that the menu lists, and
-    /// shows the menu once the search can use them.
     fn start_features(&self) {
         let (Some(features), Some(_)) = (&self.features, &self.search) else {
             self.need.borrow_mut().clear();
@@ -755,7 +704,6 @@ impl Catalog {
         features.root.set_hidden(false);
     }
 
-    /// Releases picked features that do not apply to the category picked.
     fn release_features_elsewhere(&self) {
         let Some(search) = &self.search else {
             return;
@@ -765,8 +713,6 @@ impl Catalog {
         self.press_features();
     }
 
-    /// Ticks the features picked, keeps the rest from being picked once
-    /// [`MOST_FEATURES`] are, and shows those picked under the categories.
     fn press_features(&self) {
         let Some(f) = &self.features else {
             return;
@@ -787,8 +733,6 @@ impl Catalog {
         }
     }
 
-    /// A button for each feature picked, in the order picked, that takes it
-    /// off again, and one that takes them all off once there are two.
     fn show_picked(&self, f: &Features, need: &[String]) {
         f.picked.set_text_content(None);
         let button = |label: &str| -> Option<Element> {
@@ -821,9 +765,6 @@ impl Catalog {
         f.picked.set_hidden(need.is_empty());
     }
 
-    /// Lists the features the category offers, most known first, with how
-    /// many apps have each, and those picked. What was typed in the menu's
-    /// own field narrows the list by name.
     fn list_features(&self) {
         let (Some(f), Some(search)) = (&self.features, &self.search) else {
             return;
@@ -848,7 +789,7 @@ impl Catalog {
             let Some(row) = self.feature_row(id) else {
                 continue;
             };
-            // Only when the order changes: moving a row takes focus off it.
+            // EXTERNAL: Moving an element in the DOM takes focus off it.
             if moved {
                 let _ = f.list.append_child(&row.label);
             }
@@ -945,7 +886,6 @@ impl Catalog {
             c.open_features(false);
             let _ = f.button.focus();
         });
-        // A click or focus anywhere else closes the menu.
         for event in ["click", "focusin"] {
             let c = self.clone();
             on(&self.document, event, move |e| {
@@ -981,8 +921,6 @@ impl Catalog {
                 Some(id) => c.toggle_feature(&id),
                 None => c.clear_features(),
             }
-            // Focus stays in the row, on the button that took this one's
-            // place, or goes back to the menu once the row is empty.
             let next = elements::<HtmlElement>(f.picked.query_selector_all("button"));
             match next.get(at).or(next.last()) {
                 Some(b) if !f.picked.hidden() => {
@@ -1081,8 +1019,7 @@ impl Catalog {
             });
         }
         if let Some(suggest) = &self.suggest {
-            // Pressing a match must not blur the search first, or the list
-            // would close before the click lands.
+            // EXTERNAL: Browsers move focus on mousedown, before the click lands.
             on(suggest, "mousedown", |e| e.prevent_default());
             let c = self.clone();
             on(suggest, "click", move |e| {

@@ -1,25 +1,13 @@
-//! Donation links from a repository's GitHub funding file (`FUNDING.yml`).
-//!
-//! The file belongs to the project, so the links point where its makers
-//! want money to go. Rustyard only shows them; it never handles the money.
-//! The file is a small, flat YAML document; this reads the part of YAML it
-//! uses (`key: value`, `key: [a, b]` and `- item` lists) and skips anything
-//! else, so a malformed entry costs that entry only.
-
 use serde::{Deserialize, Serialize};
 
-/// Where GitHub looks for the file in a repository, in its order.
+// EXTERNAL: GitHub looks for the file in these places, in this order.
 pub const PATHS: [&str; 3] = [".github/FUNDING.yml", "FUNDING.yml", "docs/FUNDING.yml"];
 
-/// The most links kept for one application.
 pub const MAX_LINKS: usize = 8;
 
-/// One place to give money to a project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Link {
-    /// The platform, as people know it: "GitHub Sponsors", "Liberapay".
     pub label: String,
-    /// Always https.
     pub url: String,
 }
 
@@ -51,10 +39,8 @@ pub fn parse(text: &str) -> Vec<Link> {
     links
 }
 
-/// Top-level keys with their values: one for a scalar, several for a list.
 fn entries(text: &str) -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
-    // The key whose value is a block list (`key:` then `- item` lines).
     let mut open: Option<usize> = None;
     for raw in text.lines() {
         let line = strip_comment(raw);
@@ -91,8 +77,7 @@ fn entries(text: &str) -> Vec<(String, Vec<String>)> {
     out
 }
 
-/// The line without a `#` comment. A `#` starts one at the start of the
-/// line or after a space, outside quotes, as in YAML.
+// EXTERNAL: in YAML a `#` starts a comment only at the start of the line or after a space, outside quotes.
 fn strip_comment(line: &str) -> &str {
     let mut quote = None;
     let mut prev = ' ';
@@ -108,7 +93,6 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
-/// A plain or quoted value. `None` for empty and null.
 fn scalar(s: &str) -> Option<String> {
     let s = s.trim();
     let s = ['"', '\'']
@@ -119,8 +103,6 @@ fn scalar(s: &str) -> Option<String> {
     (!s.is_empty() && !matches!(s, "~" | "null" | "Null" | "NULL")).then(|| s.to_string())
 }
 
-/// The link for one value of `key`. `several`: the key lists more than
-/// one, so the label names each.
 fn link(key: &str, value: &str, several: bool) -> Option<Link> {
     let (label, url) = match key {
         "custom" => {
@@ -167,7 +149,6 @@ fn link(key: &str, value: &str, several: bool) -> Option<Link> {
     Some(Link { label, url })
 }
 
-/// A user or project name: letters, digits, `-`, `_` and `.`.
 fn name(v: &str) -> Option<&str> {
     let v = v.trim_start_matches('@');
     let ok = !v.is_empty()
@@ -178,15 +159,14 @@ fn name(v: &str) -> Option<&str> {
     ok.then_some(v)
 }
 
-/// Names separated by `/`, as Tidelift's `npm/babel` or thanks.dev's `u/gh/octocat`.
+// EXTERNAL: Tidelift and thanks.dev names have several parts, such as `npm/babel` and `u/gh/octocat`.
 fn path(v: &str) -> Option<&str> {
     (v.split('/')
         .all(|p| name(p).is_some_and(|n| n == p) && p != "." && p != ".."))
     .then_some(v)
 }
 
-/// A `custom` entry as an https URL. GitHub accepts it without a scheme
-/// (`paypal.me/octocat`); other schemes, http included, are refused.
+// EXTERNAL: GitHub accepts a `custom` entry without a scheme, such as `paypal.me/octocat`.
 fn custom_url(v: &str) -> Option<String> {
     let url = if v.contains("://") {
         v.to_string()
@@ -220,7 +200,6 @@ pub fn is_https_url(url: &str) -> bool {
             .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '`'))
 }
 
-/// A readable name for a custom link: the service, else the site.
 fn custom_label(url: &str) -> String {
     let host = url
         .trim_start_matches("https://")
@@ -307,7 +286,7 @@ custom: https://example.com/donate
 
     #[test]
     fn github_s_template_with_its_comments_and_empty_entries_gives_only_the_filled_ones() {
-        // The file GitHub suggests, with two entries filled in.
+        // EXTERNAL: the file GitHub suggests, with two entries filled in.
         let text = "# These are supported funding model platforms
 
 github: [octocat, surftocat] # Replace with up to 4 GitHub Sponsors-enabled usernames e.g., [user1, user2]
@@ -370,7 +349,6 @@ custom: # Replace with up to 4 custom sponsorship URLs e.g., ['link1', 'link2']
             urls("unknown: x\n  nested: y\ngithub: a\n"),
             ["https://github.com/sponsors/a"]
         );
-        // The same link twice is shown once.
         assert_eq!(
             urls("github: a\ncustom: https://github.com/sponsors/a\n"),
             ["https://github.com/sponsors/a"]

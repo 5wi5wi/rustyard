@@ -2,7 +2,6 @@ use super::*;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
-/// A fresh, empty folder for one test; removed again by `Drop`.
 struct TempDir(PathBuf);
 
 impl TempDir {
@@ -24,7 +23,6 @@ impl Drop for TempDir {
     }
 }
 
-/// Every file under `dir` with its contents, sorted.
 fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
     let mut out = Vec::new();
     let mut todo = vec![dir.to_path_buf()];
@@ -87,7 +85,6 @@ fn confirmed_start_keeps_dx12() {
 fn unconfirmed_start_from_an_earlier_run_switches_to_software_and_reports_once() {
     let tmp = TempDir::new("died");
     assert_eq!(Marks::new(tmp.path()).choose(false), Choice::Dx12);
-    // The process died here: no confirm, no fail.
     let marks = Marks::new(tmp.path());
     assert_eq!(marks.choose(false), Choice::Software { last_start_died: true });
     assert_eq!(
@@ -214,11 +211,7 @@ fn copy_that_died_before_its_first_frame_is_still_detected() {
     );
 }
 
-// Windows only: other systems let any process delete a file another holds
-// open, and the fallback only runs on Windows.
-
-/// Child half of `proof_confirm_race_across_processes`: a second healthy
-/// copy in its own process that starts and confirms in a loop.
+// EXTERNAL: Only Windows refuses to delete a file another process holds open.
 #[cfg(windows)]
 #[test]
 fn proof_child_healthy_copy_loop() {
@@ -235,8 +228,6 @@ fn proof_child_healthy_copy_loop() {
     }
 }
 
-/// Two healthy copies in two real processes, each starting and reaching its
-/// first frame. Neither ever crashes, so neither may ever be counted as a crash.
 #[cfg(windows)]
 #[test]
 fn proof_confirm_race_across_processes() {

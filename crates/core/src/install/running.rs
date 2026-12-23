@@ -194,7 +194,7 @@ pub(super) fn pids() -> Vec<u32> {
     pids.into_iter().filter_map(|pid| u32::try_from(pid).ok()).collect()
 }
 
-/// `None` also for a program whose file was replaced while it runs.
+// EXTERNAL: macOS gives no path for a program whose file was replaced while it runs.
 #[cfg(target_os = "macos")]
 fn program_of(pid: u32) -> Option<PathBuf> {
     use std::os::unix::ffi::OsStringExt;

@@ -1,9 +1,3 @@
-//! A Windows driver can fail DX12 in ways iced cannot fall back from: a
-//! panic, or the process dying outright. Each DX12 start leaves its own mark
-//! on disk until its first frame. A mark whose copy is gone means that start
-//! died, so later starts use software rendering. The failure is remembered
-//! for this version only: an update may bring a wgpu that works with the
-//! driver.
 #![cfg_attr(not(windows), allow(dead_code))]
 
 use std::collections::HashSet;
@@ -16,37 +10,32 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Prefix of the start marks; also matches the single mark older versions wrote.
+// EXTERNAL: Rustyard 0.19.1 and 0.20.0 wrote one mark with exactly this name.
 const STARTED: &str = "renderer-dx12-start";
 const FAILED: &str = "renderer-dx12-failed";
 
 static NEXT_MARK: AtomicU64 = AtomicU64::new(0);
 
-/// Start marks owned by live `Marks` in this process.
 static LIVE: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+// EXTERNAL: A Windows driver can fail DX12 with a panic or by ending the process, and iced can fall back from neither.
 pub struct Marks {
     dir: PathBuf,
     version: String,
-    /// This start's mark, held open while it is unconfirmed.
     own: Mutex<Option<(PathBuf, File)>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
-    /// `WGPU_BACKEND` or `ICED_BACKEND` was set: left as it is.
     User,
     Dx12,
-    Software {
-        last_start_died: bool,
-    },
+    Software { last_start_died: bool },
 }
 
-/// Whether the user chose how Rustyard draws; `set` tells if a variable is set.
 pub fn user_chose(set: impl Fn(&str) -> bool) -> bool {
     ["WGPU_BACKEND", "ICED_BACKEND"].into_iter().any(set)
 }
@@ -96,7 +85,6 @@ impl Marks {
         self.confirm();
     }
 
-    /// Removes start marks no running copy owns; true if there were any.
     fn sweep_dead_starts(&self) -> bool {
         let Ok(entries) = fs::read_dir(&self.dir) else {
             return false;
@@ -106,8 +94,7 @@ impl Marks {
         for entry in entries.flatten() {
             let path = entry.path();
             let is_start = entry.file_name().to_str().is_some_and(|n| n.starts_with(STARTED));
-            // On Windows a running copy holds its mark open without sharing,
-            // so only a dead copy's mark can be removed.
+            // EXTERNAL: Windows refuses to delete a file that a running program holds open without sharing.
             if is_start && !live.contains(&path) && fs::remove_file(&path).is_ok() {
                 died = true;
             }
@@ -123,7 +110,7 @@ impl Marks {
         #[cfg(windows)]
         {
             use std::os::windows::fs::OpenOptionsExt;
-            // DELETE lets `release` delete the mark through this handle.
+            // EXTERNAL: Windows deletes a file through an open handle only when it was opened with DELETE access.
             options.access_mode(win::GENERIC_WRITE | win::DELETE).share_mode(0);
         }
         let Ok(file) = fs::create_dir_all(&self.dir).and_then(|()| options.open(&path)) else {
@@ -135,13 +122,10 @@ impl Marks {
         }
     }
 
-    /// Closes this start's mark; `remove` also deletes it.
     fn release(&self, remove: bool) {
         let Some((path, file)) = lock(&self.own).take() else {
             return;
         };
-        // Deleting through the open handle leaves no moment where the mark
-        // is unheld, so another copy's sweep cannot take it for a crash.
         #[cfg(windows)]
         let deleted = remove && win::delete_on_close(&file);
         #[cfg(not(windows))]
@@ -174,7 +158,6 @@ mod win {
         fn SetFileInformationByHandle(file: *mut c_void, class: i32, info: *const c_void, size: u32) -> i32;
     }
 
-    /// Marks `file` to be deleted as its last handle closes.
     pub fn delete_on_close(file: &File) -> bool {
         let info = FileDispositionInfo { delete_file: 1 };
         // SAFETY: the handle is open for the call and `info` outlives it.
@@ -190,8 +173,6 @@ mod win {
 }
 
 impl Drop for Marks {
-    /// The mark stays on disk: an unconfirmed `Marks` dropped stands for a
-    /// copy that died before its first frame.
     fn drop(&mut self) {
         self.release(false);
     }
@@ -209,7 +190,6 @@ pub fn log_path(data: &Path) -> PathBuf {
     data.join("rustyard.log")
 }
 
-/// Unix seconds, a space, and the message on one line.
 pub fn log_line(path: &Path, message: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -226,7 +206,6 @@ struct State {
 
 static STATE: OnceLock<State> = OnceLock::new();
 
-/// Marks and log live in `data`; the first call wins.
 pub fn install(data: PathBuf, user_chose: bool) -> Choice {
     let marks = Marks::new(&data);
     let choice = marks.choose(user_chose);
@@ -247,16 +226,12 @@ pub fn log(message: &str) {
     }
 }
 
-/// The window has shown its first frame.
 pub fn confirm_started() {
     if let Some(s) = STATE.get() {
         s.marks.confirm();
     }
 }
 
-/// While a DX12 start is unconfirmed: never use DX12 again and start a
-/// software-rendered copy with the same arguments. True once that copy runs.
-/// `detached`: this process has no console, so the copy must not get one.
 pub fn retry_in_software(why: &str, detached: bool) -> bool {
     let Some(s) = STATE.get().filter(|s| s.marks.dx12_unconfirmed()) else {
         return false;

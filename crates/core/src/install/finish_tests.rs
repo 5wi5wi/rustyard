@@ -1,12 +1,8 @@
-//! Once the app is on disk, an unreadable receipt of another app never fails
-//! the install. Old names that could not be moved are a note on a finished one.
-
 use super::*;
 use crate::manifest::Manifest;
 use crate::registry::Meta;
 use crate::replace::{self, Mode, Takeover};
 
-/// Isolated, so `sync` never touches the profiles of whoever runs the tests.
 fn paths_in(tag: &str) -> (Cleanup, Paths) {
     let dir = crate::archive::tests::temp_dir(tag);
     let paths = Paths {
@@ -24,7 +20,6 @@ fn app() -> App {
     }
 }
 
-/// `program` is what is installed; `ls` still opens `old-tool`.
 fn receipt(paths: &Paths, version: &str, program: &str) -> Receipt {
     Receipt {
         id: "tool".into(),
@@ -53,7 +48,6 @@ fn script(paths: &Paths) -> String {
     fs::read_to_string(paths.data.join(name)).unwrap_or_default()
 }
 
-/// Version 1 is installed and `ls` opens it.
 fn installed_before(paths: &Paths) {
     receipts::save(paths, &receipt(paths, "1.0.0", "old-tool")).unwrap();
     assert_eq!(replace::sync(paths).unwrap(), None);
@@ -102,7 +96,6 @@ fn a_finished_update_moves_the_old_names_to_the_new_program() {
     );
 }
 
-/// Every receipt reads, but the script that moves the names cannot be written.
 #[test]
 fn a_failed_sync_does_not_fail_a_finished_update() {
     let (_home, paths) = paths_in("finish-sync-fails");
@@ -119,7 +112,7 @@ fn a_failed_sync_beside_an_unreadable_receipt_does_not_fail_a_finished_update() 
     assert_a_failed_sync_is_a_note(&paths);
 }
 
-/// A file cannot replace a directory with something in it, on any platform.
+// EXTERNAL: no system lets a file replace a folder that has something in it.
 fn block_script(paths: &Paths) -> PathBuf {
     let name = if cfg!(windows) { "replace.ps1" } else { "replace.sh" };
     let in_the_way = paths.data.join(name);
@@ -129,8 +122,6 @@ fn block_script(paths: &Paths) -> PathBuf {
     in_the_way
 }
 
-/// The app is gone, so a script that cannot be changed is only a note. Tool
-/// has `ls` itself, or the script in the way has it for another app.
 #[test]
 fn an_uninstall_that_leaves_an_old_name_works_and_says_so() {
     for own in [true, false] {
@@ -160,13 +151,11 @@ fn an_uninstall_that_leaves_an_old_name_works_and_says_so() {
             let note = out.message.unwrap_or_else(|| panic!("{case}: nothing was said"));
             assert!(note.contains("old name may be left"), "{case}: {note}");
             assert!(note.contains(&in_the_way.display().to_string()), "{case}: {note}");
-            // Without names of its own, Tool may only have some nobody knows of.
             assert_eq!(note.contains("remove Rustyard's lines for Tool"), own, "{case}: {note}");
             let any = note.contains("remove any line that opens Tool");
             assert_eq!(any, !own && damaged, "{case}: {note}");
             assert!(!note.contains("given back"), "{case}: {note}");
             assert_eq!(note.contains("bad.toml"), damaged, "{case}: {note}");
-            // Promised only when the next start does try again.
             let again = note.contains("open Rustyard again");
             assert_eq!(again, replace::behind(&paths), "{case}: {note}");
             assert_eq!(again, !own && !damaged, "{case}: {note}");
@@ -228,8 +217,6 @@ fn an_install_over_a_torn_receipt_keeps_it_and_says_so() {
     assert_eq!(receipts::load(&paths, "tool").unwrap().version, "2.0.0");
 }
 
-/// The fresh receipt has no names, so the script must not have them either:
-/// uninstall would not know to take them out.
 #[test]
 fn an_install_over_a_torn_receipt_gives_back_its_old_names() {
     let (_home, paths) = paths_in("finish-torn-names");

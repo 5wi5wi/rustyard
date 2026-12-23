@@ -1,25 +1,16 @@
-//! Finds the applications whose release changed since the published index,
-//! so a build between the daily full ones looks up only those.
-
 use rustyard_core::github::{self, LatestRelease};
 use rustyard_core::policy::{rfc3339, unix_time};
 use rustyard_core::registry::App;
 use std::collections::BTreeSet;
 
-/// GitHub answers about this many repositories well within its time limit.
+// EXTERNAL: GitHub answers a query for about this many repositories well within its time limit.
 const BATCH: usize = 50;
 
-/// Projects often publish a release and upload its files one by one. One
-/// that changed more recently than this waits for the next build.
+// EXTERNAL: projects often publish a release first and upload its files one by one.
 const SETTLE_SECS: u64 = 30 * 60;
 
-/// How long before the published index was written a change may have been
-/// missed: it was settling, or came while that build was running.
 const OVERLAP_SECS: u64 = 2 * SETTLE_SECS;
 
-/// Ids of the applications in `previous`, written at `generated_at`, that have a
-/// release to look up. Without an answer from GitHub there are none: the
-/// next build asks again, and the full build does not depend on this.
 pub(super) fn with_new_releases(previous: &[App], generated_at: &str, now: u64) -> BTreeSet<String> {
     find(previous, generated_at, now, github::latest_releases)
 }

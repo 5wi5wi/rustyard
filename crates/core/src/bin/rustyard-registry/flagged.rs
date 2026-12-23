@@ -1,8 +1,3 @@
-//! `registry/flagged.toml`: files VirusTotal flagged when an app was
-//! submitted. The New app check compares later submissions with it, so a
-//! flagged file or publisher is not forgotten when a new scan passes.
-//! Only the registry's own checks read it; it is not in the index.
-
 use super::audit::{Check, Outcome, plain};
 use rustyard_core::features::is_day;
 use rustyard_core::manifest::is_valid_id;
@@ -14,7 +9,6 @@ use std::path::Path;
 
 pub const FILE: &str = "flagged.toml";
 
-/// What each engine that flags a file calls it, by engine.
 pub type Detections = BTreeMap<String, String>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -28,10 +22,8 @@ pub struct Flagged {
     pub version: Option<String>,
     pub file: String,
     pub sha256: String,
-    /// `YYYY-MM-DD`.
     pub date: String,
     pub pull_request: u64,
-    /// Why a maintainer no longer holds it against the app or its publisher.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved: Option<String>,
     pub engines: Detections,
@@ -44,7 +36,6 @@ struct FlaggedFile {
     flagged: Vec<Flagged>,
 }
 
-/// The list in the registry at `dir`; empty when there is no file.
 pub fn read(dir: &Path) -> Result<Vec<Flagged>, String> {
     match std::fs::read_to_string(dir.join(FILE)) {
         Ok(text) => parse(&text),
@@ -58,7 +49,6 @@ fn parse(text: &str) -> Result<Vec<Flagged>, String> {
     Ok(file.flagged)
 }
 
-/// The entries as they are written in the file.
 pub fn to_toml(entries: Vec<Flagged>) -> Result<String, String> {
     toml::to_string(&FlaggedFile { flagged: entries }).map_err(|e| e.to_string())
 }
@@ -89,7 +79,6 @@ pub fn validate(entries: &[Flagged]) -> Vec<String> {
     problems
 }
 
-/// What identifies a submitted app and the files it installs.
 pub struct Submission {
     pub repo_id: Option<u64>,
     pub owner_id: Option<u64>,
@@ -125,9 +114,6 @@ impl Match {
     }
 }
 
-/// `check` with what the list says about the submission. An unresolved entry
-/// needs a maintainer even when nothing is flagged now; a resolved one is
-/// only mentioned.
 pub fn compare(mut check: Check, list: &[Flagged], submission: &Submission, now: &Detections) -> Check {
     let mut found: Vec<(Match, &Flagged)> = list
         .iter()

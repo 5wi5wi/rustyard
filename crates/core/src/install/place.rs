@@ -1,6 +1,3 @@
-//! Putting files in place and taking them away again, without touching
-//! anything that is not Rustyard's.
-
 use super::*;
 use crate::pkgmgr::Streams;
 use std::collections::BTreeMap;
@@ -16,8 +13,6 @@ pub(crate) fn make_executable(_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Rename, falling back to a copy, across filesystems for one. `to` never
-/// holds half a copy; `from` may stay behind if something has it open.
 pub(super) fn move_path(from: &Path, to: &Path) -> Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
@@ -37,8 +32,8 @@ pub(super) fn move_path(from: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Windows refuses to rename a folder while any file in it is open, and virus
-/// scanners open new files for a moment. Give them about a second.
+// EXTERNAL: Windows refuses to rename a folder while any file in it is open, and virus
+// scanners open new files for a moment.
 fn rename_patiently(from: &Path, to: &Path) -> std::io::Result<()> {
     const SHARING_VIOLATION: i32 = 32;
     let mut wait = std::time::Duration::from_millis(40);
@@ -84,8 +79,6 @@ pub(super) fn remove_path(p: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Delete copies an earlier change had to leave because they were running:
-/// `prefix` followed by a number, in `dir`.
 pub(super) fn clear_left_behind(dir: Option<&Path>, prefix: &str) {
     for e in dir.and_then(|d| fs::read_dir(d).ok()).into_iter().flatten().flatten() {
         let name = e.file_name();
@@ -100,9 +93,6 @@ pub(super) fn aside_prefix(dst: &Path) -> String {
     format!(".{}.old-", dst.file_name().unwrap_or_default().to_string_lossy())
 }
 
-/// Whether what is at `link` in the bin directory is still what Rustyard put
-/// there for the app `r`, which lives in `app_dir`. Someone may have installed
-/// their own program under the same name since.
 pub(super) fn still_ours(r: &Receipt, link: &Path, app_dir: &Path) -> bool {
     let Ok(meta) = fs::symlink_metadata(link) else {
         return false;
@@ -120,7 +110,7 @@ pub(super) fn still_ours(r: &Receipt, link: &Path, app_dir: &Path) -> bool {
     if let Some(sha) = r.copies.get(name.as_ref()) {
         return net::sha256_file(link).is_ok_and(|now| now == *sha);
     }
-    // Receipts from before 0.3.5 have no hash; compare with the app's copy.
+    // EXTERNAL: receipts written by Rustyard before 0.3.5 have no hash of the copy.
     let mut stack = vec![app_dir.to_path_buf()];
     while let Some(dir) = stack.pop() {
         for e in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -138,8 +128,6 @@ pub(super) fn still_ours(r: &Receipt, link: &Path, app_dir: &Path) -> bool {
     false
 }
 
-/// The paths in a receipt that Rustyard may remove, programs first, and those
-/// it must leave alone.
 pub(super) fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let app_dir = paths.apps.join(&r.id);
     r.executables.iter().chain(&r.files).cloned().partition(|p| {
@@ -148,7 +136,6 @@ pub(super) fn own_files(r: &Receipt, paths: &Paths) -> (Vec<PathBuf>, Vec<PathBu
     })
 }
 
-/// Replace `dst` with `src` so that `dst` is either fully old or fully new.
 pub(super) fn swap_into(src: &Path, dst: &Path) -> Result<()> {
     let prefix = aside_prefix(dst);
     clear_left_behind(dst.parent(), &prefix);
@@ -174,8 +161,7 @@ pub(super) fn swap_into(src: &Path, dst: &Path) -> Result<()> {
         return Err(e);
     }
     if had_old {
-        // A running program on Windows can keep the old copy locked; it is
-        // harmless and removed by a later update.
+        // EXTERNAL: Windows cannot delete a program that is running.
         let _ = remove_path(&aside);
     }
     Ok(())
@@ -302,8 +288,6 @@ pub(super) struct Program {
     pub(super) name: String,
 }
 
-/// Programs in an extracted tree that should be exposed: those the registry
-/// names, in its order, or else all of them, shallowest first.
 pub(super) fn find_executables(app: &App, files: &[Extracted], content: &Path, os: Os) -> Vec<Program> {
     let mut cands: Vec<&Extracted> = files.iter().filter(|e| depth(&e.path) <= 4).collect();
     cands.sort_by_key(|e| (depth(&e.path), e.path.clone()));
@@ -430,7 +414,6 @@ fn launcher(link: &Path, target: &Path) -> String {
     }
 }
 
-/// An `.app` bundle in `dir` or one folder down.
 pub(super) fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
     let is_bundle = |p: &PathBuf| p.extension().is_some_and(|x| x == "app");
     let top = folders_in(dir)?;
@@ -445,8 +428,7 @@ pub(super) fn find_app_bundle(dir: &Path) -> Option<PathBuf> {
     None
 }
 
-/// The folders in `dir`, not counting links: disk images carry one to
-/// /Applications, and what is in there is not part of the download.
+// EXTERNAL: disk images carry a link to /Applications.
 fn folders_in(dir: &Path) -> Option<Vec<PathBuf>> {
     let entries = fs::read_dir(dir).ok()?.flatten();
     Some(
@@ -457,9 +439,7 @@ fn folders_in(dir: &Path) -> Option<Vec<PathBuf>> {
     )
 }
 
-/// A Windows program that can be copied on its own: next to it are only
-/// other programs, documentation and shell completions. Anything else
-/// (DLLs, a `runtime` folder, resources) means it must run where it is.
+// EXTERNAL: a Windows program looks for its DLLs and resources in the folder its .exe is in.
 pub(super) fn is_standalone_exe(exe: &Path) -> bool {
     let Some(Ok(entries)) = exe.parent().map(fs::read_dir) else {
         return false;
@@ -509,10 +489,8 @@ pub(super) fn place(
             .is_some_and(|o| o.files.iter().chain(&o.executables).any(|f| f == p))
     };
     let os = host.platform.os;
-    // Decided now, while the old files are there to compare with.
     let stale: Vec<PathBuf> = old.iter().flat_map(|o| own_files(o, paths).0).collect();
 
-    // macOS application bundles go to ~/Applications, like a drag-install.
     if os == Os::Macos
         && let Some(bundle) = find_app_bundle(content)
     {
@@ -527,7 +505,6 @@ pub(super) fn place(
         r.launch = Some(target.clone());
         r.gui = true;
         let plist = Path::new("Contents").join("Info.plist");
-        // A bundle without one still installs, only without this safety net.
         if let Ok(sha) = net::sha256_file(&bundle.join(&plist)) {
             begin(paths, &r, old.as_ref(), &stale, (target.join(&plist), sha))?;
         }
@@ -553,8 +530,6 @@ pub(super) fn place(
     }
     let mut links = Vec::new();
     for Program { path: exe, name } in &exes {
-        // Windows: copy standalone programs; give the rest a `.cmd` shim
-        // that runs them in place. Unix: always a symlink.
         let link = paths.bin.join(match exe.extension() {
             _ if os != Os::Windows => name.clone(),
             Some(ext) if is_standalone_exe(&content.join(exe)) => format!("{name}.{}", ext.to_string_lossy()),
@@ -584,8 +559,6 @@ pub(super) fn place(
         }
     }
     let main = exes[0].path.clone();
-    // What the copies in the bin directory will hash to, known before they
-    // are made. Shims and links are recognised by what they point at.
     let mut copies = BTreeMap::new();
     for (exe, link) in &links {
         if !cfg!(unix) && link.extension().is_none_or(|x| x != "cmd") {
@@ -595,7 +568,6 @@ pub(super) fn place(
     }
     let desktop_entry =
         (os == Os::Linux && r.gui).then(|| paths.desktop_entries.join(format!("rustyard-{}.desktop", r.id)));
-    // A shortcut someone else made stays theirs.
     let shortcut = (cfg!(windows) && r.gui)
         .then(|| start_menu::entry(paths, &app.manifest.name))
         .filter(|e| !e.exists() || owned(e));
@@ -640,8 +612,6 @@ pub(super) fn place(
         receipts::write_atomic(&entry, text.as_bytes())?;
         r.files.push(entry);
     }
-    // The app is installed either way; a shortcut Windows refuses to make is
-    // no reason to fail.
     if let Some(entry) = shortcut
         && start_menu::create(&entry, &target.join(&main), "Installed by Rustyard").is_ok()
     {
@@ -651,22 +621,12 @@ pub(super) fn place(
     Ok(r)
 }
 
-/// What `place` is about to create, written before it changes anything. An
-/// install stopped after the files are in place but before the receipt is
-/// saved (a crash, a closed window) is then recognised as Rustyard's on the
-/// next try, instead of blocking it.
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Pending {
-    /// A file of the new version, and its SHA-256: the new files are in place
-    /// exactly when it is there with that hash.
     marker: PathBuf,
     marker_sha256: String,
-    /// Hashes of the previous version's copies in the bin directory, which
-    /// those not yet replaced still have.
     #[serde(default)]
     before: BTreeMap<String, String>,
-    /// The receipt to be saved, plus what the previous version left that the
-    /// new one has not removed yet.
     receipt: Receipt,
 }
 
@@ -674,9 +634,6 @@ fn pending_file(paths: &Paths, id: &str) -> Option<PathBuf> {
     crate::manifest::is_valid_id(id).then(|| paths.receipts.join(format!("{id}.pending")))
 }
 
-/// Record what is about to be placed: `marker` is a file of the new version
-/// where it will be, with its SHA-256. The checks in `place` have passed, so
-/// every path in `r` is free or Rustyard's at this moment.
 fn begin(
     paths: &Paths,
     r: &Receipt,
@@ -712,8 +669,6 @@ fn begin(
     receipts::write_atomic(&file, toml::to_string(&pending)?.as_bytes())
 }
 
-/// Save the receipt of an install that stopped after placing its files, if
-/// one did, so that the files count as Rustyard's again.
 pub(super) fn recover(paths: &Paths, id: &str) {
     let Some(file) = pending_file(paths, id) else {
         return;
@@ -721,7 +676,6 @@ pub(super) fn recover(paths: &Paths, id: &str) {
     let Ok(text) = fs::read_to_string(&file) else {
         return;
     };
-    // Without the marker the new files never arrived, or were put back.
     if let Ok(p) = toml::from_str::<Pending>(&text)
         && net::sha256_file(&p.marker).is_ok_and(|sha| sha == p.marker_sha256)
     {
@@ -740,14 +694,12 @@ pub(super) fn recover(paths: &Paths, id: &str) {
     let _ = fs::remove_file(file);
 }
 
-/// The receipt is saved, or removed: what was pending is settled.
 pub(super) fn settle(paths: &Paths, id: &str) {
     if let Some(file) = pending_file(paths, id) {
         let _ = fs::remove_file(file);
     }
 }
 
-/// Remove files the previous version created that the new one did not.
 pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     for p in old {
         if !new.files.contains(p) && !new.executables.contains(p) {
@@ -756,18 +708,12 @@ pub(super) fn remove_stale(old: &[PathBuf], new: &Receipt) {
     }
 }
 
-/// How the name starts that `expose` gives a running program in the bin
-/// directory when it moves it aside; the time follows.
 fn link_aside_prefix(link: &Path) -> OsString {
     let mut prefix = link.file_stem().unwrap_or_default().to_os_string();
     prefix.push(".old-");
     prefix
 }
 
-/// Copies of a program in the bin directory that `expose` had to move aside
-/// while it was running, which only Windows makes necessary. Elsewhere that
-/// directory is the user's own `~/.local/bin`. Only files with exactly ten
-/// digits, the time as `expose` writes it: anything else could be the user's.
 pub(super) fn clear_link_left_behind(link: &Path) {
     if !cfg!(windows) {
         return;
@@ -794,7 +740,7 @@ pub(super) fn clear_link_left_behind(link: &Path) {
 pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
     clear_link_left_behind(link);
     if fs::symlink_metadata(link).is_ok() && remove_path(link).is_err() {
-        // A running .exe cannot be deleted on Windows, but can be renamed.
+        // EXTERNAL: Windows cannot delete a running .exe, but can rename it.
         let mut aside = link_aside_prefix(link);
         aside.push(receipts::now().to_string());
         let aside = link.with_file_name(aside);
@@ -806,7 +752,7 @@ pub(super) fn expose(target: &Path, link: &Path) -> Result<()> {
     if link.extension().is_some_and(|x| x == "cmd") {
         fs::write(link, launcher(link, target))?;
     } else if fs::hard_link(target, link).is_err() {
-        // A hard link costs no space; copy only across volumes.
+        // EXTERNAL: a hard link cannot cross volumes.
         fs::copy(target, link)?;
     }
     Ok(())
@@ -828,7 +774,7 @@ pub(super) fn copy_app_from_dmg(dmg: &Path, mount: &Path, content: &Path) -> Res
         let bundle = find_app_bundle(mount).ok_or_else(|| Error::new("the disk image contains no application"))?;
         fs::create_dir_all(content)?;
         let dest = content.join(bundle.file_name().unwrap_or_default());
-        // `ditto` preserves bundle symlinks, extended attributes and code signatures.
+        // EXTERNAL: `ditto` preserves bundle symlinks, extended attributes and code signatures.
         let ok = Streams::Stderr
             .apply(Command::new("ditto").arg(&bundle).arg(&dest))
             .status()?

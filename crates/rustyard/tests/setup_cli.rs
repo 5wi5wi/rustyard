@@ -1,7 +1,3 @@
-//! rustyard run under a setup file name acts as its own installer.
-//! Every run uses a home of its own (RUSTYARD_HOME skips the registry and
-//! PATH). The setup copy is never run without `--silent`: that opens a dialog.
-
 #![cfg(windows)]
 
 use std::path::{Path, PathBuf};
@@ -33,7 +29,6 @@ fn said(out: &Output) -> String {
     )
 }
 
-/// A copy of the built rustyard.exe named like the release's setup asset.
 fn setup_copy(dir: &Path) -> PathBuf {
     let setup = dir.join("rustyard-v9.9.9-x86_64-pc-windows-msvc-setup.exe");
     std::fs::copy(env!("CARGO_BIN_EXE_rustyard"), &setup).unwrap();

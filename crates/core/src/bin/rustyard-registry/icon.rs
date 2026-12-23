@@ -1,12 +1,5 @@
-//! An application's own icon, found among the files of its repository, for
-//! applications whose manifest names none and whose owner is a person, so
-//! there is no organisation avatar to fall back on.
-
-/// The most the app and the site download for a logo.
 pub const MAX_BYTES: u64 = 4 * 1024 * 1024;
 const MIN_SIDE: u32 = 64;
-/// Candidates downloaded before giving up, so a repository full of
-/// non-square logos costs a few requests, not dozens.
 const TRIES: usize = 3;
 
 const SKIPPED_FOLDERS: &[&str] = &[
@@ -27,8 +20,6 @@ const SKIPPED_FOLDERS: &[&str] = &[
     "partners",
     "screenshots",
 ];
-/// Copies made for a website, store listing or phone build, used only when
-/// nothing closer to the application turns up.
 const SECOND_CHOICE_FOLDERS: &[&str] = &[
     "docs",
     "doc",
@@ -47,8 +38,6 @@ const SECOND_CHOICE_FOLDERS: &[&str] = &[
     "gen",
 ];
 const ICON_FOLDERS: &[&str] = &["icons", "icon"];
-/// Folders where a file named only by its size (`128x128@2x.png`) is the
-/// app icon, besides an icon folder or an `app` folder inside one.
 const ICON_SET_FOLDERS: &[&str] = &["res", "resources"];
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -60,8 +49,6 @@ struct Rank {
     depth: usize,
 }
 
-/// Paths of `paths` that look like the application's icon, best first.
-/// `names` are the application's id, name, repository and binaries.
 pub fn candidates<'a>(paths: &'a [String], names: &[&str]) -> Vec<&'a str> {
     let names: Vec<String> = names.iter().map(|n| letters(n)).filter(|n| !n.is_empty()).collect();
     let mut ranked: Vec<(Rank, &str)> = paths
@@ -72,7 +59,6 @@ pub fn candidates<'a>(paths: &'a [String], names: &[&str]) -> Vec<&'a str> {
     ranked.into_iter().map(|(_, p)| p).collect()
 }
 
-/// A PNG that is square and at least `MIN_SIDE` pixels across, read from its header.
 pub fn usable(png: &[u8]) -> bool {
     let side = |at: usize| png.get(at..at + 4).map(|b| u32::from_be_bytes(b.try_into().unwrap()));
     png.starts_with(b"\x89PNG\r\n\x1a\n")
@@ -80,7 +66,6 @@ pub fn usable(png: &[u8]) -> bool {
         && matches!((side(16), side(20)), (Some(w), Some(h)) if w == h && w >= MIN_SIDE)
 }
 
-/// The URL of the first usable candidate, trying at most `TRIES`.
 pub fn find(
     paths: &[String],
     names: &[&str],
@@ -125,7 +110,6 @@ fn rank(path: &str, names: &[String]) -> Option<Rank> {
     })
 }
 
-/// `Some(false)` for an icon, `Some(true)` for a logo, `None` for anything else.
 fn kind(core: &str, in_icon_set: bool, names: &[String]) -> Option<bool> {
     let named = |suffix: &str| names.iter().any(|n| core.strip_prefix(n.as_str()) == Some(suffix));
     if (core.is_empty() && in_icon_set)
@@ -142,8 +126,6 @@ fn kind(core: &str, in_icon_set: bool, names: &[String]) -> Option<bool> {
     }
 }
 
-/// The stem's letters and digits without its size, and the size in pixels:
-/// `velotype-icon-256` is `velotypeicon` at 256, `128x128@2x` is empty at 256.
 fn split_size(stem: &str) -> (String, Option<u32>) {
     let (base, scale) = match stem.rsplit_once('@') {
         Some((base, s)) => match s.strip_suffix('x').and_then(|n| n.parse::<u32>().ok()) {
@@ -161,7 +143,6 @@ fn split_size(stem: &str) -> (String, Option<u32>) {
     (letters(&words.concat()), size)
 }
 
-/// `256` or `256x256` as 256.
 fn size_of(word: &str) -> Option<u32> {
     let side = word.split_once('x').map_or(word, |(w, h)| if w == h { w } else { "" });
     side.parse().ok()

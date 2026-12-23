@@ -1,25 +1,19 @@
-//! What is stored in place of a device ID and an address. Without the key
-//! nobody can tell which device or address a hash belongs to.
-
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
-/// 32 random bytes are 44 characters in base64 and 64 in hex.
-const MIN_KEY: usize = 32;
+const MIN_KEY_CHARS: usize = 32;
 
 pub struct Key(String);
 
 impl Key {
     pub fn new(secret: String) -> Option<Self> {
-        (secret.len() >= MIN_KEY).then_some(Self(secret))
+        (secret.len() >= MIN_KEY_CHARS).then_some(Self(secret))
     }
 
-    /// Different for each request, so two votes cannot be tied to one device.
     pub fn device(&self, request: u32, id: &str) -> String {
         self.hash(&["device", &request.to_string(), id])
     }
 
-    /// Different for each day, so two days cannot be tied to one network.
     pub fn network(&self, day: &str, network: &str) -> String {
         self.hash(&["network", day, network])
     }
@@ -38,7 +32,7 @@ mod tests {
     const DEVICE: &str = "3f2b8c1e-9d47-4a6b-8e15-0c7d2f9a4b63";
 
     fn key(fill: &str) -> Key {
-        Key::new(fill.repeat(MIN_KEY)).unwrap()
+        Key::new(fill.repeat(MIN_KEY_CHARS)).unwrap()
     }
 
     #[test]
@@ -55,6 +49,6 @@ mod tests {
     #[test]
     fn a_short_key_is_no_key() {
         assert!(Key::new(String::new()).is_none());
-        assert!(Key::new("k".repeat(MIN_KEY - 1)).is_none());
+        assert!(Key::new("k".repeat(MIN_KEY_CHARS - 1)).is_none());
     }
 }

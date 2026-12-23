@@ -1,9 +1,3 @@
-//! Everything here is plain Rust over `rustyard_core`: the Worker in
-//! `worker/` only fetches `index.json`, reads the request and writes the
-//! response. Search, records and ranking are the same code the CLI, the app
-//! and the site generator use, so they cannot drift apart. Requests, queries
-//! and bodies are never logged.
-
 pub mod data;
 pub mod mcp;
 
@@ -27,13 +21,10 @@ pub const OPENAPI: &str = "https://rustyard.store/api/v1/openapi.json";
 pub const MAX_QUERY_CHARS: usize = 200;
 pub const DEFAULT_LIMIT: usize = 20;
 pub const MAX_LIMIT: usize = 100;
-/// Features a search can need, and as many it can leave out.
 pub const MAX_FEATURES: usize = 10;
 pub const MAX_COMPARE_APPS: usize = 8;
 pub const MAX_COMPARE_FEATURES: usize = 30;
-/// MCP request bodies. One tool call fits in a few hundred bytes.
 pub const MAX_BODY: usize = 64 * 1024;
-/// Requests a minute per client, enforced by the Workers rate limiter.
 pub const RATE_LIMIT: u32 = 60;
 
 const CORS: [(&str, &str); 5] = [
@@ -121,7 +112,6 @@ fn unavailable() -> Response {
     error(503, "Registry data is not available right now. Try again in a minute.").header("retry-after", "60")
 }
 
-/// The headers every response has.
 fn finished(mut res: Response) -> Response {
     for (name, value) in CORS {
         res = res.header(name, value);
@@ -132,8 +122,7 @@ fn finished(mut res: Response) -> Response {
     res.header("x-content-type-options", "nosniff")
 }
 
-/// Who the rate limit counts against: the IPv4 address, or the /64 of an
-/// IPv6 address, since one IPv6 user usually holds a whole /64.
+// EXTERNAL: One IPv6 user usually holds a whole /64.
 pub fn limit_key(ip: Option<&str>) -> String {
     let Some(ip) = ip else { return "unknown".into() };
     match ip.parse::<std::net::Ipv6Addr>() {
@@ -168,7 +157,7 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
         if req.method == "POST" {
             return Ok(mcp::handle(req.body, req.protocol_version, data().ok()));
         }
-        // Stateless server: no SSE stream to open and no session to end.
+        // EXTERNAL: MCP has a server without an SSE stream or sessions answer GET and DELETE with 405.
         return Err(error(405, "Use POST for MCP requests.").header("allow", "POST, OPTIONS"));
     }
     if !matches!(req.method, "GET" | "HEAD") {
@@ -298,7 +287,6 @@ fn route(req: &Request, data: Option<&Index>) -> Result<Response, Response> {
     Err(error(404, &format!("Not found. See {DOCS}")))
 }
 
-/// Every value of a list parameter, given comma separated, repeated or both.
 fn list_param(url: &Url, name: &str) -> Vec<String> {
     url.query_pairs()
         .filter(|(k, _)| k == name)
@@ -306,8 +294,6 @@ fn list_param(url: &Url, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// The one path segment after `prefix`, percent-decoded. `Some(None)` when
-/// it is not valid UTF-8; `None` when `path` is not under `prefix`.
 fn segment(path: &str, prefix: &str) -> Option<Option<String>> {
     let rest = path.strip_prefix(prefix)?;
     if rest.is_empty() || rest.contains('/') {
@@ -325,8 +311,7 @@ pub fn parse_os(os: Option<&str>) -> Result<Option<Os>, String> {
     }
 }
 
-/// The filters `search_apps` takes besides `category`. `os_only` turns `os`
-/// from a ranking preference into a filter, so it needs `os`.
+/// `os_only` makes `os` a filter instead of a ranking preference, so it needs `os`.
 pub fn parse_filter(
     os: Option<Os>,
     os_only: bool,
@@ -354,7 +339,7 @@ fn parse_value<T: serde::de::DeserializeOwned>(value: Option<&str>, error: &str)
     }
 }
 
-/// `True` too: Python's requests sends booleans that way.
+// EXTERNAL: Python's requests sends booleans as `True` and `False`.
 pub fn parse_bool(value: Option<&str>, name: &str) -> Result<Option<bool>, String> {
     match value.map(str::to_ascii_lowercase).as_deref() {
         None | Some("") => Ok(None),
@@ -386,8 +371,6 @@ pub fn capped<'a>(value: &'a str, what: &str) -> Result<&'a str, String> {
     Ok(value)
 }
 
-/// The values given for a list, trimmed and without empty ones: at most
-/// `most`, each no longer than a query.
 pub fn listed(values: &[impl AsRef<str>], what: &str, most: usize) -> Result<Vec<String>, String> {
     let values: Vec<String> = values
         .iter()
@@ -462,7 +445,6 @@ pub fn list_categories(index: &Index) -> api::List<api::Category> {
     api::List::new(index, api::categories(index))
 }
 
-/// A category to list features for, as `list_features` takes it.
 pub fn feature_category(category: Option<&str>) -> Result<Option<String>, String> {
     match category {
         None | Some("") => Ok(None),
@@ -476,8 +458,6 @@ pub fn feature_category(category: Option<&str>) -> Result<Option<String>, String
     }
 }
 
-/// The same list as `features.json`, or the features that apply to apps of
-/// `category`.
 pub fn list_features(index: &Index, category: Option<&str>) -> api::List<api::FeatureRecord> {
     api::List::new(index, api::features_for(index, category))
 }
@@ -486,7 +466,6 @@ pub fn resolve_features(index: &Index, text: &str) -> Result<api::Resolution, St
     Ok(api::resolve(index, capped(text, "the text")?))
 }
 
-/// The app ids to compare, each once: 2 to [`MAX_COMPARE_APPS`].
 pub fn compared_ids(values: &[impl AsRef<str>]) -> Result<Vec<String>, String> {
     let mut ids = listed(values, "apps", MAX_COMPARE_APPS)?;
     let mut seen = std::collections::HashSet::new();
@@ -497,13 +476,12 @@ pub fn compared_ids(values: &[impl AsRef<str>]) -> Result<Vec<String>, String> {
     Ok(ids)
 }
 
-/// The apps with these ids, or the first id no app has.
+/// The error is the first id no app has.
 pub fn apps_by_id<'a>(index: &'a Index, ids: &[String]) -> Result<Vec<&'a App>, String> {
     ids.iter().map(|id| index.app(id).ok_or_else(|| id.clone())).collect()
 }
 
-/// `apps` side by side on the features named, or on every feature any of
-/// them has a claim for when none is named.
+/// With no `features`, compares every feature any of `apps` has a claim for.
 pub fn compare_apps(index: &Index, apps: &[&App], features: &[String]) -> Result<api::Comparison, String> {
     let features: Vec<_> = search::feature_ids(index, features)?
         .iter()
@@ -767,8 +745,6 @@ aliases = ["ai"]
         }
     }
 
-    /// The bundled index with a few features, and claims for some
-    /// terminals and editors.
     pub fn with_features() -> &'static Index {
         static INDEX: OnceLock<Index> = OnceLock::new();
         INDEX.get_or_init(|| {
@@ -1160,7 +1136,6 @@ aliases = ["ai"]
         assert_eq!(res.status, 503);
         assert_eq!(res.get("retry-after"), Some("60"));
         assert_eq!(res.get("cache-control"), Some("no-store"));
-        // The root and the docs pointer need no data.
         let root = Request {
             url: "https://api.rustyard.store/",
             ..req

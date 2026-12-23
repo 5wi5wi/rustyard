@@ -1,5 +1,3 @@
-//! The front page: the hero, the search and the catalog.
-
 use crate::about::{person_ld, rustyard_ld};
 use crate::cards::card;
 use crate::get_page::{install_command, install_systems};
@@ -23,8 +21,6 @@ use std::fmt::Write;
 
 const SEARCH_DATA: &str = r#"<script type="application/json" id="search-data">"#;
 
-/// The colour of a category's tile and of the pixel edge on its cards, the
-/// same as in the app.
 pub(super) fn ink(category: &str) -> &'static str {
     match category {
         "productivity" | "data" => "rust",
@@ -33,7 +29,6 @@ pub(super) fn ink(category: &str) -> &'static str {
     }
 }
 
-/// Categories by how many apps they hold, most first.
 fn categories(index: &Index) -> Vec<(&str, usize)> {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for app in &index.apps {
@@ -46,9 +41,6 @@ fn categories(index: &Index) -> Vec<(&str, usize)> {
     out
 }
 
-/// What the front page's search reads (crates/site-web): registry/index.json
-/// cut down to the fields `search::search` uses and those an [`Index`] needs, in
-/// the index's order. `<` is escaped so that no text can end the script element.
 fn search_data(index: &Index) -> String {
     let apps: Vec<Value> = index
         .apps
@@ -96,11 +88,10 @@ fn search_data(index: &Index) -> String {
     if !index.features.is_empty() {
         data["features"] = index.features.iter().map(search_feature).collect();
     }
+    // EXTERNAL: HTML ends a script element at `</script`, even inside a JSON string.
     data.to_string().replace('<', "\\u003c")
 }
 
-/// The words a query can name a feature by, and the categories it is about,
-/// which pick the chips each category offers.
 fn search_feature(f: &Feature) -> Value {
     let mut feature = json!({ "id": f.id, "name": f.name });
     if !f.aliases.is_empty() {
@@ -112,8 +103,6 @@ fn search_feature(f: &Feature) -> Value {
     feature
 }
 
-/// What search reads of a claim. The evidence is required but not read, so
-/// it is left empty.
 fn search_claim(c: &Claim) -> Value {
     let mut claim = json!({ "feature": c.feature, "state": c.state, "source": c.source, "evidence": "" });
     if !c.os.is_empty() {
@@ -122,11 +111,6 @@ fn search_claim(c: &Claim) -> Value {
     claim
 }
 
-/// The front page's download: a macOS, Windows and Linux switch made of
-/// radio buttons, so it needs no script, and for the system picked the
-/// download, the command that installs it and what it runs on. A system
-/// with a build for each kind of processor goes to /get/, which picks the
-/// one for the visitor's computer.
 fn install_cta(index: &Index) -> String {
     let systems = [(Os::Macos, "Mac"), (Os::Windows, "Windows"), (Os::Linux, "Linux")];
     let files = rustyard_downloads(index);
@@ -185,7 +169,6 @@ fn install_cta(index: &Index) -> String {
     )
 }
 
-/// The catalog in three numbers: apps, systems and the star count.
 fn stats(apps: usize) -> String {
     let mut out = format!(
         r##"<section class="stats shelf wrap" aria-label="The catalog in numbers"><div class="stat-row">
@@ -205,7 +188,6 @@ fn stats(apps: usize) -> String {
     out
 }
 
-/// The README's reasons, under the app's pitch.
 fn why_rustyard() -> String {
     format!(
         r#"<section id="why" class="why shelf wrap" aria-labelledby="why-title">
@@ -263,7 +245,6 @@ fn see_it(index: &Index) -> String {
 
 pub(super) fn home(index: &Index) -> String {
     let added = own_contributed();
-    // The app's order with nothing typed: all-Rust apps first, then by stars.
     let mut apps: Vec<&App> = index.apps.iter().collect();
     apps.sort_by(|a, b| {
         a.partial_rust()
@@ -349,7 +330,6 @@ pub(super) fn home(index: &Index) -> String {
         star_history(),
         search_data(index)
     );
-    // Who makes Rustyard, so search engines connect the names to it.
     let mut graph = vec![json!({
         "@type": "WebSite",
         "@id": format!("{SITE}/#website"),
@@ -368,18 +348,10 @@ pub(super) fn home(index: &Index) -> String {
     )
 }
 
-/// Under the catalog's count, for apps left out because no claim speaks of a
-/// feature pressed. crates/site-web fills it in, and hides it only from
-/// sight while it is empty, so screen readers keep it as a live region.
+// EXTERNAL: Screen readers announce a live region only if it was on the page, and not `hidden`, before its text changed.
 const UNKNOWN_LINE: &str = r#"<p id="unknown" class="unknown sr" aria-live="polite"><span></span> <button type="button" hidden>Show them too</button></p>
 "#;
 
-/// The Features menu in the catalog's bar, and the row under the categories
-/// that shows what was picked in it. The menu lists each feature some app is
-/// known to have, most known first, to narrow the catalog to apps known to
-/// have every one picked. That needs the search, so crates/site-web shows the
-/// menu once it has loaded, with the features the category picked offers and
-/// how many apps have each. `None` when no app is known to have a feature.
 fn feature_menu(index: &Index) -> Option<(String, String)> {
     let features = api::offered_features(index, None, None);
     if features.is_empty() {
@@ -472,10 +444,6 @@ mod tests {
         assert_eq!(html.matches(r#"<a class="swap""#).count(), SWAP_ROWS);
     }
 
-    /// The bundled index with registry/features.toml and every claims file
-    /// for an app in it, each checked against the app's manifest in the
-    /// registry: the bundled index is a snapshot, and claims follow an app
-    /// that has moved to another repository since.
     fn index_with_claims() -> Index {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         let registry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../registry");

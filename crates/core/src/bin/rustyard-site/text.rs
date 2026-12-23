@@ -1,12 +1,8 @@
-//! Registry values as words for a page: escaped, counted, dated and named.
-
 use rustyard_core::features::is_day;
 use rustyard_core::manifest::Kind;
 use rustyard_core::platform::Os;
 use rustyard_core::registry::App;
 
-/// Text for HTML, including attribute values. Descriptions come from other
-/// people's repositories.
 pub(super) fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -30,7 +26,6 @@ pub(super) fn stars(n: u64) -> String {
     }
 }
 
-/// `2026-04-06T19:24:18Z` as "Apr 6, 2026".
 pub(super) fn short_date(date: &str) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -45,7 +40,6 @@ pub(super) fn short_date(date: &str) -> Option<String> {
     Some(format!("{} {day}, {year}", MONTHS.get(month.checked_sub(1)?)?))
 }
 
-/// `text` with the registry's `day`, like `2026-12-19`, written "Dec 19, 2026".
 pub(super) fn with_date(text: &str, day: Option<&str>) -> String {
     match day.and_then(|d| Some((d, short_date(d)?))) {
         Some((day, shown)) => text.replace(day, &shown),
@@ -53,7 +47,6 @@ pub(super) fn with_date(text: &str, day: Option<&str>) -> String {
     }
 }
 
-/// When the app last changed: its latest release, else the last push.
 pub(super) fn updated_at(app: &App) -> Option<&str> {
     app.meta
         .released_at
@@ -62,7 +55,6 @@ pub(super) fn updated_at(app: &App) -> Option<&str> {
         .filter(|d| short_date(d).is_some())
 }
 
-/// A date the site's script (crates/site-web) rewrites as "3 days ago"; the plain date without it.
 pub(super) fn time(date: &str) -> String {
     format!(
         r#"<time datetime="{}" data-rel>{}</time>"#,
@@ -71,7 +63,6 @@ pub(super) fn time(date: &str) -> String {
     )
 }
 
-/// "terminal" as "Terminal".
 pub(super) fn category_name(c: &str) -> String {
     let mut chars = c.chars();
     chars
@@ -87,7 +78,6 @@ pub(super) fn app_count(n: usize) -> String {
     }
 }
 
-/// "a", "a and b", "a, b and c".
 pub(super) fn listed<S: AsRef<str>>(words: &[S]) -> String {
     match words {
         [] => String::new(),
@@ -99,7 +89,6 @@ pub(super) fn listed<S: AsRef<str>>(words: &[S]) -> String {
     }
 }
 
-/// `2026-04-06T19:24:18Z` as "April 2026".
 pub(super) fn month(date: &str) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "January",
@@ -128,7 +117,6 @@ pub(super) fn systems(app: &App) -> Vec<&'static str> {
         .collect()
 }
 
-/// The license, when GitHub recognises it.
 pub(super) fn license(app: &App) -> Option<&str> {
     app.meta
         .license
@@ -136,7 +124,6 @@ pub(super) fn license(app: &App) -> Option<&str> {
         .filter(|l| !l.is_empty() && !["NOASSERTION", "Other"].contains(l))
 }
 
-/// The project's own words, as one sentence without emoji.
 pub(super) fn plain(text: &str) -> String {
     let kept: String = text
         .chars()

@@ -1,23 +1,3 @@
-//! The New app check's look at a submitted app's source, at the release tag
-//! Rustyard would install. Each command is its own job, so that the one with
-//! the Anthropic key touches nothing of the app but text already collected:
-//!
-//! - `kept-reviews` fetches the source reviews earlier runs kept.
-//! - `clone` fetches each app's source and `crates` lists the crates its
-//!   programs were built with.
-//! - `sandbox` runs each app's Linux programs, cut off from everything.
-//! - `collect` picks the files Claude reads.
-//! - `inspect` runs the free checks: cargo-deny, the fixed rules and the build.
-//! - `source` has Claude read what `collect` picked, once every other check of
-//!   the pull request is clear. With `SOURCE_REVIEWS` set to a folder, it keeps
-//!   each review Claude finishes there and reuses it for the same release
-//!   instead of paying for it again.
-//!
-//! All read the apps from the `review` job's `review.json` (`source` from the
-//! one `rustyard-registry before-source` adds the free checks to) and find each one's
-//! clone in `<src-root>/<id>`. `inspect` and `source` write one part per app
-//! and check for the `verdict` job. Only `sandbox` runs any of the app's code.
-
 mod build;
 mod clone;
 mod collect;
@@ -36,7 +16,6 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::ExitCode;
 
-/// The fields of the `review` job's `AppReview` this needs.
 #[derive(Deserialize)]
 struct App {
     id: String,
@@ -45,7 +24,6 @@ struct App {
     checks: Vec<Prior>,
 }
 
-/// A check another job already ran.
 #[derive(Deserialize)]
 struct Prior {
     outcome: String,
@@ -68,13 +46,11 @@ pub struct File {
     sha256: Option<String>,
 }
 
-/// An id names folders, so only one that stays inside them is used.
 fn valid_id(id: &str) -> bool {
     let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-';
     !id.is_empty() && !id.starts_with('-') && id.bytes().all(plain)
 }
 
-/// The `verdict` job's `Part`.
 #[derive(Serialize)]
 struct Part {
     app: String,
@@ -92,10 +68,7 @@ pub struct Check {
 #[serde(rename_all = "snake_case")]
 pub enum Outcome {
     Pass,
-    /// Told to people who install the app, such as a crate with a known
-    /// vulnerability. It does not stop the listing.
     Noted,
-    /// Runs again with the check it waits for.
     Wait,
     Human,
     Fail,
@@ -258,7 +231,6 @@ async fn review_all(review: &str, files: &str, out: &str) -> Result<(), String> 
     write_json(out, &parts)
 }
 
-/// What another check of the pull request holds the source review back for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Held {
     Failed,
@@ -266,9 +238,6 @@ enum Held {
     Undecided,
 }
 
-/// Claude is paid for, and a pull request merges as a whole, so Claude reads
-/// none of its apps until every other check of them all is clear. A maintainer
-/// who `accepted` what needs one, with the `merge` label, lets it through.
 fn held<'a>(checks: impl Iterator<Item = &'a Prior> + Clone, accepted: bool) -> Option<Held> {
     let any = |o: &str| checks.clone().any(|c| c.outcome == o);
     if any("fail") {
@@ -282,9 +251,6 @@ fn held<'a>(checks: impl Iterator<Item = &'a Prior> + Clone, accepted: bool) -> 
     }
 }
 
-/// The check for an app Claude does not read now, if it does not: another
-/// check holds it back, an `earlier` review of the same release stands in for
-/// it, or the workflow says why not (`limit`).
 fn gate(held: Option<Held>, limit: Option<&str>, earlier: Option<Check>) -> Option<Check> {
     let not_run = |why: &str| Some(Check::new(SOURCE, Outcome::Human, format!("Not run: {why}")));
     match held {
@@ -308,8 +274,6 @@ impl Check {
     }
 }
 
-/// Text from the source or a tool, safe in a comment: no markup, links or
-/// mentions of its own.
 pub fn plain(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {

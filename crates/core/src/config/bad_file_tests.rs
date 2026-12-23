@@ -1,6 +1,3 @@
-//! A config.toml that does not parse is kept as config.toml.bad, so the next
-//! save cannot lose what the user wrote.
-
 use super::*;
 
 fn bad_file(paths: &Paths) -> std::path::PathBuf {
@@ -72,7 +69,6 @@ fn a_good_or_missing_config_has_no_note() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Field by field, since a config that failed to load may carry a marker.
 fn assert_default_settings(c: &Config) {
     let d = Config::default();
     assert_eq!(c.theme, d.theme);
@@ -84,7 +80,6 @@ fn assert_default_settings(c: &Config) {
     assert_eq!(c.star_asked, d.star_asked);
 }
 
-/// Saving must fail, name config.toml, and leave its bytes as `original`.
 fn assert_save_refused(config: &Config, paths: &Paths, original: &[u8]) {
     let saved = config.save(paths);
     assert_eq!(
@@ -101,7 +96,7 @@ fn assert_save_refused(config: &Config, paths: &Paths, original: &[u8]) {
 fn a_config_that_cannot_be_opened_is_noted() {
     let dir = crate::archive::tests::temp_dir("config-unopenable");
     let paths = Paths::under(dir.clone());
-    // Reading a directory fails on every platform, and not with NotFound.
+    // EXTERNAL: reading a directory fails on every platform, and not with NotFound.
     std::fs::create_dir_all(&paths.config_file).unwrap();
 
     let (config, note) = Config::load_noting(&paths);
@@ -122,7 +117,6 @@ fn save_is_refused_after_a_config_could_not_be_opened_even_once_it_can() {
     let mut config = Config::load(&paths);
     let (mut noted, _) = Config::load_noting(&paths);
 
-    // The lock is gone by the time the user changes a setting.
     std::fs::remove_dir(&paths.config_file).unwrap();
     let original = b"# mine\r\ntheme = \"light\"\nuse_package_managers = false\n";
     std::fs::write(&paths.config_file, original).unwrap();
@@ -131,7 +125,6 @@ fn save_is_refused_after_a_config_could_not_be_opened_even_once_it_can() {
     assert_save_refused(&config, &paths, original);
     noted.theme = ThemeChoice::Dark;
     assert_save_refused(&noted, &paths, original);
-    // The settings screen may save a copy.
     assert_save_refused(&config.clone(), &paths, original);
     std::fs::remove_dir_all(dir).ok();
 }
@@ -143,7 +136,6 @@ fn save_is_refused_when_a_bad_config_could_not_be_copied() {
     std::fs::create_dir_all(paths.config_file.parent().unwrap()).unwrap();
     let original = b"use_package_managers = false\r\ntheme = 42\n";
     std::fs::write(&paths.config_file, original).unwrap();
-    // A directory in the way makes the copy fail.
     std::fs::create_dir(bad_file(&paths)).unwrap();
 
     let (mut config, note) = Config::load_noting(&paths);
@@ -155,7 +147,6 @@ fn save_is_refused_when_a_bad_config_could_not_be_copied() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The names of every kept copy beside config.toml, sorted.
 fn kept_files(paths: &Paths) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(paths.config_file.parent().unwrap())
         .unwrap()
@@ -166,8 +157,6 @@ fn kept_files(paths: &Paths) -> Vec<String> {
     names
 }
 
-/// Puts `bytes` in config.toml, loads it, and checks that the copy is in
-/// `kept` and that the note names that file.
 fn assert_kept_as(paths: &Paths, bytes: &[u8], kept: &str) -> Config {
     std::fs::write(&paths.config_file, bytes).unwrap();
     let (config, note) = Config::load_noting(paths);
@@ -177,7 +166,6 @@ fn assert_kept_as(paths: &Paths, bytes: &[u8], kept: &str) -> Config {
     assert_eq!(String::from_utf8_lossy(&copy), String::from_utf8_lossy(bytes), "{kept}");
     let note = note.expect("an unreadable config must be noted");
     let file = file.display().to_string();
-    // config.toml.bad also begins config.toml.bad2, so look at what follows.
     let named = note
         .split_once(&file)
         .is_some_and(|(_, rest)| !rest.starts_with(|c: char| c.is_ascii_digit()));
@@ -197,7 +185,6 @@ fn a_second_bad_config_does_not_replace_the_kept_one() {
 
     let config = assert_kept_as(&paths, FIRST, "config.toml.bad");
     config.save(&paths).unwrap();
-    // The user edits the new file by hand and mistypes.
     let config = assert_kept_as(&paths, SECOND, "config.toml.bad2");
     config.save(&paths).unwrap();
 
@@ -226,7 +213,6 @@ fn a_third_bad_config_replaces_neither_kept_one() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Rustyard loads its settings more than once per start.
 #[test]
 fn loading_the_same_bad_config_again_makes_no_new_file() {
     let dir = crate::archive::tests::temp_dir("config-same-bad");

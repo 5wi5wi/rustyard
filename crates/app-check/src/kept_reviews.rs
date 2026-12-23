@@ -1,15 +1,9 @@
-//! Fetches the source reviews the newest earlier New app check of a pull
-//! request kept, so that Claude is not paid to read the same release twice.
-//! Without any, or when GitHub does not answer, the folder stays empty and
-//! Claude reads again.
-
 use crate::download::Folder;
 use serde::Deserialize;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// A pull request can change its own `pull_request` workflows and upload an
-/// artifact with any name. A `pull_request_target` run always uses main's.
+// EXTERNAL: a pull request can change its own `pull_request` workflows and upload an artifact with any name. A `pull_request_target` run always uses main's.
 const TRUSTED: (&str, &str) = ("pull_request_target", ".github/workflows/review.yml");
 
 #[derive(Deserialize)]

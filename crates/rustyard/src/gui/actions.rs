@@ -1,6 +1,5 @@
 use super::*;
 
-/// Apps that take over old names: the app, the names, and how.
 type Takeovers = Vec<(String, Vec<String>, NameMode)>;
 
 impl Rustyard {
@@ -50,12 +49,10 @@ impl Rustyard {
         std::thread::spawn(move || {
             let step = |i: usize, s: Step| drop(tx.unbounded_send(Message::Step(run, i, s)));
             let mut results = Vec::new();
-            // What went wrong with old names, said once each.
             let mut notes: Vec<String> = Vec::new();
             let blocked = jobs.iter().any(|(.., t)| t.is_some()).then(replace::blocked).flatten();
             let report = |i: usize| {
                 let mut last = None;
-                // The card shows bytes too, not only the progress window.
                 let mut card = throttled(&jobs[i].0.id, |m| drop(tx.unbounded_send(m)));
                 move |p: Progress| {
                     card(p.clone());
@@ -108,11 +105,6 @@ impl Rustyard {
         Task::run(rx, |m| m)
     }
 
-    /// How to install `plans` without asking, when nothing about them needs
-    /// a word from the user: each is a verified download or comes from a
-    /// package manager, needs no administrator, and is not a brand-new
-    /// project. `None` when the dialog should ask instead, as it should for
-    /// Replace when an app would leave its old names alone.
     pub(super) fn no_questions(
         &self,
         plans: &[Plan],
@@ -143,8 +135,6 @@ impl Rustyard {
         Some((!pathenv::bin_on_path(&self.paths), takeovers))
     }
 
-    /// Start updates for apps with auto-update on. Plans that cannot run
-    /// unattended are left for the user on My apps.
     pub(super) fn auto_update(&mut self) -> Task<Message> {
         let apps: Vec<App> = self
             .pending
@@ -183,8 +173,7 @@ impl Rustyard {
         let (url, index) = (self.config.registry_url.clone(), self.index.clone());
         watch(
             move |report| {
-                // The index in memory can be an hour old: go to the newest
-                // release. Homebrew installs what it has whatever this says.
+                // EXTERNAL: `brew upgrade` installs the version in its own cask or formula and cannot be asked for another.
                 let release = self_update::newest(&paths, &url, &index, &release);
                 self_update::update(
                     &release,
@@ -272,7 +261,6 @@ impl Rustyard {
         self.update(close)
     }
 
-    /// After an uninstall, or after Rustyard stopped managing `id`.
     fn receipt_gone(&mut self, id: &str, res: Result<String, String>) -> Task<Message> {
         self.busy.remove(id);
         self.plans.remove(id);
@@ -296,7 +284,6 @@ impl Rustyard {
         true
     }
 
-    /// Remember the answer, so the offer is made once.
     pub(super) fn answer_start_menu(&mut self) {
         self.config.start_menu_answered = true;
         self.save_config();
@@ -320,14 +307,11 @@ impl Rustyard {
         work(move || plan(&app), move |r| Message::Planned(id.clone(), r))
     }
 
-    /// Works out how to install an app, or to update it the way it was
-    /// installed. Runs off the window's thread.
     pub(super) fn planner(&self) -> impl Fn(&App) -> Result<Plan, String> + Send + 'static {
         let (host, config, installed) = (self.host.clone(), self.config.clone(), self.receipts.clone());
         let (pulled, present) = (self.index.blocked.clone(), self.present.clone());
         move |app| {
             let receipt = installed.iter().find(|r| r.id == app.id());
-            // It can be gone since the scan.
             if receipt.is_none()
                 && let Some(here) = present.iter().find(|p| p.id == app.id())
                 && here.manager.has_installed(&here.package)
@@ -622,9 +606,6 @@ impl Rustyard {
                     self.notify(errors.join("\n"), true);
                 }
                 if !ok.is_empty() {
-                    // An app with its own installer finishes outside Rustyard,
-                    // so there is nothing yet for the old name to open.
-                    // Nor does an app found only in the app menu have an old name.
                     let rows: Vec<takeover::Row> = ok
                         .iter()
                         .map(|p| {
@@ -763,7 +744,6 @@ impl Rustyard {
                 self.refresh_updates();
                 let watching = self.run.as_ref().is_some_and(|r| r.id == run && !r.hidden);
                 if let Some(r) = self.run.as_mut().filter(|r| r.id == run) {
-                    // The rows already say what failed.
                     r.summary = Some((hint.clone(), notes.clone()));
                 }
                 if !watching {
@@ -880,7 +860,6 @@ impl Rustyard {
             }
             Message::Scan => {
                 let (index, host) = (self.index.clone(), self.host.clone());
-                // On its own: package managers can take seconds to answer.
                 let present = work(move || oxidize::installed(&index.apps, &host), Message::Present);
                 let index = self.index.clone();
                 let programs = work(
@@ -906,7 +885,6 @@ impl Rustyard {
             }
             Message::Present(present) => {
                 self.present = present;
-                // Plans made before may be to install what is already here.
                 self.plans.clear();
                 return self.detail.clone().map_or_else(Task::none, |id| self.plan(id));
             }
@@ -972,7 +950,6 @@ impl Rustyard {
                     Message::SelfInstalled,
                 );
             }
-            // Hand over to the installed copy, so the Start menu one is what runs.
             Message::SelfInstalled(Ok(exe)) => {
                 self.answer_start_menu();
                 if std::process::Command::new(&exe).spawn().is_ok() {
@@ -1001,7 +978,6 @@ impl Rustyard {
                 }
                 match r {
                     Ok(()) => self.own_update = OwnUpdate::Done,
-                    // The banner has the whole story; this reaches other pages.
                     Err(_) => {
                         self.own_update = OwnUpdate::Idle;
                         self.notify("Rustyard was not updated. My apps shows what went wrong.", true);
@@ -1052,7 +1028,6 @@ impl Rustyard {
     }
 }
 
-/// What to know about an app once it is installed, if anything.
 fn after(r: &Receipt, app: &App) -> Option<String> {
     let latest = app.meta.latest_version.as_deref();
     if let Some(behind) = latest.and_then(|l| install::behind(r, l)) {
@@ -1065,10 +1040,6 @@ fn after(r: &Receipt, app: &App) -> Option<String> {
     }
 }
 
-/// How a run went, in one line: what happened, and what to do now (with a
-/// leading space, or empty). The toast shows both; the progress window,
-/// whose rows say what happened, only the second. `before` is the receipts
-/// as they were, to tell an update that changed nothing.
 fn summary(
     installed: &[Receipt],
     failed: &[(String, String)],
@@ -1143,12 +1114,9 @@ fn already_newest(r: &Receipt) -> String {
     }
 }
 
-/// Let the installed app take over `names`. Returns what to tell the user when
-/// the names do not open it everywhere; `blocked` is [`replace::blocked`].
 fn rename_note(paths: &Paths, app: &App, names: &[String], mode: NameMode, blocked: Option<&str>) -> Option<String> {
     match replace::apply(paths, app, names, mode) {
         Err(e) => Some(e.to_string()),
-        // Done, but a shell will not see it yet.
         Ok(m) if blocked == Some(m.as_str()) => Some(short_blocked()),
         Ok(_) => None,
     }
@@ -1171,7 +1139,6 @@ fn take_over(
     note
 }
 
-/// The PowerShell warning, short enough to sit under a list.
 pub(super) fn short_blocked() -> String {
     "PowerShell blocks profile scripts here, so the old names still open the old programs there.".into()
 }

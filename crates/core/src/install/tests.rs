@@ -54,7 +54,6 @@ fn finds_programs() {
         find_executables(&app(&[]), &win, Os::Windows),
         [PathBuf::from("t/tool.exe")]
     );
-    // Named binaries win even without an executable bit.
     let named = [ex("t/rg", false), ex("t/other", true)];
     assert_eq!(
         find_executables(&app(&["rg"]), &named, Os::Linux),
@@ -96,10 +95,8 @@ fn publisher_checksum_is_checked_next_to_the_digest() {
         verify_with(&both, Some(&sums), "f", &h).unwrap(),
         Verification::PublisherChecksum
     );
-    // The digest agrees, but the publisher's file does not: refused.
     let other = format!("{}  f\n", "b".repeat(64));
     assert!(verify_with(&both, Some(&other), "f", &h).is_err());
-    // A file that could not be read is no check, and the plan promised one.
     let got = verify_with(&both, None, "f", &h).unwrap();
     assert_eq!(got, Verification::GithubDigest);
     let only_file = Check {
@@ -108,7 +105,6 @@ fn publisher_checksum_is_checked_next_to_the_digest() {
     };
     let got = verify_with(&only_file, None, "f", &h).unwrap();
     assert!(keeps_promise(Verification::PublisherChecksum, got, "f").is_err());
-    // Fetched while downloading, compared after: a pin never fetches.
     let pinned = Check {
         pinned: Some(h.clone()),
         ..both
@@ -168,7 +164,6 @@ fn plans_from_index_without_network() {
     let host = host(Os::Linux, &[]);
     let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert_eq!(p.version, "v1.2.0");
-    // Pulled releases are refused, by version, by digest or as a whole app.
     let block = |versions: &[&str], sha256: &[&str]| crate::policy::Block {
         app: "tool".into(),
         versions: versions.iter().map(|v| v.to_string()).collect(),
@@ -189,9 +184,6 @@ fn plans_from_index_without_network() {
     };
     let mac = Host::with_managers(mac_arm, vec![]);
     assert!(plan(&a, &mac, &Config::default(), &[]).is_err());
-    // With Cargo available and a crate in the registry, building from source is
-    // the fallback. The name in Cargo.toml alone is not enough: that crate can
-    // be someone else's.
     a.meta.crate_name = Some("tool".into());
     let mac_cargo = Host::with_managers(mac_arm, vec![Manager::Cargo, Manager::CargoBinstall]);
     assert!(plan(&a, &mac_cargo, &Config::default(), &[]).is_err());
@@ -201,7 +193,6 @@ fn plans_from_index_without_network() {
     };
     assert!(plan(&a, &mac_cargo, &with_cargo, &[]).is_err());
     a.manifest.packages.insert("cargo".into(), "tool".into());
-    // A release-only route in the registry stays release-only.
     let mut release_only = a.clone();
     release_only.manifest.install.insert(
         Os::Macos,
@@ -270,13 +261,11 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     let link = paths.bin.join(&name);
     assert_eq!(fs::read_to_string(&link).unwrap(), "two");
 
-    // An app that updates itself replaces its own file, where it was started.
     let own = paths.apps.join(app.id()).join(&name);
     fs::remove_file(&own).unwrap();
     fs::write(&own, "updated itself").unwrap();
     install("two").unwrap();
 
-    // The user puts their own program there.
     fs::remove_file(&link).unwrap();
     fs::write(&link, "own").unwrap();
     assert!(install("three").unwrap_err().0.contains("was changed"));
@@ -285,17 +274,14 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     assert_eq!(fs::read_to_string(&link).unwrap(), "own");
     assert!(!paths.apps.join(app.id()).exists());
 
-    // Without that, everything goes, also what an update had to leave.
     fs::remove_file(&link).unwrap();
     let r = install("four").unwrap();
     let left = paths.apps.join(format!(".{}.old-123", app.id()));
     let mine = paths.apps.join(format!(".{}.old-mine", app.id()));
     fs::create_dir_all(&left).unwrap();
     fs::create_dir_all(&mine).unwrap();
-    // A program that was running during an update was moved aside in bin.
     let running = paths.bin.join("tool.old-1797530285");
     fs::write(&running, "two").unwrap();
-    // The user's own backups look much the same, dated or not.
     let backups = ["tool.old-1", "tool.old-20261217193000"].map(|n| paths.bin.join(n));
     for b in &backups {
         fs::write(b, "own").unwrap();
@@ -304,7 +290,6 @@ fn someone_elses_program_is_never_removed_or_overwritten() {
     fs::create_dir_all(&folder).unwrap();
     assert!(uninstall(&r, &paths, false).unwrap().kept.is_empty());
     assert!(!link.exists() && !left.exists() && mine.exists());
-    // Only Windows needs to move programs aside, so elsewhere it is not ours.
     assert_eq!(running.exists(), !cfg!(windows));
     assert!(backups.iter().all(|b| b.exists()) && folder.exists());
     fs::remove_dir_all(dir).ok();
@@ -439,7 +424,6 @@ fn package_installs_update_through_their_manager() {
     );
     assert!(!unattended(&p), "a package manager never runs unasked");
 
-    // The manager installed an older version than the release.
     let old = Receipt {
         version: "1.5.0".into(),
         ..r.clone()
@@ -458,7 +442,6 @@ fn package_installs_update_through_their_manager() {
     );
     assert!(updates(&index, std::slice::from_ref(&old)).len() == 1, "still offered");
 
-    // Without the manager it does not fall back to a second copy.
     let gone = Host::with_managers(mac_arm, vec![]);
     let err = plan_for(&a, &gone, &Config::default(), Some(&r), &[]).unwrap_err();
     assert!(err.0.contains("not available on this computer"), "{err}");
@@ -604,21 +587,17 @@ fn the_chosen_manager_is_used_when_it_has_the_app() {
     let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
     let p = plan_with(&packaged(&[]), &h, &with(Manager::Apt), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::Apt, "tool", false)));
-    // APT does the checking; the receipt keeps the newest known release.
     assert_eq!(p.version, "v2.0.0");
     assert_eq!(p.verification, Verification::PackageManager);
     assert!(p.elevated && !unattended(&p));
-    // It is used even if other managers are only allowed as a fallback.
     let only = Config {
         use_package_managers: false,
         ..with(Manager::Apt)
     };
     assert!(via(&plan_with(&packaged(&[]), &h, &only, ALL).unwrap()).is_some());
-    // Choosing Homebrew covers its apps too.
     let mac = host(Os::Macos, &[Manager::Homebrew, Manager::HomebrewCask]);
     let p = plan_with(&packaged(&[]), &mac, &with(Manager::Homebrew), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::HomebrewCask, "tool-app", false)));
-    // Where it has both, windowed programs come as Mac apps.
     let mut both = packaged(&[]);
     both.manifest.packages.insert("homebrew".into(), "tool".into());
     for (gui, pkg) in [(false, "tool"), (true, "tool-app")] {
@@ -626,7 +605,6 @@ fn the_chosen_manager_is_used_when_it_has_the_app() {
         let p = plan_with(&both, &mac, &with(Manager::Homebrew), ALL).unwrap();
         assert_eq!(via(&p).unwrap().1, pkg);
     }
-    // A crate for another system is not built here.
     both.manifest.packages.insert("cargo".into(), "tool".into());
     both.meta.platforms = vec![Os::Linux];
     assert!(plan_with(&both, &host(Os::Macos, &[Manager::Cargo]), &with(Manager::Cargo), ALL).is_err());
@@ -655,7 +633,6 @@ fn falls_back_and_says_so() {
         note(&h, Manager::Apt, &|_, _| false),
         "APT on this computer does not have Tool. It will be downloaded directly instead."
     );
-    // No download for this system: another manager, named, if that is allowed.
     let win = host(Os::Windows, &[Manager::Winget, Manager::Scoop]);
     let p = plan_with(&a, &win, &with(Manager::Scoop), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::Winget, "A.Tool", false)));
@@ -675,7 +652,6 @@ fn falls_back_and_says_so() {
     );
 }
 
-/// `[install.macos]` with a release pattern.
 fn release_route(a: &mut App, pattern: &str) {
     let text = format!("type = \"github-release\"\nasset_pattern = \"{pattern}\"");
     a.manifest.install.insert(Os::Macos, toml::from_str(&text).unwrap());
@@ -686,15 +662,11 @@ fn a_release_route_without_a_file_does_not_fall_back() {
     let mut a = packaged(&[]);
     a.manifest.packages.insert("cargo".into(), "tool".into());
     let mac = host(Os::Macos, &[Manager::CargoBinstall, Manager::Cargo]);
-    // Without a route, the same app falls back to a package manager.
     let p = plan_with(&a, &mac, &Config::default(), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::CargoBinstall, "tool", false)));
-    // A route names the source, so its missing file is an error.
     release_route(&mut a, "tool-*-apple-darwin.tar.gz");
     let e = plan_with(&a, &mac, &Config::default(), ALL).unwrap_err().0;
     assert!(e.contains("cannot be installed here"), "{e}");
-    // A pattern that matches more than one file is the registry's mistake,
-    // and is an error too.
     for name in ["tool-macos-cli.tar.gz", "tool-macos-gui.tar.gz"] {
         a.meta.assets.push(Asset {
             name: name.into(),
@@ -722,7 +694,6 @@ fn crates_are_not_offered_for_other_systems() {
             assert!(p.is_err(), "{os:?} {m:?}: {p:?}");
         }
     }
-    // Where the index has no platforms, a crate the registry names is enough.
     a.meta.platforms.clear();
     let p = plan_with(&a, &host(Os::Macos, &cargo), &Config::default(), ALL).unwrap();
     assert_eq!(via(&p), Some((Manager::CargoBinstall, "tool", false)));
@@ -732,13 +703,10 @@ fn crates_are_not_offered_for_other_systems() {
 fn updates_stay_with_what_installed_the_app() {
     let a = packaged(&[]);
     let h = host(Os::Linux, &[Manager::Apt, Manager::Cargo]);
-    // Downloaded, then the user chose a manager.
     let direct = receipt(Method::Managed { format: Format::TarGz });
     let p = plan_for(&a, &h, &with(Manager::Apt), Some(&direct), &[]).unwrap();
     assert_eq!(via(&p), None);
     assert!(p.notes.is_empty() && unattended(&p));
-    // From a manager, then the user went back to direct downloads. The name
-    // in the receipt counts, also when the registry has changed since.
     let apt = receipt(Method::Package {
         manager: Manager::Apt,
         package: "tool-old".into(),
@@ -749,10 +717,8 @@ fn updates_stay_with_what_installed_the_app() {
         assert_eq!(via(&p), Some((Manager::Apt, "tool-old", true)));
         assert!(!unattended(&p));
     }
-    // The manager is gone: nothing else takes over.
     let e = plan_for(&a, &host(Os::Linux, &[]), &Config::default(), Some(&apt), &[]).unwrap_err();
     assert!(e.0.contains("installed with APT"), "{e}");
-    // A download never turns into a package behind the user's back.
     let mut moved = a.clone();
     moved.meta.assets.clear();
     moved.meta.assets.push(Asset {
@@ -772,7 +738,6 @@ fn updates_stay_with_what_installed_the_app() {
 fn uninstall_asks_the_manager_in_the_receipt() {
     let dir = crate::archive::tests::temp_dir("pkg-remove");
     let paths = Paths::under(dir.clone());
-    // A name no manager accepts shows which path is taken without running it.
     let r = receipt(Method::Package {
         manager: Manager::Apt,
         package: "--bad".into(),
@@ -814,7 +779,6 @@ fn stopping_to_manage_an_app_leaves_it_to_its_package_manager() {
     };
     let mut r = receipt(Method::Package {
         manager: Manager::Apt,
-        // Asking a manager for this fails, so nothing here asked one.
         package: "--bad".into(),
         installed_by: Some(InstalledBy::User),
     });
@@ -851,8 +815,6 @@ fn a_failed_swap_keeps_the_old_version() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// A virus scanner holding a new file must not fail the update after the new
-/// files are in place.
 #[cfg(windows)]
 #[test]
 fn swaps_in_files_that_are_open() {
@@ -882,7 +844,6 @@ fn an_install_stopped_before_its_receipt_is_finished_next_time() {
     let host = Host::with_managers(Platform::current().unwrap(), Vec::new());
     let name = format!("tool{}", host.platform.exe_suffix());
     let app = app(&["tool"]);
-    // Placing without saving the receipt is what a crash in between leaves.
     let place_only = |data: &str| {
         let content = dir.join("content");
         fs::create_dir_all(&content).unwrap();
@@ -899,19 +860,15 @@ fn an_install_stopped_before_its_receipt_is_finished_next_time() {
     let link = paths.bin.join(&name);
     let pending = paths.receipts.join("tool.pending");
 
-    // A first install.
     place_only("one").unwrap();
     assert!(receipts::load(&paths, "tool").is_none() && pending.exists());
     install("two").unwrap();
     assert!(!pending.exists());
 
-    // An update; on Windows the copy in bin is already new.
     place_only("three").unwrap();
     install("four").unwrap();
     assert_eq!(fs::read_to_string(&link).unwrap(), "four");
 
-    // Stopped between the folder and the copy in bin, which only Windows
-    // makes; elsewhere it is a link into the folder.
     place_only("five").unwrap();
     if cfg!(windows) {
         fs::remove_file(&link).unwrap();
@@ -920,14 +877,12 @@ fn an_install_stopped_before_its_receipt_is_finished_next_time() {
     install("six").unwrap();
     assert_eq!(fs::read_to_string(&link).unwrap(), "six");
 
-    // It never makes someone else's file Rustyard's.
     place_only("seven").unwrap();
     fs::remove_file(&link).unwrap();
     fs::write(&link, "own").unwrap();
     assert!(install("eight").unwrap_err().0.contains("was changed"));
     assert_eq!(fs::read_to_string(&link).unwrap(), "own");
 
-    // Nor a folder that is no longer what was put there.
     let fresh = Paths::under(dir.join("fresh"));
     let content = dir.join("content");
     fs::create_dir_all(&content).unwrap();
@@ -995,7 +950,6 @@ fn an_install_error_names_the_path() {
     let host = host(Os::Linux, &[]);
     let p = plan(&a, &host, &Config::default(), &[]).unwrap();
     assert!(matches!(p.action, Action::Download { .. }));
-    // Staging is a file, so its folder cannot be made.
     let dir = crate::archive::tests::temp_dir("error-path");
     let mut paths = Paths::under(dir.clone());
     paths.staging = dir.join("staging-is-a-file");

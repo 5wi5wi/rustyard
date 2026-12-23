@@ -1,21 +1,3 @@
-//! The installation engine: one plan → execute → receipt pipeline behind a
-//! single Install / Update / Open / Uninstall interface, whatever the
-//! underlying distribution mechanism is.
-//!
-//! 1. [`plan`] decides *how* to install on this machine, deterministically:
-//!    the package manager chosen in the settings, if it has the application →
-//!    manifest override → best GitHub release asset → an installed package
-//!    manager → building from source with Cargo. Updates stay with whatever
-//!    installed the application ([`plan_for`]). Nothing is downloaded or
-//!    changed yet; the plan is shown to the user for explicit approval.
-//! 2. [`execute`] downloads into a private staging directory ([`fetch`]),
-//!    then verifies the checksum, extracts safely, swaps the result into
-//!    place atomically and writes a receipt listing every file it created
-//!    ([`complete`]). [`fetch_ahead`] downloads for several apps at once and
-//!    hands them back one by one, in order.
-//! 3. [`uninstall`] removes exactly the files in the receipt, and only if
-//!    they are inside Rustyard's own directories.
-
 mod ahead;
 #[cfg(test)]
 mod finish_tests;
@@ -77,7 +59,6 @@ pub enum Progress {
     Failed(String),
 }
 
-/// Removes the staging directory however the install ends.
 pub(crate) struct Cleanup(pub(crate) PathBuf);
 impl Drop for Cleanup {
     fn drop(&mut self) {
@@ -85,15 +66,11 @@ impl Drop for Cleanup {
     }
 }
 
-/// A staging folder this old belongs to an install that was killed, closed
-/// or crashed, which `Cleanup` never saw end.
 const STAGE_MAX_AGE: u64 = 24 * 60 * 60;
-/// How long an installer stays after it was opened, to be run again.
 const INSTALLER_MAX_AGE: u64 = 7 * 24 * 60 * 60;
 
 /// Delete staging folders interrupted installs left behind and installers
-/// kept long enough. Costs two directory listings, so it runs before every
-/// install and self-update.
+/// kept long enough.
 pub fn tidy(paths: &Paths) {
     tidy_at(paths, receipts::now());
 }
@@ -101,16 +78,12 @@ pub fn tidy(paths: &Paths) {
 fn tidy_at(paths: &Paths, now: u64) {
     let old = |time: u64, max: u64| now.saturating_sub(time) > max;
     for e in fs::read_dir(&paths.staging).into_iter().flatten().flatten() {
-        // `<id>-<pid>-<number>-<time>`, as `stage` names them, or without the
-        // number, as the self-update does.
         let started = e.file_name().to_str().and_then(|n| n.rsplit('-').next()?.parse().ok());
         if started.is_some_and(|t| old(t, STAGE_MAX_AGE)) {
             let _ = remove_path(&e.path());
         }
     }
     for e in fs::read_dir(&paths.downloads).into_iter().flatten().flatten() {
-        // The installer keeps the time it was downloaded when it is moved
-        // here; a folder without one is dated by itself.
         let modified = |m: std::io::Result<fs::Metadata>| m.ok()?.modified().ok();
         let newest = fs::read_dir(e.path())
             .into_iter()
@@ -141,18 +114,13 @@ fn sanitize_file_name(name: &str) -> String {
     if s.is_empty() { "download".into() } else { s }
 }
 
-/// The publisher checksum file, fetched on its own thread while the download
-/// runs, so checking the download costs no extra round trip at the end.
 pub(crate) struct ChecksumFetch(Option<JoinHandle<Option<String>>>);
 
 impl ChecksumFetch {
     pub(crate) fn start(check: &Check) -> Self {
-        // A registry pin decides alone; the file is not read then.
         let url = check.checksum_file.as_ref().filter(|_| check.pinned.is_none());
         ChecksumFetch(url.map(|(url, _)| {
             let url = url.clone();
-            // One retry: a dropped connection should not cost the user a
-            // whole download.
             thread::spawn(move || {
                 net::get_text(&url)
                     .or_else(|_| {
@@ -164,14 +132,12 @@ impl ChecksumFetch {
         }))
     }
 
-    /// Check the finished download, with the rules of [`verify_with`].
     pub(crate) fn verify(self, check: &Check, original_name: &str, actual: &str) -> Result<Verification> {
         let text = self.0.and_then(|h| h.join().ok().flatten());
         verify_with(check, text.as_deref(), original_name, actual)
     }
 }
 
-/// `checksum_text`: the publisher checksum file, if it could be read.
 fn verify_with(check: &Check, checksum_text: Option<&str>, original_name: &str, actual: &str) -> Result<Verification> {
     let mismatch = || {
         Error::new(format!(
@@ -205,8 +171,6 @@ fn verify_with(check: &Check, checksum_text: Option<&str>, original_name: &str, 
     Ok(result)
 }
 
-/// The user, or the rule for automatic updates, agreed to a download that
-/// would be checked. Without the check it is a different agreement.
 fn keeps_promise(planned: Verification, actual: Verification, file_name: &str) -> Result<()> {
     if planned.is_verified() && !actual.is_verified() {
         bail!(
@@ -216,7 +180,6 @@ fn keeps_promise(planned: Verification, actual: Verification, file_name: &str) -
     Ok(())
 }
 
-/// An install or update that worked.
 #[derive(Debug, Clone)]
 pub struct Installed {
     pub receipt: Receipt,
@@ -230,12 +193,10 @@ pub struct Installed {
 pub struct Download {
     stage: Cleanup,
     file: PathBuf,
-    /// The hash of what the server sent.
     sha256: String,
     sums: ChecksumFetch,
 }
 
-/// A new staging folder that no other install uses, in this process or another.
 fn stage(paths: &Paths, id: &str) -> Result<Cleanup> {
     fs::create_dir_all(&paths.staging).map_err(io_at("create", &paths.staging))?;
     let mut number = 0;
@@ -321,7 +282,6 @@ pub fn complete(
         executables: Vec::new(),
         launch: None,
         gui: app.manifest.gui,
-        // Updating keeps the names the app has taken over.
         replaces: before.as_ref().map(|r| r.replaces.clone()).unwrap_or_default(),
         copies: Default::default(),
         sha256: None,
@@ -350,8 +310,7 @@ pub fn complete(
                     manager.label()
                 );
             }
-            // What the manager installed, which can be older than the
-            // release the plan named.
+            // EXTERNAL: a package manager can be behind the project's latest release.
             let version = manager.installed_version(package).unwrap_or(base.version.clone());
             _turn = take_turn(paths);
             Receipt {
@@ -384,7 +343,6 @@ pub fn complete(
             };
             let stage = &cleanup.0;
             progress(Progress::Verify);
-            // It may have waited for other installs since it was hashed.
             if net::sha256_file(&dl)? != sha {
                 bail!("{file_name} changed on disk after it was downloaded, so nothing was installed.");
             }
@@ -495,13 +453,10 @@ pub fn complete(
     Ok(done)
 }
 
-/// Record what is now on disk and move the old names to it. Once the receipt
-/// is saved the install worked; old names left behind are only a note.
 fn finish(paths: &Paths, mut receipt: Receipt, app: &App) -> Result<Installed> {
     let moved = crate::replace::refresh(&mut receipt, app);
     let kept = receipts::save(paths, &receipt)?;
     settle(paths, &receipt.id);
-    // The new receipt has no names the kept one had, so they are given back.
     let why = if moved || kept.is_some() {
         crate::replace::sync(paths).err()
     } else {
@@ -568,7 +523,6 @@ pub fn remove(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> 
         }
         Method::Assisted { format } => {
             if cfg!(windows) && matches!(format, Format::Msi | Format::Installer) {
-                // Only opens the page; removing it there is up to the user.
                 let _ = Command::new("explorer").arg("ms-settings:appsfeatures").spawn();
             }
             out.message = Some(format!(
@@ -602,7 +556,6 @@ pub fn remove(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> 
         }
     }
     if cfg!(windows) {
-        // Only succeeds when the last shortcut in it is gone.
         let _ = fs::remove_dir(&paths.desktop_entries);
     }
     receipts::delete(paths, &r.id)?;
@@ -610,7 +563,6 @@ pub fn remove(r: &Receipt, paths: &Paths, interactive: bool) -> Result<Removal> 
     Ok(out)
 }
 
-/// An update keeps what the receipt said.
 fn installed_by(job: PackageJob, before: Option<&Receipt>) -> Option<InstalledBy> {
     match job {
         PackageJob::Install => Some(InstalledBy::Rustyard),
@@ -655,8 +607,6 @@ pub fn stop_managing(r: &Receipt, paths: &Paths) -> Result<String> {
 /// this never fails: whether a name may be left, and what to say. Rustyard
 /// itself `stays` or not, and can then try again.
 pub fn give_back_names(r: &Receipt, paths: &Paths, stays: bool) -> (bool, Option<String>) {
-    // `sync` removes no name while a receipt is unreadable, so take out only
-    // this app's names, or they would open the removed program.
     let done = if let Some(note) = crate::replace::uninstall_note(paths, &r.name) {
         crate::replace::release(paths, r).map(|changed| changed.then_some(note))
     } else if !r.replaces.is_empty() || crate::replace::behind(paths) {
@@ -681,10 +631,7 @@ pub struct Update {
     pub latest: String,
 }
 
-/// Whether a plan may run without the user approving it: an update the user
-/// turned auto-update on for. Only verified, portable downloads that need no
-/// administrator rights and open no installer qualify; anything else waits
-/// for the user.
+/// Whether a plan may run without the user approving it.
 pub fn unattended(plan: &Plan) -> bool {
     !plan.elevated
         && plan.verification.is_verified()
@@ -720,7 +667,6 @@ pub fn updates(index: &Index, installed: &[Receipt]) -> Vec<Update> {
         .iter()
         .filter_map(|r| {
             let latest = index.app(&r.id)?.meta.latest_version.clone()?;
-            // The registry never offers a pulled release; an old cached index might.
             if index.block(&r.id, Some(&latest), None).is_some() {
                 return None;
             }

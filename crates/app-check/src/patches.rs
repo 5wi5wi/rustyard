@@ -1,9 +1,3 @@
-//! Crates an app builds from a copy in its own repository instead of from
-//! crates.io, through `[patch]`, `[replace]` or a `.cargo/config.toml`.
-//! cargo-deny takes such a copy for the app's own code and never looks at it,
-//! so each copy is compared with the crates.io release it says it is, and the
-//! source review reads what it changes.
-
 use crate::collect::{File, Priority};
 use crate::plain;
 use std::collections::BTreeSet;
@@ -11,21 +5,15 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Files `cargo package` writes that a copy of a release leaves out.
+// EXTERNAL: `cargo package` writes these files into a release, so a copy may lack them.
 const PACKAGING: [&str; 4] = ["Cargo.lock", ".cargo-ok", ".cargo_vcs_info.json", "Cargo.toml.orig"];
-/// The largest `.crate` file downloaded to compare a copy with.
 const MAX_CRATE: u64 = 50_000_000;
 
 #[derive(Debug, Default)]
 pub struct Patches {
-    /// Folders of the copies compared with crates.io. The source review reads
-    /// their diffs in place of their files.
     pub dirs: Vec<PathBuf>,
-    /// What each compared copy changes, for the source review.
     pub diffs: Vec<File>,
-    /// One line per compared copy, for the Dependencies check.
     pub copies: Vec<String>,
-    /// Replacements that could not be compared: a maintainer looks at them.
     pub unchecked: Vec<String>,
 }
 
@@ -62,8 +50,6 @@ pub async fn check(src: &Path) -> Patches {
     patches
 }
 
-/// Every crate replacement in the workspace's `Cargo.toml` and its
-/// `.cargo/config.toml`.
 fn find(src: &Path) -> Vec<Found> {
     let mut found = Vec::new();
     if let Some(manifest) = read_toml(&src.join("Cargo.toml")) {
@@ -214,7 +200,6 @@ fn replacements(src: &Path, doc: &toml::Table, file: &str, found: &mut Vec<Found
     }
 }
 
-/// `path` in the repository, or `None` when it leads outside.
 fn inside(src: &Path, path: &str) -> Option<PathBuf> {
     let root = src.canonicalize().ok()?;
     let dir = root.join(path).canonicalize().ok()?;
@@ -336,8 +321,6 @@ enum Change {
     Removed(String),
 }
 
-/// The files that differ between a release and a copy of it, by path,
-/// leaving out what `cargo package` adds.
 fn changes(original: &Path, copy: &Path) -> Result<Vec<Change>, String> {
     let before = tree(original);
     let after = tree(copy);
@@ -376,7 +359,6 @@ fn tree(dir: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-/// `diff -u` of one file, labelled with where it is in the repository.
 fn unified(original: &Path, copy: &Path, file: &str, at: &str) -> Result<String, String> {
     let before = original.join(file);
     let before = if before.exists() {

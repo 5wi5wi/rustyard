@@ -1,5 +1,3 @@
-//! All work that touches the network or disk runs on a short-lived thread; the UI never blocks.
-
 mod actions;
 mod alternatives;
 mod apps;
@@ -47,19 +45,16 @@ use takeover::{Choice, Choices};
 
 const FILL: Length = Length::Fill;
 const SIDEBAR: f32 = 224.0;
-/// The website's widest column, 1200 px less its margins.
 const PAGE_WIDTH: f32 = 1136.0;
 const PAGE_MARGIN: f32 = 36.0;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SEARCH: &str = "search";
 const PAGE_SCROLL: &str = "page";
 
-/// How wide the content column is in a window `width` wide.
 fn page_width(width: f32) -> f32 {
     (width - (SIDEBAR + 1.0) - 2.0 * PAGE_MARGIN).min(PAGE_WIDTH)
 }
 
-/// Back to the top of the page, as a new page opens.
 fn to_top() -> Task<Message> {
     iced::widget::operation::snap_to(
         iced::widget::Id::new(PAGE_SCROLL),
@@ -116,21 +111,16 @@ pub fn run() -> Result<(), String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
     Discover,
-    /// Every app, or those of the category picked.
     Browse,
     Oxidize,
-    /// What Rustyard installed, with the updates waiting on top.
     Apps,
     Settings,
-    /// How to port your own tool to Rust and list it here.
     Port,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Intent {
-    /// Next to whatever is already here.
     Copy,
-    /// And let it take over the old program's name.
     Replace,
     Update,
 }
@@ -140,14 +130,10 @@ enum Dialog {
     Install {
         plans: Vec<Plan>,
         update: bool,
-        /// Put Rustyard's program folder on PATH after installing.
         add_path: bool,
-        /// What each app does with the old names; `None` leaves them alone.
         choices: Option<Choices>,
-        /// What stops replaced names from working in some terminals.
         blocked: Option<String>,
     },
-    /// An installed app takes over old names: one row.
     Replace {
         choices: Choices,
         blocked: Option<String>,
@@ -159,7 +145,6 @@ enum Dialog {
 enum OwnUpdate {
     Idle,
     Running,
-    /// The new version is in place and opens at the next start.
     Done,
 }
 
@@ -169,12 +154,9 @@ struct Found {
     path: String,
     commands: Vec<String>,
     alternatives: Vec<(String, Relation, Option<String>)>,
-    /// Alternatives only partly written in Rust: named, never suggested.
     partial: Vec<String>,
 }
 
-/// Discover's results for `query` and the features asked for against
-/// `index`, as positions in its app list, so a frame does not search again.
 struct Searched {
     query: String,
     need: Vec<String>,
@@ -182,23 +164,16 @@ struct Searched {
     index: std::sync::Weak<Index>,
     hits: Vec<(usize, Replaces)>,
     unknown: needs::Unknown,
-    /// Whether the words alone find any app, asked only when the features
-    /// leave none.
     words_find: bool,
 }
 
-/// The features offered as filters for a category, or for all apps, kept
-/// between frames.
 struct Offered {
     text: String,
     category: Option<String>,
     index: std::sync::Weak<Index>,
-    /// Each feature's id, with how many of the apps are known to have it.
     features: Vec<(String, usize)>,
 }
 
-/// The apps a category page lists, as positions in `index`'s app list, for
-/// everything the list depends on, kept between frames.
 struct Browsed {
     index: std::sync::Weak<Index>,
     category: Option<String>,
@@ -210,7 +185,6 @@ struct Browsed {
     unknown: needs::Unknown,
 }
 
-/// The program a search hit replaces, and how closely.
 type Replaces = Option<(String, Relation)>;
 
 #[derive(Debug, Clone)]
@@ -220,7 +194,6 @@ enum Message {
     DesktopOnly(bool),
     FilterSearch(SearchFilters),
     ToggleCategories,
-    /// Show the featured app at this place, or the next one when `None`.
     Feature(Option<usize>),
     More,
     Resized(f32),
@@ -231,16 +204,11 @@ enum Message {
     FocusSearch,
     Escape,
     FilterInstalled(String),
-    /// Show only one category on Discover, or all of them.
     Category(Option<String>),
-    /// Require this feature, by id, in the list shown, or stop requiring it.
     Need(String),
     ClearNeeds,
-    /// Also list apps no claim speaks of for a feature required.
     IncludeUnknown(bool),
-    /// Open the Features menu, or close it.
     ToggleFeatures,
-    /// The words typed to find a feature in the menu.
     FindFeature(String),
     Open(String),
     Back,
@@ -249,20 +217,13 @@ enum Message {
     Install(Vec<String>, Intent),
     PlansReady(Vec<String>, Vec<Result<Plan, String>>, Intent, Option<String>),
     ReplaceReady(String, Option<String>),
-    /// What one app in the Replace dialog does with the old names.
     Choose(usize, Choice),
     Confirm,
     Cancel,
-    /// How far one app of a run has got: the run, the app's place in it.
     Step(u64, usize, Step),
-    /// A frame, for the bars that only say something is happening.
     Tick(std::time::Instant),
-    /// Close the progress window; the work goes on.
     HideRun,
-    /// Close the progress window once everything is done.
     CloseRun,
-    /// A run has finished: whether it updated, each install, and what went
-    /// wrong besides (the PATH, old names).
     Done {
         run: u64,
         update: bool,
@@ -280,32 +241,24 @@ enum Message {
     Launch(String),
     Url(String),
     Sync,
-    /// Sync now and again every hour for as long as the window is open.
     Recheck,
     Synced(Result<Option<Index>, String>),
     Scan,
     Scanned(Vec<Found>),
-    /// The registry apps package managers have installed here.
     Present(Vec<oxidize::Present>),
     Pick(String, bool),
     SetTheme(ThemeChoice),
     UsePackageManagers(bool),
-    /// Install new apps with this manager, or download them directly.
     InstallWith(Option<Manager>),
-    /// Put Rustyard in the Start menu, or take it out.
     StartMenu(bool),
-    /// “Not now” to the offer on Discover.
     SkipStartMenu,
     StarRustyard,
     SkipStar,
-    /// Install this copy for the user, in place of the Start menu offer.
     InstallSelf,
     SelfInstalled(Result<PathBuf, String>),
     UpdateSelf,
-    /// What the update of Rustyard is doing; `None` as time passes.
     OwnProgress(Option<install::Progress>),
     SelfUpdated(Result<String, String>),
-    /// What Homebrew can install now, for a copy it put here.
     HomebrewOffer(Option<self_update::Release>),
     ToggleOwnLog,
     Restart,
@@ -315,11 +268,8 @@ enum Message {
     SystemTheme(Mode),
     Dismiss,
     Window(chrome::Op),
-    /// Logos by URL.
     Icons(Vec<(String, img::Handle)>),
     IconsLoaded,
-    /// How far an install (or, for [`self_update::ID`], Rustyard's own
-    /// update) has come.
     Progress(String, Progress),
 }
 
@@ -333,7 +283,6 @@ struct Rustyard {
     paths: Paths,
     config: Config,
     host: Host,
-    /// Shared with the worker threads (logos, sync, scan) instead of copied.
     index: Arc<Index>,
     receipts: Vec<Receipt>,
     page: Page,
@@ -343,15 +292,11 @@ struct Rustyard {
     offered: std::cell::RefCell<Option<Offered>>,
     browsed: std::cell::RefCell<Option<Browsed>>,
     installed_query: String,
-    /// The category Discover shows, or all.
     category: Option<String>,
     released_at: std::cell::Cell<f32>,
     list_offset: f32,
-    /// Whether the system is in dark mode, once it has said.
     system_dark: Option<bool>,
-    /// Applications with an operation in flight, and what it is.
     busy: HashMap<String, &'static str>,
-    /// The latest progress of the operations in `busy`.
     progress: HashMap<String, Progress>,
     plans: HashMap<String, Result<Plan, String>>,
     dialog: Option<Dialog>,
@@ -359,59 +304,35 @@ struct Rustyard {
     show_tech: bool,
     notice: Option<(String, bool)>,
     syncing: bool,
-    /// Automatic updates were started for the index in use. Until it changes
-    /// or the user asks, an hourly check does not repeat them or what they say.
     auto_updated: bool,
     sync_status: String,
     found: Option<Vec<Found>>,
-    /// Registry apps package managers have, as of the last scan.
     present: Vec<oxidize::Present>,
     picked: BTreeSet<String>,
     path_status: Option<String>,
-    /// Rustyard's own Start menu entry; `None` where there is no Start menu.
     start_menu: Option<Own>,
     own_update: OwnUpdate,
-    /// The latest update of Rustyard by itself, while it runs and after.
     own_run: Option<own::OwnRun>,
     exe: Option<PathBuf>,
-    /// What updates this copy when something else put it here. Looked up
-    /// once: it reads the disk.
     managed: Option<self_update::Managed>,
-    /// [`Message::HomebrewOffer`]'s answer since the last registry check.
     homebrew_offer: Option<self_update::Release>,
-    /// This copy runs from elsewhere (a download, Temp) on Windows and can
-    /// install itself.
     installable: bool,
-    /// Logos by URL, shared by the apps that use the same one. `None` while
-    /// loading or when it could not be loaded.
     icons: HashMap<String, Option<img::Handle>>,
     icon_loads: usize,
-    /// Updates available for installed apps, recomputed when the index or
-    /// receipts change rather than on every frame.
     pending: Vec<install::Update>,
-    /// How many Discover results are laid out; the rest wait behind “Show more”.
     shown: usize,
-    /// Window width, so card grids drop columns instead of squashing.
     width: f32,
-    /// The installs in progress, or just finished, that the user started.
     run: Option<Run>,
-    /// Numbers runs, so a late message from an earlier one is not misread.
     runs: u64,
-    /// The latest frame while a bar is moving.
     now: std::time::Instant,
-    /// The first app Rustyard installed, while the ask to star Rustyard is open.
     star_offer: Option<String>,
-    /// Frames counted until the second, which means the first was presented.
     frames: u8,
-    /// The Oxidize walkthrough, while it is open.
     walk: Option<onboard::Walk>,
     sort: Sort,
     desktop_only: bool,
-    /// Ids of the features every app listed must be known to have.
     need: Vec<String>,
     include_unknown: bool,
     features_open: bool,
-    /// What was typed in the Features menu to find one.
     feature_find: String,
     search_filters: SearchFilters,
     categories_open: bool,
@@ -435,7 +356,6 @@ impl Rustyard {
     }
 }
 
-/// How a category page orders its apps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Sort {
     #[default]
@@ -444,13 +364,8 @@ enum Sort {
     Name,
 }
 
-/// A program found here that lists an app, how the app relates to it, and
-/// the note on that, if any.
 type Listed<'a> = (&'a Found, Relation, Option<&'a str>);
 
-/// The programs of `listing` that the app stands in for, and how it relates
-/// to them: those whose names it would take over or, when none has a
-/// command, the direct ones if there are any, else the partial ones.
 fn stands_in(mut listing: Vec<Listed<'_>>) -> (Relation, Vec<Listed<'_>>) {
     let named = replace::relation(listing.iter().map(|(f, r, _)| (*r, f.commands.as_slice())));
     let rel = named.unwrap_or_else(|| {
@@ -464,14 +379,10 @@ fn stands_in(mut listing: Vec<Listed<'_>>) -> (Relation, Vec<Listed<'_>>) {
     (rel, listing)
 }
 
-/// How long a featured app stays before the next one.
 const FEATURE_TIME: Duration = Duration::from_secs(6);
 
-/// Frames for slow motion: about 30 a second.
 const AMBIENT: std::time::Duration = std::time::Duration::from_millis(33);
 
-/// A `message` every `gap`, from a thread of its own that ends once the
-/// subscription is dropped.
 fn pulses(gap: Duration, message: fn() -> Message) -> impl iced::futures::Stream<Item = Message> {
     use iced::futures::channel::mpsc::Sender;
     iced::stream::channel(1, async move |mut tx: Sender<Message>| {
@@ -480,7 +391,6 @@ fn pulses(gap: Duration, message: fn() -> Message) -> impl iced::futures::Stream
                 std::thread::sleep(gap);
                 match tx.try_send(message()) {
                     Err(e) if e.is_disconnected() => break,
-                    // The last one is not handled yet: skip this one.
                     _ => {}
                 }
             }
@@ -499,8 +409,6 @@ fn feature_ticks() -> impl iced::futures::Stream<Item = Message> {
 
 const RECHECK: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
-/// Discover results laid out at first. Keeps every frame (typing, scrolling,
-/// resizing, restoring the window) cheap however large the registry grows.
 const PAGE: usize = 24;
 
 fn work<T: Send + 'static>(
@@ -516,10 +424,6 @@ fn work<T: Send + 'static>(
     })
 }
 
-/// Passes progress of `id` on as messages: a new phase at once, download
-/// bytes at most ten times a second, so a fast download does not redraw the
-/// window for every chunk. The last bytes always count, as a finished download
-/// can wait for other apps.
 fn throttled(id: &str, send: impl Fn(Message)) -> impl FnMut(Progress) {
     let id = id.to_string();
     let mut last: Option<Instant> = None;
@@ -533,7 +437,6 @@ fn throttled(id: &str, send: impl Fn(Message)) -> impl FnMut(Progress) {
     }
 }
 
-/// What the user sees for an operation in flight: `busy`, or how far it is.
 fn progress_label(busy: &str, progress: Option<&Progress>) -> String {
     let mb = |b: u64| b as f64 / 1e6;
     match progress {
@@ -550,10 +453,6 @@ fn progress_label(busy: &str, progress: Option<&Progress>) -> String {
     }
 }
 
-/// Like [`work`], for work that reports as it goes: `f` gets a function to
-/// report with, and each report arrives as a message before the result.
-/// While it runs, `None` arrives every [`own::TICK`], so the window can show
-/// time passing.
 fn watch<P: Send + 'static, T: Send + 'static>(
     f: impl FnOnce(&mut dyn FnMut(P)) -> T + Send + 'static,
     report: impl Fn(Option<P>) -> Message + Send + 'static,
@@ -587,16 +486,13 @@ fn watch<P: Send + 'static, T: Send + 'static>(
     })
 }
 
-/// Open an https link in the default browser. False when the system could
-/// not hand it to one (no browser registered for links, for instance).
 fn open_url(url: &str) -> bool {
     if !url.starts_with("https://") {
         return false;
     }
     #[cfg(windows)]
     {
-        // ShellExecuteW reports a missing or broken association (> 32 is
-        // success), which `rundll32 url.dll` silently swallows.
+        // EXTERNAL: ShellExecuteW returns more than 32 on success. Unlike `rundll32 url.dll`, it reports a missing or broken association.
         #[link(name = "shell32")]
         unsafe extern "system" {
             fn ShellExecuteW(
@@ -625,9 +521,7 @@ fn open_url(url: &str) -> bool {
     }
     #[cfg(not(windows))]
     {
-        // xdg-open can run the browser itself and last as long as it does, so
-        // the window must not wait for it. A thread reaps it; a failure it
-        // reports later is lost, but a missing opener is still caught here.
+        // EXTERNAL: xdg-open can run the browser itself and last as long as it does.
         let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
         match std::process::Command::new(program).arg(url).spawn() {
             Ok(mut child) => {
@@ -646,8 +540,6 @@ fn capitalize(s: &str) -> String {
         .unwrap_or_default()
 }
 
-/// "Star · 71k": how many have starred it already. Without a count, the
-/// label alone.
 fn star_label(label: &str, stars: u64) -> String {
     if stars == 0 {
         label.to_string()
@@ -656,8 +548,6 @@ fn star_label(label: &str, stars: u64) -> String {
     }
 }
 
-/// The words of a button that opens GitHub to star a repository, after the
-/// orange star.
 fn starred<'a>(label: impl text::IntoFragment<'a>, size: f32, font: iced::Font) -> iced::widget::Row<'a, Message> {
     row![
         text("★").size(size).color(style::ORANGE),
@@ -667,7 +557,6 @@ fn starred<'a>(label: impl text::IntoFragment<'a>, size: f32, font: iced::Font) 
     .align_y(Alignment::Center)
 }
 
-/// Whatever is taller than its place, with the app's own scrollbar.
 fn scrolled<'a, M: 'a>(content: impl Into<Element<'a, M>>) -> scrollable::Scrollable<'a, M> {
     let bar = scrollable::Scrollbar::new()
         .width(style::SCROLLBAR_WIDTH)
@@ -698,8 +587,6 @@ fn faint<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
     })
 }
 
-/// A label that must not be missed beside a name, as "Unofficial" or
-/// "Partly Rust": its colour, with an outline around it.
 fn pill<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
     container(text(label).size(11).font(style::SEMIBOLD))
         .padding([1, 7])
@@ -718,8 +605,6 @@ fn hint<'a>(
     tooltip(content, note, position).gap(6).delay(HINT_DELAY).into()
 }
 
-/// "Unofficial", with what it means on hover: the app page says it in
-/// full, but lists only have room for the word.
 fn unofficial<'a>(app: &App) -> Element<'a, Message> {
     let tag = pill("Unofficial", Tone::Warn);
     match app.unofficial_note() {
@@ -734,9 +619,6 @@ pub(crate) enum Place {
     Page,
 }
 
-/// How the app was built and Vulnerable dependencies, each with what it
-/// means on hover. A card shows only Verified build: the app's page explains
-/// the others.
 fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2] {
     let unproven = || {
         app.unverified_build_note()
@@ -756,12 +638,10 @@ fn trust_marks<'a>(app: &App, place: Place) -> [Option<Element<'a, Message>>; 2]
         .map(|mark| mark.map(|(label, tone, note)| hint(pill(label, tone), note, tooltip::Position::Bottom)))
 }
 
-/// "Partly Rust" and how much of the code is Rust.
 fn partly_rust<'a>(app: &App) -> Element<'a, Message> {
     pill(format!("Partly Rust · {}%", app.meta.rust_percent), Tone::Rust)
 }
 
-/// A status word in its colour, without a pill around it.
 fn badge<'a>(label: impl text::IntoFragment<'a>, tone: Tone) -> Element<'a, Message> {
     text(label)
         .size(12)
@@ -780,7 +660,6 @@ fn verification_tone(v: Verification) -> Tone {
     }
 }
 
-/// How closely an app replaces a program, in the website's words.
 fn fit<'a>(rel: Relation) -> Element<'a, Message> {
     let direct = rel == Relation::Direct;
     let meaning = if direct {
@@ -802,7 +681,6 @@ fn fit<'a>(rel: Relation) -> Element<'a, Message> {
     ]
     .spacing(6)
     .align_y(Alignment::Center);
-    // Beside the tag, not below it: below sits the note it explains.
     hint(tag, meaning, tooltip::Position::Right)
 }
 
@@ -821,7 +699,6 @@ fn monogram<'a>(name: &str, size: f32) -> Element<'a, Message> {
         .into()
 }
 
-/// The title of a section of a page.
 fn group_title<'a>(s: &str) -> text::Text<'a> {
     text(s.to_string())
         .size(22)
@@ -832,12 +709,10 @@ fn group_title<'a>(s: &str) -> text::Text<'a> {
         })
 }
 
-/// A small label in capitals over a block of facts.
 fn caps<'a>(s: &str) -> text::Text<'a> {
     faint(s.to_uppercase()).size(12.5).font(style::SEMIBOLD)
 }
 
-/// The hairline between sections and above a list.
 fn hairline<'a>() -> Element<'a, Message> {
     container(Space::new())
         .width(FILL)
@@ -846,12 +721,10 @@ fn hairline<'a>() -> Element<'a, Message> {
         .into()
 }
 
-/// The quieter line between the rows of a list.
 fn soft_line<'a>() -> Element<'a, Message> {
     container(Space::new()).width(FILL).height(1).style(style::rule).into()
 }
 
-/// Rows in a card with quieter lines between them, as the website's lists.
 fn list<'a>(rows: Vec<Element<'a, Message>>, pad: impl Into<iced::Padding> + Copy) -> Element<'a, Message> {
     let mut col = column![];
     for (i, r) in rows.into_iter().enumerate() {
@@ -869,12 +742,10 @@ fn decode(png: &[u8]) -> img::Handle {
     img::Handle::from_rgba(w, h, rgba.into_raw())
 }
 
-/// The Rustyard mark (pixel gear over a container), decoded once.
 static LOGO: std::sync::LazyLock<img::Handle> =
     std::sync::LazyLock::new(|| decode(include_bytes!("../../assets/logo-256.png")));
 
-/// The Rust logo from rust-lang/rust-artwork (CC-BY 4.0), filled with the
-/// accent colour: its shape and alpha are kept, every pixel takes the tint.
+// EXTERNAL: the Rust logo is from rust-lang/rust-artwork under CC-BY 4.0, which asks for credit and a note of changes: every pixel takes the tint.
 fn rust_logo(tint: iced::Color) -> img::Handle {
     let mut rgba = image::load_from_memory(include_bytes!("../../assets/rust-logo.png"))
         .map(|i| i.to_rgba8())
@@ -887,10 +758,6 @@ fn rust_logo(tint: iced::Color) -> img::Handle {
     img::Handle::from_rgba(w, h, rgba.into_raw())
 }
 
-/// In the logo orange in both themes: it is a mark, not text, and the
-/// darker text shade turns it brown on white. The asset is rendered at
-/// 128 px from the official SVG, about its 3x size on screen, so it stays
-/// sharp instead of being shrunk from a large image.
 static RUST_LOGO: std::sync::LazyLock<img::Handle> = std::sync::LazyLock::new(|| rust_logo(style::ORANGE));
 
 fn logo<'a, M>(size: f32) -> Element<'a, M> {
@@ -899,13 +766,10 @@ fn logo<'a, M>(size: f32) -> Element<'a, M> {
 
 const RUST_ANYTHING: &str = "https://github.com/erkamyaman/rust-anything";
 const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md";
-/// Rustyard's own repository, where people star it.
 const REPO: &str = "https://github.com/rustyardorg/rustyard";
-/// Forwards to the current invite, so the app never holds one that expired.
+// EXTERNAL: Discord invites can expire. This address forwards to the current one.
 const DISCORD: &str = "https://rustyard.store/discord/";
 
-/// Opens a repository on GitHub, where the visitor stars it. Rustyard has no
-/// GitHub sign-in, so the click on Star happens on GitHub.
 fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widget::Button<'a, Message> {
     button(starred(label, 13.0, style::UI))
         .padding([6, 14])
@@ -913,14 +777,10 @@ fn star<'a>(label: impl text::IntoFragment<'a>, repository: &str) -> iced::widge
         .on_press(Message::Url(repository.to_string()))
 }
 
-/// Featured swaps on Discover, by incumbent id. Each shows only if the
-/// registry still lists an alternative for it.
 const FEATURED: [&str; 4] = rustyard_core::registry::FEATURED;
 
 type ButtonStyle = fn(&Theme, button::Status) -> button::Style;
 
-/// A button of a list row: 30 px tall and as wide as its label, which stays
-/// centred when a caller sets a wider width.
 fn small<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::widget::Button<'a, Message> {
     button(
         text(label)
@@ -934,7 +794,6 @@ fn small<'a>(label: impl text::IntoFragment<'a>, style: ButtonStyle) -> iced::wi
     .style(style)
 }
 
-/// A filled block around a group of facts or settings.
 fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
     container(content)
         .padding([16, 18])
@@ -943,8 +802,6 @@ fn panel<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
         .into()
 }
 
-/// A page with nothing to show yet, as the website's empty state: a panel
-/// with what will be here and, if there is one, the way to get it.
 fn empty<'a>(title: &'a str, body: &'a str, action: Option<(&'a str, Message)>) -> Element<'a, Message> {
     let mut c = column![
         text(title)
@@ -981,7 +838,6 @@ fn empty<'a>(title: &'a str, body: &'a str, action: Option<(&'a str, Message)>) 
         .into()
 }
 
-/// Rows in a card, split by quieter lines, as in a settings list.
 fn group<'a>(rows: Vec<Element<'a, Message>>) -> Element<'a, Message> {
     list(rows, [14, 8])
 }
@@ -1008,8 +864,6 @@ impl Rustyard {
             };
             Host::with_managers(platform, Vec::new())
         });
-        // Look for package managers before a page or a plan asks, on another
-        // thread so the window does not wait. Clones share what it finds.
         let managers = host.clone();
         std::thread::spawn(move || {
             managers.managers();
@@ -1018,7 +872,6 @@ impl Rustyard {
         let receipts = receipts::load_all(&paths);
         let pending = install::updates(&index, &receipts);
         let own = cfg!(windows).then(|| start_menu::own_state(&paths));
-        // The copy it opened is gone, so it can only mean this one now.
         let own = match own {
             Some(Own::Broken) if start_menu::add_own(&paths).is_ok() => Some(Own::Here),
             o => o,
@@ -1095,16 +948,10 @@ impl Rustyard {
         if !state.config.oxidize_seen {
             state.walk = Some(onboard::Walk::new());
         }
-        // One conditional request on start, and one an hour after that, keeps
-        // the registry (and so update information) fresh; nothing else
-        // touches the network until the user acts.
         let replaced = state.receipts.iter().any(|r| !r.replaces.is_empty());
         let paths = state.paths.clone();
         let tasks = Task::batch([
-            // A shell may have been set up, or allowed, since last time, or
-            // an uninstall may have left a name behind.
             if replaced || replace::behind(&state.paths) {
-                // Discarded: its Dismiss would hide the notice about settings.
                 work(move || drop(replace::sync(&paths)), |()| Message::Dismiss).discard()
             } else {
                 Task::none()
@@ -1118,13 +965,9 @@ impl Rustyard {
     }
 
     fn subscription(&self) -> iced::Subscription<Message> {
-        // Frames run while a bar moves, and for the first two frames, which
-        // tell the renderer the window was presented.
         let moving = self.run.as_ref().is_some_and(|r| !r.hidden && r.moving())
             || self.frames < 2
             || self.walk.as_ref().is_some_and(|w| !w.settled());
-        // A walkthrough waiting for a click only drifts: every screen refresh
-        // (120 a second on many laptops) would redraw it for nothing.
         let ambient = !moving && self.walk.is_some();
         iced::Subscription::batch([
             iced::system::theme_changes().map(Message::SystemTheme),
@@ -1167,15 +1010,11 @@ impl Rustyard {
         style::theme(self.dark().unwrap_or(false))
     }
 
-    /// `None` until the system reports light or dark, which comes a few frames
-    /// after the window opens, so iced draws those frames in its own theme of
-    /// the system's mode instead of a guess.
+    // EXTERNAL: iced draws its own theme in the system's mode while this is `None`. The system reports its mode a few frames after the window opens.
     fn window_theme(&self) -> Option<Theme> {
         self.dark().map(style::theme)
     }
 
-    /// Load the index's logos that are not loaded or loading yet, the most
-    /// popular apps' first, as Discover lists them.
     fn load_icons(&mut self) -> Task<Message> {
         let mut apps: Vec<&App> = self.index.apps.iter().collect();
         apps.sort_by_key(|a| std::cmp::Reverse(a.meta.stars));
@@ -1206,14 +1045,12 @@ impl Rustyard {
         self.load_icons()
     }
 
-    /// Clean the logo cache after a new index, which must be a downloaded one.
     fn remove_unused_icons(&self) -> Task<Message> {
         let urls: Vec<String> = self.index.apps.iter().filter_map(|a| a.meta.icon.clone()).collect();
         let paths = self.paths.clone();
         work(move || icons::remove_unused(&paths, &urls), |()| Message::Dismiss).discard()
     }
 
-    /// An app's logo on paper with a hairline around it, as in lists.
     fn framed<'a>(&self, id: &str, name: &str, size: f32) -> Element<'a, Message> {
         let radius = (size * 0.25).round();
         container(self.tile(id, name, size - 2.0))
@@ -1234,7 +1071,6 @@ impl Rustyard {
         }
     }
 
-    /// How wide the content column is in this window.
     fn page_width(&self) -> f32 {
         page_width(self.width)
     }
@@ -1243,12 +1079,10 @@ impl Rustyard {
         self.receipts.iter().find(|r| r.id == id)
     }
 
-    /// The copy of `id` a package manager installed without Rustyard, if any.
     fn unmanaged(&self, id: &str) -> Option<&oxidize::Present> {
         self.present.iter().find(|p| p.id == id && self.receipt(id).is_none())
     }
 
-    /// What is happening to `id` right now, if anything.
     fn busy_label(&self, id: &str) -> Option<String> {
         let busy = self.busy.get(id)?;
         Some(progress_label(busy, self.progress.get(id)))
@@ -1262,7 +1096,6 @@ impl Rustyard {
         self.pending = install::updates(&self.index, &self.receipts);
     }
 
-    /// Names of programs on this computer that `id` can take over.
     fn old_names(&self, id: &str) -> Vec<String> {
         let found = self.found.iter().flatten().filter_map(|f| {
             let (_, rel, _) = f.alternatives.iter().find(|(a, ..)| a == id)?;
@@ -1271,8 +1104,6 @@ impl Rustyard {
         replace::names(found)
     }
 
-    /// How `id` relates to the programs found here that it stands in for,
-    /// and the note on them, if any.
     fn standing(&self, id: &str) -> (Relation, Option<String>) {
         let listing = self.found.iter().flatten().filter_map(|f| {
             let (_, rel, note) = f.alternatives.iter().find(|(a, ..)| a == id)?;
@@ -1282,7 +1113,6 @@ impl Rustyard {
         (rel, old.iter().find_map(|(.., note)| note.map(str::to_string)))
     }
 
-    /// The Replace dialog's row for `id`.
     fn takeover_row(&self, id: &str, name: &str, installed: bool) -> takeover::Row {
         let (rel, note) = self.standing(id);
         takeover::Row::new(id, name, self.old_names(id), rel, note, installed)
@@ -1303,7 +1133,6 @@ impl Rustyard {
                 .is_none_or(|r| r.replaces.is_empty() && replace::can_take_over(r, app))
     }
 
-    /// The newer Rustyard, until it is in place.
     fn own_release(&self) -> Option<&self_update::Release> {
         let latest = self_update::available(&self.index, VERSION).filter(|_| self.own_update != OwnUpdate::Done)?;
         if self.by_homebrew() {
@@ -1346,7 +1175,6 @@ impl Rustyard {
         ))
     }
 
-    /// The sidebar and the page, and whether the Oxidize bar is under it.
     fn body(&self) -> (Element<'_, Message>, bool) {
         let content = match &self.detail {
             Some(id) => self.detail_view(id),
@@ -1389,8 +1217,6 @@ impl Rustyard {
     }
 
     fn view(&self) -> Element<'_, Message> {
-        // The walkthrough covers the whole window, so the page under it is
-        // neither built nor drawn: it would cost every one of its frames.
         let (base, bar_shown) = match &self.walk {
             Some(walk) => (opaque(self.walk_view(walk)), false),
             None => self.body(),
@@ -1463,7 +1289,6 @@ impl Rustyard {
 mod tests {
     use super::*;
 
-    /// Nothing installed; its start tasks do not run.
     fn opened() -> Rustyard {
         let dir = std::env::temp_dir().join(format!("rustyard-gui-test-{}", std::process::id()));
         Rustyard::boot_in(Paths::under(dir)).0
@@ -1570,7 +1395,6 @@ mod tests {
         let task = app.update(Message::Recheck);
         assert!(app.syncing);
         assert_eq!(task.units(), 2, "this check and the wait for the next one");
-        // A check still under way must not end the series.
         let task = app.update(Message::Recheck);
         assert_eq!(task.units(), 1, "only the wait for the next one");
     }
@@ -1583,7 +1407,6 @@ mod tests {
         let _ = app.update(Message::Recheck);
         assert!(app.auto_updated);
         let _ = app.update(Message::Synced(Ok(None)));
-        // Asking for a check does try them again, such as after a failure.
         let _ = app.update(Message::Sync);
         assert!(!app.auto_updated);
     }
@@ -1673,7 +1496,6 @@ mod tests {
         let id = app.index.apps[0].id().to_string();
         let _ = app.update(Message::Open(id.clone()));
         let _ = app.update(Message::Planned(id, Err("old".into())));
-        // As if no logo had been asked for, before and after counting.
         app.icons.clear();
         let before = app.load_icons().units();
         app.icons.clear();
@@ -1843,8 +1665,6 @@ mod tests {
         let _ = app.view();
     }
 
-    /// An app that runs here, and two programs it replaces: one directly and
-    /// one partly, each with a note. `menu` is what the direct one is typed as.
     fn replacing_two(menu: &[&str]) -> (Rustyard, String) {
         let mut app = opened();
         let os = app.host.platform.os;
@@ -1920,7 +1740,6 @@ mod tests {
                 .collect(),
             partial: Vec::new(),
         };
-        // The second app also replaces grep, but the first is suggested there.
         app.found = Some(vec![
             found("grep", &[(&first, Relation::Direct), (&second, Relation::Direct)]),
             found("winget", &[(&second, Relation::Partial)]),
@@ -1958,8 +1777,6 @@ mod tests {
                 .collect(),
             partial: Vec::new(),
         };
-        // The second app is suggested only for UniGetUI, which has no command,
-        // but the name it would take over is winget's.
         app.found = Some(vec![
             found("UniGetUI", &[], &[(&second, Relation::Direct)]),
             found(
@@ -1982,12 +1799,10 @@ mod tests {
     fn logos_are_loaded_once_per_url() {
         let mut app = opened();
         let urls: std::collections::HashSet<_> = app.index.apps.iter().filter_map(|a| a.meta.icon.clone()).collect();
-        // Starting asked for every logo, once each.
         assert_eq!(app.icons.len(), urls.len());
         app.icons.clear();
         assert_eq!(app.load_icons().units(), 1);
         assert_eq!(app.icons.len(), urls.len(), "one entry for each distinct logo");
-        // A new index naming the same logos does not load them again.
         assert_eq!(app.load_icons().units(), 0);
     }
 
@@ -2006,7 +1821,6 @@ mod tests {
         assert_eq!(app.update(Message::Synced(Ok(None))).units(), 0, "all are here");
     }
 
-    /// An automatic update that could not be planned is not dropped silently.
     #[test]
     fn a_failed_automatic_update_plan_is_shown() {
         let mut app = opened();
@@ -2039,7 +1853,6 @@ mod tests {
         );
     }
 
-    /// Plan errors end with a period; the notice must not read "..".
     #[test]
     fn a_failed_plan_notice_has_no_double_period() {
         let msg =
@@ -2063,7 +1876,6 @@ mod tests {
         app.notice.clone().expect("notice").0
     }
 
-    /// Pulled-release reasons are free text: they may end in "!", "?" or a newline.
     #[test]
     fn a_pulled_reason_keeps_its_own_ending() {
         for reason in [
@@ -2082,7 +1894,6 @@ mod tests {
         }
     }
 
-    /// Text inside an error is never cut.
     #[test]
     fn dots_inside_an_error_are_kept() {
         let msg = auto_update_notice(&["Foo: Foo 1.2.3 failed: see https://example.com/a.b."]);

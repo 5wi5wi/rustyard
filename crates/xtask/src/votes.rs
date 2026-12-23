@@ -4,8 +4,6 @@ use std::process::Command;
 
 const WRANGLER: &str = "wrangler@4.176.0";
 
-/// Looks after app requests in the votes Worker's database. `D1_WHERE=--local`
-/// uses the database of `wrangler dev`.
 pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     let sql = sql(args).ok_or(crate::USAGE)?;
     let place = std::env::var("D1_WHERE")
@@ -33,8 +31,6 @@ pub fn run(root: &Path, args: &[&str]) -> Result<(), String> {
     }
 }
 
-/// None unless every argument is safe to put in SQL: an id has only digits,
-/// and a name no quotes.
 fn sql(args: &[&str]) -> Option<String> {
     match args {
         ["pending"] => Some("SELECT r.id, r.name, COUNT(v.device) AS votes FROM requests r LEFT JOIN votes v ON v.request_id = r.id WHERE r.status = 'pending' GROUP BY r.id ORDER BY votes DESC, r.id LIMIT 100".into()),

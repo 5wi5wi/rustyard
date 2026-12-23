@@ -1,13 +1,6 @@
-//! Draft claims about what an application can do, read from its README and
-//! its GitHub topics without any model. A sentence that names a feature, in
-//! the words search reads, becomes a draft whose quote is that sentence as a
-//! reader sees it. Drafts are only ever `yes` or `planned`: `no`, `partial`
-//! and `plugin` need a person, and so does every draft before it is kept.
-
 use crate::features::{Claim, Feature, Source, State, TEXT_MAX, Vocabulary, is_plain};
 use crate::search::{NEGATIONS, words_of};
 
-/// A claim drafted from the project's own words, with where it was found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Suggestion {
     pub claim: Claim,
@@ -16,7 +9,6 @@ pub struct Suggestion {
     pub headings: Vec<String>,
 }
 
-/// What is known about one application to draft claims from.
 #[derive(Debug, Clone, Copy)]
 pub struct Sources<'a> {
     pub category: Option<&'a str>,
@@ -97,7 +89,6 @@ pub fn is_markdown(path: &str) -> bool {
     }
 }
 
-/// A link to a file in a GitHub repository at one commit.
 pub fn permalink(owner: &str, repo: &str, sha: &str, path: &str) -> String {
     format!("https://github.com/{owner}/{repo}/blob/{sha}/{path}")
 }
@@ -133,9 +124,6 @@ pub fn quote_in_description(quote: &str, description: &str) -> bool {
     !quote.is_empty() && contains_at_word_edges(&squash(description), &quote)
 }
 
-/// Whether `evidence` links a Markdown file: a file in a GitHub repository
-/// that [`is_markdown`], or any page whose name ends in a Markdown
-/// extension. A web page such as `https://example.org/docs/` is not one.
 fn is_markdown_file(evidence: &str) -> bool {
     let url = raw_url(evidence);
     let url = url.split('?').next().unwrap_or_default();
@@ -155,7 +143,6 @@ pub fn quote_in_topics(quote: &str, topics: &[String]) -> bool {
     !quote.is_empty() && topics.iter().any(|t| words_of(t).eq(quote.iter().cloned()))
 }
 
-/// A page read once, for checking many quotes.
 struct Page {
     seen: String,
 }
@@ -173,8 +160,6 @@ impl Page {
     }
 }
 
-/// Whether `part` is in `text` where a word does not go on past either of
-/// its ends: "tui" is not in "intuitive".
 fn contains_at_word_edges(text: &str, part: &str) -> bool {
     let (first, last) = (part.chars().next(), part.chars().next_back());
     let joins = |outer: Option<char>, inner: Option<char>| {
@@ -192,7 +177,6 @@ fn contains_at_word_edges(text: &str, part: &str) -> bool {
     false
 }
 
-/// Runs of whitespace as one space, and none at either end.
 pub fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -214,8 +198,6 @@ fn readable_as(page: &str, html: bool) -> String {
     without_emphasis(&lines.join("\n"))
 }
 
-/// The page with tags, entities, images and link targets gone, lines kept.
-/// Code in a Markdown page stays as it is written.
 fn without_markup(page: &str, html: bool) -> String {
     if html {
         return unescape(&html_text(page));
@@ -226,20 +208,16 @@ fn without_markup(page: &str, html: bool) -> String {
     code_shown(&without_shortcodes(&text), &code)
 }
 
-/// Whether a page starts, after whitespace and a byte order mark, as an
-/// HTML document. A Markdown page can hold `<html>` further down.
+// EXTERNAL: a Markdown page can hold `<html>` further down.
 fn starts_as_html(page: &str) -> bool {
     let start = page.trim_start_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     let start: String = start.chars().take(14).collect::<String>().to_lowercase();
     start.starts_with("<!doctype html") || start.starts_with("<html")
 }
 
-/// Marks where a piece of code was taken out of a page, around its number.
 const CODE_START: char = '\u{e000}';
 const CODE_END: char = '\u{e001}';
 
-/// The page with each fenced code block and code span as a mark, and the
-/// code they stand for, so markup is not read inside code.
 fn code_hidden(page: &str) -> (String, Vec<String>) {
     let mut text = String::with_capacity(page.len());
     let mut code = Vec::new();
@@ -278,15 +256,12 @@ fn code_hidden(page: &str) -> (String, Vec<String>) {
     (text, code)
 }
 
-/// Whether `line` starts an HTML comment that reads as a block of its own:
-/// up to it, a fence inside is part of the comment, not code.
+// EXTERNAL: in Markdown an HTML comment that starts a line is a block, and a fence inside it is not code.
 fn opens_comment(line: &str) -> bool {
     let indent = line.len() - line.trim_start_matches(' ').len();
     indent <= 3 && line[indent..].starts_with("<!--")
 }
 
-/// `comment`, which starts with an HTML comment, with the comment gone but
-/// its lines kept, and what follows it on its last line.
 fn without_comment(comment: &str) -> String {
     let body = &comment[comment.find("<!--").map_or(0, |at| at + 4)..];
     let (hidden, rest) = match body.find("-->") {
@@ -297,8 +272,7 @@ fn without_comment(comment: &str) -> String {
     lines + rest
 }
 
-/// The text with each code span as a mark: a run of backticks up to the
-/// next run as long, within one paragraph.
+// EXTERNAL: a Markdown code span ends at the next run of as many backticks, within one paragraph.
 fn spans_hidden(text: &str, code: &mut Vec<String>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -323,7 +297,6 @@ fn spans_hidden(text: &str, code: &mut Vec<String>) -> String {
     out
 }
 
-/// Where the first run of exactly `ticks` backticks in `text` starts.
 fn closing_ticks(text: &str, ticks: usize) -> Option<usize> {
     let mut from = 0;
     while let Some(at) = text[from..].find('`').map(|i| from + i) {
@@ -340,7 +313,6 @@ fn code_mark(n: usize) -> String {
     format!("{CODE_START}{n}{CODE_END}")
 }
 
-/// The text with every code mark back as the code it stands for.
 fn code_shown(text: &str, code: &[String]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -363,9 +335,7 @@ fn code_shown(text: &str, code: &[String]) -> String {
     out
 }
 
-/// The text without `[label]: target` lines, which only give links their
-/// targets and are not shown. Footnotes (`[^1]: ...`) are shown and stay.
-/// Also gives the labels they define, as [`label_key`] writes them.
+// EXTERNAL: GitHub does not show `[label]: target` lines, but does show footnotes (`[^1]: ...`).
 fn without_reference_definitions(text: &str) -> (String, Vec<String>) {
     let mut labels = Vec::new();
     let lines: Vec<&str> = text
@@ -381,7 +351,6 @@ fn without_reference_definitions(text: &str) -> (String, Vec<String>) {
     (lines.join("\n"), labels)
 }
 
-/// The label of the link reference definition on `line`, if it is one.
 fn reference_label(line: &str) -> Option<&str> {
     let rest = line.trim_start_matches(' ');
     if line.len() - rest.len() > 3 || !rest.starts_with('[') || rest.starts_with("[^") {
@@ -395,14 +364,12 @@ fn reference_label(line: &str) -> Option<&str> {
     defines.then(|| &rest[1..close])
 }
 
-/// A link label as references match it: case and runs of whitespace do not
-/// matter.
+// EXTERNAL: Markdown matches link labels in any letter case and with any run of whitespace.
 fn label_key(label: &str) -> String {
     squash(label).to_lowercase()
 }
 
-/// `[label]` as its text, and `![label]` as nothing, where a definition
-/// gives the label a target: "download [PDF]" reads "download PDF".
+// EXTERNAL: Markdown reads `[label]` as a link where a definition gives the label a target.
 fn shortcut_links_as_text(text: &str, labels: &[String]) -> String {
     if labels.is_empty() {
         return text.to_string();
@@ -434,9 +401,6 @@ fn shortcut_links_as_text(text: &str, labels: &[String]) -> String {
     out
 }
 
-/// The text of an HTML document: tags gone (a space for those that break
-/// the text, nothing for inline ones such as `code`), comments and
-/// declarations gone, nothing from inside `script` and `style`.
 fn html_text(page: &str) -> String {
     let mut out = String::with_capacity(page.len());
     let mut rest = page;
@@ -467,8 +431,6 @@ fn html_text(page: &str) -> String {
     out
 }
 
-/// What a tag leaves in the text: nothing for one inside a line of text,
-/// such as `<code>` or `<a>`, and a space for one that breaks the text.
 fn tag_gap(name: &str) -> &'static str {
     const INLINE: [&str; 31] = [
         "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "del", "dfn", "em", "font", "g-emoji", "i", "img",
@@ -478,7 +440,6 @@ fn tag_gap(name: &str) -> &'static str {
     if INLINE.contains(&name) { "" } else { " " }
 }
 
-/// The lowercase name of the tag `text` starts (after its `<`), if it is one.
 fn tag_name(text: &str) -> Option<String> {
     let text = text.strip_prefix('/').unwrap_or(text);
     if !text.starts_with(|c: char| c.is_ascii_alphabetic()) {
@@ -490,7 +451,7 @@ fn tag_name(text: &str) -> Option<String> {
     Some(text[..end].to_ascii_lowercase())
 }
 
-/// Where the tag ends: the first `>` outside a quoted attribute value.
+// EXTERNAL: a quoted attribute value in HTML can hold `>`.
 fn tag_end(text: &str) -> Option<usize> {
     let mut quote = None;
     for (i, c) in text.char_indices() {
@@ -504,7 +465,7 @@ fn tag_end(text: &str) -> Option<usize> {
     None
 }
 
-/// What follows the end tag of `name`, which ends a script or style.
+// EXTERNAL: in HTML only its own end tag ends a `script` or `style`.
 fn skip_raw_text<'t>(text: &'t str, name: &str) -> &'t str {
     let lower = text.to_ascii_lowercase();
     let Some(at) = lower.find(&format!("</{name}")) else {
@@ -514,9 +475,7 @@ fn skip_raw_text<'t>(text: &'t str, name: &str) -> &'t str {
     after.find('>').map_or("", |end| &after[end + 1..])
 }
 
-/// Inline HTML in a Markdown page as a reader sees it: tags and comments
-/// gone, autolinks (`<https://...>`) as their address. A `<` that starts
-/// none of them, as in `size <5 MB` or `a < b`, is text.
+// EXTERNAL: in Markdown a `<` that starts no tag, comment or autolink is text, as in `size <5 MB`.
 fn without_tags(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -544,8 +503,6 @@ fn without_tags(text: &str) -> String {
     out
 }
 
-/// The length of the address of the autolink `text` starts (after its
-/// `<`): a URI or an email address up to `>`.
 fn autolink(text: &str) -> Option<usize> {
     let end = text.find('>')?;
     let inner = &text[..end];
@@ -565,9 +522,7 @@ fn autolink(text: &str) -> Option<usize> {
     (uri || email).then_some(end)
 }
 
-/// The name of the open or close tag `text` starts (after its `<`), and
-/// where its `>` is: a letter starts the name, and a space, `/` or `>`
-/// ends it.
+// EXTERNAL: in Markdown a letter starts a tag's name, and whitespace, `/` or `>` ends it.
 fn markdown_tag(text: &str) -> Option<(String, usize)> {
     let name = tag_name(text)?;
     let after = &text[usize::from(text.starts_with('/')) + name.len()..];
@@ -577,9 +532,7 @@ fn markdown_tag(text: &str) -> Option<(String, usize)> {
     Some((name, tag_end(text)?))
 }
 
-/// Emoji shortcodes such as `:rocket:` gone: GitHub shows them as pictures.
-/// A colon inside a word or after another colon, as in `12:30:00` or
-/// `std::fs`, is text.
+// EXTERNAL: GitHub shows emoji shortcodes such as `:rocket:` as pictures.
 fn without_shortcodes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -609,7 +562,6 @@ fn without_shortcodes(text: &str) -> String {
     out
 }
 
-/// The named entities pages use most.
 const ENTITIES: [(&str, &str); 40] = [
     ("amp", "&"),
     ("lt", "<"),
@@ -653,8 +605,6 @@ const ENTITIES: [(&str, &str); 40] = [
     ("euro", "\u{20ac}"),
 ];
 
-/// Entities as the characters they stand for: numeric ones and the named
-/// ones in [`ENTITIES`]. Others stay as written.
 fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -673,8 +623,6 @@ fn unescape(text: &str) -> String {
     out
 }
 
-/// The entity at the start of `text` (after its `&`), and how many bytes it
-/// takes.
 fn entity(text: &str) -> Option<(String, usize)> {
     if let Some(number) = text.strip_prefix('#') {
         let (digits, radix, skip) = match number.strip_prefix(['x', 'X']) {
@@ -701,8 +649,6 @@ fn entity(text: &str) -> Option<(String, usize)> {
         .map(|(_, c)| (c.to_string(), end + 1))
 }
 
-/// Markdown links as their text and images as nothing, also when one holds
-/// another, as a badge in a link does.
 fn without_links(text: &str) -> String {
     let mut text = text.to_string();
     loop {
@@ -714,8 +660,6 @@ fn without_links(text: &str) -> String {
     }
 }
 
-/// `[text](target)` and `[text][ref]` as their text and `![text](target)`
-/// as nothing, once.
 fn links_as_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -743,8 +687,6 @@ fn links_as_text(text: &str) -> String {
     out
 }
 
-/// The text of the link `text` starts (after its `[`), and how many bytes
-/// the link takes.
 fn link(text: &str) -> Option<(&str, usize)> {
     let close = text.find(']')?;
     let label = &text[..close];
@@ -759,8 +701,6 @@ fn link(text: &str) -> Option<(&str, usize)> {
     Some((label, close + 1 + 1 + len + 1))
 }
 
-/// A line without the marks that only shape it: heading hashes, list
-/// markers, task boxes and table pipes.
 fn without_line_marks(line: &str) -> String {
     let line = without_line_break(line);
     if let Some((_, title)) = atx_heading(line) {
@@ -775,13 +715,12 @@ fn without_line_marks(line: &str) -> String {
     line.to_string()
 }
 
-/// A line without the backslash that ends it to break the line there.
+// EXTERNAL: a backslash at the end of a Markdown line breaks the line there.
 fn without_line_break(line: &str) -> &str {
     line.strip_suffix('\\').unwrap_or(line)
 }
 
-/// `# Title` up to `###### Title`, indented at most three spaces: the level
-/// and the title.
+// EXTERNAL: a Markdown heading is indented at most three spaces.
 fn atx_heading(line: &str) -> Option<(usize, &str)> {
     let indent = line.len() - line.trim_start().len();
     if indent > 3 {
@@ -794,8 +733,6 @@ fn atx_heading(line: &str) -> Option<(usize, &str)> {
     ((1..=6).contains(&level) && spaced).then(|| (level, title.trim()))
 }
 
-/// A list item's text, and for a task its box: `Some(true)` when checked.
-/// With `ordered`, numbered items count too.
 fn list_item(line: &str, ordered: bool) -> Option<(&str, Option<bool>)> {
     let text = line.trim_start();
     let marker = if text.starts_with(['-', '*', '+']) {
@@ -825,8 +762,6 @@ fn list_item(line: &str, ordered: bool) -> Option<(&str, Option<bool>)> {
     Some((rest, None))
 }
 
-/// A table row's cells, separated by spaces; nothing for the row under the
-/// header.
 fn table_row(line: &str) -> Option<String> {
     let row = line.trim();
     if !row.starts_with('|') {
@@ -838,8 +773,6 @@ fn table_row(line: &str) -> Option<String> {
     Some(row.replace('|', " "))
 }
 
-/// Backslash escapes outside code as the characters they keep: `\_` as
-/// `_`.
 fn without_escapes(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
@@ -854,8 +787,7 @@ fn without_escapes(text: &str) -> String {
     out
 }
 
-/// Without `*` and `_` used for emphasis: one that starts a word or ends
-/// one. Inside words (`snake_case`) they stay.
+// EXTERNAL: Markdown does not read `_` inside a word, as in `snake_case`, as emphasis.
 fn without_emphasis(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let word = |c: Option<&char>| c.is_some_and(|c| c.is_ascii_alphanumeric());
@@ -873,17 +805,11 @@ fn without_emphasis(text: &str) -> String {
         .collect()
 }
 
-/// The text of one heading, paragraph or list item, and the headings it is
-/// under.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Block {
     text: String,
     headings: Vec<String>,
-    /// Whether the first of `headings` is the page's title, which names the
-    /// app ("Tick: a todo app") rather than a part of the page.
     titled: bool,
-    /// For a list item, the last sentence of the paragraph that ends in a
-    /// colon right above its list: "The biggest gaps today:".
     lead: Option<String>,
     kind: Kind,
 }
@@ -895,8 +821,6 @@ enum Kind {
     Item(Option<bool>),
 }
 
-/// The headings, paragraphs and list items of a page, as readers see them.
-/// Code blocks and tables are left out: they are not sentences.
 fn blocks(page: &str) -> Vec<Block> {
     let mut reader = Blocks::default();
     for line in without_markup(page, starts_as_html(page)).lines() {
@@ -909,7 +833,6 @@ fn blocks(page: &str) -> Vec<Block> {
 #[derive(Default)]
 struct Blocks {
     done: Vec<Block>,
-    /// Level, title, and whether it is the page's title.
     headings: Vec<(usize, String, bool)>,
     lines: Vec<String>,
     kind: Option<Kind>,
@@ -991,15 +914,14 @@ impl Blocks {
     }
 }
 
-/// The fence a fenced code block starts with: three or more backticks or
-/// tildes.
+// EXTERNAL: a Markdown fence is three or more backticks or tildes.
 fn fence(line: &str) -> Option<String> {
     let mark = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
     let len = line.chars().take_while(|c| *c == mark).count();
     (len >= 3).then(|| mark.to_string().repeat(len))
 }
 
-/// The level of the heading a line of `=` (1) or `-` (2) underlines.
+// EXTERNAL: in Markdown a line of `=` under a line makes it a heading of level 1, and a line of `-` one of level 2.
 fn setext_level(line: &str) -> Option<usize> {
     let mark = line.chars().next()?;
     let all = line.chars().all(|c| c == mark);
@@ -1010,8 +932,6 @@ fn setext_level(line: &str) -> Option<usize> {
     }
 }
 
-/// Inline text as a reader sees it, on one line. An emphasis mark left
-/// alone where a tag was, as in `*made in <a>Rust</a>*`, goes too.
 fn inline(text: &str) -> String {
     let text = without_escapes(text);
     let text = without_emphasis(&text.replace("**", "").replace("__", "").replace('`', ""));
@@ -1021,8 +941,6 @@ fn inline(text: &str) -> String {
         .join(" ")
 }
 
-/// The sentences of a text: it splits after `.`, `!` or `?` and a space,
-/// unless what follows starts in lowercase or what ends is an abbreviation.
 fn sentences(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut start = 0;
@@ -1050,12 +968,8 @@ fn abbreviation(before: &str) -> bool {
     ) || word.chars().count() == 1
 }
 
-/// How many words after a feature's name a negation still applies to it:
-/// "tabs are not supported". Before the name, it applies to the whole
-/// sentence: "no tabs, splits or themes".
 const NEGATION_REACH_AFTER: usize = 3;
 
-/// Words that say a feature is missing, besides search's own negations.
 const MORE_NEGATIONS: &[&str] = &[
     "lacks",
     "lack",
@@ -1072,15 +986,10 @@ const MORE_NEGATIONS: &[&str] = &[
     "unavailable",
 ];
 
-/// Verbs that say a feature is missing when "t" follows: words are split at
-/// the apostrophe, so "doesn't" reads as "doesn" and "t".
-const NEGATED_VERBS: [&str; 10] = [
+const VERBS_BEFORE_APOSTROPHE_T: [&str; 10] = [
     "doesn", "don", "isn", "won", "aren", "can", "didn", "hasn", "haven", "wasn",
 ];
 
-/// Words in a heading that say what is under it is not what the app does
-/// now: its limits, other projects, steps to follow, or how to install,
-/// build or fund it.
 const NOT_FEATURES: &[&[&str]] = &[
     &["gaps"],
     &["missing"],
@@ -1168,13 +1077,8 @@ const NOT_FEATURES: &[&[&str]] = &[
     &["removed"],
 ];
 
-/// Words in a heading that say the text right under it, and not the
-/// sections below it, is no part of what the app does: a table of contents
-/// can hold every other section.
 const NOT_FEATURES_RIGHT_UNDER: &[&[&str]] = &[&["table", "of", "contents"], &["contents"]];
 
-/// Words that, in a heading, say what is under it is not what the app does:
-/// "What this is, and isn't". A lead line can say "but is not limited to".
 const NOT_FEATURES_IN_HEADINGS: &[&[&str]] = &[
     &["isn", "t"],
     &["is", "not"],
@@ -1185,8 +1089,6 @@ const NOT_FEATURES_IN_HEADINGS: &[&[&str]] = &[
     &["won", "t"],
 ];
 
-/// Headings that, as the whole heading, are about working on the project
-/// rather than using it.
 const NOT_FEATURE_HEADINGS: [&str; 10] = [
     "build",
     "development",
@@ -1200,8 +1102,6 @@ const NOT_FEATURE_HEADINGS: [&str; 10] = [
     "community",
 ];
 
-/// Words that say a feature is still to come. "Soon" says so too, unless
-/// it is "as soon as".
 const PLANNED: &[&[&str]] = &[
     &["planned"],
     &["planning"],
@@ -1244,12 +1144,8 @@ const PLANNED: &[&[&str]] = &[
     &["will", "be", "implemented"],
 ];
 
-/// Words that say what follows them is still to come: "we will support
-/// themes", but not "themes you add will support dark mode".
 const PLANNED_BEFORE: &[&[&str]] = &[&["will", "add"], &["will", "support"]];
 
-/// Words after "upcoming" or "eventually" that make it about what the app
-/// shows or does now: "upcoming events", "eventually consistent".
 const NOT_PLANNED_AFTER: &[&str] = &[
     "consistent",
     "consistency",
@@ -1269,19 +1165,13 @@ const NOT_PLANNED_AFTER: &[&str] = &[
     "payments",
 ];
 
-/// Words that say a feature is still to come in a heading, besides
-/// [`PLANNED`]. In a sentence, "a todo app" is about to-do lists.
 const PLANNED_IN_HEADINGS: &[&[&str]] = &[&["todo"], &["future"], &["next", "steps"]];
 
-/// Whether a heading is about plans: it says so, or starts with "todo",
-/// "future" or "next steps". "Tick: a todo app" names an app.
 fn names_plans(heading: &str) -> bool {
     let words: Vec<String> = words_of(heading).collect();
     says_planned(&words) || PLANNED_IN_HEADINGS.iter().any(|p| starts_with(&words, p))
 }
 
-/// Words that say a feature is there only in part: experimental, off until
-/// you turn it on, or only in a paid edition. Those need a person.
 const CAVEATS: &[&[&str]] = &[
     &["experimental"],
     &["unstable"],
@@ -1306,22 +1196,12 @@ const CAVEATS: &[&[&str]] = &[
     &["temporarily", "unavailable"],
 ];
 
-/// Words that say what the sentence names comes from a plugin or an
-/// extension: "themes are available as a plugin". Only the plugins feature
-/// itself is named then.
 const ADD_ONS: &[&str] = &["plugin", "plugins", "extension", "extensions", "addon", "addons"];
 
-/// Words that tie a feature to an add-on named after it: "themes are
-/// available via a plugin".
 const ADD_ON_LINKS: &[&str] = &["via", "as", "through", "using", "from", "with", "by", "in"];
 
-/// How many words may stand between a feature's name and an add-on that
-/// brings it: "themes and split panes are available as plugins".
 const ADD_ON_REACH: usize = 6;
 
-/// Words after a plugin or an extension that make what follows in the
-/// clause come from it: "plugins can add themes", "Lua plugins for keys and
-/// themes". Words in [`ADD_ON_FILLERS`] may stand between.
 const ADD_ON_VERBS: &[&str] = &[
     "add",
     "adds",
@@ -1351,9 +1231,6 @@ const ADD_ON_FILLERS: &[&str] = &[
     "can", "that", "which", "to", "may", "will", "also", "let", "lets", "you",
 ];
 
-/// Apps and tools a plugin or an extension can be made for. "A Neovim
-/// plugin" or "a VS Code extension" is one the project ships for another
-/// app, not a plugin system of its own.
 const ADD_ON_HOSTS: &[&str] = &[
     "vscode",
     "code",
@@ -1398,23 +1275,14 @@ const ADD_ON_HOSTS: &[&str] = &[
     "nushell",
 ];
 
-/// Words before a verb that make it say something of another thing than
-/// the feature named earlier: "the filter input, which does not", "those
-/// that don't", "there is no native dependency".
 const NOT_THE_SUBJECT: &[&str] = &["which", "that", "who", "those", "there"];
 
-/// Words in a clause after a feature's name that, before a negation, make
-/// it say the feature is missing: "split panes, tabs and themes are not
-/// supported".
 const NEGATED_AFTER: &[&str] = &[
     "is", "are", "was", "were", "be", "been", "do", "does", "did", "can", "will", "would", "should",
 ];
 
-/// Words that start a new clause: "split panes are planned but themes are
-/// done".
 const CLAUSE_STARTS: &[&str] = &["but", "while", "whereas", "although", "though", "however"];
 
-/// The features a sentence says the app has or plans, with their state.
 fn mentions<'f>(vocabulary: &Vocabulary<'f>, block: &Block, sentence: &str) -> Vec<(&'f Feature, State)> {
     let heading_words: Vec<String> = block.headings.iter().flat_map(|h| words_of(h)).collect();
     let right_under: Vec<String> = block.headings.last().iter().flat_map(|h| words_of(h)).collect();
@@ -1473,9 +1341,6 @@ fn mentions<'f>(vocabulary: &Vocabulary<'f>, block: &Block, sentence: &str) -> V
     found
 }
 
-/// Whether the line a list hangs from says its items are not what the app
-/// does: "Not supported:", "Known gaps:". "Includes, but is not limited
-/// to:" and "Features not in exa (non-exhaustive):" do not.
 fn lead_says_not(lead: &[String]) -> bool {
     let negation = (0..lead.len()).any(|k| {
         let next = lead.get(k + 1).map(String::as_str);
@@ -1488,15 +1353,10 @@ fn lead_says_not(lead: &[String]) -> bool {
             .any(|p| contains(lead, p))
 }
 
-/// The words of a sentence, with for each the clause it is in and the part
-/// of that clause between commas. A clause ends at a semicolon and before a
-/// word such as "but".
 struct Words {
     words: Vec<String>,
     clause: Vec<usize>,
     part: Vec<usize>,
-    /// How many words come before a closing note that names an add-on:
-    /// "PDF and SQLite viewers (plugin)".
     before_add_on_note: Option<usize>,
 }
 
@@ -1526,8 +1386,6 @@ impl Words {
         found
     }
 
-    /// Whether words in the same clause as `start..end`, and near it, say
-    /// it is still to come.
     fn planned_near(&self, start: usize, end: usize) -> bool {
         planned_at(&self.words).into_iter().any(|(at, before_only)| {
             let gap = if at.start >= end {
@@ -1542,10 +1400,6 @@ impl Words {
         })
     }
 
-    /// Whether the feature named by `start..end` comes from a plugin or an
-    /// extension, in the same part of the sentence and near it: "themes are
-    /// available as a plugin", "extensions add split panes". Or whether the
-    /// words name one the app is: "a Cargo plugin for linting".
     fn brought_by_add_on(&self, start: usize, end: usize) -> bool {
         let w = &self.words;
         let is_one = is_add_on(w, end - 1) && !w[end - 1].ends_with('s') && w.get(end).is_some_and(|n| n == "for");
@@ -1562,9 +1416,6 @@ impl Words {
         is_one || after || before || noted
     }
 
-    /// Whether a negation comes before the words `start..end` in the
-    /// sentence, shortly after them, or later in their clause after a verb
-    /// such as "are". "Not yet" says planned, not missing.
     fn negated(&self, start: usize, end: usize) -> bool {
         let w = &self.words;
         let near = end..w.len().min(end + NEGATION_REACH_AFTER);
@@ -1573,15 +1424,14 @@ impl Words {
             .filter(|k| self.clause[*k] == self.clause[start])
             .any(|k| {
                 let verb = NEGATED_AFTER.contains(&w[k - 1].as_str()) && is_negation(w, k) && !about_another(k - 1);
-                let negated_verb = NEGATED_VERBS.contains(&w[k].as_str()) && w.get(k + 1).is_some_and(|t| t == "t");
+                let negated_verb =
+                    VERBS_BEFORE_APOSTROPHE_T.contains(&w[k].as_str()) && w.get(k + 1).is_some_and(|t| t == "t");
                 verb || (negated_verb && !about_another(k))
             });
         (0..start).chain(near).any(|k| is_negation(w, k)) || in_clause
     }
 }
 
-/// Where a closing note in brackets that names an add-on starts:
-/// "PDF and SQLite viewers (plugin)".
 fn add_on_note(text: &str) -> Option<usize> {
     let text = text.trim_end().trim_end_matches('.');
     let open = text.strip_suffix(')').and_then(|t| t.rfind('('))?;
@@ -1589,8 +1439,6 @@ fn add_on_note(text: &str) -> Option<usize> {
     (0..note.len()).any(|k| is_add_on(&note, k)).then_some(open)
 }
 
-/// Whether word `k` names a plugin or an extension, not a file extension or
-/// a plugin manager.
 fn is_add_on(words: &[String], k: usize) -> bool {
     let named = ADD_ONS.contains(&words[k].as_str()) || (words[k] == "ons" && k > 0 && words[k - 1] == "add");
     let file = k > 0 && words[k - 1] == "file";
@@ -1601,9 +1449,6 @@ fn names_a_manager(words: &[String], at: usize) -> bool {
     words.get(at).is_some_and(|w| w == "manager" || w == "managers")
 }
 
-/// Topics that say what an app does, not what it is about: an app tagged
-/// `android` or `wasm` may only work with them, and one tagged `plugin` is
-/// one.
 const FEATURE_TOPICS: &[&str] = &[
     "auto-update",
     "cloud-sync",
@@ -1652,8 +1497,6 @@ const FEATURE_TOPICS: &[&str] = &[
     "web-ui",
 ];
 
-/// The feature a topic names by its id, name or an alias, word for word, if
-/// the topic says what the app does.
 fn topic_feature<'f>(vocabulary: &Vocabulary<'f>, topic: &str) -> Option<&'f Feature> {
     if !FEATURE_TOPICS.contains(&topic) {
         return None;
@@ -1663,9 +1506,6 @@ fn topic_feature<'f>(vocabulary: &Vocabulary<'f>, topic: &str) -> Option<&'f Fea
     (n == words.len() && (feature.id == topic || named_exactly(feature, &words))).then_some(feature)
 }
 
-/// Text that is not sentences about the app: a row of links or the parts
-/// of a caption, as in "Website · Docs · Plugins", or a dated changelog
-/// entry such as "2026-05-18: Added themes".
 fn is_not_prose(text: &str) -> bool {
     let row = text.matches(['·', '•', '|']).count() >= 2;
     let date = text.as_bytes().get(..10).is_some_and(|d| {
@@ -1680,16 +1520,8 @@ fn is_not_prose(text: &str) -> bool {
     row || date
 }
 
-/// Names and aliases that find the right apps in a query but in a README
-/// more often mean something else: "for AI agents", "GPU compute", "the n
-/// and N keybindings", "ribbon tabs". They suggest nothing on their own.
-const LOOSE_TERMS: [&str; 6] = ["ai", "ai agent", "gpu", "keybindings", "keyboard shortcuts", "tabs"];
+const TOO_AMBIGUOUS_FOR_A_CLAIM: [&str; 6] = ["ai", "ai agent", "gpu", "keybindings", "keyboard shortcuts", "tabs"];
 
-/// Whether `words` are the feature's name or one of its aliases, word for
-/// word, or their plural. Search also reads a word as its stem, a plural as
-/// its singular and words run together ("script" as "scripting",
-/// "embedding" as "embeddings", "it's so" as "sso"), which is right for a
-/// query but too loose for a claim.
 fn named_exactly(feature: &Feature, words: &[String]) -> bool {
     let terms = std::iter::once(&feature.name).chain(&feature.aliases);
     terms
@@ -1699,12 +1531,11 @@ fn named_exactly(feature: &Feature, words: &[String]) -> bool {
 
 fn is_loose(term: &str) -> bool {
     let words: Vec<String> = words_of(term).collect();
-    LOOSE_TERMS
+    TOO_AMBIGUOUS_FOR_A_CLAIM
         .iter()
         .any(|loose| same_words(&words_of(loose).collect::<Vec<_>>(), &words))
 }
 
-/// Whether `words` are `term`, word for word, or its plural.
 fn same_words(term: &[String], words: &[String]) -> bool {
     term.len() == words.len()
         && term
@@ -1713,9 +1544,6 @@ fn same_words(term: &[String], words: &[String]) -> bool {
             .all(|(t, w)| t == w || w.strip_suffix('s') == Some(t.as_str()))
 }
 
-/// "Markdown files" and "PDF files" are files the app reads, a "plugin
-/// manager" manages another app's plugins, and a "Neovim plugin" is one
-/// made for another app: none is a feature.
 fn names_something_else(words: &[String], start: usize, end: usize) -> bool {
     let file = words.get(end).is_some_and(|w| w == "file" || w == "files");
     let add_on = ADD_ONS.contains(&words[end - 1].as_str());
@@ -1727,8 +1555,6 @@ fn says_planned(words: &[String]) -> bool {
     !planned_at(words).is_empty()
 }
 
-/// Where words say something is still to come, as ranges of words, and
-/// whether they say so only of what follows them.
 fn planned_at(words: &[String]) -> Vec<(std::ops::Range<usize>, bool)> {
     let at = |phrases: &[&[&str]], before_only: bool| -> Vec<(std::ops::Range<usize>, bool)> {
         phrases
@@ -1756,9 +1582,6 @@ fn starts_with(words: &[String], phrase: &[&str]) -> bool {
     words.len() >= phrase.len() && words.iter().zip(phrase).all(|(a, b)| a == b)
 }
 
-/// How many words may stand between a feature's name and the words that
-/// say it is still to come: "split panes are still in progress", but not
-/// "search for logs, traces and soon metrics".
 const PLANNED_REACH: usize = 3;
 
 fn contains_any(words: &[String], any: &[&str]) -> bool {
@@ -1786,12 +1609,10 @@ fn is_negation(words: &[String], k: usize) -> bool {
         || used_to
         || NEGATIONS.contains(&w)
         || MORE_NEGATIONS.contains(&w)
-        || (NEGATED_VERBS.contains(&w) && next == Some("t"))
+        || (VERBS_BEFORE_APOSTROPHE_T.contains(&w) && next == Some("t"))
         || out_of_scope
 }
 
-/// A sentence without what names code rather than says something: web
-/// addresses, paths, file names, flags and identifiers such as `Bun.sql`.
 fn prose(sentence: &str) -> String {
     sentence
         .split(' ')

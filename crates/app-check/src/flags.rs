@@ -1,18 +1,10 @@
-//! Fixed rules for what malware in a Rust app usually looks like. Unlike the
-//! source review, nothing in the source can argue them out of a finding, and
-//! they cost nothing to run.
-
 use crate::collect::{self, Priority};
 use crate::{Check, FLAGS, Outcome};
 use std::path::Path;
 
-/// The largest file the rules read.
 const MAX_FILE: u64 = 2_000_000;
-/// A run of base64 or hex this long in Rust code is a hidden payload more
-/// often than data a program needs.
 const BLOB: usize = 2000;
 
-/// Services that only catch requests: an app rarely has a reason to call one.
 const EXFIL: &[&str] = &[
     "pastebin.com/raw",
     "webhook.site",
@@ -25,8 +17,6 @@ const EXFIL: &[&str] = &[
     "interact.sh",
 ];
 
-/// Chat services stealers send what they took to. Apps use them too, so
-/// one is a red flag only beside [`SECRETS`] in the same file.
 const CHAT: &[&str] = &[
     "discord.com/api/webhooks",
     "discordapp.com/api/webhooks",
@@ -34,7 +24,6 @@ const CHAT: &[&str] = &[
     "hooks.slack.com/services",
 ];
 
-/// How a program sends data out.
 const SEND: &[&str] = &[
     "reqwest",
     "ureq::",
@@ -48,9 +37,6 @@ const SEND: &[&str] = &[
     "curl::",
 ];
 
-/// Where people keep logins, keys and wallets. Apps name them too (a prompt
-/// showing the AWS profile, a filter that hides secrets), so one is a red
-/// flag only in a file that also sends data out.
 const SECRETS: &[&str] = &[
     "Login Data",
     "logins.json",
@@ -65,8 +51,6 @@ const SECRETS: &[&str] = &[
     "electrum/wallets",
 ];
 
-/// In a build script or procedural macro, which runs on the machine that
-/// compiles the app: reaching the network.
 const BUILD_NET: &[&str] = &[
     "std::net",
     "TcpStream",
@@ -77,7 +61,6 @@ const BUILD_NET: &[&str] = &[
     "curl::",
 ];
 
-/// In a build script or procedural macro: starting a shell or a downloader.
 const BUILD_SHELL: &[&str] = &[
     "Command::new(\"sh\"",
     "Command::new(\"bash\"",
@@ -88,7 +71,6 @@ const BUILD_SHELL: &[&str] = &[
     "Command::new(\"wget\"",
 ];
 
-/// In a script: running what was just decoded.
 const DECODE_AND_RUN: &[(&str, &[&str])] = &[
     ("base64 -d", &["| sh", "| bash", "|sh", "|bash"]),
     ("base64 --decode", &["| sh", "| bash", "|sh", "|bash"]),
@@ -127,10 +109,7 @@ pub fn check(src: &Path) -> Check {
     judge(read, &found, &missed)
 }
 
-/// The texts the rules read. Not UTF-8 is no reason to look away: a file
-/// with a UTF-16 mark is read as UTF-16, as PowerShell runs it, and as UTF-8
-/// too, as bash runs it; one with other zero bytes is not text the rules
-/// could match.
+// EXTERNAL: PowerShell runs a script with a UTF-16 mark as UTF-16, and bash runs the same bytes as UTF-8.
 fn texts(bytes: &[u8]) -> Result<Vec<String>, &'static str> {
     let utf16 = |big_endian: bool| {
         let units: Vec<u16> = bytes[2..]
@@ -155,7 +134,6 @@ fn texts(bytes: &[u8]) -> Result<Vec<String>, &'static str> {
     }
 }
 
-/// A file the rules did not read could hold anything, so it is never a pass.
 fn judge(read: usize, found: &[String], missed: &[String]) -> Check {
     if found.is_empty() && missed.is_empty() {
         return Check::new(FLAGS, Outcome::Pass, format!("No red flag in {read} files."));
@@ -250,7 +228,7 @@ fn scan(name: &str, text: &str, priority: &Priority) -> Vec<String> {
     out
 }
 
-/// How an image embedded as base64 starts: PNG, JPEG, GIF, WebP, SVG, ICO.
+// EXTERNAL: images embedded as base64 start with these: PNG, JPEG, GIF, WebP, SVG and ICO.
 const IMAGES: &[&str] = &[
     "data:image/",
     "iVBORw0KGgo",
@@ -333,7 +311,6 @@ mod tests {
         assert!(flags("tests/data.rs", &blob, Priority::Other).is_empty());
     }
 
-    /// A folder of its own with these files, which the caller removes.
     fn repo(files: &[(&str, &[u8])]) -> std::path::PathBuf {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -367,7 +344,6 @@ mod tests {
         );
     }
 
-    /// A payload past the size limit is not read, so it needs a maintainer.
     #[test]
     fn a_file_too_large_to_read_is_named_and_not_counted() {
         let mut big = STEALS.as_bytes().to_vec();
@@ -384,7 +360,6 @@ mod tests {
         );
     }
 
-    // PowerShell runs a UTF-16 script with a BOM as it runs UTF-8.
     const DECODE_RUN: &str = "iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p)))\r\n";
     const RUNS: &str = "`install.ps1:1`: runs what it decodes (FromBase64String)";
 
@@ -416,8 +391,6 @@ mod tests {
         }
     }
 
-    // bash runs line 2 even when line 1 is two stray bytes, so a mark that is
-    // not what the file is must not hide the rest.
     #[test]
     fn a_false_utf16_mark_does_not_hide_a_utf8_script() {
         for mark in [[0xFF, 0xFE], [0xFE, 0xFF]] {
@@ -441,7 +414,6 @@ mod tests {
         assert!(c.detail.contains("runs what it decodes"), "{}", c.detail);
     }
 
-    /// Zero bytes in a file with no UTF-16 mark: the rules can't read it.
     #[test]
     fn a_file_with_zero_bytes_is_named_and_not_counted() {
         let mut bytes = STEALS.as_bytes().to_vec();

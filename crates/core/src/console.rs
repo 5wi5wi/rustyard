@@ -1,9 +1,3 @@
-//! Package managers draw their progress bars only for a terminal, so on macOS
-//! and Linux the command gets a pseudo-terminal of its own. That terminal
-//! controls nothing: `sudo` stops with an error instead of waiting for a
-//! password nobody can type, and anything that reads an answer reads the end
-//! of its input.
-
 use crate::pkgmgr::{CommandLine, nothing_newer};
 use crate::{Result, bail};
 use std::io::Read;
@@ -12,16 +6,12 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 const MAX_LINES: usize = 2000;
-/// Homebrew draws a download line for at most as many downloads as the
-/// terminal has rows.
+// EXTERNAL: Homebrew draws at most as many download lines as the terminal has rows.
 const ROWS: u16 = 24;
 const COLUMNS: u16 = 100;
 const REPORT_INTERVAL: Duration = Duration::from_millis(100);
-/// How long output may still come after the command ended. Something it
-/// started can keep the terminal open longer than that.
-const GRACE: Duration = Duration::from_millis(500);
+const OUTPUT_WAIT_AFTER_EXIT: Duration = Duration::from_millis(500);
 
-/// Something the command waits for that Rustyard cannot give it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
     Admin,
@@ -73,12 +63,11 @@ enum Escape {
     #[default]
     None,
     Esc,
-    /// In a control sequence, `ESC [`.
     Csi,
-    /// In an operating system command, `ESC ]`, until BEL or `ESC \`.
+    // EXTERNAL: an operating system command ends at BEL or at `ESC \`.
     Osc,
     OscEsc,
-    /// `ESC (` and the like take one more character.
+    // EXTERNAL: `ESC (` and its kin take one more character.
     Charset,
 }
 
@@ -92,7 +81,6 @@ pub struct Screen {
     col: usize,
     escape: Escape,
     params: String,
-    /// The start of a character cut off at the end of the last read.
     partial: Vec<u8>,
 }
 
@@ -213,7 +201,7 @@ impl Screen {
     }
 
     fn control(&mut self, last: char, params: &str) {
-        // Private modes such as `?25l` (hide the cursor) change no text.
+        // EXTERNAL: private modes such as `?25l` (hide the cursor) change no text.
         if params.starts_with('?') {
             return;
         }
@@ -241,8 +229,6 @@ impl Screen {
                     _ => line.clear(),
                 }
             }
-            // Clearing below the cursor; clearing the whole screen would
-            // lose the log, so it is left alone.
             'J' if n == 0 => {
                 let (row, col) = (self.row, self.col);
                 self.line().truncate(col);
@@ -267,8 +253,8 @@ impl Screen {
 
     pub fn output(&self) -> Output {
         let lines = self.lines();
-        // A progress display redraws the lines from the cursor down; output
-        // that only scrolls has the cursor on an empty line below the last.
+        // EXTERNAL: a progress display leaves the cursor on the first line it redraws; output that only scrolls
+        // leaves it on an empty line below the last.
         let live = &lines[self.row.min(lines.len())..];
         let amounts: Vec<Amount> = live.iter().filter_map(|l| amount(l)).collect();
         let step = live
@@ -291,13 +277,10 @@ impl Screen {
 struct Amount {
     done: f64,
     total: f64,
-    /// Sizes, which can be added up across lines; otherwise a count or a
-    /// percentage.
     bytes: bool,
 }
 
 impl Amount {
-    /// All lines together: the sizes added up when every line gives sizes.
     fn fraction(all: &[Amount]) -> Option<f32> {
         if all.is_empty() {
             return None;
@@ -320,8 +303,7 @@ pub fn fraction(line: &str) -> Option<f32> {
 }
 
 fn amount(line: &str) -> Option<Amount> {
-    // Addresses and paths are full of slashes and numbers. A leading `(1/1)`
-    // from WinGet and pacman counts packages, not progress.
+    // EXTERNAL: a leading `(1/1)` from WinGet and pacman counts packages, not progress.
     let line: String = line
         .split_whitespace()
         .enumerate()
@@ -333,8 +315,8 @@ fn amount(line: &str) -> Option<Amount> {
     percent(&line).or_else(|| count(&line)).or_else(|| ratio(&line))
 }
 
-/// `done/total` pairs on a line. Several counts, as Nix's `[1/0/4 built,
-/// 1/56/58 copied (618.5/895.2 MiB)]`, add up; otherwise the first size.
+// EXTERNAL: Nix prints several counts on one line, as in
+// `[1/0/4 built, 1/56/58 copied (618.5/895.2 MiB)]`.
 fn ratio(s: &str) -> Option<Amount> {
     let all = ratios(s);
     let counts: Vec<&Amount> = all.iter().filter(|a| !a.bytes).collect();
@@ -349,8 +331,6 @@ fn ratio(s: &str) -> Option<Amount> {
     }
 }
 
-/// A number starting at byte `i` of `s`, and where it ends. Not part of a
-/// word, a version or a path.
 fn number_at(s: &str, i: usize) -> Option<(f64, usize)> {
     let before = s[..i].chars().next_back();
     if before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '.' | '/' | '_' | '-' | ':')) {
@@ -383,7 +363,6 @@ fn percent(s: &str) -> Option<Amount> {
         })
 }
 
-/// `3 of 7`.
 fn count(s: &str) -> Option<Amount> {
     numbers(s).find_map(|(done, end)| {
         let rest = s[end..].strip_prefix(" of ")?;
@@ -396,8 +375,6 @@ fn count(s: &str) -> Option<Amount> {
     })
 }
 
-/// A size unit right after a number, or after one space, as its multiplier
-/// and how much of `s` it takes.
 fn unit(s: &str) -> Option<(f64, usize)> {
     let space = usize::from(s.starts_with(' '));
     let word: String = s[space..].chars().take_while(|c| c.is_ascii_alphabetic()).collect();
@@ -414,8 +391,6 @@ fn unit(s: &str) -> Option<(f64, usize)> {
     Some((k, space + word.len()))
 }
 
-/// Every `done/total` on the line, either side with a size unit, and
-/// `running/done/total`.
 fn ratios(s: &str) -> Vec<Amount> {
     numbers(s)
         .filter_map(|(first, end)| {
@@ -425,7 +400,7 @@ fn ratios(s: &str) -> Vec<Amount> {
             let (second, end2) = number_at(rest, skip)?;
             let (second_unit, used2) = unit(&rest[end2..]).map_or((None, 0), |(k, n)| (Some(k), n));
             let after = &rest[end2 + used2..];
-            // Nix: running/done/expected.
+            // EXTERNAL: Nix prints running/done/expected.
             let third = after
                 .strip_prefix('/')
                 .and_then(|r| number_at(r, 0))
@@ -433,7 +408,7 @@ fn ratios(s: &str) -> Vec<Amount> {
             let (done, total, bytes) = match third {
                 Some((expected, _)) => (second, expected, false),
                 None => {
-                    // `3.4/10.2 MiB` names the unit once, for both.
+                    // EXTERNAL: Nix names the unit of `3.4/10.2 MiB` once, for both.
                     let k2 = second_unit.unwrap_or(1.0);
                     let k1 = first_unit.unwrap_or(k2);
                     (first * k1, second * k2, second_unit.is_some())
@@ -444,14 +419,12 @@ fn ratios(s: &str) -> Vec<Amount> {
         .collect()
 }
 
-/// Spinner frames: Braille dots, as Homebrew and Nix draw them, and the
-/// ASCII ones WinGet uses.
+// EXTERNAL: Homebrew and Nix draw spinners with Braille dots, WinGet with ASCII.
 fn spinner(w: &str) -> bool {
     w.chars().all(|c| ('\u{2800}'..='\u{28ff}').contains(&c)) || matches!(w, "-" | "\\" | "|" | "/")
 }
 
-/// Bar glyphs: Homebrew's `#`, WinGet's blocks, `[====>  ]` and the like.
-/// Not an arrow such as `->`.
+// EXTERNAL: Homebrew draws bars with `#`, WinGet with blocks, others like `[====>  ]`.
 fn bar(w: &str) -> bool {
     w.chars().all(|c| "#█▓▒░▏▎▍▌▋▊▉".contains(c))
         || (w.chars().count() >= 3 && w.chars().all(|c| "#=>-*[]|.".contains(c)))
@@ -511,7 +484,7 @@ impl CommandLine {
             let tx = tx.clone();
             std::thread::spawn(move || {
                 let mut buf = [0u8; 8192];
-                // A terminal whose program has ended reads as an error on Linux.
+                // EXTERNAL: on Linux a terminal whose program has ended reads as an error.
                 while let Ok(n @ 1..) = reader.read(&mut buf) {
                     if tx.send(buf[..n].to_vec()).is_err() {
                         break;
@@ -541,7 +514,7 @@ impl CommandLine {
             if ended.is_none() && child.try_wait()?.is_some() {
                 ended = Some(Instant::now());
             }
-            if ended.is_some_and(|t| t.elapsed() > GRACE) {
+            if ended.is_some_and(|t| t.elapsed() > OUTPUT_WAIT_AFTER_EXIT) {
                 break;
             }
         }
@@ -566,8 +539,6 @@ impl CommandLine {
 
 type Readers = Vec<Box<dyn Read + Send>>;
 
-/// The program `sudo -A` runs for the password: the standard macOS dialog.
-/// What the user types goes from the dialog to `sudo`, never to Rustyard.
 #[cfg(target_os = "macos")]
 const ASKPASS: &str = r#"#!/bin/sh
 # Written by Rustyard: asks for the administrator password for sudo -A.
@@ -596,13 +567,13 @@ pub fn askpass(dir: &Path) -> Result<Option<PathBuf>> {
     Ok(Some(path))
 }
 
-/// Elsewhere there is no dialog to show: system package managers ask
-/// through polkit's own.
+// EXTERNAL: on Linux, system package managers ask for the password through polkit's own dialog.
 #[cfg(not(target_os = "macos"))]
 pub fn askpass(_dir: &Path) -> Result<Option<PathBuf>> {
     Ok(None)
 }
 
+// EXTERNAL: package managers draw progress bars only for a terminal.
 #[cfg(unix)]
 fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
@@ -631,8 +602,7 @@ fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Chi
     // SAFETY: both are open and nothing else owns them.
     let (master, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
     for fd in [&master, &slave] {
-        // SAFETY: a valid descriptor. The command gets the terminal as its
-        // output only, not these.
+        // SAFETY: `fd` is an open descriptor.
         unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) };
     }
     let mut command = std::process::Command::new(&cmd.program);
@@ -648,8 +618,8 @@ fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Chi
     if let Some(askpass) = askpass {
         command.env("SUDO_ASKPASS", askpass);
     }
-    // SAFETY: setsid is async-signal-safe. A new session has no controlling
-    // terminal, so nothing can open /dev/tty and wait there for a password.
+    // SAFETY: setsid is async-signal-safe.
+    // EXTERNAL: a new session has no controlling terminal, so nothing can open /dev/tty and wait there for a password.
     unsafe {
         command.pre_exec(|| {
             if libc::setsid() == -1 {
@@ -659,14 +629,12 @@ fn spawn(cmd: &CommandLine, askpass: Option<&Path>) -> Result<(std::process::Chi
         });
     }
     let child = command.spawn()?;
-    // Our copies of the terminal's other end go with `command`, so reading
-    // ends once the command and what it started have closed theirs.
+    // EXTERNAL: reading a pseudo-terminal ends only when every copy of its other end is closed, and `Command` keeps
+    // its copies until it is dropped.
     drop(command);
     Ok((child, vec![Box::new(std::fs::File::from(master))]))
 }
 
-/// Windows has no terminal to lend: the output comes through pipes, and the
-/// command opens no window.
 #[cfg(windows)]
 fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
     use std::os::windows::process::CommandExt;
@@ -689,7 +657,7 @@ fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Ch
     Ok((child, readers))
 }
 
-/// No processes to run, as in the Cloudflare Worker (WebAssembly).
+// EXTERNAL: a Cloudflare Worker (WebAssembly) cannot start processes.
 #[cfg(not(any(unix, windows)))]
 fn spawn(cmd: &CommandLine, _askpass: Option<&Path>) -> Result<(std::process::Child, Readers)> {
     crate::bail!("{}: this build of Rustyard cannot run programs", cmd.program.display())
@@ -712,11 +680,7 @@ mod tests {
             .unwrap_or_else(|| panic!("no {needle:?}"))
     }
 
-    /// `brew fetch --cask visual-studio-code` on a terminal, a few of its
-    /// frames: a spinner, then a bar with sizes redrawn on one line.
     const BREW: &[u8] = include_bytes!("../testdata/console/brew-fetch-cask.raw");
-    /// Two downloads at once: Homebrew redraws both lines, moving the cursor
-    /// back up, and prints finished ones above the rest.
     const BREW_TWO: &[u8] = include_bytes!("../testdata/console/brew-fetch-two-casks.raw");
 
     #[test]
@@ -829,8 +793,7 @@ mod tests {
         assert_eq!(f("2026-12-18 12:30:01"), None);
     }
 
-    /// Lines from `winget install` and `winget upgrade`, as pasted in
-    /// microsoft/winget-cli issues 6455, 4679, 5641 and 6101.
+    // EXTERNAL: lines pasted in microsoft/winget-cli issues 6455, 4679, 5641 and 6101.
     #[test]
     fn reads_winget() {
         let f = |l: &str| fraction(l).map(|f| (f * 100.0).round() / 100.0);
@@ -857,12 +820,10 @@ mod tests {
         assert_eq!(needs("Successfully verified installer hash"), None);
     }
 
-    /// Nix's status line, as pasted in NixOS/nix issues 3352, 15668, 6788
-    /// and 10683, and its plain log lines (11137, 10451).
+    // EXTERNAL: lines pasted in NixOS/nix issues 3352, 15668, 6788, 10683, 11137 and 10451.
     #[test]
     fn reads_nix() {
         let f = |l: &str| fraction(l).map(|f| (f * 1000.0).round() / 1000.0);
-        // Builds and copies together: (0 + 56) / (4 + 58).
         assert_eq!(
             f(
                 "[1/0/4 built, 1/56/58 copied (618.5/895.2 MiB), 133.3/244.4 MiB DL] fetching rustc-1.40.0 from https://cache.nixos.org"
@@ -885,7 +846,7 @@ mod tests {
             ),
             Some(0.204)
         );
-        // Nix sometimes downloads more than it expected, or prints no total.
+        // EXTERNAL: Nix sometimes downloads more than it expected, or prints no total.
         assert_eq!(
             f(
                 "[51.3/48.4 MiB DL] downloading 'https://api.github.com/repos/nixos/nixpkgs/tarball/19881b5710ada6c19a33f3e43d0c83e08f70509d'"
@@ -909,7 +870,6 @@ mod tests {
             f("building '/nix/store/vvr8mvb7wfffqinzfxymhsgp9bfw1vxy-nixos-version.drv'..."),
             None
         );
-        // The status line is redrawn in place under the log.
         let mut s = Screen::default();
         s.feed(b"\r\x1b[K[0/1/2 built] building hello\x1b[K");
         s.feed(b"\r\x1b[Kbuilding '/nix/store/abc-hello.drv'...\n\r[1/1/2 built] building world\x1b[K");
@@ -949,7 +909,7 @@ mod tests {
             needs("error: you cannot perform this operation unless you are root."),
             Some(Admin)
         );
-        // Cancelled in the password dialog.
+        // EXTERNAL: sudo prints this when its password dialog is cancelled.
         assert_eq!(needs("sudo: no password was provided"), Some(Admin));
         assert_eq!(needs(":: Proceed with installation? [Y/n]"), Some(Answer));
         assert_eq!(needs("==> Upgrading rustyard"), None);
@@ -963,7 +923,6 @@ mod tests {
             args: vec!["-c".into(), script.into()],
             env: Vec::new(),
         };
-        // A terminal for its output, of a size, and none to ask a password on.
         let probe = sh(
             "test -t 1 && echo tty; printf '%s\\n' \"$COLUMNS\"; printf '50%%\\r'; sleep 0.3; \
              printf '100%%\\n'; (: > /dev/tty) 2>/dev/null || echo no-tty",

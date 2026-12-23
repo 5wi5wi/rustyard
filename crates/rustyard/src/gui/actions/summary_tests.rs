@@ -1,6 +1,3 @@
-//! The toast after an update must say when nothing newer was there, so the
-//! row that did not change does not look stale.
-
 use super::*;
 
 fn receipt(id: &str, version: &str, method: Method) -> Receipt {

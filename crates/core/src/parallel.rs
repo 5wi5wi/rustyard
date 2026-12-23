@@ -1,12 +1,8 @@
-//! Slow, independent work on a few threads at once.
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Run `work` on every item, at most `workers` at a time, and return the
-/// results in the order of `items`. A worker takes the next item as soon as it
-/// is done with one, so a slow item holds up no other. An item whose work
-/// panics is an `Err`, and the rest still run.
+/// The results are in the order of `items`. An item whose work panics is an
+/// `Err`, and the rest still run.
 pub fn map<T: Sync, R: Send>(
     items: &[T],
     workers: usize,

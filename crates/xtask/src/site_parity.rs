@@ -1,7 +1,3 @@
-//! Whether the website's search ranks exactly like `rustyard search`: the front
-//! page's WebAssembly, run in Node on the index and on the data the built
-//! front page carries, against the command.
-
 use serde_json::{Value, json};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -92,8 +88,6 @@ struct Need {
     category: &'static str,
     include_unknown: bool,
     os_only: bool,
-    /// The visitor is on another system than the one picked under "Works on",
-    /// which is the one the command runs on.
     elsewhere: bool,
 }
 
@@ -157,7 +151,6 @@ impl Need {
     }
 }
 
-/// `site` must be built from the same index, `registry/index.json` unless given.
 pub fn run(root: &Path, rustyard: &Path, site: &Path, web: &Path, given: Option<&Path>) -> Result {
     let os = std::env::consts::OS;
     if !["macos", "linux", "windows"].contains(&os) {
@@ -275,7 +268,6 @@ pub fn run(root: &Path, rustyard: &Path, site: &Path, web: &Path, given: Option<
     Ok(())
 }
 
-/// What `rustyard search --need` finds, as the catalog should show it.
 struct Wanted {
     ranked: Vec<Hit>,
     coverage: Vec<Value>,
@@ -283,8 +275,6 @@ struct Wanted {
 }
 
 impl Wanted {
-    /// The command has no category filter, so its results are narrowed to the
-    /// category here, and the apps left out are counted from `--include-unknown`.
     fn ask(command: &Rustyard, n: &Need) -> Result<Wanted> {
         let need = n.need.join(",");
         let mut args = vec!["--need", &need];
@@ -349,8 +339,6 @@ impl Wanted {
     }
 }
 
-/// The command's coverage also holds the features its words name; the catalog
-/// speaks only of those pressed.
 fn needed(coverage: &Value, need: &[&str]) -> Value {
     let states = coverage.as_object().into_iter().flatten();
     states
@@ -429,9 +417,6 @@ fn website(root: &Path, web: &Path, data: &str, needs: &[&Need], os: &str) -> Re
     }
 }
 
-/// The command with a home of its own: empty for the index it carries, else
-/// with the given index as its cached one. It reads a cached index only when
-/// that is not older than the one it carries.
 struct Rustyard<'a> {
     program: &'a Path,
     home: PathBuf,

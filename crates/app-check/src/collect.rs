@@ -1,20 +1,12 @@
-//! Which files of a repository Claude reads, within a budget.
-
 use crate::patches::Patches;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// About 70,000 tokens of source. Claude Haiku 5.5's tokenizer counts about
-/// 2.5 characters of code a token, and a prompt over 100,000 tokens costs
-/// five times as much.
+// EXTERNAL: Claude Haiku 5.5 counts about 2.5 characters of code a token, and a prompt over 100,000 tokens costs five times as much.
 pub const BUDGET: usize = 170_000;
-/// The most prompts of [`BUDGET`] an app's files that matter are spread over.
 pub const MAX_PROMPTS: usize = 3;
-/// A single file larger than this is listed but not read.
 const MAX_FILE: usize = 300_000;
 
-/// Text in Rust code that touches the network, other programs, the file
-/// system outside the app's own data, or hides what it does.
 const RISKY: [&str; 34] = [
     "Command::new",
     "process::Command",
@@ -54,13 +46,9 @@ const RISKY: [&str; 34] = [
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Priority {
-    /// Runs at build or install time, or says how releases are built.
     Build,
-    /// What a local copy of a crates.io crate changes in it.
     Patch,
-    /// A procedural macro: runs inside the compiler.
     Macro,
-    /// Rust code with some of [`RISKY`].
     Risky(std::cmp::Reverse<usize>),
     Other,
 }
@@ -74,11 +62,8 @@ pub struct File {
 
 #[derive(Serialize, Deserialize)]
 pub struct Collected {
-    /// The files for each prompt, each within [`BUDGET`].
     pub prompts: Vec<Vec<File>>,
-    /// Files that matter which did not fit or could not be read.
     pub missed: Vec<String>,
-    /// Ordinary Rust files left out to stay in budget.
     pub left_out: usize,
 }
 
@@ -88,8 +73,6 @@ impl Collected {
     }
 }
 
-/// The files of `root` worth reading, with the copies of crates.io crates in
-/// `patches` read as their diffs.
 pub fn collect(root: &Path, patches: &Patches) -> Collected {
     let Tree { files: paths, links } = walk(root);
     let macro_dirs = macro_dirs(root, &paths);
@@ -166,8 +149,6 @@ pub fn collect(root: &Path, patches: &Patches) -> Collected {
     }
 }
 
-/// Test code, which is not in the programs people install: read when it
-/// fits, never at the cost of code that is.
 fn is_test(rel: &Path) -> bool {
     let name = rel
         .file_name()
@@ -176,7 +157,6 @@ fn is_test(rel: &Path) -> bool {
     name == "tests.rs" || name.ends_with("_tests.rs") || rel.components().any(|c| c.as_os_str() == "tests")
 }
 
-/// The folders of proc-macro crates among `paths`.
 pub fn macro_dirs(root: &Path, paths: &[PathBuf]) -> Vec<PathBuf> {
     paths
         .iter()
@@ -198,8 +178,6 @@ pub struct Tree {
     pub links: Vec<PathBuf>,
 }
 
-/// Every file and symbolic link under `root`, relative to it, leaving out
-/// version control.
 pub fn walk(root: &Path) -> Tree {
     let mut tree = Tree::default();
     walk_in(root, root, &mut tree);
@@ -245,7 +223,6 @@ pub fn unread_links(root: &Path, links: &[PathBuf], macro_dirs: &[PathBuf]) -> V
         .collect()
 }
 
-/// How much a file matters, or `None` when it is not worth reading.
 pub fn priority(rel: &Path, macro_dirs: &[PathBuf]) -> Option<Priority> {
     let name = rel.file_name()?.to_string_lossy().to_lowercase();
     let path = rel.to_string_lossy().replace('\\', "/").to_lowercase();

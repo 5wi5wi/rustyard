@@ -1,6 +1,3 @@
-//! Downloads a file of the `registry` release, for workflows that must not
-//! go on without the one published last.
-
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;

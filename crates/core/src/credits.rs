@@ -1,17 +1,11 @@
-//! Who makes Rustyard: one list for the website's About page and the app's
-//! Settings, so the names and links are the same everywhere.
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Person {
     pub name: &'static str,
-    /// Their LinkedIn profile, when we have it confirmed.
     pub linkedin: Option<&'static str>,
     pub github: &'static str,
-    /// GitHub login, as shown on the contributors page.
     pub login: &'static str,
 }
 
-/// In the order credited.
 pub const PEOPLE: [Person; 3] = [
     Person {
         name: "Einar Holt",
@@ -33,12 +27,10 @@ pub const PEOPLE: [Person; 3] = [
     },
 ];
 
-/// Where all three work, and its website.
 pub const EMPLOYER: (&str, &str) = ("Wybe Robotics", "https://wybe.me");
 
 pub const ROLE: &str = "AI engineer";
 
-/// The credit in one sentence, the same on the website and in the app.
 pub fn summary() -> String {
     format!(
         "Rustyard is a team effort by {}, AI engineers at {}. They started the project together in December 2026.",
@@ -47,7 +39,6 @@ pub fn summary() -> String {
     )
 }
 
-/// "Einar Holt, Mikkel Skretteberg and Oscar Westbye".
 pub fn names() -> String {
     let names: Vec<&str> = PEOPLE.iter().map(|p| p.name).collect();
     match names.split_last() {

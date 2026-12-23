@@ -1,13 +1,7 @@
-//! While a receipt cannot be read, `sync` must not act as if its takeovers
-//! were gone: no name is added or removed, and only names of readable receipts
-//! follow their program. Uninstall still takes out the names of the app it
-//! removes, and only those.
-
 use super::*;
 use crate::assets::Format;
 use crate::receipts::Verification;
 
-/// Isolated, so `sync` never touches the profiles of whoever runs the tests.
 fn paths_in(tag: &str) -> (PathBuf, Paths) {
     let dir = crate::archive::tests::temp_dir(tag);
     let paths = Paths {
@@ -45,7 +39,6 @@ fn receipt(id: &str, command: &str, mode: Mode) -> Receipt {
     }
 }
 
-/// Saves a receipt with a takeover and syncs; returns the script's bytes.
 fn synced(paths: &Paths, r: &Receipt) -> Vec<u8> {
     receipts::save(paths, r).unwrap();
     assert_eq!(sync(paths).unwrap(), None);
@@ -85,7 +78,6 @@ fn an_empty_receipt_from_a_torn_write_keeps_its_takeover() {
 fn an_unreadable_other_receipt_stops_every_change() {
     let (dir, paths) = paths_in("replace-other");
     let before = synced(&paths, &receipt("eza", "ls", Mode::Redirect));
-    // A change that would rewrite the script if sync went ahead.
     receipts::save(&paths, &receipt("eza", "dir", Mode::Retire)).unwrap();
     fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
     assert_left_alone(&paths, &before);
@@ -138,7 +130,6 @@ fn takeover(command: &str, mode: Mode) -> Takeover {
     receipt("any", command, mode).replaces.remove(0)
 }
 
-/// Whether a line of a generated script belongs to `command`.
 fn is_for(family: Family, line: &str, command: &str) -> bool {
     match family {
         Family::Sh => line.starts_with(&format!("alias {command}=")),
@@ -151,9 +142,6 @@ fn is_for(family: Family, line: &str, command: &str) -> bool {
     }
 }
 
-/// Writes every family's script with `all`, uninstalls an app that had taken
-/// over `gone` while another receipt is unreadable, and checks that each
-/// script lost the lines of `gone` and not one byte more.
 fn assert_uninstall_removes_only(all: &[Takeover], gone: &[&str]) {
     let mut r = receipt("eza", "ls", Mode::Redirect);
     r.replaces = all
@@ -165,7 +153,6 @@ fn assert_uninstall_removes_only(all: &[Takeover], gone: &[&str]) {
     assert_uninstall_of(&r, all, gone);
 }
 
-/// The same for `r` as it is, which may not know the names it has in `all`.
 fn assert_uninstall_of(r: &Receipt, all: &[Takeover], gone: &[&str]) {
     let case = format!("{:?} in {all:?} without {gone:?}", r.executables);
     let (dir, paths) = paths_in("uninstall-only");
@@ -211,8 +198,6 @@ fn assert_uninstall_of(r: &Receipt, all: &[Takeover], gone: &[&str]) {
     fs::remove_dir_all(dir).ok();
 }
 
-/// What `rustyard self uninstall --apps` does. No later start is left to
-/// clean up, so the uninstalls themselves must.
 #[test]
 fn uninstalling_everything_beside_an_unreadable_receipt_leaves_no_old_name() {
     let (dir, paths) = paths_in("uninstall-everything");
@@ -274,7 +259,6 @@ fn uninstall_tells_a_name_from_one_it_is_part_of() {
     }
 }
 
-/// Nor is one name's helper in the PowerShell script that of a similar name.
 #[test]
 fn uninstall_tells_a_retired_names_helper_from_one_with_a_longer_number() {
     let all: Vec<Takeover> = (0..12)
@@ -304,8 +288,7 @@ fn uninstall_beside_an_unreadable_receipt_writes_no_script_that_was_not_there() 
     fs::remove_dir_all(dir).ok();
 }
 
-/// Rustyard versions before uninstall removed the names itself left them in
-/// the script.
+// EXTERNAL: shipped Rustyard versions left an app's old names in the script when they uninstalled it.
 #[test]
 fn names_left_by_uninstall_are_behind_once_every_receipt_reads() {
     let (dir, paths) = paths_in("behind-uninstall");
@@ -344,8 +327,6 @@ fn behind_is_whether_the_script_differs_from_the_receipts() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// A name can be in the script but in no receipt. Uninstall is the last chance
-/// to take it out before its program is gone.
 #[test]
 fn uninstall_removes_a_leftover_name_its_receipt_does_not_have() {
     let (dir, paths) = paths_in("uninstall-leftover");
@@ -366,8 +347,6 @@ fn uninstall_removes_a_leftover_name_its_receipt_does_not_have() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Puts a file where the receipts folder was, so it exists but cannot be
-/// listed on any platform.
 fn make_unlistable(paths: &Paths) {
     fs::remove_dir_all(&paths.receipts).unwrap();
     fs::write(&paths.receipts, b"not a folder").unwrap();
@@ -493,7 +472,6 @@ fn a_profile_that_is_not_utf8_keeps_no_family_from_losing_the_name() {
     }
 }
 
-/// Puts a folder with a file in it where the script of `family` goes.
 fn block(paths: &Paths, family: Family) -> PathBuf {
     let file = generated(paths, family);
     fs::remove_file(&file).ok();
@@ -549,8 +527,6 @@ fn a_script_that_cannot_be_changed_is_named_and_stops_no_other() {
     }
 }
 
-/// The one line in a profile loads the names of every app, so nobody may be
-/// told to remove it while a script is left.
 #[test]
 fn a_note_on_a_profile_alone_says_no_name_is_left() {
     for others in [true, false] {
@@ -585,8 +561,6 @@ fn a_note_on_a_profile_alone_says_no_name_is_left() {
     }
 }
 
-/// The last app goes and its script cannot be removed. Without the line in a
-/// profile that loads it, no terminal has the name.
 #[test]
 fn a_script_that_no_profile_loads_leaves_no_name() {
     let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
@@ -618,7 +592,6 @@ fn a_script_that_no_profile_loads_leaves_no_name() {
     }
 }
 
-/// bat's name is missing then, and there is no line to remove from any file.
 #[test]
 fn a_script_that_is_missing_leaves_no_name() {
     for stays in [false, true] {
@@ -642,8 +615,6 @@ fn a_script_that_is_missing_leaves_no_name() {
     }
 }
 
-/// Neither eza's name after its uninstall nor an installed eza's old program
-/// reaches a terminal from a script that no profile loads.
 #[test]
 fn an_outdated_script_counts_only_when_a_profile_loads_it() {
     let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
@@ -682,14 +653,13 @@ fn an_outdated_script_counts_only_when_a_profile_loads_it() {
             fs::create_dir(&profiles[0].file).unwrap();
         }
         if profile == "UTF-16" {
-            // As Out-File of Windows PowerShell writes it.
+            // EXTERNAL: Out-File in Windows PowerShell writes UTF-16 with a byte order mark.
             let wide = format!("\u{feff}{loads}");
             let wide: Vec<u8> = wide.encode_utf16().flat_map(u16::to_le_bytes).collect();
             fs::write(&profiles[0].file, wide).unwrap();
         }
         if profile == "another shell's" {
             fs::write(&profiles[0].file, &loads).unwrap();
-            // One without a script here: fish gets one everywhere but on Windows.
             profiles[0].family = if cfg!(windows) {
                 Family::Fish
             } else {
@@ -707,9 +677,6 @@ fn an_outdated_script_counts_only_when_a_profile_loads_it() {
     }
 }
 
-/// The only app's uninstall removes the script, but cannot change the profile
-/// that loads it. The end of `self uninstall --apps` takes the line out, or
-/// says once that it may be left.
 #[test]
 fn the_end_of_an_uninstall_of_everything_comes_back_to_a_profile() {
     let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
@@ -745,15 +712,12 @@ fn the_end_of_an_uninstall_of_everything_comes_back_to_a_profile() {
         assert_eq!(profiles[0].file.exists(), !freed, "{case}");
         if !freed {
             assert!(notes[0].contains(&first), "{case}");
-            // An app's own note may have said it already.
             assert!(clear_lines_in(&paths, &[], &notes, &profiles).is_empty(), "{case}");
         }
         fs::remove_dir_all(dir).ok();
     }
 }
 
-/// A line is left alone while its script is there, or while an installed app
-/// has an old name, and a profile without the line is never touched.
 #[test]
 fn the_end_of_an_uninstall_of_everything_changes_no_other_profile() {
     let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
@@ -784,8 +748,6 @@ fn the_end_of_an_uninstall_of_everything_changes_no_other_profile() {
     }
 }
 
-/// Nobody knows whether a profile that cannot be read has the line, so it is
-/// only told of when a first try needed to change it.
 #[test]
 fn the_end_of_an_uninstall_of_everything_tells_of_an_unreadable_profile_only_after_a_try() {
     let (dir, paths) = paths_in("unreadable-profile");
@@ -795,8 +757,6 @@ fn the_end_of_an_uninstall_of_everything_tells_of_an_unreadable_profile_only_aft
     let why = edit_profile(&file, None).unwrap_err().to_string();
     let name = file.display().to_string();
     let profiles = [Profile { family, file }];
-    // Another program may have blocked the file in another way by now, and one
-    // profile's name can be the start of another's.
     for (first, tried) in [
         (None, false),
         (Some(why.clone()), true),
@@ -823,8 +783,6 @@ fn the_end_of_an_uninstall_of_everything_tells_of_an_unreadable_profile_only_aft
     fs::remove_dir_all(dir).ok();
 }
 
-/// The app of a damaged receipt may have names, but nothing loads them without
-/// the script. Once its receipt reads, the script and the line come back.
 #[test]
 fn a_cleared_line_comes_back_with_the_names_of_a_repaired_receipt() {
     let (dir, paths) = paths_in("cleared-line");
@@ -850,8 +808,6 @@ fn a_cleared_line_comes_back_with_the_names_of_a_repaired_receipt() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Beside a damaged receipt, one app's uninstall says nothing of a profile
-/// when there is no script: the app has no name there to give back.
 #[test]
 fn an_uninstall_without_a_script_says_nothing_of_a_profile() {
     let family = if cfg!(windows) { Family::PowerShell } else { Family::Sh };
@@ -872,8 +828,6 @@ fn an_uninstall_without_a_script_says_nothing_of_a_profile() {
     }
 }
 
-/// No profile on this computer can load a script of this shell: Windows has no
-/// fish, and elsewhere Rustyard leaves PowerShell alone.
 #[test]
 fn a_note_goes_by_the_profiles_of_this_computer() {
     let (dir, mut paths) = paths_in("note-real-profiles");
@@ -894,8 +848,6 @@ fn a_note_goes_by_the_profiles_of_this_computer() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// bat's own receipt is damaged, so its name in the script is not left behind,
-/// and no start of Rustyard changes the script before that receipt reads.
 #[test]
 fn names_of_a_damaged_receipt_are_not_left_behind() {
     let (dir, paths) = paths_in("note-damaged-names");
@@ -911,7 +863,6 @@ fn names_of_a_damaged_receipt_are_not_left_behind() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// PowerShell may be off the PATH now and its profile still load the script.
 #[cfg(windows)]
 #[test]
 fn a_note_looks_at_the_profile_of_a_powershell_that_is_not_on_path() {
@@ -926,7 +877,6 @@ fn a_note_looks_at_the_profile_of_a_powershell_that_is_not_on_path() {
     }
 }
 
-/// The script cannot even be read. Once it can, the next start repairs it.
 #[test]
 fn a_locked_script_is_repaired_at_the_next_start() {
     let (dir, paths) = paths_in("note-locked");
@@ -942,17 +892,16 @@ fn a_locked_script_is_repaired_at_the_next_start() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        // Two scripts here: only the locked one may say it.
         fs::remove_file(generated(&paths, Family::Fish)).unwrap();
         fs::set_permissions(&script, fs::Permissions::from_mode(0o000)).unwrap();
+        // EXTERNAL: root reads a file whatever its mode says.
         if fs::read(&script).is_ok() {
             fs::remove_dir_all(dir).ok();
-            return; // root reads it anyway
+            return;
         }
     }
 
     let (left, note) = left_note(&paths, &eza, &Error::new("in use"), true);
-    // No start changes the script while a receipt is damaged.
     fs::write(paths.receipts.join("other.toml"), "id = [not toml").unwrap();
     let (_, damaged) = left_note(&paths, &eza, &Error::new("in use"), true);
 
@@ -964,7 +913,6 @@ fn a_locked_script_is_repaired_at_the_next_start() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Beside a damaged receipt, "that file" must not read as the receipt.
 #[test]
 fn that_file_in_a_note_is_the_one_that_could_not_be_changed() {
     let (dir, paths) = paths_in("note-that-file");
@@ -982,7 +930,6 @@ fn that_file_in_a_note_is_the_one_that_could_not_be_changed() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// `self uninstall --apps` has no next start to promise.
 #[test]
 fn only_a_rustyard_that_stays_is_to_be_opened_again() {
     let (dir, paths) = paths_in("note-stays");
@@ -990,7 +937,6 @@ fn only_a_rustyard_that_stays_is_to_be_opened_again() {
     synced(&paths, &eza);
     receipts::delete(&paths, "eza").unwrap();
     let why = Error::new("in use");
-    // One script on Windows, two elsewhere.
     let scripts: Vec<String> = FAMILIES
         .iter()
         .map(|f| generated(&paths, *f))
@@ -1011,8 +957,6 @@ fn only_a_rustyard_that_stays_is_to_be_opened_again() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// `apply` puts the receipts back and writes again, which must leave a
-/// profile that Rustyard was not in as it was, line endings and all.
 #[test]
 fn a_profile_gets_no_line_for_a_script_that_failed() {
     for family in FAMILIES {
@@ -1035,7 +979,6 @@ fn a_profile_gets_no_line_for_a_script_that_failed() {
     }
 }
 
-/// The temp file is nothing the user knows or can free.
 #[test]
 fn a_script_whose_temp_file_fails_is_still_the_one_named() {
     let (dir, paths) = paths_in("names-script");
@@ -1051,7 +994,6 @@ fn a_script_whose_temp_file_fails_is_still_the_one_named() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Unlike after an uninstall, nothing is gone yet when these fail.
 #[test]
 fn apply_and_restore_still_fail_when_the_script_cannot_be_changed() {
     let (dir, paths) = paths_in("failure-stays");
@@ -1077,7 +1019,6 @@ fn apply_and_restore_still_fail_when_the_script_cannot_be_changed() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// Programs whose paths each shell must quote; in the last, the name itself.
 fn awkward_programs() -> Vec<String> {
     [
         "it's here/eza",
@@ -1096,7 +1037,6 @@ fn awkward_programs() -> Vec<String> {
     .into()
 }
 
-/// A program beside `program`, named `prefix` and then the same.
 fn beside(program: &str, prefix: &str) -> String {
     let path = Path::new(program);
     let name = path.file_name().unwrap().to_string_lossy();
@@ -1113,7 +1053,6 @@ fn opens(command: &str, mode: Mode, program: &str) -> Takeover {
     }
 }
 
-/// An app with these programs that took over `replaces`, as far as it knows.
 fn app(id: &str, programs: &[&str], replaces: &[Takeover]) -> Receipt {
     Receipt {
         executables: programs.iter().map(PathBuf::from).collect(),
@@ -1129,8 +1068,6 @@ fn sync_beside_an_unreadable_receipt_moves_only_names_already_there() {
     for old in awkward_programs() {
         let (dir, paths) = paths_in("sync-moves");
         let new = beside(&old, "new-");
-        // `cat` and `less` open the old program too, but no readable receipt
-        // has them; `ll` is in the receipt and not in the script.
         let script_with = |family, program: &str| {
             let all = [
                 opens("cat", Redirect, &old),
@@ -1187,21 +1124,17 @@ fn uninstall_removes_the_names_that_open_its_programs() {
             ];
             let all: Vec<Takeover> = others.iter().zip(&own).flat_map(|(o, t)| [o, t]).cloned().collect();
             let gone = ["ls", "dir", "ll", "tree"];
-            // It knows none of its names, or one whose program has moved since.
             let moved = opens("ls", Mode::Redirect, &beside(&program, "new-"));
             for known in [&[][..], &[moved]] {
                 let r = app("eza", &[&program, &second], known);
                 assert_uninstall_of(&r, &all, &gone);
                 assert_uninstall_of(&r, &own, &gone);
-                // Nothing of it is there, so nothing is said or changed.
                 assert_uninstall_of(&r, &others, &[]);
             }
         }
     }
 }
 
-/// A retired name's line has only the file stem of its program, so it reads the
-/// same for two programs called `eza`. The readable receipt tells whose it is.
 #[test]
 fn uninstall_keeps_a_retired_name_of_another_app_whose_program_is_called_the_same() {
     let [own, others] = ["one", "two"].map(|d| {
@@ -1235,8 +1168,6 @@ fn uninstall_keeps_a_retired_name_of_another_app_whose_program_is_called_the_sam
     }
 }
 
-/// An app installed again over its own damaged receipt has no names in the
-/// new one. Then another receipt goes bad, so `sync` cannot clean up.
 #[test]
 fn uninstall_of_an_app_reinstalled_over_its_damaged_receipt_leaves_no_old_name() {
     let [eza, bat] = ["eza-", "bat-"].map(|prefix| beside(&awkward_programs()[0], prefix));
@@ -1270,7 +1201,6 @@ fn uninstall_of_an_app_reinstalled_over_its_damaged_receipt_leaves_no_old_name()
 #[test]
 fn the_error_names_every_profile_that_was_left_as_it_was() {
     const OWN: &str = "# mine\n";
-    // Two profiles a family, as with bash and zsh; those in `bad` are not UTF-8.
     for bad in [[0, 1], [1, 2], [0, 5], [4, 5]] {
         let (dir, paths) = paths_in("release-two-bad");
         let profiles: Vec<Profile> = (0..6)
@@ -1351,7 +1281,7 @@ fn powershell_runs_the_helpers_of_retired_names() {
     fs::remove_dir_all(dir).ok();
 }
 
-/// One retired name as Rustyard wrote it when the helpers were numbered.
+// EXTERNAL: shipped Rustyard versions numbered the PowerShell helpers of retired names.
 fn numbered(i: usize, new: &str) -> String {
     format!(
         "function global:__rustyard_retired_{i} {{ Write-Host 'old-{i} has been replaced. Use {new} instead.' }}\n\
@@ -1359,7 +1289,6 @@ fn numbered(i: usize, new: &str) -> String {
     )
 }
 
-/// Twelve retired names: `old-1` and `old-3` for eza, the rest for bat.
 #[test]
 fn a_script_with_numbered_helpers_is_still_understood() {
     const HEADER: &str = "\u{feff}# Generated by Rustyard\n";
@@ -1380,7 +1309,6 @@ fn a_script_with_numbered_helpers_is_still_understood() {
         (dir, paths, file)
     };
 
-    // Uninstall, by the names in the receipt and by the program alone.
     for known in [&names(program)[..], &[]] {
         let r = app("eza", &[program], known);
         let (dir, paths, file) = home(&r);
@@ -1390,7 +1318,6 @@ fn a_script_with_numbered_helpers_is_still_understood() {
         fs::remove_dir_all(dir).ok();
     }
 
-    // Sync may call the helpers of the names it moves either way.
     let (dir, paths, file) = home(&app("eza", &[&moved], &names(&moved)));
     assert!(sync(&paths).unwrap().is_some(), "sync must say what it could not read");
     let after = fs::read_to_string(file).unwrap();

@@ -1,11 +1,3 @@
-//! Writes the website (rustyard.store) from the registry index: a searchable
-//! front page, a page per application and a page per program it can replace.
-//! The text on them is put together from the registry's facts, so people who
-//! search for "Chrome alternative in Rust" get a true answer that stays current.
-//! Plain files, so any static host can serve them.
-//!
-//!   rustyard-site <index.json> <out-dir>
-
 #[path = "rustyard-site/about.rs"]
 mod about;
 #[path = "rustyard-site/alternatives.rs"]

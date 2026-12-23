@@ -1,18 +1,7 @@
-//! Maintainer decisions about releases, from `registry/security.toml`:
-//! releases and applications that must not be installed (`[[block]]`), and
-//! upstream changes a maintainer has checked (`[[accept]]`).
-//!
-//! Blocks also travel in the index, so clients can refuse them and warn
-//! about copies already installed. In the index they are read leniently;
-//! the file is read strictly.
-
 use crate::manifest::is_valid_id;
 use crate::version;
 use serde::{Deserialize, Serialize};
 
-/// Stars and age that make a repository established: enough people use it
-/// to notice a bad release. Others are labelled New project.
-/// A repository this popular is established at any age.
 pub const POPULAR_STARS: u64 = 1_000;
 pub const ESTABLISHED_STARS: u64 = 100;
 pub const ESTABLISHED_DAYS: u64 = 183;
@@ -23,9 +12,6 @@ pub fn established(stars: u64, created_at: Option<&str>, now: u64) -> bool {
     stars >= POPULAR_STARS || stars >= ESTABLISHED_STARS && created_at.is_some_and(|c| c <= cutoff.as_str())
 }
 
-/// Stars and age that make a repository large: so many people use it that a
-/// bad release would be noticed quickly. Its release files without proof of
-/// their build are labelled Large repo rather than Unverified build.
 pub const LARGE_STARS: u64 = 10_000;
 pub const LARGE_DAYS: u64 = 365;
 
@@ -55,8 +41,6 @@ impl Block {
         self.versions.is_empty() && self.sha256.is_empty()
     }
 
-    /// Whether this block covers the application `id` at `version`, or the
-    /// download with this SHA-256. A whole-application block covers every version.
     pub fn covers(&self, id: &str, version: Option<&str>, sha256: Option<&str>) -> bool {
         self.app == id
             && (self.whole_app()
@@ -69,7 +53,6 @@ impl Block {
     }
 }
 
-/// `v1.2.0` and `1.2.0` are the same release; `1.2` and `1.2.0` are not.
 fn same_version(a: &str, b: &str) -> bool {
     version::display(a) == version::display(b)
 }
@@ -98,7 +81,6 @@ pub struct Policy {
     pub accept: Vec<Accept>,
 }
 
-/// The file's form of [`Block`], which refuses unknown fields.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BlockEntry {
@@ -229,7 +211,7 @@ pub(crate) fn is_date(s: &str) -> bool {
 /// GitHub writes its timestamps in this form, so they compare as strings.
 pub fn rfc3339(secs: u64) -> String {
     let (days, rem) = (secs / 86_400, secs % 86_400);
-    // Civil-from-days (Howard Hinnant's algorithm).
+    // EXTERNAL: Howard Hinnant's `civil_from_days`, https://howardhinnant.github.io/date_algorithms.html
     let z = days as i64 + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z.rem_euclid(146_097);
@@ -257,7 +239,7 @@ pub fn unix_time(s: &str) -> Option<i64> {
     Some(days_from_civil(year, month, day) * 86_400 + h * 3600 + m * 60 + s)
 }
 
-/// Days since 1970-01-01, by Howard Hinnant's `days_from_civil`.
+// EXTERNAL: Howard Hinnant's `days_from_civil`, https://howardhinnant.github.io/date_algorithms.html
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);

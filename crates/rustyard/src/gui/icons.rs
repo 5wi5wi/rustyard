@@ -1,10 +1,3 @@
-//! Application logos. The registry gives each app an optional logo URL
-//! (its organisation's avatar or a square image in its repository). Logos
-//! are fetched once, shrunk to a small square and kept in the cache
-//! folder, so later starts work offline and never decode a large image.
-//! Many apps share a logo (their organisation's avatar), so logos are
-//! loaded and held once per URL, not once per app.
-
 use iced::widget::image::Handle;
 use rustyard_core::paths::Paths;
 use rustyard_core::{Error, net, parallel};
@@ -17,17 +10,10 @@ use std::time::{Duration, Instant};
 
 const SIZE: u32 = 96;
 const MAX_DOWNLOAD: u64 = 4 * 1024 * 1024;
-/// How long a logo that could not be fetched or read is left alone, so a
-/// broken link costs one request a day rather than one every start.
 const RETRY_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// Logos that arrive within this long of each other are shown together, so
-/// hundreds of them do not redraw the window hundreds of times.
 const BATCH: Duration = Duration::from_millis(100);
-/// How old a file must be before it can count as unused: another Rustyard may
-/// be writing it, or have a newer index that needs it.
 const UNUSED_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
-/// Hex digits in a file name now, and in one from Rustyard 0.43 or older.
 const NAME: usize = 32;
 const OLD_NAME: usize = 16;
 
@@ -39,8 +25,7 @@ fn name(url: &str) -> String {
     net::sha256(url.as_bytes())[..NAME].to_string()
 }
 
-/// What Rustyard 0.43 and older called it. The hash may differ between Rust
-/// versions; then the logo is fetched again.
+// EXTERNAL: Rustyard 0.43 and older named cached logos with this hash, which can differ between Rust versions.
 fn old_name(url: &str) -> String {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     url.hash(&mut h);
@@ -51,7 +36,6 @@ fn cache_file(paths: &Paths, url: &str) -> PathBuf {
     folder(paths).join(name(url)).with_extension("png")
 }
 
-/// Give a logo, or its failure, that an older Rustyard saved the name it has now.
 fn adopt_old(paths: &Paths, url: &str) {
     let (old, new) = (folder(paths).join(old_name(url)), folder(paths).join(name(url)));
     for ext in ["png", "failed"] {
@@ -59,7 +43,6 @@ fn adopt_old(paths: &Paths, url: &str) {
     }
 }
 
-/// Next to the logo's cache file: the logo failed recently.
 fn failed_marker(file: &Path) -> PathBuf {
     file.with_extension("failed")
 }
@@ -70,8 +53,6 @@ fn failed_recently(marker: &Path) -> bool {
         .is_ok_and(|t| t.elapsed().is_ok_and(|age| age < RETRY_AFTER))
 }
 
-/// Write `img` to `file` through a temporary file of its own, so two
-/// writers (another Rustyard, say) never interleave in the same file.
 fn save(img: &::image::DynamicImage, file: &Path) {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let Some(dir) = file.parent() else { return };
@@ -109,8 +90,6 @@ fn load_one(paths: &Paths, url: &str) -> Option<Handle> {
                     let _ = std::fs::remove_file(&marker);
                     img
                 }
-                // No connection says nothing about the logo: try it again
-                // next start. A server's refusal or an unreadable image does.
                 Err(e) if e.is_network() => return None,
                 Err(_) => {
                     let _ = std::fs::create_dir_all(file.parent()?);
@@ -125,9 +104,6 @@ fn load_one(paths: &Paths, url: &str) -> Option<Handle> {
     Some(Handle::from_rgba(w, h, rgba.into_raw()))
 }
 
-/// Load the logos at `urls` (each once), a few at a time, and pass them to
-/// `show` in batches as they are ready. Missing or broken logos are left out:
-/// their apps fall back to a monogram.
 pub fn load(paths: &Paths, urls: &[String], show: impl FnMut(Vec<(String, Handle)>)) {
     let (tx, rx) = mpsc::channel();
     std::thread::scope(|s| {
@@ -153,9 +129,6 @@ fn in_batches<T>(items: mpsc::Receiver<T>, mut show: impl FnMut(Vec<T>)) {
     }
 }
 
-/// Remove the cached files of logos that are not among `urls`, and temporary
-/// files a stopped Rustyard left behind. Only for the `urls` of an index just
-/// downloaded: the one in the binary can be older and lack some that are in use.
 pub fn remove_unused(paths: &Paths, urls: &[String]) {
     let used: HashSet<String> = urls.iter().flat_map(|u| [name(u), old_name(u)]).collect();
     let Ok(files) = std::fs::read_dir(folder(paths)) else {
@@ -173,7 +146,6 @@ pub fn remove_unused(paths: &Paths, urls: &[String]) {
     }
 }
 
-/// Whether a file is one of ours that no logo in `used` needs.
 fn is_unused(file: &str, used: &HashSet<String>) -> bool {
     let Some((name, ext)) = file.split_once('.') else {
         return false;
@@ -185,7 +157,6 @@ fn is_unused(file: &str, used: &HashSet<String>) -> bool {
     }
 }
 
-/// `<process>-<number>.tmp`, as [`save`] names them.
 fn is_temporary(ext: &str) -> bool {
     let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     ext.strip_suffix(".tmp")
@@ -223,8 +194,6 @@ mod tests {
     #[test]
     fn a_recent_failure_is_not_fetched_again() {
         let p = paths("failed");
-        // Not https, so a fetch would fail at once; the marker must stop it
-        // from being tried at all, and a fresh one is written by a failure.
         let url = "ftp://example.invalid/logo.png";
         let marker = failed_marker(&cache_file(&p, url));
         assert!(load_one(&p, url).is_none());

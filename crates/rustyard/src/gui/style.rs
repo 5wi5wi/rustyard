@@ -1,14 +1,9 @@
-//! The Yard theme of rustyard.store: warm ivory surfaces (warm charcoal in
-//! the dark), hairlines between things, ink for the main action, and the logo
-//! orange (#FD5501) for the logo, stars and where you are.
-
 use super::pixels::Ink;
 use iced::gradient::Linear;
 use iced::widget::{button, container, progress_bar, scrollable, text_input};
 use iced::{Background, Border, Color, Font, Gradient, Radians, Shadow, Theme, Vector, color, font, theme::Palette};
 
-/// Geist and Geist Mono (SIL Open Font License, `assets/fonts/OFL.txt`),
-/// loaded at start so every system shows the same type.
+// EXTERNAL: Geist and Geist Mono are under the SIL Open Font License, in `assets/fonts/OFL.txt`.
 pub const FONTS: [&[u8]; 4] = [
     include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
     include_bytes!("../../assets/fonts/Geist-Medium.ttf"),
@@ -22,52 +17,35 @@ pub const MEDIUM: Font = Font {
     weight: font::Weight::Medium,
     ..UI
 };
-/// Headings, names and labels that must stand out; the theme has no bolder weight.
 pub const SEMIBOLD: Font = Font {
     weight: font::Weight::Semibold,
     ..UI
 };
 
-/// Buttons and fields.
 pub const RADIUS: f32 = 9.0;
-/// Cards and panels, as on the website.
 pub const CARD_RADIUS: f32 = 18.0;
 
 const SEARCH_RADIUS: f32 = 16.0;
 
-/// The room between a list and its scrollbar, so the bar never covers a row.
 pub const SCROLLBAR_GAP: f32 = 8.0;
 pub const SCROLLBAR_WIDTH: f32 = 6.0;
 
-/// The logo orange, the same in both themes: it is a mark, not text.
 pub const ORANGE: Color = color!(0xfd5501);
 
-/// The colours of the theme the iced palette has no slot for.
 pub struct Forge {
     pub page: Color,
-    /// The fill of a card on the page.
     pub card: Color,
-    /// White in the light theme: search, buttons, logos, panels.
     pub paper: Color,
-    /// A row under the pointer.
     pub hover: Color,
-    /// Chips and the track of a segmented control.
     pub chip: Color,
-    /// The hairline between sections.
     pub line: Color,
-    /// The quieter hairline between rows of a list.
     pub soft: Color,
-    /// The outline of controls on paper.
     pub edge: Color,
     pub edge_hover: Color,
-    /// Running text: descriptions, subtitles.
     pub body: Color,
-    /// Facts about a thing: counts, versions, labels.
     pub meta: Color,
-    /// Links and small marks.
     pub accent: Color,
     pub accent_hover: Color,
-    /// The fill of the main action.
     pub ink: Color,
     pub ink_hover: Color,
     pub on_ink: Color,
@@ -124,8 +102,6 @@ pub fn forge(theme: &Theme) -> Forge {
     }
 }
 
-/// `primary` is the ink, so iced's own controls (checkboxes) match the main
-/// action instead of turning orange.
 pub fn theme(dark: bool) -> Theme {
     if dark {
         Theme::custom(
@@ -154,7 +130,6 @@ pub fn theme(dark: bool) -> Theme {
     }
 }
 
-/// Section titles, a shade softer than the text.
 pub fn heading(theme: &Theme) -> Color {
     if theme.extended_palette().is_dark {
         theme.palette().text
@@ -175,7 +150,6 @@ pub fn faint(theme: &Theme) -> Color {
     forge(theme).meta
 }
 
-/// Work that has not started: quieter than work under way, still easy to read.
 pub fn pending(theme: &Theme) -> Color {
     let f = forge(theme);
     Color { a: 0.5, ..f.body }.mix_over(f.meta)
@@ -198,12 +172,10 @@ pub fn divider(theme: &Theme) -> container::Style {
     container::background(forge(theme).line)
 }
 
-/// The quieter line between rows of a list.
 pub fn rule(theme: &Theme) -> container::Style {
     container::background(forge(theme).soft)
 }
 
-/// A block on the page: the card fill with an edge, no shadow.
 pub fn card(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -244,7 +216,6 @@ pub fn key(theme: &Theme) -> container::Style {
     }
 }
 
-/// A short explanation beside the mouse.
 pub fn hint(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -274,7 +245,6 @@ pub fn panel(theme: &Theme) -> container::Style {
     }
 }
 
-/// A line about Rustyard itself: a hairline capsule on the page.
 pub fn notice(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -297,7 +267,6 @@ pub fn backdrop(theme: &Theme) -> container::Style {
     })
 }
 
-/// Commands and install plans, in Geist Mono on paper.
 pub fn code(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -312,7 +281,6 @@ pub fn code(theme: &Theme) -> container::Style {
     }
 }
 
-/// A message at the foot of the window: ink, like the main action.
 pub fn toast(error: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let f = forge(theme);
@@ -355,7 +323,6 @@ pub enum Tone {
     Warn,
     Danger,
     Neutral,
-    /// The accent as text, for "Partly Rust".
     Rust,
 }
 
@@ -382,8 +349,6 @@ pub fn relation(theme: &Theme, direct: bool) -> Color {
     }
 }
 
-/// The relation mark: a filled dot for direct, a ring for partial, so the
-/// two differ in shape as well as colour.
 pub fn relation_dot(direct: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let c = relation(theme, direct);
@@ -417,8 +382,6 @@ pub fn tint(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A box around something to know, as on the website: the page with a little
-/// of the tone in it, and an edge with more.
 pub fn notice_box(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let page = forge(theme).page;
@@ -441,7 +404,6 @@ fn blend(base: Color, over: Color, share: f32) -> Color {
     Color::from_rgb(mix(base.r, over.r), mix(base.g, over.g), mix(base.b, over.b))
 }
 
-/// Outlined, not filled, so it stands out without reading as a button.
 pub fn pill(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let c = tone_color(theme, tone);
@@ -457,7 +419,6 @@ pub fn pill(tone: Tone) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A fact about an app in a small box on paper: its kind, its category.
 pub fn chip(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -472,7 +433,6 @@ pub fn chip(theme: &Theme) -> container::Style {
     }
 }
 
-/// How many updates wait, beside Updates in the sidebar.
 pub fn count(theme: &Theme) -> container::Style {
     let f = forge(theme);
     let dark = theme.extended_palette().is_dark;
@@ -487,7 +447,6 @@ pub fn count(theme: &Theme) -> container::Style {
     }
 }
 
-/// Monogram tiles are neutral, so real logos and the accent carry colour.
 pub fn tile(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -501,7 +460,6 @@ pub fn tile(theme: &Theme) -> container::Style {
     }
 }
 
-/// The paper frame around an app's logo.
 pub fn frame(radius: f32) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let f = forge(theme);
@@ -531,7 +489,6 @@ fn plain(background: Option<Color>, text: Color, edge: Option<Color>) -> button:
     }
 }
 
-/// The main action of a page: ink fill.
 pub fn primary(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
     let fill = match status {
@@ -545,7 +502,6 @@ pub fn primary(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// Every other action: paper with an outline.
 pub fn secondary(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
     match status {
@@ -578,8 +534,6 @@ pub fn link(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// A card that is also a button, as the website's app cards: the card
-/// fill with an edge, which darkens under the pointer.
 pub fn swap(theme: &Theme, status: button::Status) -> button::Style {
     let f = forge(theme);
     button::Style {
@@ -594,7 +548,6 @@ pub fn swap(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// How closely an app replaces another, in an outlined box on its card.
 pub fn fit(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::Style {
@@ -608,8 +561,6 @@ pub fn fit(theme: &Theme) -> container::Style {
     }
 }
 
-/// A page in the sidebar: the current one sits on a quiet fill, the others
-/// fill only under the pointer.
 pub fn side_link(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
@@ -631,12 +582,10 @@ pub fn side_link(active: bool) -> impl Fn(&Theme, button::Status) -> button::Sty
     }
 }
 
-/// A small orange mark, as beside a step that is running.
 pub fn mark(_: &Theme) -> container::Style {
     container::background(ORANGE)
 }
 
-/// A row of a list: it fills under the pointer.
 pub fn row(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: hovered(status).then(|| forge(theme).hover.into()),
@@ -649,8 +598,6 @@ pub fn row(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// A row that can be picked: it fills under the pointer. The checkbox
-/// alone shows whether it is picked.
 pub fn pick_row(theme: &Theme, status: button::Status) -> button::Style {
     row(theme, status)
 }
@@ -668,13 +615,11 @@ pub fn quiet(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-/// The bar along the bottom of Oxidize.
 pub fn bar(theme: &Theme) -> container::Style {
     let f = forge(theme);
     container::background(Color { a: 0.97, ..f.page })
 }
 
-/// A progress bar: an orange fill on a quiet track.
 pub fn gauge(theme: &Theme) -> progress_bar::Style {
     progress_bar::Style {
         background: forge(theme).chip.into(),
@@ -686,7 +631,6 @@ pub fn gauge(theme: &Theme) -> progress_bar::Style {
     }
 }
 
-/// The groove a progress bar fills.
 pub fn track(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(forge(theme).chip.into()),
@@ -698,7 +642,6 @@ pub fn track(theme: &Theme) -> container::Style {
     }
 }
 
-/// What fills a progress bar.
 pub fn meter(_: &Theme) -> container::Style {
     container::Style {
         background: Some(ORANGE.into()),
@@ -710,7 +653,6 @@ pub fn meter(_: &Theme) -> container::Style {
     }
 }
 
-/// The track of a segmented control.
 pub fn segments(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(forge(theme).chip.into()),
@@ -722,8 +664,6 @@ pub fn segments(theme: &Theme) -> container::Style {
     }
 }
 
-/// The fill of the chosen option: paper is lighter than the track only in the
-/// light theme.
 fn raised(theme: &Theme) -> Color {
     let f = forge(theme);
     if theme.extended_palette().is_dark {
@@ -733,7 +673,6 @@ fn raised(theme: &Theme) -> Color {
     }
 }
 
-/// One option of a segmented control; the chosen one is raised.
 pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
@@ -766,8 +705,6 @@ pub fn segment(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style
     }
 }
 
-/// A category filter: ink when chosen, paper otherwise, faint when it
-/// cannot be pressed.
 pub fn filter(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
@@ -785,8 +722,6 @@ pub fn filter(active: bool) -> impl Fn(&Theme, button::Status) -> button::Style 
     }
 }
 
-/// The search field: paper with a hairline and a soft shadow, the edge
-/// turning the link orange while it has focus, as on the website.
 pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     let f = forge(theme);
     let focused = matches!(status, text_input::Status::Focused { .. });
@@ -811,7 +746,6 @@ pub fn search(theme: &Theme, status: text_input::Status) -> text_input::Style {
     }
 }
 
-/// A card that can be picked: an orange edge once it is.
 pub fn pick_card(on: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
@@ -846,7 +780,6 @@ pub fn pick_card(on: bool) -> impl Fn(&Theme, button::Status) -> button::Style {
     }
 }
 
-/// The round tick on a card that can be picked.
 pub fn check(on: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let f = forge(theme);
@@ -863,7 +796,6 @@ pub fn check(on: bool) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A step of the walkthrough: done or current in orange.
 pub fn dot(on: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| container::Style {
         background: Some(if on { ORANGE } else { forge(theme).edge_hover }.into()),
@@ -875,7 +807,6 @@ pub fn dot(on: bool) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A soft orange disc behind the Rust gear, `strength` from 0 to 1.
 pub fn glow(strength: f32) -> impl Fn(&Theme) -> container::Style {
     move |_| container::Style {
         background: Some(
@@ -901,7 +832,6 @@ pub fn glow(strength: f32) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A terminal window, dark in both themes.
 pub fn terminal(_: &Theme) -> container::Style {
     container::Style {
         text_color: Some(color!(0xe7dccb)),
@@ -915,8 +845,6 @@ pub fn terminal(_: &Theme) -> container::Style {
     }
 }
 
-/// A note on an app's page: green for a drop-in, amber for something that
-/// works differently.
 pub fn callout(direct: bool) -> impl Fn(&Theme) -> container::Style {
     move |theme| {
         let c = relation(theme, direct);
@@ -933,7 +861,6 @@ pub fn callout(direct: bool) -> impl Fn(&Theme) -> container::Style {
     }
 }
 
-/// A category tile on Discover, in its category's ink.
 pub fn category_tile(ink: Ink) -> impl Fn(&Theme, button::Status) -> button::Style {
     move |theme, status| {
         let f = forge(theme);
@@ -960,7 +887,6 @@ trait MixOver {
 }
 
 impl MixOver for Color {
-    /// This colour, with its alpha, laid over an opaque `ground`.
     fn mix_over(self, ground: Color) -> Color {
         let a = self.a;
         Color {
@@ -972,7 +898,6 @@ impl MixOver for Color {
     }
 }
 
-/// A button that fills up as an install goes on.
 pub fn fill_button(theme: &Theme) -> progress_bar::Style {
     progress_bar::Style {
         background: forge(theme).chip.into(),
@@ -984,8 +909,6 @@ pub fn fill_button(theme: &Theme) -> progress_bar::Style {
     }
 }
 
-/// The bar of anything that scrolls: a rounded piece in the edge colour with
-/// no groove, stronger under the pointer and while it is dragged.
 pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style {
     let f = forge(theme);
     let rail = |over: bool, dragged: bool| {
@@ -1027,7 +950,6 @@ pub fn scrollbar(theme: &Theme, status: scrollable::Status) -> scrollable::Style
     }
 }
 
-/// The featured app on Discover: the website's warm hero in a card.
 pub fn featured(theme: &Theme) -> container::Style {
     container::Style {
         border: Border {

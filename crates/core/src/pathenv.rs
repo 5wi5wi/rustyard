@@ -1,7 +1,3 @@
-//! Putting Rustyard's bin directory on the user's PATH, only when the user
-//! asks. Windows: the per-user `Path` registry value (kept as REG_EXPAND_SZ).
-//! Unix: one marked line appended to the login shell profile.
-
 use crate::paths::Paths;
 use crate::{Result, bail};
 use std::path::Path;
@@ -71,7 +67,7 @@ fn add_dir(bin: &str) -> Result<String> {
     })
 }
 
-/// The same Windows PATH entry: case and a trailing `\` do not matter.
+// EXTERNAL: Windows ignores case and a trailing `\` in PATH entries.
 fn same_entry(entry: &str, dir: &str) -> bool {
     let norm = |s: &str| s.trim_end_matches(['\\', '/']).to_lowercase();
     !entry.is_empty() && norm(entry) == norm(dir)
@@ -119,8 +115,7 @@ pub fn without_dir_expanded(path: &str, dir: &str, expand: &dyn Fn(&str) -> Stri
     Some(kept.join(";"))
 }
 
-/// The per-user `Path` in `HKCU\<key>`, read and written unexpanded and
-/// kept as REG_EXPAND_SZ so entries like `%USERPROFILE%\bin` keep working.
+// EXTERNAL: Windows expands entries such as `%USERPROFILE%\bin` only in a REG_EXPAND_SZ value.
 #[cfg(windows)]
 pub(crate) mod user_path {
     use crate::{Error, Result};
@@ -134,7 +129,6 @@ pub(crate) mod user_path {
     };
     use windows::core::PCWSTR;
 
-    /// The real per-user environment.
     pub const ENVIRONMENT: &str = "Environment";
 
     fn wide(s: &str) -> Vec<u16> {
@@ -231,8 +225,7 @@ pub(crate) mod user_path {
         check(code, "update")
     }
 
-    /// Tells Explorer, and through it terminals opened later, that the
-    /// environment changed.
+    // EXTERNAL: Explorer, and terminals opened from it, take over a changed environment only after this broadcast.
     pub fn announce() {
         let area = wide(ENVIRONMENT);
         // SAFETY: `area` is NUL-terminated and outlives the call, which

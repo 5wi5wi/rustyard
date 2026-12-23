@@ -1,7 +1,6 @@
 use super::*;
 use iced::widget::column;
 
-/// What happens to an app's old names, as shown in its row.
 fn effect(choice: Choice, names: &[String], new: &str) -> String {
     let old = names.join(", ");
     match choice {
@@ -11,7 +10,6 @@ fn effect(choice: Choice, names: &[String], new: &str) -> String {
     }
 }
 
-/// "eza takes ls.", for names another app in the dialog takes over.
 fn elsewhere(held: &[(String, String)]) -> String {
     let mut by: Vec<(&str, Vec<&str>)> = Vec::new();
     for (name, owner) in held {
@@ -41,8 +39,6 @@ pub(super) fn warn<'a>(s: impl text::IntoFragment<'a>) -> text::Text<'a> {
 }
 
 impl Rustyard {
-    /// The small control that picks what one app does with its old names.
-    /// A dot marks the recommended choice.
     fn choice_control<'a>(&self, i: usize, choices: &Choices) -> Element<'a, Message> {
         let row_ = &choices.rows[i];
         let mut options = vec![(Choice::Redirect, format!("Opens {}", row_.name))];
@@ -72,8 +68,6 @@ impl Rustyard {
         container(seg).padding(2).style(style::segments).into()
     }
 
-    /// One app in a confirmation: its logo and name, a line of facts, its
-    /// choice on the right when it has one, and anything else to know below.
     fn dialog_row<'a>(
         &self,
         id: &str,
@@ -100,14 +94,11 @@ impl Rustyard {
         .align_y(Alignment::Center);
         let mut col = column![head].spacing(2);
         if !extra.is_empty() {
-            // Under the name, clear of the logo.
             col = col.push(row![Space::new().width(32), Column::with_children(extra).spacing(4)].spacing(12));
         }
         col.into()
     }
 
-    /// The facts line: what the old names do and the download's size, as
-    /// `ls → eza · 1.4 MB`.
     fn facts<'a>(&self, effect: Option<String>, plan: Option<&Plan>) -> Element<'a, Message> {
         let theme = self.theme();
         let (muted_c, sep) = (style::muted(&theme), " \u{b7} ");
@@ -133,8 +124,6 @@ impl Rustyard {
         rich_text(parts).size(12).into()
     }
 
-    /// Who checked the download, short beside the name; the full label and
-    /// what will happen show while the mouse is over it.
     fn verification_badge<'a>(&self, p: &Plan) -> Element<'a, Message> {
         let short = match p.verification {
             Verification::PackageManager => "package manager",
@@ -153,7 +142,6 @@ impl Rustyard {
         .into()
     }
 
-    /// The short explanation under a Replace list, and what stops it working.
     fn replace_footer<'a>(&self, blocked: &Option<String>) -> Element<'a, Message> {
         let theme = self.theme();
         let mut col = column![
@@ -299,7 +287,6 @@ impl Rustyard {
                         extra,
                     ));
                 }
-                // Many at once must not push the buttons out of the window.
                 col = col.push(if plans.len() > 3 {
                     container(scrolled(list).spacing(style::SCROLLBAR_GAP).width(FILL)).max_height(320)
                 } else {
@@ -311,7 +298,6 @@ impl Rustyard {
                 if choices.is_some() {
                     col = col.push(self.replace_footer(blocked));
                 }
-                // A package manager puts programs in its own folder.
                 let ours = choices.is_some() || plans.iter().any(|p| matches!(p.action, Action::Download { .. }));
                 if ours && !pathenv::bin_on_path(&self.paths) {
                     col = col.push(

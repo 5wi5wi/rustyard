@@ -1,6 +1,3 @@
-//! After an install that should take over old names, the window must say when
-//! the names still open the old programs.
-
 use super::*;
 use rustyard_core::manifest::Manifest;
 
@@ -11,7 +8,6 @@ impl Drop for Home {
     }
 }
 
-/// Isolated, so no shell profile of whoever runs the tests is touched.
 fn home(name: &str) -> (Home, Paths) {
     let dir = std::env::temp_dir().join(format!("rustyard-gui-rename-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -31,7 +27,6 @@ fn app() -> App {
     }
 }
 
-/// The receipt an install leaves, before any name is taken over.
 fn install(paths: &Paths) {
     let receipt = Receipt {
         id: "tool".into(),
@@ -98,8 +93,6 @@ fn an_error_and_a_blocked_shell_are_said() {
         "note: {missing:?}"
     );
 
-    // An isolated home is never blocked, so whatever apply answers stands in
-    // for the blocked text.
     install(&paths);
     let answer = replace::apply(&paths, &app(), &ls(), NameMode::Redirect).unwrap();
     let blocked = rename_note(&paths, &app(), &ls(), NameMode::Redirect, Some(&answer));

@@ -1,25 +1,16 @@
-//! Which app gets each old name, and what happens to it. Pure decisions,
-//! kept apart from the widgets so they can be tested.
-
 use rustyard_core::manifest::Relation;
 use rustyard_core::replace::Mode as NameMode;
 
-/// Old names one app takes over, and how.
 pub(super) type Names = (Vec<String>, NameMode);
 
-/// What one app does with the old names it could take over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Choice {
-    /// Typing the old name opens the new app.
     Redirect,
-    /// The old name is left alone; the app is installed as a plain copy.
     Alongside,
-    /// The old name stops working and points to the new app.
     Retire,
 }
 
 impl Choice {
-    /// How the old names change; `None` leaves them alone.
     pub(super) fn mode(self) -> Option<NameMode> {
         match self {
             Choice::Redirect => Some(NameMode::Redirect),
@@ -33,8 +24,6 @@ impl Choice {
     }
 }
 
-/// What to suggest for an app. A direct replacement without a caveat can
-/// answer to the old name; anything that works differently goes alongside.
 pub(super) fn recommend(rel: Relation, noted: bool) -> Choice {
     if rel == Relation::Direct && !noted {
         Choice::Redirect
@@ -43,25 +32,18 @@ pub(super) fn recommend(rel: Relation, noted: bool) -> Choice {
     }
 }
 
-/// One app in the Replace dialog.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Row {
     pub id: String,
     pub name: String,
-    /// Old names this app could take over.
     pub names: Vec<String>,
     pub recommended: Choice,
     pub choice: Choice,
-    /// What the user should know, as the manifest's note on the old program.
     pub note: Option<String>,
-    /// "Install alongside" is offered. Not for an app that is already here.
     pub alongside: bool,
 }
 
 impl Row {
-    /// A row whose names can change. `installed` apps are already here, so
-    /// leaving the names alone would do nothing: they choose between the two
-    /// ways to take over.
     pub(super) fn new(
         id: &str,
         name: &str,
@@ -83,7 +65,6 @@ impl Row {
         }
     }
 
-    /// An app whose old names cannot change, as one with its own installer.
     pub(super) fn fixed(id: &str, name: &str) -> Row {
         Row {
             id: id.to_string(),
@@ -96,25 +77,18 @@ impl Row {
         }
     }
 
-    /// The row offers a choice at all.
     pub(super) fn open(&self) -> bool {
         !self.names.is_empty()
     }
 }
 
-/// Every app in a Replace dialog and who owns each old name. A name has one
-/// owner: the first app that takes it over, or the latest one the user
-/// switched to taking over.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Choices {
     pub rows: Vec<Row>,
-    /// Rows in the order they claim names.
     order: Vec<usize>,
 }
 
 impl Choices {
-    /// The recommended choices, with each old name going to the first app
-    /// that wants it; later ones that are left with no name go alongside.
     pub(super) fn new(rows: Vec<Row>) -> Choices {
         let mut c = Choices {
             order: (0..rows.len()).collect(),
@@ -128,7 +102,6 @@ impl Choices {
         c
     }
 
-    /// The row that gets `name`, if any row takes it over.
     pub(super) fn owner(&self, name: &str) -> Option<usize> {
         self.order
             .iter()
@@ -136,7 +109,6 @@ impl Choices {
             .find(|&i| self.rows[i].choice.takes_over() && self.rows[i].names.iter().any(|n| n == name))
     }
 
-    /// The old names row `i` takes over.
     pub(super) fn taken(&self, i: usize) -> Vec<String> {
         let row = &self.rows[i];
         if !row.choice.takes_over() {
@@ -145,7 +117,6 @@ impl Choices {
         row.names.iter().filter(|n| self.owner(n) == Some(i)).cloned().collect()
     }
 
-    /// Old names of row `i` that another app gets, with that app's name.
     pub(super) fn held(&self, i: usize) -> Vec<(String, String)> {
         self.rows[i]
             .names
@@ -157,8 +128,6 @@ impl Choices {
             .collect()
     }
 
-    /// The user picked `choice` for row `i`. Taking over wins the names back
-    /// from other apps; an app left with none goes alongside.
     pub(super) fn set(&mut self, i: usize, choice: Choice) {
         let Some(row) = self.rows.get_mut(i) else { return };
         if !row.open() || (choice == Choice::Alongside && !row.alongside) {
@@ -173,8 +142,6 @@ impl Choices {
                     self.rows[j].choice = if self.rows[j].alongside {
                         Choice::Alongside
                     } else {
-                        // Already installed: it keeps its other way; the
-                        // names simply stay where they are.
                         self.rows[j].choice
                     };
                 }
@@ -182,12 +149,10 @@ impl Choices {
         }
     }
 
-    /// Nothing takes over a name: this is a plain install.
     pub(super) fn all_alongside(&self) -> bool {
         self.rows.iter().all(|r| !r.choice.takes_over())
     }
 
-    /// For each app that takes over names: which, and how.
     pub(super) fn takeovers(&self) -> Vec<(String, Vec<String>, NameMode)> {
         (0..self.rows.len())
             .filter_map(|i| {
@@ -199,8 +164,6 @@ impl Choices {
     }
 }
 
-/// Of apps in order with the names each would take over, those that still
-/// get one when every name goes to the first app that wants it.
 pub(super) fn one_owner(apps: impl IntoIterator<Item = (String, Vec<String>)>) -> Vec<String> {
     let mut claimed: Vec<String> = Vec::new();
     let mut kept = Vec::new();
@@ -236,7 +199,6 @@ mod tests {
         );
         assert_eq!(recommend(Relation::Partial, false), Choice::Alongside);
         assert_eq!(recommend(Relation::Partial, true), Choice::Alongside);
-        // Retire is offered, never suggested.
         for rel in [Relation::Direct, Relation::Partial] {
             for noted in [false, true] {
                 assert_ne!(recommend(rel, noted), Choice::Retire);
@@ -341,7 +303,6 @@ mod tests {
         ]);
         c.set(1, Choice::Retire);
         c.set(2, Choice::Alongside);
-        // An app with its own installer has no choice to make.
         c.set(3, Choice::Redirect);
         assert_eq!(c.rows[3].choice, Choice::Alongside);
         assert_eq!(

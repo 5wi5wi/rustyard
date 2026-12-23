@@ -1,8 +1,3 @@
-//! The remote MCP server: stateless streamable HTTP with JSON responses
-//! (MCP 2025-06-18). Each POST carries one JSON-RPC message and gets one
-//! answer, so there is no session, no SSE stream and no Durable Object.
-//! Read-only: it searches the registry and installs nothing.
-
 use crate::{
     MAX_BODY, MAX_COMPARE_APPS, MAX_COMPARE_FEATURES, MAX_FEATURES, MAX_LIMIT, MAX_QUERY_CHARS, Response, SearchParams,
     apps_by_id, compare_apps, compared_ids, feature_category, find_alternatives, get_app, list_categories,
@@ -45,8 +40,7 @@ pub fn handle(body: Option<&[u8]>, protocol: Option<&str>, data: Option<&Index>)
         Ok(v) => v,
         Err(_) => return rejected(400, -32700, "Parse error: the body is not JSON."),
     };
-    // MCP 2025-06-18 dropped batches; they would also turn one rate-limited
-    // request into many tool calls.
+    // EXTERNAL: MCP 2025-06-18 dropped batches.
     if msg.is_array() {
         return rejected(400, -32600, "Batching is not supported: send one message per request.");
     }
@@ -54,7 +48,7 @@ pub fn handle(body: Option<&[u8]>, protocol: Option<&str>, data: Option<&Index>)
         return rejected(400, -32600, "Invalid request: expected a JSON-RPC message.");
     }
     let Some(method) = msg.get("method") else {
-        // A response to a request this server never sends.
+        // EXTERNAL: MCP has responses and notifications answered with 202 and no body.
         return if msg.get("result").is_some() || msg.get("error").is_some() {
             Response::empty(202)
         } else {
@@ -62,7 +56,6 @@ pub fn handle(body: Option<&[u8]>, protocol: Option<&str>, data: Option<&Index>)
         };
     };
     let Some(id) = msg.get("id").cloned() else {
-        // Notifications (initialized, cancelled) need no answer.
         return Response::empty(202);
     };
     let reply = match method.as_str() {
@@ -261,8 +254,6 @@ fn list(args: &Value, key: &str, most: usize) -> Result<Vec<String>, Failure> {
 }
 
 fn call(name: &str, args: &Value, data: Option<&Index>) -> Result<Value, Failure> {
-    // Check the arguments before the data, so a wrong call is reported as
-    // wrong even while the registry is unavailable.
     let call = match name {
         "search_apps" => {
             let need = list(args, "need", MAX_FEATURES)?;

@@ -1,7 +1,3 @@
-//! The logo beside each program that has one on /alternatives/, checked on the
-//! website as `rustyard-site` writes it, and the records in site/programs/
-//! that say each logo may be shown.
-
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,18 +5,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-/// Logos are shown at 44 CSS pixels, so twice that is the most they need.
 const MAX_SIDE: u32 = 88;
 
-/// What the tests need of the generated site, read before its folder is removed.
 struct Site {
-    /// alternatives/index.html.
     page: String,
-    /// The programs with a page of their own, by id.
     programs: BTreeSet<String>,
-    /// The files in icons/programs/.
     icons: BTreeMap<String, Vec<u8>>,
-    /// Each program's name in the index, by id.
     names: BTreeMap<String, String>,
 }
 
@@ -47,7 +37,6 @@ fn site() -> &'static Site {
     static SITE: OnceLock<Site> = OnceLock::new();
     SITE.get_or_init(|| {
         let mut index: Value = serde_json::from_slice(&std::fs::read(repo("registry/index.json")).unwrap()).unwrap();
-        // Without app logos the generator has nothing to download.
         for app in index["apps"].as_array_mut().unwrap() {
             app["meta"].as_object_mut().unwrap().remove("icon");
         }
@@ -92,7 +81,6 @@ fn string(v: &Value) -> String {
     v.as_str().unwrap().to_string()
 }
 
-/// What is in a folder; nothing when there is no such folder.
 fn entries(dir: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(dir)
         .map(|d| d.map(|e| e.unwrap().path()).collect())
@@ -103,7 +91,6 @@ fn file_name(path: &Path) -> String {
     path.file_name().unwrap().to_str().unwrap().to_string()
 }
 
-/// The ids of the PNGs in site/programs/, sorted.
 fn logo_files() -> Vec<String> {
     let mut ids: Vec<String> = entries(&repo("site/programs"))
         .iter()
@@ -113,14 +100,11 @@ fn logo_files() -> Vec<String> {
     ids
 }
 
-/// The entries of site/programs/logos.toml.
 fn logos() -> Vec<Logo> {
     let text = std::fs::read_to_string(repo("site/programs/logos.toml")).unwrap();
     toml::from_str::<Logos>(&text).unwrap().logo
 }
 
-/// The entries of the logos on the page. One for a program the index has no
-/// alternative for is not shown.
 fn shown_logos() -> Vec<Logo> {
     let shown: Vec<Logo> = logos()
         .into_iter()
@@ -130,8 +114,6 @@ fn shown_logos() -> Vec<Logo> {
     shown
 }
 
-/// The page's lists of programs, and the rest of its main part: without the
-/// footer, which has a "Not affiliated" of its own.
 fn split_page() -> (Vec<&'static str>, String) {
     let (_, main) = site().page.split_once("<main").unwrap();
     let (main, _) = main.split_once("</main>").unwrap();
@@ -146,7 +128,6 @@ fn split_page() -> (Vec<&'static str>, String) {
     (lists, rest)
 }
 
-/// Each program entry on the page: its id and HTML.
 fn program_entries() -> Vec<(&'static str, &'static str)> {
     let (lists, _) = split_page();
     lists
@@ -160,7 +141,6 @@ fn program_entries() -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
-/// Each tag, without its brackets, and the text up to the next one.
 fn tags(html: &str) -> impl Iterator<Item = (&str, &str)> {
     html.split('<').skip(1).filter_map(|t| t.split_once('>'))
 }
@@ -170,7 +150,6 @@ fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     Some(value.split_once('"')?.0)
 }
 
-/// The tags with this class.
 fn with_class<'a>(html: &'a str, class: &str) -> Vec<&'a str> {
     tags(html)
         .map(|(tag, _)| tag)
@@ -178,7 +157,6 @@ fn with_class<'a>(html: &'a str, class: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// The text of each link to `url`.
 fn links_to<'a>(html: &'a str, url: &str) -> Vec<&'a str> {
     let url = esc(url);
     tags(html)
@@ -187,7 +165,6 @@ fn links_to<'a>(html: &'a str, url: &str) -> Vec<&'a str> {
         .collect()
 }
 
-/// `html` without its tags.
 fn text_of(html: &str) -> String {
     let texts: Vec<&str> = tags(html).map(|(_, text)| text).collect();
     texts.join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
@@ -200,7 +177,6 @@ fn contains_word(text: &str, word: &str) -> bool {
     })
 }
 
-/// As the generator escapes text.
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -209,7 +185,6 @@ fn esc(s: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-/// Width and height of a PNG; any other format fails.
 fn png_size(name: &str, bytes: &[u8]) -> (u32, u32) {
     let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
         .unwrap_or_else(|e| panic!("{name} is not a PNG: {e}"));
@@ -255,7 +230,7 @@ fn a_program_with_a_logo_shows_it_from_the_site() {
             assert!(pixels.is_some_and(|n| n > 0), "{id} has no {side}: {tag}");
         }
         assert_eq!(attr(tag, "loading"), Some("lazy"), "{id}: {tag}");
-        // The name is beside the logo, so a screen reader would say it twice.
+        // EXTERNAL: a screen reader reads the alt text out, and the name is already beside the logo.
         assert_eq!(attr(tag, "alt"), Some(""), "{id}: {tag}");
         assert!(text_of(entry).contains(&esc(&site().names[id])), "{id}: {entry}");
     }
@@ -287,7 +262,6 @@ fn served_logos_are_small_pngs_with_their_own_proportions() {
 
         let original = std::fs::read(repo("site/programs").join(&name)).unwrap();
         let (w, h) = png_size(&name, &original);
-        // From the longer side, where rounding moves the other least.
         let (long, short, from_long, from_short) = if w >= h {
             (width, height, w, h)
         } else {
@@ -305,7 +279,6 @@ fn served_logos_are_small_pngs_with_their_own_proportions() {
 fn the_page_loads_nothing_from_elsewhere() {
     let page = &site().page;
     assert!(!page.contains("src=\"http"), "a picture from another site");
-    // Not true only because there are no pictures yet.
     assert!(page.contains("src=\"/icons/programs/"), "no program logo on the page");
 }
 
@@ -349,8 +322,7 @@ fn the_page_says_once_whose_the_logos_are() {
 fn every_shown_logo_is_credited() {
     let (_, rest) = split_page();
     let shown = shown_logos();
-    // Some authors and licences name the program ("the jq project"), which
-    // is not the program's own name in its credit.
+    // EXTERNAL: some authors and licences name the program ("the jq project").
     let mut names = text_of(&rest);
     for l in &shown {
         names = names.replace(&esc(&l.author), "|").replace(&esc(&l.license), "|");

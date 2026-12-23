@@ -1,4 +1,5 @@
 mod checksums;
+mod comments;
 mod e2e;
 mod macos_app;
 mod merge_thanks;
@@ -15,6 +16,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage:
   cargo xtask set-version <version>   set the workspace version in Cargo.toml, Cargo.lock and server.json
+  cargo xtask comments [<path>...]    find comments that the code should replace
   cargo xtask e2e <path-to-rustyard>  install, update and remove real applications
   cargo xtask packages <tag> <target> <rustyard> <out-dir>
                                       build the .deb and .rpm packages with nFPM
@@ -64,6 +66,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         ["set-version", version] => set_version::run(&workspace_root(), version),
+        ["comments", paths @ ..] => comments::run(&workspace_root(), paths),
         ["e2e", rustyard] => e2e::run(Path::new(rustyard)).map_err(|e| format!("FAILED: {e}")),
         ["packages", tag, target, rustyard, out] => {
             packages::run(&workspace_root(), tag, target, Path::new(rustyard), Path::new(out))

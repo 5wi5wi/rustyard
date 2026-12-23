@@ -1,8 +1,6 @@
 use super::*;
 use iced::widget::{center, column};
 
-/// What the theme switch picks: the other theme, and back to following the
-/// system when that is what the system shows, as on the website.
 fn switch_to(dark: bool, system_dark: Option<bool>) -> ThemeChoice {
     match system_dark {
         Some(system) if system != dark => ThemeChoice::System,
@@ -11,13 +9,11 @@ fn switch_to(dark: bool, system_dark: Option<bool>) -> ThemeChoice {
     }
 }
 
-/// The mark on a list that folds: down while it is open, right while closed.
 fn chevron(open: bool) -> &'static [&'static str] {
     if open { pixels::CHEVRON_DOWN } else { pixels::CHEVRON }
 }
 
 impl Rustyard {
-    /// Categories with how many apps each has, the largest first.
     pub(super) fn category_counts(&self) -> Vec<(String, usize)> {
         let mut counts: Vec<(String, usize)> = Vec::new();
         for app in &self.index.apps {
@@ -31,7 +27,6 @@ impl Rustyard {
         counts
     }
 
-    /// Programs found here whose Rust version is not installed yet.
     pub(super) fn swaps_waiting(&self) -> usize {
         self.swap_rows()
             .iter()
@@ -71,9 +66,6 @@ impl Rustyard {
         stack![field, marks].into()
     }
 
-    /// The pages down the left, on the page's own ground with a hairline
-    /// beside them: the logo and search, the marketplace, then Settings, the
-    /// theme switch and Star.
     pub(super) fn sidebar(&self) -> Element<'_, Message> {
         let updates = self.updates().len() + usize::from(self.own_release().is_some());
         let on_page = |page: Page| self.page == page && self.detail.is_none() && self.query.is_empty();
@@ -119,7 +111,6 @@ impl Rustyard {
 
         let browsing = on_page(Page::Browse);
         let open = self.categories_open || browsing;
-        // As wide as the chevron that points down, so the row keeps still.
         let chevron = container(pixels::glyph(chevron(open), 1.5)).center_x(13.5);
         let mut pages = column![
             link(

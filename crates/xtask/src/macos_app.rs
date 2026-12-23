@@ -8,8 +8,7 @@ type Result<T = ()> = std::result::Result<T, String>;
 
 pub fn run(root: &Path, version: &str, arm: &Path, intel: &Path, out: &Path) -> Result {
     let plain = version.strip_prefix('v').unwrap_or(version);
-    // lipo skips an input that does not exist and still succeeds, which would make a
-    // one-architecture app.
+    // EXTERNAL: lipo skips an input that does not exist and still succeeds.
     for (arch, binary) in [("aarch64", arm), ("x86_64", intel)] {
         if !binary.is_file() {
             return Err(format!("no {arch} binary at {}", binary.display()));
@@ -73,7 +72,7 @@ pub fn run(root: &Path, version: &str, arm: &Path, intel: &Path, out: &Path) -> 
 }
 
 fn sign_and_notarize(app: &Path, identity: &str, work: &Path) -> Result {
-    // Hardened runtime and a secure timestamp: notarization requires both.
+    // EXTERNAL: Apple notarizes only apps with the hardened runtime and a secure timestamp.
     let mut sign = tool("codesign");
     sign.args(["--force", "--options", "runtime", "--timestamp", "--sign", identity]);
     if let Some(keychain) = env("MACOS_KEYCHAIN") {
@@ -90,8 +89,7 @@ fn sign_and_notarize(app: &Path, identity: &str, work: &Path) -> Result {
         return Ok(());
     };
 
-    // The service takes a zip; the ticket is then stapled to the app itself, so Gatekeeper can
-    // check it offline. The release zip is made after this.
+    // EXTERNAL: Apple's notary service takes a zip, but its ticket can only be stapled to the app itself.
     let upload = work.join("notarize.zip");
     tool("ditto")
         .args(["-c", "-k", "--keepParent"])

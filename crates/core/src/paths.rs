@@ -1,17 +1,3 @@
-//! Where Rustyard keeps things. Everything lives in per-user directories;
-//! Rustyard never needs administrator rights for the files it manages.
-//!
-//! | what        | Windows                       | macOS                                  | Linux                  |
-//! |-------------|-------------------------------|----------------------------------------|------------------------|
-//! | data        | `%LOCALAPPDATA%\rustyard`     | `~/Library/Application Support/rustyard` | `~/.local/share/rustyard` |
-//! | executables | `<data>\bin`                  | `~/.local/bin`                         | `~/.local/bin`         |
-//! | app bundles | –                             | `~/Applications`                       | –                      |
-//! | launchers   | `Rustyard Apps` in the Start menu | –                                  | `~/.local/share/applications` |
-//! | Rustyard itself (`self install`) | `%LOCALAPPDATA%\Programs\Rustyard` | – | – |
-//!
-//! Setting `RUSTYARD_HOME` puts everything under one directory (portable
-//! mode, and what the tests use).
-
 use crate::Result;
 use std::path::{Component, Path, PathBuf};
 
@@ -115,11 +101,8 @@ impl Paths {
             .any(|root| path.starts_with(root) && path != *root)
     }
 
-    /// A folder between the managed root and `path` is a symbolic link, so
-    /// the path text says "inside" while the file is somewhere else. The
-    /// roots (`~/.local/bin`, `~/Applications`) are shared with other
-    /// programs, so Rustyard never removes a file reached that way. The root
-    /// itself may be a link (dotfiles often make it one).
+    /// Whether a folder between the managed root and `path` is a symbolic link, so the file is
+    /// somewhere else. The root itself may be a link.
     pub fn reached_through_link(&self, path: &Path) -> bool {
         let Some(root) = self.managed_roots().into_iter().find(|r| path.starts_with(r)) else {
             return false;

@@ -1,5 +1,3 @@
-//! The pages about Rustyard: why, about, agents and code signing.
-
 use crate::alternatives::replaced_programs;
 use crate::layout::{breadcrumbs, command, features, json_ld, layout, pixel};
 use crate::people::{Contributor, Faces, avatar, badge_file, crew};
@@ -98,7 +96,6 @@ GET {api}/v1/apps/ripgrep</code></pre>
     )
 }
 
-/// A person as schema.org sees them, with an id the other pages point to.
 pub(super) fn person_ld(p: &Person) -> Value {
     let mut same: Vec<&str> = p.linkedin.into_iter().collect();
     same.push(p.github);
@@ -150,7 +147,7 @@ pub(super) fn rustyard_ld(version: &str) -> Vec<Value> {
     ]
 }
 
-/// Where the site's borrowed artwork and fonts come from, as their licences ask.
+// EXTERNAL: CC-BY 4.0 requires this credit for the Rust logo.
 const ARTWORK: &str = r#"<section class="block doc"><h2>Artwork and fonts</h2>
 <p>The R in the front page’s headline is the Rust logo © Rust Foundation, <a href="https://creativecommons.org/licenses/by/4.0/">CC-BY 4.0</a>, from <a href="https://github.com/rust-lang/rust-artwork">rust-lang/rust-artwork</a>, recoloured. Rustyard is not affiliated with or endorsed by the Rust Foundation.</p>
 <p>The site is set in Geist and Geist Mono by Vercel, under the SIL Open Font License, which is served beside the fonts.</p></section>
@@ -218,13 +215,10 @@ pub(super) fn why_page(index: &Index) -> String {
     )
 }
 
-/// Where signing with SignPath stands. Once they have accepted Rustyard and
-/// the Windows files are signed, replace all of it with `<p>` and SignPath's
-/// sentence alone; the rest of the page stays true.
 const SIGNING_STATUS: &str = r#"<p><strong>The Windows files are not code-signed yet</strong>, so Windows may show a warning the first time you open one. We have applied to <a href="https://signpath.org">SignPath Foundation</a>, which signs open-source software for free. They have not accepted us yet.</p>
 <p>Once they accept us and signing starts, this will apply to the Windows files: “Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>”.</p>"#;
 
-/// The policy SignPath Foundation asks a project to publish before it applies.
+// EXTERNAL: SignPath Foundation requires a project to publish this policy before it applies.
 pub(super) fn signing_page() -> String {
     let people: Vec<String> = PEOPLE
         .iter()
@@ -283,7 +277,6 @@ pub(super) fn signing_page() -> String {
     )
 }
 
-/// The same people in the same order as the README's picture, with links.
 fn contributors(thanks: &[Contributor]) -> String {
     if thanks.is_empty() {
         return String::new();
@@ -505,7 +498,6 @@ mod tests {
         assert!(readme.contains(&format!(r#"<a href="{SITE}/code-signing/">Code signing policy</a>"#)));
     }
 
-    /// Change this test together with [`SIGNING_STATUS`] when signing starts.
     #[test]
     fn no_page_says_the_windows_files_are_signed_before_they_are() {
         let policy = page_at("code-signing/");
@@ -513,7 +505,6 @@ mod tests {
         assert!(text.contains("not code-signed yet"), "{text}");
         assert!(text.contains("have not accepted us yet"), "{text}");
 
-        // The sentence SignPath asks for is a promise so far, not a fact.
         let sentence = "Free code signing provided by SignPath.io, certificate by SignPath Foundation";
         assert_eq!(text.matches(sentence).count(), 1, "{text}");
         let paragraph = text.lines().find(|l| l.contains(sentence)).unwrap();
@@ -525,7 +516,6 @@ mod tests {
 
         for path in ["code-signing/", "get/", "why/", ""] {
             let html = page_at(path);
-            // With the tags too, for the description in the page's head.
             let seen = format!("{html}\n{}", without_tags(&html)).to_lowercase();
             for claim in [
                 "windows files are signed",
@@ -544,12 +534,10 @@ mod tests {
         let policy = page_at("code-signing/");
         let text = without_tags(main_of(&policy));
         let missing: Vec<&str> = [
-            // pgrust's macOS file is on pgrust.com.
+            // EXTERNAL: pgrust publishes its macOS build on pgrust.com, not on GitHub.
             "nearly always to GitHub",
             "They come from the address in the app’s listing",
-            // An automatic update asks for release details too.
             "an app you look at, install or update",
-            // `install::remove` runs no uninstaller for `Method::Assisted`.
             "except those that came with an installer of their own",
             "Apps your package manager had before Rustyard managed them also stay",
         ]

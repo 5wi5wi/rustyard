@@ -1,12 +1,7 @@
-//! Whether the programs an app ships were built from its source: every crate
-//! a program was compiled with must be one the source's Cargo.lock files name.
-//! It cannot see a change to the app's own code, only to what it is built with.
-
 use crate::{BUILD, Check, Outcome};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// One `name@version`.
 type Crate = String;
 
 pub fn check(src: &Path, reports: &Path) -> Check {
@@ -91,8 +86,7 @@ fn list(names: &[String]) -> String {
     }
 }
 
-/// The crates Rust's standard library is built with. Its build puts them
-/// under `/cargo/registry/<hash>/`, so they never appear in an app's lock.
+// EXTERNAL: Rust's standard library is compiled from `/cargo/registry/<hash>/`, and no app's Cargo.lock names its crates.
 const STD: &[&str] = &[
     "addr2line",
     "adler2",
@@ -117,8 +111,6 @@ const STD: &[&str] = &[
     "wasi",
 ];
 
-/// `/serde_json-1.0.140/src/` as `serde-json@1.0.140`. A crate of the
-/// standard library's own build is left out.
 fn parse(path: &str) -> Option<Crate> {
     if let Some(rest) = path.strip_prefix("/cargo/registry/") {
         let c = parse(rest.split_once('/').map(|(_, r)| r)?)?;
@@ -141,7 +133,6 @@ fn key(name: &str, version: &str) -> Crate {
     format!("{}@{version}", name.to_ascii_lowercase().replace('_', "-"))
 }
 
-/// Every package in every Cargo.lock in the source, outside build output.
 fn locked(src: &Path) -> BTreeSet<Crate> {
     let mut out = BTreeSet::new();
     let mut stack = vec![src.to_path_buf()];

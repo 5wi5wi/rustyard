@@ -1,5 +1,3 @@
-//! What tests of several modules share.
-
 use crate::generate::pages;
 use crate::people::{Contributor, Faces, Work};
 use crate::pictures::Picture;
@@ -35,7 +33,6 @@ pub(super) fn thanks() -> Vec<Contributor> {
     ]
 }
 
-/// A contributor on each of the two lowest levels, and an MVP.
 pub(super) fn crew_members() -> Vec<Contributor> {
     let person = |login: &str, merged, on_rustyard| Contributor {
         login: login.into(),
@@ -53,7 +50,6 @@ pub(super) fn crew_members() -> Vec<Contributor> {
     vec![person("one", 1, 0), person("three", 3, 0), person("fixer", 1, 1)]
 }
 
-/// A request of each kind, on the bundled index: open, being built and ready.
 pub(super) fn requests() -> Requests {
     let request = |id, name: &str, votes, building| Request {
         id,
@@ -76,7 +72,6 @@ pub(super) const SETUP_SHA256: &str = "rustyard-v9.0.0-x86_64-pc-windows-msvc-se
 pub(super) const ARM_ZIP: &str = "rustyard-v9.0.0-aarch64-pc-windows-msvc.zip";
 pub(super) const ARM_SETUP: &str = "rustyard-v9.0.0-aarch64-pc-windows-msvc-setup.exe";
 
-/// The bundled index when Rustyard's newest release has these files.
 pub(super) fn index_with(names: &[&str]) -> Index {
     let mut index = Index::parse(bundled().as_bytes()).unwrap();
     let assets = names
@@ -97,7 +92,6 @@ pub(super) fn index_with(names: &[&str]) -> Index {
 
 pub(super) const SIGNING_LINK: &str = r#"<a href="/code-signing/">Code signing policy</a>"#;
 
-/// One page as [`pages`] has it.
 pub(super) fn page_at(path: &str) -> String {
     let index = Index::parse(bundled().as_bytes()).unwrap();
     pages(&index, &Faces::default(), &Requests::default())
@@ -107,7 +101,6 @@ pub(super) fn page_at(path: &str) -> String {
         .1
 }
 
-/// What is inside `<main>`, so without the header and the footer.
 pub(super) fn main_of(html: &str) -> &str {
     let (_, main) = html.split_once(r#"<main id="main">"#).unwrap();
     main.split_once("</main>").unwrap().0
@@ -121,8 +114,6 @@ pub(super) fn without_tags(html: &str) -> String {
 
 pub(super) const EVIDENCE: &str = "https://github.com/BurntSushi/ripgrep/blob/master/README.md";
 
-/// The bundled index with one feature, which ripgrep says it has on
-/// two systems, and no other claims.
 pub(super) fn index_with_a_claim() -> Index {
     let mut index = Index::parse(bundled().as_bytes()).unwrap();
     index.features = vec![rustyard_core::features::Feature {

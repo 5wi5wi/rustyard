@@ -6,13 +6,11 @@ use crate::start_menu;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// The registry and the user PATH, in memory.
 #[derive(Debug, Default, Clone, PartialEq)]
 struct Fake {
     entry: Option<Vec<(&'static str, Value)>>,
     path: String,
     path_writes: usize,
-    /// `%NAME%` variables `expand` knows; none by default.
     vars: Vec<(String, String)>,
 }
 
@@ -55,7 +53,6 @@ fn exe_name() -> &'static str {
     if cfg!(windows) { "rustyard.exe" } else { "rustyard" }
 }
 
-/// A fresh home and a downloaded Rustyard that holds `content`.
 fn setup(tag: &str, content: &[u8]) -> (PathBuf, Paths, PathBuf) {
     let dir = temp_dir(tag);
     let paths = Paths::under(dir.join("home"));
@@ -483,7 +480,6 @@ fn uninstall_removes_a_broken_shortcut() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// A throwaway `HKCU\Software\RustyardTest-<pid>` key, deleted on drop.
 #[cfg(windows)]
 struct TestKey(String);
 
@@ -565,11 +561,6 @@ fn install_says_it_is_for_windows() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-// ---- QA round 1 ----
-
-/// The user had the folder on PATH before Rustyard was installed; install
-/// says "already on your user PATH" and does not add it, yet uninstall
-/// takes the user's own entry away.
 #[test]
 fn proof_uninstall_keeps_a_path_entry_install_did_not_add() {
     let (dir, paths, from) = setup("proof-path-owned", b"x");
@@ -582,7 +573,6 @@ fn proof_uninstall_keeps_a_path_entry_install_did_not_add() {
     assert_eq!(sys.path, before, "uninstall removed a PATH entry it never added");
 }
 
-/// Uninstall rewrites unrelated parts of the user PATH (drops empty entries).
 #[test]
 fn proof_uninstall_leaves_other_entries_byte_identical() {
     let (dir, paths, from) = setup("proof-path-bytes", b"x");
@@ -594,8 +584,6 @@ fn proof_uninstall_leaves_other_entries_byte_identical() {
     assert_eq!(sys.path, before);
 }
 
-/// Install added the entry; a second install finds it already on PATH, yet
-/// the entry is still Rustyard's, so uninstall takes it away.
 #[test]
 fn uninstall_after_a_second_install_removes_the_entry_install_added() {
     let (dir, paths, from) = setup("self-install-owned-twice", b"x");
@@ -635,10 +623,7 @@ fn record_update_does_nothing_when_nothing_is_installed() {
     assert_eq!(sys.entry, None);
 }
 
-// ---- round 2: expanded PATH entries ----
-
 impl Fake {
-    /// A Fake whose `expand` knows these `%NAME%` variables.
     fn with_vars(path: &str, vars: &[(&str, &str)]) -> Fake {
         Fake {
             vars: vars.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect(),
@@ -646,7 +631,6 @@ impl Fake {
         }
     }
 
-    /// Replaces each known `%NAME%`, ignoring case; unknown ones stay as written.
     fn expand_vars(&self, entry: &str) -> String {
         let mut out = String::new();
         let mut rest = entry;
@@ -725,7 +709,6 @@ fn install_leaves_the_path_alone_when_it_names_home_through_a_variable() {
     assert_eq!(sys.path, before, "uninstall kept the entry install did not add");
 }
 
-/// Implements only what `System` requires.
 struct Bare;
 
 impl System for Bare {
@@ -754,10 +737,6 @@ fn the_default_expand_changes_nothing() {
     assert_eq!(Fake::default().expand(r"%LOCALAPPDATA%\x"), r"%LOCALAPPDATA%\x");
 }
 
-// ---- falsifier round 2 (appended to crates/core/src/self_install/tests.rs) ----
-
-/// Nearby inputs for F2: install then uninstall must give back the PATH
-/// byte for byte, wherever the user's entries sit.
 #[test]
 fn r2_roundtrip_many_paths() {
     for before in [
@@ -780,7 +759,6 @@ fn r2_roundtrip_many_paths() {
     }
 }
 
-/// F1 nearby: the user's own entry with other casing / trailing slash.
 #[test]
 fn r2_user_entry_other_forms_kept() {
     let (dir, paths, from) = setup("r2-forms", b"x");
@@ -795,8 +773,6 @@ fn r2_user_entry_other_forms_kept() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Writes the PATH, then the process dies (simulated by a panic) before
-/// install records that the entry is Rustyard's.
 struct CrashAfterPathWrite(Fake);
 
 impl System for CrashAfterPathWrite {
@@ -815,10 +791,8 @@ impl System for CrashAfterPathWrite {
     }
 }
 
-/// A crash between the PATH write and the marker write leaves an entry
-/// Rustyard added that no later install or uninstall will ever take away.
 #[test]
-fn r2_crash_between_path_write_and_marker_leaks_the_entry() {
+fn r2_crash_between_path_write_and_marker_leaves_no_entry_after_uninstall() {
     let (dir, paths, from) = setup("r2-crash", b"x");
     let before = r"C:\Windows";
     let mut crashing = CrashAfterPathWrite(Fake::with_path(before));
@@ -826,7 +800,6 @@ fn r2_crash_between_path_write_and_marker_leaks_the_entry() {
         let _ = install_with(&paths, "1.2.3", &from, &mut crashing);
     }));
     assert!(crashed.is_err());
-    // The user runs install again (it is idempotent) and later uninstalls.
     let mut sys = crashing.0.clone();
     install_with(&paths, "1.2.3", &from, &mut sys).unwrap();
     uninstall_with(&paths, &mut sys).unwrap();
@@ -834,10 +807,8 @@ fn r2_crash_between_path_write_and_marker_leaks_the_entry() {
     assert_eq!(sys.path, before, "Rustyard's own PATH entry outlived uninstall");
 }
 
-/// A marker write that fails after the PATH write (here: the name is taken
-/// by a folder) fails install with the PATH already changed and unowned.
 #[test]
-fn r2_failed_marker_write_leaves_path_changed_and_unowned() {
+fn r2_failed_marker_write_never_fails_install_with_path_changed() {
     let (dir, paths, from) = setup("r2-marker-fail", b"x");
     std::fs::create_dir_all(paths.own_home.join(".added-to-path")).unwrap();
     let before = r"C:\Windows";
@@ -852,11 +823,6 @@ fn r2_failed_marker_write_leaves_path_changed_and_unowned() {
     );
 }
 
-// ---- falsifier round 3 (appended to crates/core/src/self_install/tests.rs) ----
-
-/// Rustyard added its (expanded) entry; later the user adds their own
-/// `%LOCALAPPDATA%\Programs\Rustyard`. Uninstall must take away only the
-/// entry it added; the user's own unexpanded entry was never Rustyard's.
 #[test]
 fn r3_uninstall_keeps_the_users_unexpanded_entry_beside_its_own() {
     let (dir, paths, from) = setup("r3-both", b"x");
@@ -872,8 +838,6 @@ fn r3_uninstall_keeps_the_users_unexpanded_entry_beside_its_own() {
     let mut sys = Fake::with_vars(r"C:\Windows", &[("LOCALAPPDATA", &local)]);
     install_with(&paths, "1.2.3", &from, &mut sys).unwrap();
     assert_eq!(sys.path, format!(r"C:\Windows;{home}"));
-    // The user adds their own entry through a variable. The OS separator makes
-    // it expand to home everywhere, not only on Windows.
     let sep = std::path::MAIN_SEPARATOR;
     let users = format!("%LOCALAPPDATA%{sep}Programs{sep}Rustyard");
     assert_eq!(sys.expand(&users), home, "the user's entry names home");
@@ -887,7 +851,6 @@ fn r3_uninstall_keeps_the_users_unexpanded_entry_beside_its_own() {
     );
 }
 
-/// The PATH write fails after the marker is written: no marker stays behind.
 struct FailPathWrite(Fake);
 
 impl System for FailPathWrite {
@@ -917,7 +880,6 @@ fn r3_failed_path_write_leaves_no_marker() {
     assert_eq!(sys.0.path, r"C:\Windows");
 }
 
-/// Crash after the marker, before the PATH write; reinstall then uninstall.
 struct CrashBeforePathWrite(Fake);
 
 impl System for CrashBeforePathWrite {
@@ -944,11 +906,9 @@ fn r3_crash_before_path_write_then_reinstall_and_uninstall() {
         let _ = install_with(&paths, "1.2.3", &from, &mut crashing);
     }));
     assert!(crashed.is_err());
-    // Uninstall straight after the crash: marker, no entry.
     let mut sys = crashing.0.clone();
     uninstall_with(&paths, &mut sys).unwrap();
     assert_eq!(sys.path, before);
-    // Install again, then uninstall: the entry is owned and goes.
     install_with(&paths, "1.2.3", &from, &mut sys).unwrap();
     let home = home_text(&paths);
     assert_eq!(sys.path, format!(r"{before};{home}"));
@@ -957,7 +917,6 @@ fn r3_crash_before_path_write_then_reinstall_and_uninstall() {
     assert_eq!(sys.path, before);
 }
 
-/// Windows' own expansion: read-only. Known variable filled in, unknown kept.
 #[cfg(windows)]
 #[test]
 fn r3_registry_expand_known_and_unknown() {
@@ -974,8 +933,6 @@ fn r3_registry_expand_known_and_unknown() {
     assert_eq!(reg.expand(&long), long);
 }
 
-// ---- uninstall says what it left on PATH ----
-
 fn left_sentence(paths: &Paths) -> String {
     format!(
         "Left {} on your user PATH, because it was there before Rustyard.",
@@ -983,7 +940,6 @@ fn left_sentence(paths: &Paths) -> String {
     )
 }
 
-/// The user's `%RTHOME%` names home; uninstall keeps it and says so.
 #[test]
 fn uninstall_says_it_left_the_users_variable_entry() {
     let (dir, paths, from) = setup("left-var", b"x");
@@ -997,8 +953,6 @@ fn uninstall_says_it_left_the_users_variable_entry() {
     assert!(steps.contains(&left_sentence(&paths)), "{steps:?}");
 }
 
-/// Install added the literal entry; the user added `%RTHOME%` later.
-/// Uninstall removes only its own and says it left the user's.
 #[test]
 fn uninstall_says_it_left_the_users_entry_beside_its_own() {
     let (dir, paths, from) = setup("left-beside", b"x");
@@ -1036,8 +990,6 @@ fn uninstall_says_it_left_a_literal_entry_it_did_not_add() {
     assert!(steps.contains(&left_sentence(&paths)), "{steps:?}");
 }
 
-// ---- falsifier round 4 (appended to crates/core/src/self_install/tests.rs) ----
-
 fn r4_local(paths: &Paths) -> String {
     paths
         .own_home
@@ -1049,7 +1001,6 @@ fn r4_local(paths: &Paths) -> String {
         .into_owned()
 }
 
-/// Install, then let `rewrite` change the stored PATH, then uninstall.
 fn r4_after_rewrite(tag: &str, rewrite: &dyn Fn(&str) -> String) -> (String, String) {
     let (dir, paths, from) = setup(tag, b"x");
     let home = home_text(&paths);
@@ -1082,10 +1033,6 @@ fn r4_two_literal_copies_are_removed() {
     assert_eq!(path, r"C:\Windows;C:\b");
 }
 
-/// A PATH editor rewrote Rustyard's own entry (the only Rustyard entry left)
-/// with a variable. The marker says it is Rustyard's; the folder is about to
-/// be deleted, so a dead entry must not stay.
-// Windows only: `%VAR%\...` PATH entries and `self install` exist only there.
 #[cfg(windows)]
 #[test]
 fn r4_own_entry_rewritten_as_variable_is_removed() {
@@ -1096,9 +1043,6 @@ fn r4_own_entry_rewritten_as_variable_is_removed() {
     );
 }
 
-// ---- I-20: the moved copy goes once every Rustyard has closed ----
-
-/// Polls until `done` holds, for at most `secs` seconds.
 #[cfg(windows)]
 fn within(secs: u64, mut done: impl FnMut() -> bool) -> bool {
     let end = std::time::Instant::now() + std::time::Duration::from_secs(secs);
@@ -1111,7 +1055,6 @@ fn within(secs: u64, mut done: impl FnMut() -> bool) -> bool {
     done()
 }
 
-/// Waits for the hidden `cmd` to end by itself. Killing it would orphan its ping.
 #[cfg(windows)]
 fn ends_within(process: &std::os::windows::io::OwnedHandle, secs: u32) -> bool {
     use std::os::windows::io::AsRawHandle;
@@ -1121,13 +1064,13 @@ fn ends_within(process: &std::os::windows::io::OwnedHandle, secs: u32) -> bool {
     unsafe { WaitForSingleObject(HANDLE(process.as_raw_handle()), secs * 1000) == WAIT_OBJECT_0 }
 }
 
-/// Holds `file` open so that a delete fails, as it does for a mapped exe.
 #[cfg(windows)]
 fn hold_open(file: &Path) -> std::fs::File {
     use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 1;
     std::fs::OpenOptions::new()
         .read(true)
-        .share_mode(1) // FILE_SHARE_READ only
+        .share_mode(FILE_SHARE_READ)
         .open(file)
         .unwrap()
 }
@@ -1166,7 +1109,6 @@ fn delete_later_waits_until_the_file_is_free() {
     std::fs::write(&file, b"parked").unwrap();
     let held = hold_open(&file);
     let process = delete_later(&file, 60, 1).expect("delete_later spawns");
-    // Longer than a single delayed `del` would wait.
     std::thread::sleep(std::time::Duration::from_secs(6));
     assert!(file.exists(), "the file went while another program still held it");
     drop(held);
@@ -1177,7 +1119,6 @@ fn delete_later_waits_until_the_file_is_free() {
     assert!(ends_within(&process, 20), "cmd still runs after the file went");
 }
 
-/// Out of tries, the hidden `cmd` ends and the next sweep takes the copy.
 #[cfg(windows)]
 #[test]
 fn delete_later_gives_up_and_the_next_sweep_takes_the_copy() {
@@ -1239,12 +1180,9 @@ fn clean_parked_skips_a_copy_in_use() {
     assert!(!file.exists());
 }
 
-/// Set only for the `i20_child_*` tests, which a parent test runs from a
-/// copy of this test program.
 #[cfg(windows)]
 const I20_ROOT: &str = "RUSTYARD_TEST_I20_ROOT";
 
-/// A child this test started, ended on drop, also when the test fails.
 #[cfg(windows)]
 struct Running(std::process::Child);
 
@@ -1256,13 +1194,11 @@ impl Drop for Running {
     }
 }
 
-/// Runs the ignored test `name` in the installed copy under `root`, with a Temp of its own.
 #[cfg(windows)]
 fn i20_child(root: &Path, name: &str) -> std::process::Command {
     i20_child_in(&installed_exe(&Paths::under(root.to_path_buf())), root, name)
 }
 
-/// [`i20_child`] in `program`, another copy of this test program.
 #[cfg(windows)]
 fn i20_child_in(program: &Path, root: &Path, name: &str) -> std::process::Command {
     let tmp = root.join("tmp");
@@ -1280,7 +1216,6 @@ fn i20_child_in(program: &Path, root: &Path, name: &str) -> std::process::Comman
     command
 }
 
-/// An open Rustyard window: runs until its stdin closes, so it never outlives the parent.
 #[cfg(windows)]
 #[test]
 #[ignore = "run by uninstall_with_a_window_open"]
@@ -1301,14 +1236,12 @@ fn i20_child_uninstall() {
     };
     let paths = Paths::under(PathBuf::from(root));
     let mut sys = Fake::default();
-    // Neither of the two may sweep Temp.
     install_with(&paths, "1.2.3", &installed_exe(&paths), &mut sys).unwrap();
     for step in uninstall_with(&paths, &mut sys).unwrap() {
         println!("{step}");
     }
 }
 
-/// The installed copy uninstalls itself while a window of it is open.
 #[cfg(windows)]
 #[test]
 fn uninstall_with_a_window_open() {
@@ -1321,7 +1254,7 @@ fn uninstall_with_a_window_open() {
         std::fs::create_dir_all(dir).unwrap();
     }
     std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
-    // No program has process id 0, so this is never the child's own copy.
+    // EXTERNAL: no program has process id 0.
     let earlier = tmp.join("rustyard-uninstalled-0.exe");
     std::fs::write(&earlier, b"x").unwrap();
 
@@ -1369,7 +1302,6 @@ fn uninstall_with_a_window_open() {
         "the folder uninstall ran from is still in use"
     );
 
-    // Longer than a single delayed `del` would wait.
     std::thread::sleep(std::time::Duration::from_secs(5));
     assert!(parked.exists(), "the copy went while a window still ran it");
     drop(window);
@@ -1381,8 +1313,6 @@ fn uninstall_with_a_window_open() {
     std::fs::remove_dir_all(root).ok();
 }
 
-// ---- I-30: what uninstall says about the moved copy holds ----
-
 #[cfg(windows)]
 #[test]
 #[ignore = "run by isolated_runs_leave_temp_alone_and_say_so"]
@@ -1391,7 +1321,6 @@ fn i30_child_isolated() {
         return;
     };
     let root = PathBuf::from(root);
-    // Never this user's own Temp.
     assert!(std::env::temp_dir().starts_with(&root));
     let paths = Paths {
         isolated: true,
@@ -1403,8 +1332,6 @@ fn i30_child_isolated() {
     }
 }
 
-/// With RUSTYARD_HOME set, a copy in Temp may be another install's. It stays,
-/// so uninstall must not promise that a later run takes this one's.
 #[cfg(windows)]
 #[test]
 fn isolated_runs_leave_temp_alone_and_say_so() {
@@ -1415,7 +1342,7 @@ fn isolated_runs_leave_temp_alone_and_say_so() {
         std::fs::create_dir_all(dir).unwrap();
     }
     std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
-    // No program has process id 0, so this is never the child's own copy.
+    // EXTERNAL: no program has process id 0.
     let others = tmp.join("rustyard-uninstalled-0.exe");
     std::fs::write(&others, b"x").unwrap();
 
@@ -1461,8 +1388,6 @@ fn i30_child_delete_later() {
     assert!(took.as_secs() >= 5, "three tries took only {took:?}");
 }
 
-/// Another `ping` first on PATH must not set the pace: one that returns at
-/// once would use up the tries while a window is still open.
 #[cfg(windows)]
 #[test]
 fn delete_later_uses_windows_own_ping() {
@@ -1471,14 +1396,14 @@ fn delete_later_uses_windows_own_ping() {
     for dir in [&bin, &root.join("tmp")] {
         std::fs::create_dir_all(dir).unwrap();
     }
-    // whoami returns at once, whatever its arguments.
+    // EXTERNAL: whoami returns at once, whatever its arguments.
     std::fs::copy(system_dir().unwrap().join("whoami.exe"), bin.join("ping.exe")).unwrap();
     let mut path = bin.into_os_string();
     path.push(";");
     path.push(std::env::var_os("PATH").unwrap_or_default());
     let out = i20_child_in(&std::env::current_exe().unwrap(), &root, "i30_child_delete_later")
         .env("PATH", path)
-        // Makes `cmd` skip its own folder, System32, and go by PATH.
+        // EXTERNAL: makes `cmd` go by PATH without looking in its working folder first.
         .env("NoDefaultCurrentDirectoryInExePath", "1")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -1489,8 +1414,6 @@ fn delete_later_uses_windows_own_ping() {
     std::fs::remove_dir_all(root).ok();
 }
 
-/// `cmd` deletes a path of 259 characters. A longer one it cannot, so
-/// `delete_later` must say so rather than start.
 #[cfg(windows)]
 #[test]
 fn delete_later_refuses_a_path_too_long_for_cmd() {
@@ -1500,10 +1423,8 @@ fn delete_later_refuses_a_path_too_long_for_cmd() {
     let len = |p: &Path| p.as_os_str().encode_wide().count();
     for total in [259, 260, 300] {
         let mut dir = root.join(total.to_string());
-        // What is left for folder names, each with its separator.
         let mut left = total - len(&dir) - 1 - NAME.len();
         while left > 0 {
-            // Never leaves 1, which has no room for a name.
             let take = if left <= 100 { left } else { (left - 2).min(100) };
             dir.push("d".repeat(take - 1));
             left -= take;
@@ -1522,8 +1443,6 @@ fn delete_later_refuses_a_path_too_long_for_cmd() {
     std::fs::remove_dir_all(root).ok();
 }
 
-/// Half a surrogate pair cannot be written on the command line: `cmd` would
-/// look for another file.
 #[cfg(windows)]
 #[test]
 fn delete_later_refuses_a_path_that_is_not_unicode() {

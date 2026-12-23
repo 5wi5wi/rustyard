@@ -1,7 +1,3 @@
-//! Links a Discord member's verified GitHub account to the contributor role.
-//! Nothing is stored: tokens live only as long as the request. Requests,
-//! names and codes are never logged.
-
 mod link;
 mod page;
 

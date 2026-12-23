@@ -1,6 +1,3 @@
-//! Writes the index: reuses unchanged entries, looks up the rest and applies
-//! the holds.
-
 use super::BuildOptions;
 use super::json::write_json;
 use super::new_projects::{SCAN_BUDGET, check_attestations, hold_weaker_releases, leave_out_unscanned_listings};
@@ -16,8 +13,6 @@ use rustyard_core::{assets, compat, github, self_update};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// Split off the applications that `previous` already has with the same
-/// manifest and a release that is not blocked. The rest must be looked up.
 fn reuse(manifests: Vec<Manifest>, previous: Vec<App>, policy: &Policy) -> (Vec<App>, Vec<Manifest>) {
     let mut known: BTreeMap<String, App> = previous.into_iter().map(|a| (a.manifest.id.clone(), a)).collect();
     let (mut same, mut changed) = (Vec::new(), Vec::new());
@@ -33,7 +28,6 @@ fn reuse(manifests: Vec<Manifest>, previous: Vec<App>, policy: &Policy) -> (Vec<
     (same, changed)
 }
 
-/// The index's copy of a manifest leaves out what it carries in `meta`.
 pub(super) fn same_manifest(previous: &App, m: &Manifest) -> bool {
     let mut known = previous.manifest.clone();
     known.unofficial.clone_from(&previous.meta.unofficial);
@@ -41,8 +35,6 @@ pub(super) fn same_manifest(previous: &App, m: &Manifest) -> bool {
     known == *m
 }
 
-/// A reused entry gets its New project and Large repo labels from what it
-/// already knows, so they change without a full build when a project comes of age.
 fn relabel(app: &mut App, now: u64) {
     if let Some(created) = app.meta.created_at.as_deref() {
         app.meta.new_project = !established(app.meta.stars, Some(created), now);
@@ -50,8 +42,6 @@ fn relabel(app: &mut App, now: u64) {
     }
 }
 
-/// `n` application ids spread evenly over the registry, the same ones for
-/// the same registry.
 fn sample(manifests: &[Manifest], n: usize) -> BTreeSet<String> {
     let mut ids: Vec<&str> = manifests.iter().map(|m| m.id.as_str()).collect();
     ids.sort_unstable();
@@ -62,8 +52,6 @@ fn sample(manifests: &[Manifest], n: usize) -> BTreeSet<String> {
     ids.into_iter().step_by(step).take(n).map(str::to_string).collect()
 }
 
-/// `index` with the features and claims of the registry in `dir` in place
-/// of its own, offline. CI uses it to test feature search on a real index.
 pub(super) fn attach(dir: &Path, index: &Path, out: &Path) -> Result<(), Vec<String>> {
     let (manifests, incumbents, _) = validate(dir)?;
     let (features, mut claims) = features(dir, &manifests, &incumbents)?;
@@ -160,7 +148,6 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
             version: r.tag_name.clone(),
             assets: r.assets(),
         });
-    // After `reconcile`, so changes are compared with every file of the fresh release.
     for a in &mut apps {
         assets::prune(&a.manifest, &mut a.meta.assets);
         a.meta.tested = tests_of(a, compat.as_ref());
@@ -194,8 +181,6 @@ pub(super) fn build(dir: &Path, out: &Path, options: &BuildOptions) -> Result<()
     Ok(())
 }
 
-/// The compatibility tests that describe what `app` offers: from `compat`
-/// when the build has the results file, else those it already carries.
 fn tests_of(app: &App, compat: Option<&compat::Results>) -> Vec<compat::Report> {
     match compat {
         Some(results) => results.current(app),

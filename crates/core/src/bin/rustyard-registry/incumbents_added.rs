@@ -1,6 +1,3 @@
-//! Whether `incumbents.toml` only gains programs that a submitted app names
-//! in `alternatives_to`.
-
 use std::collections::BTreeSet;
 use std::path::Path;
 use toml::{Table, Value};

@@ -1,6 +1,3 @@
-//! The registry's own files, read and checked offline: manifests,
-//! `incumbents.toml`, `security.toml`, `flagged.toml`, `features.toml` and `claims/`.
-
 use super::flagged;
 use rustyard_core::features::{Claim, Feature};
 use rustyard_core::manifest::Manifest;
@@ -118,7 +115,6 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
             }
         }
     }
-    // Missing means nothing is blocked; the file is optional so test registries need none.
     let policy = match std::fs::read_to_string(dir.join("security.toml")) {
         Ok(t) => Policy::parse(&t).unwrap_or_else(|e| {
             errors.push(format!("security.toml: {e}"));
@@ -146,8 +142,6 @@ pub(super) fn validate(dir: &Path) -> Result<(Vec<Manifest>, Vec<Incumbent>, Pol
 
 pub(super) type Claims = BTreeMap<String, Vec<Claim>>;
 
-/// `features.toml` and the claims in `claims/`, checked against the
-/// manifests. Both are optional, so test registries need neither.
 pub(super) fn features(
     dir: &Path,
     manifests: &[Manifest],
@@ -199,7 +193,6 @@ pub(super) fn features(
     }
 }
 
-/// The manifests named by `ids`, each once. An id without a manifest is an error.
 pub(super) fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manifest>, Vec<String>> {
     let missing: Vec<String> = ids
         .iter()
@@ -212,9 +205,6 @@ pub(super) fn select(manifests: Vec<Manifest>, ids: &[&str]) -> Result<Vec<Manif
     Ok(manifests.into_iter().filter(|m| ids.contains(&m.id.as_str())).collect())
 }
 
-/// Partial alternatives that the named manifests in `dir` add or change
-/// compared with `base` must say what differs, the system they were compared
-/// on and when (`today` or earlier). The ones already there are left alone.
 pub(super) fn partials(base: &Path, dir: &Path, ids: &[&str], today: &str) -> Result<(), Vec<String>> {
     let read = |root: &Path, id: &str| -> Option<Manifest> {
         let text = std::fs::read_to_string(root.join("apps").join(format!("{id}.toml"))).ok()?;
@@ -252,7 +242,6 @@ pub(super) fn partials(base: &Path, dir: &Path, ids: &[&str], today: &str) -> Re
     }
 }
 
-/// Leave out applications that are blocked as a whole.
 pub(super) fn without_blocked(manifests: Vec<Manifest>, policy: &Policy) -> Vec<Manifest> {
     manifests
         .into_iter()

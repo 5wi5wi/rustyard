@@ -1,9 +1,3 @@
-//! HTTPS-only networking. Redirects to plain HTTP are refused.
-//!
-//! Without the `net` feature (the Cloudflare Worker, which runs as
-//! WebAssembly and fetches through the Workers runtime) every request fails
-//! with an error instead.
-
 #[cfg(feature = "net")]
 use crate::Error;
 use crate::{Result, bail};
@@ -34,8 +28,8 @@ pub fn client() -> Result<&'static Client> {
     let c = Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(15))
-        // For each wait, not for the whole download: first for the headers,
-        // then for every read. A request can set its own total instead.
+        // EXTERNAL: reqwest's blocking client applies this to each wait, first for the headers and then for every read,
+        // not to the whole download.
         .timeout(Duration::from_secs(30))
         .https_only(true)
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
@@ -65,7 +59,6 @@ fn check_https(url: &str) -> Result<()> {
     Ok(())
 }
 
-/// Checksum files and API replies are far smaller.
 #[cfg(feature = "net")]
 const MAX_TEXT: u64 = 32 * 1024 * 1024;
 #[cfg(feature = "net")]
@@ -77,7 +70,6 @@ pub fn get_text(url: &str) -> Result<String> {
     text(get_with(client()?, url, Duration::from_secs(60), MAX_TEXT)?)
 }
 
-/// The whole body as text, or an error if it is too large.
 #[cfg(feature = "net")]
 pub(crate) fn read_text(resp: Response, url: &str) -> Result<String> {
     text(read_body(resp, url, MAX_TEXT)?)
@@ -103,7 +95,6 @@ fn get_with(client: &Client, url: &str, timeout: Duration, max: u64) -> Result<V
     read_body(resp, url, max)
 }
 
-/// The whole body, or an error if it is larger than `max` bytes.
 #[cfg(feature = "net")]
 fn read_body(resp: Response, url: &str, max: u64) -> Result<Vec<u8>> {
     let mut body = Vec::new();
@@ -118,12 +109,8 @@ fn read_body(resp: Response, url: &str, max: u64) -> Result<Vec<u8>> {
 
 pub enum Fetched {
     NotModified,
-    /// HTTP 404, so the caller can try somewhere else.
     NotFound,
-    Body {
-        bytes: Vec<u8>,
-        etag: Option<String>,
-    },
+    Body { bytes: Vec<u8>, etag: Option<String> },
 }
 
 #[cfg(feature = "net")]
@@ -169,11 +156,10 @@ pub fn download(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> R
     download_with(client()?, url, dest, Duration::from_secs(1), progress)
 }
 
-/// Attempts in a row that may fail without getting `PROGRESS` bytes further.
 #[cfg(feature = "net")]
-const ATTEMPTS: u32 = 4;
+const MAX_STALLED_ATTEMPTS: u32 = 4;
 #[cfg(feature = "net")]
-const PROGRESS: u64 = 1024 * 1024;
+const MIN_PROGRESS_BYTES: u64 = 1024 * 1024;
 
 #[cfg(feature = "net")]
 fn download_with(
@@ -199,11 +185,11 @@ fn download_with(
             Ok(()) => break,
             Err(Failure::Final(e)) => return Err(e),
             Err(Failure::Retry(e)) => {
-                if part.done >= furthest + PROGRESS {
+                if part.done >= furthest + MIN_PROGRESS_BYTES {
                     (failures, furthest) = (0, part.done);
                 }
                 failures += 1;
-                if failures == ATTEMPTS {
+                if failures == MAX_STALLED_ATTEMPTS {
                     return Err(e);
                 }
                 std::thread::sleep(pause * 2u32.pow(failures - 1));
@@ -220,7 +206,6 @@ enum Failure {
     Final(Error),
 }
 
-/// A download so far: `file` and `hasher` have both seen `done` bytes.
 #[cfg(feature = "net")]
 struct Partial {
     file: std::fs::File,
@@ -240,7 +225,6 @@ impl Partial {
         Ok(())
     }
 
-    /// One request, for the part that is still missing.
     fn fetch(
         &mut self,
         client: &Client,
@@ -248,7 +232,6 @@ impl Partial {
         progress: &mut dyn FnMut(u64, u64),
     ) -> std::result::Result<(), Failure> {
         let local = |e: std::io::Error| Failure::Final(e.into());
-        // Without an ETag there is no telling whether it is still the same file.
         let resume = self.done > 0 && self.etag.is_some();
         let mut req = client.get(url);
         if resume {
@@ -278,7 +261,7 @@ impl Partial {
         } else if status.is_success() {
             self.restart().map_err(local)?;
             self.total = resp.content_length();
-            // Only a strong ETag promises identical bytes.
+            // EXTERNAL: in HTTP only a strong ETag promises identical bytes.
             self.etag = etag.filter(|t| self.total.is_some() && !t.starts_with("W/"));
         } else {
             let e = Error::new(format!("download failed: HTTP {status} for {url}"));
@@ -362,9 +345,6 @@ pub(crate) mod tests {
 
     pub(crate) type Reply = Box<dyn Fn(&mut TcpStream) + Send>;
 
-    /// A server that hands each connection, in order, to the next of `replies`
-    /// together with the request it got. Returns its URL and the thread,
-    /// which yields the requests.
     pub(crate) fn serve(replies: Vec<Reply>) -> (String, std::thread::JoinHandle<Vec<String>>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/file", listener.local_addr().unwrap());
@@ -389,8 +369,6 @@ pub(crate) mod tests {
         Box::new(move |s| s.write_all(text.as_bytes()).unwrap())
     }
 
-    /// Plain HTTP and no proxy, for the local test server. Waits long: a client
-    /// that gives up on a busy computer asks again, and gets the next reply.
     pub(crate) fn test_client() -> Client {
         client_that_waits(Duration::from_secs(30))
     }
@@ -399,7 +377,6 @@ pub(crate) mod tests {
         Client::builder().no_proxy().timeout(timeout).build().unwrap()
     }
 
-    /// [`download`] from the local test server.
     pub(crate) fn download_here(url: &str, dest: &Path, progress: &mut dyn FnMut(u64, u64)) -> Result<String> {
         download_with(&test_client(), url, dest, Duration::ZERO, progress)
     }
@@ -456,7 +433,6 @@ pub(crate) mod tests {
             assert_eq!(r.unwrap(), hex(&Sha256::digest(b"new")));
             assert!(!server.join().unwrap()[2].contains("range:"));
         }
-        // A server that ignores the range sends everything again.
         let (url, server) = serve(vec![reply(CUT), reply(whole)]);
         assert_eq!(fetch(&url).1, b"new");
         server.join().unwrap();
@@ -468,7 +444,6 @@ pub(crate) mod tests {
         let ending = ended.clone();
         let mut replies: Vec<Reply> = vec![Box::new(move |s| {
             s.write_all(CUT.as_bytes()).unwrap();
-            // Open and silent for far longer than the client waits.
             let (open, ending) = (s.try_clone().unwrap(), ending.clone());
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(20));
@@ -476,12 +451,8 @@ pub(crate) mod tests {
                 drop(open);
             });
         })];
-        // Takes longer in all than the client waits for one read. Every further
-        // attempt gets it, so that a busy computer may lose one.
-        replies.extend((1..ATTEMPTS).map(|_| -> Reply {
+        replies.extend((1..MAX_STALLED_ATTEMPTS).map(|_| -> Reply {
             Box::new(|s| {
-                // In its own thread, so that a lost attempt does not keep the
-                // next one waiting.
                 let mut s = s.try_clone().unwrap();
                 std::thread::spawn(move || {
                     let mut sent = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 25\r\n\r\n");
@@ -492,7 +463,6 @@ pub(crate) mod tests {
                 });
             })
         }));
-        // Not joined, as it goes on waiting for the attempts nobody makes.
         let (url, _server) = serve(replies);
         let (r, bytes) = fetch_with(&client_that_waits(Duration::from_secs(2)), &url);
         r.unwrap();
@@ -569,7 +539,7 @@ pub(crate) mod tests {
         server.join().unwrap();
 
         let busy = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-        let (url, server) = serve((0..ATTEMPTS).map(|_| reply(busy)).collect());
+        let (url, server) = serve((0..MAX_STALLED_ATTEMPTS).map(|_| reply(busy)).collect());
         assert!(fetch(&url).0.unwrap_err().to_string().contains("503"));
         server.join().unwrap();
     }

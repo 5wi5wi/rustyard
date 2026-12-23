@@ -1,10 +1,3 @@
-//! `review`: for a pull request that adds an application, or points one at
-//! another repository, what it would install and the checks that need
-//! GitHub or VirusTotal: where its files came from, who publishes it, how old
-//! the release is and, for a new project, VirusTotal's verdict. The workflow
-//! adds the source review and the sandbox run (see `audit`) and posts the
-//! result as a comment, so contributors never upload anything themselves.
-
 use super::audit::{AppReview, Check, FileRef, Outcome, Target, plain};
 use super::flagged::{self, Detections, Flagged, Submission};
 use super::release_files::{linux_file, offered_files};
@@ -18,19 +11,15 @@ use rustyard_core::virustotal::{self, Lookup, MAX_OTHER_FLAGS, Scan};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-/// The free API allows 4 requests a minute.
+// EXTERNAL: VirusTotal's free API allows 4 requests a minute.
 const PACE: Duration = Duration::from_secs(15);
-/// How long to wait between lookups of a file VirusTotal is still analysing.
 const WAIT: Duration = Duration::from_secs(30);
-/// Lookups of one file before it counts as still being analysed.
 const POLLS: u32 = 12;
 
-/// A file a platform installs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct File {
     pub name: String,
     pub url: String,
-    /// Lowercase hex, when GitHub or the manifest gives it.
     pub sha256: Option<String>,
 }
 
@@ -38,7 +27,6 @@ pub trait Scanner {
     fn lookup(&mut self, sha256: &str) -> Result<Lookup, String>;
     fn download(&mut self, url: &str) -> Result<Vec<u8>, String>;
     fn upload(&mut self, name: &str, bytes: &[u8]) -> Result<(), String>;
-    /// Before asking again about a file still being analysed.
     fn wait(&mut self);
 }
 
@@ -49,8 +37,6 @@ pub enum Verdict {
     Failed(String),
 }
 
-/// Look `file` up, upload it when VirusTotal does not know it, and wait up
-/// to `polls` more lookups for the analysis.
 pub fn scan_file(file: &File, vt: &mut dyn Scanner, polls: u32) -> (Option<String>, Verdict) {
     let mut bytes = None;
     let sha = match &file.sha256 {
@@ -91,9 +77,6 @@ pub fn scan_file(file: &File, vt: &mut dyn Scanner, polls: u32) -> (Option<Strin
     (Some(sha), Verdict::Pending)
 }
 
-/// Why a submitted manifest needs a review: it is new, it now points at
-/// another repository, or a maintainer asked to check a listed app again
-/// (`recheck`). `None` for any other change.
 pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> Option<String> {
     let canon = |u: &str| u.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
     match base {
@@ -108,7 +91,6 @@ pub fn reason(submitted: &Manifest, base: Option<&Manifest>, recheck: bool) -> O
     }
 }
 
-/// The files the platforms install: release files and fixed URLs.
 pub fn files(m: &Manifest, assets: &[rustyard_core::assets::Asset]) -> Vec<File> {
     let mut out: Vec<File> = offered_files(m, assets)
         .into_iter()
@@ -136,15 +118,12 @@ pub fn files(m: &Manifest, assets: &[rustyard_core::assets::Asset]) -> Vec<File>
     out
 }
 
-/// GitHub, for where the files came from and who publishes them.
 pub trait Lookups {
     fn attested(&mut self, owner: &str, repo: &str, sha256: &str) -> Result<bool, String>;
     fn release(&mut self, owner: &str, repo: &str, tag: &str) -> Result<Option<github::Release>, String>;
-    /// The tag's commit is on the repository's default branch.
     fn tag_on_default_branch(&mut self, owner: &str, repo: &str, tag: &str) -> Result<bool, String>;
     fn account(&mut self, login: &str) -> Result<Option<github::Account>, String>;
     fn owned_repos(&mut self, login: &str) -> Result<Vec<github::OwnedRepo>, String>;
-    /// The organisations `login` is a public member of.
     fn public_orgs(&mut self, login: &str) -> Result<Vec<String>, String>;
 }
 
@@ -180,9 +159,6 @@ impl Lookups for GitHub {
     }
 }
 
-/// Whether `user` makes the app in `owner/repo`: they own the repository,
-/// are a public member of the organisation that does, or uploaded a file of
-/// the release Rustyard installs.
 pub fn made_by(user: &str, owner: &str, repo: &str, tag: Option<&str>, gh: &mut dyn Lookups) -> bool {
     let same = |login: &str| login.eq_ignore_ascii_case(user);
     if same(owner) {
@@ -202,17 +178,12 @@ pub fn made_by(user: &str, owner: &str, repo: &str, tag: Option<&str>, gh: &mut 
         })
 }
 
-/// A GitHub login: what a mention may hold.
 pub fn is_login(s: &str) -> bool {
     (1..=39).contains(&s.len()) && !s.starts_with('-') && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// A publisher's account younger than this needs a maintainer's look.
 const ACCOUNT_DAYS: u64 = 90;
-/// Followers that show an account is used, not only old.
 const FOLLOWERS: u64 = 10;
-/// A new project's release must be this old, so a bad one has time to be noticed.
-/// When VirusTotal is still analysing a file, look again after this long.
 const VT_RETRY_SECS: u64 = 3600;
 
 pub const PROVENANCE: &str = "Provenance";
@@ -220,8 +191,6 @@ pub const PUBLISHER: &str = "Publisher";
 pub const VIRUSTOTAL: &str = "VirusTotal";
 pub const MANIFEST: &str = "Manifest";
 
-/// Whether each file was built from the repository's source: GitHub attests
-/// the build, or GitHub Actions uploaded it from a tag on the default branch.
 pub fn provenance(files: &[File], owner: &str, repo: &str, tag: Option<&str>, gh: &mut dyn Lookups) -> Check {
     if files.is_empty() {
         return Check::new(
@@ -314,10 +283,6 @@ pub fn provenance(files: &[File], owner: &str, repo: &str, tag: Option<&str>, gh
     Check::new(PROVENANCE, outcome, detail)
 }
 
-/// How long the account behind the repository has existed.
-/// An account older than [`ACCOUNT_DAYS`] with a track record: another
-/// repository of its own, not a fork, at least that old, or [`FOLLOWERS`]
-/// followers. An old account bought to look trustworthy usually has neither.
 pub fn publisher(owner: &str, repo: &str, now: u64, gh: &mut dyn Lookups) -> Check {
     let account = match gh.account(owner) {
         Ok(Some(a)) => a,
@@ -384,12 +349,9 @@ pub fn publisher(owner: &str, repo: &str, now: u64, gh: &mut dyn Lookups) -> Che
     }
 }
 
-/// What VirusTotal says about an app's files.
 struct Scanned {
     check: Check,
-    /// The table of reports for the comment.
     table: String,
-    /// Each file some engine flags, by name.
     flagged: Vec<(String, Scan)>,
     sha256: Vec<String>,
 }
@@ -409,7 +371,6 @@ impl Scanned {
     }
 }
 
-/// VirusTotal's verdict on each file.
 fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> Scanned {
     if files.is_empty() {
         return Scanned::nothing(Check::new(
@@ -505,7 +466,6 @@ fn virustotal_check(files: &[File], vt: Option<&mut dyn Scanner>, now: u64) -> S
     }
 }
 
-/// "A, B and C", or the first five and how many more.
 fn engine_list<'a>(names: impl ExactSizeIterator<Item = &'a String>) -> String {
     const SHOWN: usize = 5;
     let more = names.len().saturating_sub(SHOWN);
@@ -520,25 +480,19 @@ fn engine_list<'a>(names: impl ExactSizeIterator<Item = &'a String>) -> String {
     }
 }
 
-/// What the pull request that submits a manifest tells the review.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PullRequest<'a> {
-    /// A maintainer added the `recheck` label: review listed apps too.
     pub recheck: bool,
-    /// The login of whoever opened it.
     pub author: Option<&'a str>,
     pub number: Option<u64>,
 }
 
-/// What maintainers have written down about releases and files.
 #[derive(Clone, Copy)]
 pub struct Lists<'a> {
     pub policy: &'a Policy,
     pub flagged: &'a [Flagged],
 }
 
-/// Entries for `registry/flagged.toml` for the files that fail the check and
-/// are not in it, folded, ready for a maintainer to add.
 fn new_entries(scanned: &Scanned, app: &App, list: &[Flagged], now: u64, number: Option<u64>) -> Option<String> {
     let entries: Vec<Flagged> = scanned
         .flagged
@@ -697,7 +651,6 @@ pub fn review_one(
     })
 }
 
-/// VirusTotal's API, paced to its free limit.
 pub struct VirusTotal {
     key: String,
     last: Option<Instant>,
@@ -1096,7 +1049,6 @@ mod tests {
         assert!(provenance(&[], "a", "tool", None, &mut gh).outcome == Outcome::Pass);
     }
 
-    /// 2026-12-19T12:00:00Z.
     const NOW: u64 = 1_797_681_600;
 
     #[test]

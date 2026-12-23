@@ -1,11 +1,7 @@
-//! Dates as the window writes them: "Dec 21, 2026".
-
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// The day of an RFC 3339 timestamp or a `YYYY-MM-DD` date. `None` when it is
-/// neither.
 pub(super) fn day(stamp: &str) -> Option<String> {
     let date = stamp.get(..10)?;
     let number = |from: usize, to: usize| -> Option<usize> {
@@ -28,8 +24,6 @@ pub(super) fn day(stamp: &str) -> Option<String> {
     (dashes && (1..=last).contains(&day)).then(|| format!("{name} {day}, {year}"))
 }
 
-/// `s` with each `YYYY-MM-DD` in it written as [`day`] does. One that is part
-/// of a longer word, as in a file's name, stays.
 pub(super) fn in_text(s: &str) -> String {
     let in_word = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/');
     let part_of_word = |c: char| in_word(c) || c == '.';

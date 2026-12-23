@@ -1,5 +1,3 @@
-//! The pages per program an application can replace, and the list of them.
-
 use crate::app_page::{callouts, standing};
 use crate::cards::{Place, card_replacing, card_version, flags, relation_badge, tile};
 use crate::downloads::buttons;
@@ -15,7 +13,6 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::fmt::Write;
 
-/// Programs with at least one listed alternative.
 pub(super) fn replaced_programs(index: &Index) -> usize {
     index
         .incumbents
@@ -24,14 +21,11 @@ pub(super) fn replaced_programs(index: &Index) -> usize {
         .count()
 }
 
-/// "Compared on Linux, checked Dec 19, 2026.", as far as the manifest says.
 fn comparison(inc: &Incumbent, app: &App) -> Option<String> {
     let alt = app.alternative_to(inc)?;
     Some(with_date(&alt.checked_note()?, alt.checked()))
 }
 
-/// A program's only alternative, across the page: the app and its download,
-/// then how it compares with the program.
 fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option<&str>) -> String {
     let m = &app.manifest;
     let (id, name, old) = (esc(app.id()), esc(&m.name), esc(&inc.name));
@@ -86,8 +80,6 @@ fn sole_alternative(inc: &Incumbent, app: &App, relation: Relation, note: Option
     )
 }
 
-/// `found` are written mainly in Rust; `partial` only partly, and are
-/// listed apart, after them. The only one there is gets the whole width.
 pub(super) fn alternatives_page(
     inc: &Incumbent,
     found: &[(&App, Relation, Option<&str>)],
@@ -102,7 +94,6 @@ pub(super) fn alternatives_page(
         .filter(|(_, r, _)| *r == Relation::Direct)
         .map(|(a, ..)| a.manifest.name.as_str())
         .collect();
-    // Answer first: people and search engines read the top.
     let mut intro = match direct.as_slice() {
         [] if names.is_empty() => format!(
             "No alternative to {old} written mainly in Rust is listed yet. {} {} partly written in Rust.",
@@ -230,9 +221,6 @@ pub(super) fn alternatives_page(
     layout(&title, &intro, &path, &body)
 }
 
-/// An app under a program it replaces on /alternatives/: its small logo, if
-/// the site has it (see [`crate::pictures::local_icons`]), and its name. They share an element
-/// with the comma before the next app, so that a line break cannot part them.
 fn replacing_app(app: &App, last: bool) -> String {
     let logo = match app.meta.icon.as_deref().filter(|u| u.starts_with("/icons/")) {
         Some(url) => format!(
@@ -246,8 +234,6 @@ fn replacing_app(app: &App, last: bool) -> String {
     format!("<span>{logo}{}{partly}{comma}</span>", esc(&app.manifest.name))
 }
 
-/// Every program with a Rust alternative, so each of those pages is one
-/// click from anywhere.
 pub(super) fn alternatives_index(index: &Index) -> String {
     let mut rows: Vec<(&Incumbent, Vec<String>)> = index
         .incumbents
@@ -368,8 +354,6 @@ mod tests {
     use rustyard_core::platform::Os;
     use rustyard_core::registry::bundled;
 
-    /// The apps on a program's second line on /alternatives/: each one's logo
-    /// tag, empty without a logo, and the text after it.
     fn second_line(html: &str, program: &str) -> Vec<(String, String)> {
         let start = format!("<li><a href=\"/alternatives/{program}/\">");
         let (_, entry) = html.split_once(start.as_str()).unwrap();
@@ -381,7 +365,6 @@ mod tests {
             .collect()
     }
 
-    /// The logo tag directly before `name` on a program's second line.
     fn logo_before(html: &str, program: &str, name: &str) -> String {
         let apps = second_line(html, program);
         let app = apps.iter().find(|(_, text)| text.trim_end_matches(',') == name);
@@ -463,7 +446,6 @@ mod tests {
         );
     }
 
-    /// The page of `inc` with only these alternatives.
     fn alternatives_with(index: &Index, inc: &str, ids: &[&str]) -> String {
         let inc = index.incumbent(inc).unwrap();
         let (partial, found): (Vec<_>, Vec<_>) = index
@@ -564,7 +546,6 @@ mod tests {
             rustdesk.contains("alternative partly written in Rust</title>"),
             "{rustdesk}"
         );
-        // The label sits beside the name, and the note before the downloads.
         assert!(
             rustdesk.contains("<h1>RustDesk <span class=\"flag part\""),
             "{rustdesk}"

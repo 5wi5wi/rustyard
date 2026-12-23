@@ -1,5 +1,3 @@
-//! Registries, applications and releases that tests share.
-
 use super::validate::validate;
 use rustyard_core::manifest::Manifest;
 use rustyard_core::registry::{App, Meta};

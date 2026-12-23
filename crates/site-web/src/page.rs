@@ -1,6 +1,3 @@
-//! What every page does: the visitor's system, the floating header, dates
-//! as "8 days ago" and the download for this computer.
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -14,7 +11,6 @@ use web_sys::{
 
 use crate::dom::{data, elements, first, js_round, on};
 
-/// The visitor's system, as Rustyard names it; "" on phones and tablets.
 pub fn system(user_agent: &str) -> &'static str {
     let has = |s: &str| user_agent.contains(s);
     if has("Android") || has("iPhone") || has("iPad") {
@@ -28,7 +24,6 @@ pub fn system(user_agent: &str) -> &'static str {
     }
 }
 
-/// Selects the visitor's system in the hero's macOS/Windows/Linux switch.
 pub fn pick_system(document: &Document, system: &str) {
     if let Some(input) = document
         .get_element_by_id(&format!("get-{system}"))
@@ -38,8 +33,6 @@ pub fn pick_system(document: &Document, system: &str) {
     }
 }
 
-/// How far the header has eased into its floating pill: 0 at the top of the
-/// page, 1 after 120px of scroll, set at most once a frame.
 pub fn lift_header(window: &Window, document: &Document) {
     let Some(header) = first::<HtmlElement>(document.query_selector(".top")) else {
         return;
@@ -75,7 +68,6 @@ pub fn lift_header(window: &Window, document: &Document) {
     on_scroll.forget();
 }
 
-/// "Dec 10, 2026" as "8 days ago", in the visitor's own time.
 pub fn relative_dates(document: &Document) {
     let times: Vec<HtmlTimeElement> = elements(document.query_selector_all("time[data-rel]"));
     if times.is_empty() {
@@ -95,7 +87,6 @@ pub fn relative_dates(document: &Document) {
     }
 }
 
-/// The value and unit to say `days` (zero or less) in.
 fn ago(days: f64) -> (f64, &'static str) {
     if days > -30.0 {
         (days, "day")
@@ -106,8 +97,6 @@ fn ago(days: f64) -> (f64, &'static str) {
     }
 }
 
-/// Where a page offers downloads: the one for this computer as the big button,
-/// the others in a line under it, and the steps for this system.
 pub fn downloads(window: &Window, document: &Document, system: &'static str) {
     let all: Vec<HtmlElement> = elements(document.query_selector_all(".downloads [data-os]"));
     let Some(holder) = first::<Element>(document.query_selector(".downloads")) else {
@@ -118,7 +107,7 @@ pub fn downloads(window: &Window, document: &Document, system: &'static str) {
     }
     let (navigator, document) = (window.navigator(), document.clone());
     spawn_local(async move {
-        // Macs do not say which kind they are, and most sold since 2020 are ARM.
+        // EXTERNAL: Safari and Firefox do not tell a page which processor a Mac has, and most Macs sold since 2020 are ARM.
         let usual = if system == "macos" { "arm" } else { "x86" };
         let arch = architecture(&navigator).await.unwrap_or_else(|| usual.to_owned());
         show_download(&document, &holder, &all, system, &arch);
@@ -198,7 +187,6 @@ fn show_download(document: &Document, holder: &Element, all: &[HtmlElement], sys
     }
 }
 
-/// The thank-you note, once a download link that starts a file is pressed.
 pub fn thanks(document: &Document) {
     let Some(thanks) = document
         .get_element_by_id("thanks")
@@ -214,7 +202,6 @@ pub fn thanks(document: &Document) {
             .target()
             .and_then(|t| t.dyn_into::<Element>().ok())
             .and_then(|t| t.closest(".downloads a, .others a, .portable a").ok().flatten());
-        // Without a direct file the link opens a list to choose from instead.
         let href = link.and_then(|l| Reflect::get(&l, &"href".into()).ok()?.as_string());
         if href.is_some_and(|h| h.contains("/releases/download/")) {
             thanks.set_hidden(false);

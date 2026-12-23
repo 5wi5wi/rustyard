@@ -18,7 +18,6 @@ pub enum ThemeChoice {
 #[serde(default)]
 pub struct Config {
     pub theme: ThemeChoice,
-    /// Where the compact registry index is downloaded from.
     #[serde(deserialize_with = "current_registry_url")]
     pub registry_url: String,
     /// Allow installing through package managers already on this machine
@@ -37,11 +36,8 @@ pub struct Config {
     pub auto_update: BTreeSet<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub start_menu_answered: bool,
-    /// Asked once, after the first app Rustyard installs, to star Rustyard.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub star_asked: bool,
-    /// The Oxidize walkthrough was finished or skipped, so it does not open
-    /// on its own again.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub oxidize_seen: bool,
     /// Set when config.toml holds settings that were neither loaded nor kept.
@@ -51,25 +47,22 @@ pub struct Config {
     pub unsaved: Unsaved,
 }
 
-/// Why `save` must not replace config.toml, if it must not.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Unsaved(Option<Why>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Why {
     NotOpened,
-    /// It did not parse, and copying it aside failed.
     NotKept,
 }
 
-/// A manager this version does not know means a direct download, not that the
-/// other settings are lost.
+// EXTERNAL: a config saved by a newer Rustyard may name a manager this version does not know.
 fn known_manager<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<Manager>, D::Error> {
     Ok(Manager::from_key(&String::deserialize(d)?))
 }
 
-/// Saving any setting wrote the default URL too, so a saved old default is
-/// not a choice the user made: it moves with the default. Other URLs stay.
+// EXTERNAL: shipped Rustyard versions wrote the default URL whenever any setting was saved, so a saved old
+// default is not a choice the user made.
 fn current_registry_url<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<String, D::Error> {
     let url = String::deserialize(d)?;
     Ok(if url == registry::LEGACY_URL {
@@ -79,9 +72,6 @@ fn current_registry_url<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<
     })
 }
 
-/// Copies `bytes` beside `file`, a .toml file, as <name>.toml.bad, or .bad2,
-/// .bad3 and so on when that name holds something else: a kept file is never
-/// replaced. Returns the file that holds them, or the one that could not be used.
 pub(crate) fn keep(file: &Path, bytes: &[u8]) -> std::result::Result<PathBuf, (PathBuf, std::io::Error)> {
     use std::io::Write;
     let mut n = 1;
@@ -91,13 +81,11 @@ pub(crate) fn keep(file: &Path, bytes: &[u8]) -> std::result::Result<PathBuf, (P
         } else {
             format!("toml.bad{n}")
         });
-        // `create_new` cannot overwrite a file that appeared meanwhile.
         match std::fs::File::create_new(&bad) {
             Ok(mut f) => {
                 let written = f.write_all(bytes).and_then(|()| f.sync_all());
                 drop(f);
                 if let Err(e) = written {
-                    // Half a copy would only take up the name.
                     let _ = std::fs::remove_file(&bad);
                     return Err((bad, e));
                 }
@@ -152,8 +140,6 @@ impl Config {
         if let Some(config) = parsed {
             return (config, None);
         }
-        // Keep what the user wrote, so the next save cannot lose it.
-        // Defaults still load if this copy fails, but are never saved.
         match keep(&paths.config_file, &bytes) {
             Ok(bad) => {
                 let note = format!(
@@ -209,7 +195,7 @@ mod tests {
 
     #[test]
     fn settings_from_other_versions_are_read() {
-        // 0.3.4 and older, which know nothing of `install_with`.
+        // EXTERNAL: Rustyard 0.3.4 and older wrote no `install_with`.
         let old = "theme = \"dark\"\nuse_package_managers = false\n";
         let c: Config = toml::from_str(old).unwrap();
         assert_eq!((c.install_with, c.use_package_managers), (None, false));
@@ -223,7 +209,6 @@ mod tests {
         assert!(text.contains("install_with = \"winget\""));
         assert_eq!(toml::from_str::<Config>(&text).unwrap(), chosen);
 
-        // A manager from a newer version must not reset the rest.
         let c: Config = toml::from_str("theme = \"dark\"\ninstall_with = \"someday\"\n").unwrap();
         assert_eq!((c.install_with, c.theme), (None, ThemeChoice::Dark));
     }

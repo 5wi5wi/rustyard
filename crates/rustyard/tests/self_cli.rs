@@ -1,6 +1,3 @@
-//! `rustyard self install` and `rustyard self uninstall`, run as the user
-//! would, in a home of their own (RUSTYARD_HOME skips the registry and PATH).
-
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -72,8 +69,6 @@ fn self_install_is_for_windows() {
     std::fs::remove_dir_all(home).ok();
 }
 
-/// Asking a manager for the package `--bad` fails, so a removal that asked
-/// one shows.
 fn save_receipt(home: &Path, id: &str, method: &str) {
     let dir = home.join("receipts");
     std::fs::create_dir_all(&dir).unwrap();

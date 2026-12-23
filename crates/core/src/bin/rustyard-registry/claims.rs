@@ -1,6 +1,3 @@
-//! Drafts feature claims from repositories, and checks the quotes of those
-//! already in the registry.
-
 use super::SuggestOptions;
 use super::validate::{features, select, validate};
 use rustyard_core::features::{Claim, Feature, Source as ClaimSource, State};
@@ -11,8 +8,6 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// What an application's repository says about it: its README at the
-/// default branch's newest commit, and its topics.
 struct RepoWords {
     commit: String,
     readme: Option<(String, String)>,
@@ -39,10 +34,6 @@ fn repo_words(owner: &str, repo: &str) -> Result<RepoWords, String> {
     })
 }
 
-/// Drafts claims for the named applications, or all in the index, from
-/// their READMEs and GitHub topics, and prints them. With `write`, appends
-/// them to each application's claims file once the whole file still passes
-/// the checks.
 pub(super) fn suggest_claims(dir: &Path, index: &Path, o: &SuggestOptions) -> Result<(), Vec<String>> {
     let (manifests, incumbents, _) = validate(dir)?;
     let (features, claims) = features(dir, &manifests, &incumbents)?;
@@ -142,7 +133,6 @@ fn suggestions_toml(id: &str, found: &[suggest::Suggestion]) -> Result<String, S
     Ok(out)
 }
 
-/// The fields of a claim a draft has, in the order claims files use.
 #[derive(Serialize)]
 struct DraftEntry<'a> {
     state: State,
@@ -163,8 +153,6 @@ fn claim_toml(claim: &Claim) -> Result<String, String> {
     toml::to_string(&table).map_err(|e| format!("`{}`: {e}", claim.feature))
 }
 
-/// Adds drafts to the end of `claims/<id>.toml`, leaving what is there as it
-/// is. Writes nothing unless the whole file passes the checks.
 fn append_claims(
     dir: &Path,
     manifest: &Manifest,
@@ -199,11 +187,6 @@ fn append_claims(
     Ok(())
 }
 
-/// Every quote in the claims of the named applications, or of all, must be
-/// on its evidence page, or for an upstream claim on the repository itself
-/// one of its topics or in its description. A page that is gone fails the
-/// check; one that cannot be fetched for another reason is reported apart
-/// and does not.
 pub(super) fn quotes(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     let (manifests, incumbents, _) = validate(dir)?;
     let (_, claims) = features(dir, &manifests, &incumbents)?;
@@ -264,29 +247,20 @@ pub(super) fn quotes(dir: &Path, ids: &[&str]) -> Result<(), Vec<String>> {
     }
 }
 
-/// What a quote is checked against.
 enum Evidence {
     Text(String),
-    /// A repository's GitHub topics and description.
-    Repository {
-        topics: Vec<String>,
-        description: String,
-    },
-    /// The page or repository is gone: HTTP 404 or 410.
+    Repository { topics: Vec<String>, description: String },
     Gone,
-    /// The page could not be fetched, for this reason.
     Unfetched(String),
 }
 
 #[derive(Debug, PartialEq, Eq)]
 enum QuoteCheck {
     Found,
-    /// Why not, to put before the evidence link.
     Missing(&'static str),
     Unchecked(String),
 }
 
-/// Whether `quote` is in `evidence`, fetched from the link `url`.
 fn quote_check(quote: &str, url: &str, evidence: &Evidence) -> QuoteCheck {
     match evidence {
         Evidence::Text(text) if suggest::quote_on_page(quote, text, url) => QuoteCheck::Found,
@@ -302,9 +276,6 @@ fn quote_check(quote: &str, url: &str, evidence: &Evidence) -> QuoteCheck {
     }
 }
 
-/// The repository whose topics or description a claim was drawn from: an
-/// upstream claim whose evidence is the repository itself, as topic drafts
-/// have.
 fn repository_evidence(claim: &Claim) -> Option<(&str, &str)> {
     if claim.source != ClaimSource::Upstream {
         return None;

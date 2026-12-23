@@ -1,8 +1,3 @@
-//! site/install.ps1 in Windows PowerShell, run the way `irm | iex` runs it.
-//! Nothing is downloaded: a function shadows Invoke-WebRequest and hands out
-//! local files. Every run uses a home of its own (RUSTYARD_HOME skips the
-//! registry and PATH).
-
 #![cfg(windows)]
 
 use std::path::{Path, PathBuf};
@@ -21,9 +16,7 @@ struct Outcome {
     ok: bool,
     said: String,
     installed: bool,
-    /// The addresses asked for, sorted.
     downloads: Vec<String>,
-    /// `rustyard-install-*` folders still in TEMP.
     left: Vec<String>,
 }
 
@@ -53,12 +46,10 @@ fn clean_up(home: &Path, dir: &Path) {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// A path as a single-quoted PowerShell string.
 fn quoted(path: &Path) -> String {
     format!("'{}'", path.to_str().unwrap().replace('\'', "''"))
 }
 
-/// Runs install.ps1 with the built rustyard.exe as the setup to download.
 fn run_script(tag: &str, checksum: Checksum) -> Outcome {
     let dir = temp_dir(&format!("{tag}-dir"));
     let home = temp_dir(&format!("{tag}-home"));
@@ -69,7 +60,6 @@ fn run_script(tag: &str, checksum: Checksum) -> Outcome {
     let exe = quoted(Path::new(env!("CARGO_BIN_EXE_rustyard")));
     let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../site/install.ps1");
 
-    // In sha256sum's format, as the release has it.
     let hash = match checksum {
         Checksum::Right => format!("(Get-FileHash -Algorithm SHA256 -LiteralPath {exe}).Hash.ToLowerInvariant()"),
         Checksum::Wrong => "'0' * 64".to_string(),
@@ -83,8 +73,7 @@ fn run_script(tag: &str, checksum: Checksum) -> Outcome {
             quoted(&sha)
         ),
     };
-    // Paths are written out in the function: it would see the variables of
-    // install.ps1, which calls it.
+    // EXTERNAL: A PowerShell function sees the variables of the script that calls it, here install.ps1.
     let wrapper = format!(
         r#"$ErrorActionPreference = 'Stop'
 function Invoke-WebRequest {{
@@ -109,7 +98,7 @@ exit 0
         sha = quoted(&sha),
         script = quoted(&script),
     );
-    // Windows PowerShell reads a file without a byte order mark as ANSI.
+    // EXTERNAL: Windows PowerShell reads a file without a byte order mark as ANSI.
     let file = dir.join("wrapper.ps1");
     std::fs::write(&file, format!("\u{feff}{wrapper}")).unwrap();
 
@@ -119,7 +108,7 @@ exit 0
         .env("RUSTYARD_HOME", &home)
         .env("TEMP", &temp)
         .env("TMP", &temp)
-        // PowerShell 7's modules do not load in Windows PowerShell.
+        // EXTERNAL: PowerShell 7's modules do not load in Windows PowerShell.
         .env_remove("PSModulePath")
         .stdin(Stdio::null())
         .output()
@@ -148,7 +137,6 @@ exit 0
     outcome
 }
 
-/// The setup and its checksum, from the newest release, and nothing else.
 fn assert_downloads(out: &Outcome) {
     let [setup, sha] = out.downloads.as_slice() else {
         panic!("not two downloads: {:?}\n{}", out.downloads, out.said);
@@ -194,7 +182,6 @@ fn a_missing_checksum_installs_nothing() {
     let out = run_script("missing", Checksum::Missing);
     assert!(!out.installed, "installed an unchecked setup: {}", out.said);
     assert!(!out.ok, "install.ps1 reported success: {}", out.said);
-    // It failed on the checksum, not on something before it.
     assert!(
         out.downloads.iter().any(|d| d.ends_with("-setup.exe.sha256")),
         "{:?}\n{}",

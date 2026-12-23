@@ -1,21 +1,15 @@
-//! The release files each platform installs, and those the index keeps.
-
 use rustyard_core::assets::{self, Filter, Resolution};
 use rustyard_core::github;
 use rustyard_core::manifest::{Manifest, Source};
 use rustyard_core::pkgmgr::Manager;
 use rustyard_core::platform::{Os, Platform};
 
-/// The files of `release` that the index keeps, the systems they install on,
-/// and one line per target for the log.
 pub(super) struct Files {
     pub(super) assets: Vec<assets::Asset>,
     pub(super) platforms: Vec<Os>,
     pub(super) lines: Vec<String>,
 }
 
-/// The `.deb` or `.rpm` a Linux client with dpkg or rpm installs when the
-/// release has no portable build for `target`.
 fn distro_package(assets: &[assets::Asset], target: Platform, filter: Filter) -> Option<String> {
     [(true, false, "Debian, Ubuntu"), (false, true, "Fedora, openSUSE")]
         .into_iter()
@@ -63,7 +57,6 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
             assets_kept.push(e);
         }
     }
-    // Explicit patterns may select assets that automatic matching excluded.
     for o in m.install.values() {
         if let Some(p) = &o.asset_pattern {
             for a in &all_assets {
@@ -140,8 +133,6 @@ pub(super) fn files(m: &Manifest, release: Option<&github::Release>) -> Result<F
     })
 }
 
-/// The filter `files` and clients use for `os`; `None` when the platform
-/// installs from a package manager or a fixed URL.
 fn release_filter(m: &Manifest, os: Os, allow_deb: bool, allow_rpm: bool) -> Option<Filter<'_>> {
     let o = m.install.get(&os);
     let format = match o.map(|o| o.source()) {
@@ -158,8 +149,6 @@ fn release_filter(m: &Manifest, os: Os, allow_deb: bool, allow_rpm: bool) -> Opt
     })
 }
 
-/// The release files a client may install: the one each platform picks,
-/// with and without dpkg and rpm on the system.
 pub(super) fn offered_files(m: &Manifest, assets: &[assets::Asset]) -> Vec<assets::Asset> {
     let mut offered: Vec<assets::Asset> = Vec::new();
     for target in Platform::TARGETS {
@@ -177,7 +166,6 @@ pub(super) fn offered_files(m: &Manifest, assets: &[assets::Asset]) -> Vec<asset
     offered
 }
 
-/// The release file Linux x86-64 installs: a plain build before a .deb or .rpm.
 pub(super) fn linux_file(m: &Manifest, assets: &[assets::Asset]) -> Option<assets::Asset> {
     let target = Platform::TARGETS
         .into_iter()
@@ -265,7 +253,6 @@ mod tests {
         );
     }
 
-    /// The index's size in bytes, raw and compressed with gzip -9.
     fn sizes(index: &Index) -> (usize, usize) {
         use std::io::Write;
         let json = serde_json::to_string(index).unwrap();
@@ -289,7 +276,6 @@ mod tests {
         };
         for (before, after) in full.apps.iter().zip(&pruned.apps) {
             let id = before.id();
-            // An empty list sends clients to the GitHub API.
             assert_eq!(after.meta.assets.is_empty(), before.meta.assets.is_empty(), "{id}");
             if before.meta.latest_version.is_none() || before.meta.assets.is_empty() {
                 continue;

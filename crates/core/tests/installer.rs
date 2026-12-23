@@ -1,7 +1,3 @@
-//! The Windows setup.exe: how rustyard knows it runs as its own installer,
-//! which asset the website's Download button links to, and that
-//! `rustyard self update` keeps taking the zip.
-
 use rustyard_core::assets::{self, Asset, Filter, Resolution};
 use rustyard_core::platform::{Arch, Os, Platform};
 use rustyard_core::self_install::is_setup_program;
@@ -33,9 +29,6 @@ fn win(arch: Arch) -> Platform {
     Platform { os: Os::Windows, arch }
 }
 
-/// A full release: for each Windows arch the zip, the setup.exe and both
-/// `.sha256` files (sha256 files listed first to catch "first match" picks),
-/// plus the Linux and macOS assets.
 fn full_release() -> Vec<Asset> {
     let mut v = Vec::new();
     for t in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
@@ -57,7 +50,6 @@ fn full_release() -> Vec<Asset> {
     v
 }
 
-/// The same release before setup.exe was published.
 fn zip_only_release() -> Vec<Asset> {
     full_release()
         .into_iter()
@@ -68,8 +60,6 @@ fn zip_only_release() -> Vec<Asset> {
 fn name(a: Option<&Asset>) -> Option<&str> {
     a.map(|a| a.name.as_str())
 }
-
-// ---- 1. is_setup_program ----
 
 #[test]
 fn setup_names_are_setup_programs() {
@@ -106,14 +96,12 @@ fn other_names_are_not_setup_programs() {
 
 #[test]
 fn a_setup_directory_does_not_make_a_setup_program() {
-    // A backslash is a path separator only on Windows.
+    // EXTERNAL: a backslash is a path separator only on Windows.
     #[cfg(windows)]
     assert!(!is_setup_program(Path::new(r"C:\setup\rustyard.exe")));
     assert!(!is_setup_program(Path::new("/tmp/setup/rustyard")));
     assert!(!is_setup_program(&Path::new("setup").join("rustyard.exe")));
 }
-
-// ---- 2. own_download ----
 
 #[test]
 fn windows_download_is_the_setup_exe_of_that_arch() {
@@ -143,7 +131,6 @@ fn windows_download_falls_back_to_the_zip_without_a_setup_exe() {
 
 #[test]
 fn windows_download_never_takes_the_other_arch() {
-    // Only the x86_64 assets are published.
     let assets: Vec<Asset> = full_release()
         .into_iter()
         .filter(|a| !a.name.contains("aarch64"))
@@ -158,7 +145,6 @@ fn windows_download_never_takes_the_other_arch() {
 
 #[test]
 fn windows_download_never_takes_a_checksum() {
-    // Only checksums for x86_64 Windows.
     let assets = vec![
         asset("rustyard-v0.21.0-x86_64-pc-windows-msvc-setup.exe.sha256"),
         asset("rustyard-v0.21.0-x86_64-pc-windows-msvc.zip.sha256"),
@@ -219,7 +205,6 @@ fn download_only_from_rustyards_own_repository() {
         assert_eq!(own_download(&assets, p), None, "{p:?}");
         assert_eq!(own_portable_download(&assets, p), None, "{p:?}");
     }
-    // A foreign setup.exe next to our zip: the zip wins.
     let mut mixed = zip_only_release();
     mixed.insert(0, foreign("rustyard-v0.21.0-x86_64-pc-windows-msvc-setup.exe"));
     assert_eq!(
@@ -245,8 +230,6 @@ fn download_is_none_for_an_empty_release() {
         assert_eq!(own_portable_download(&[], p), None);
     }
 }
-
-// ---- 3. own_portable_download ----
 
 #[test]
 fn windows_portable_download_is_the_zip_of_that_arch() {
@@ -275,8 +258,6 @@ fn portable_download_is_only_for_windows() {
     }
 }
 
-// ---- 4. self update keeps the zip ----
-
 #[test]
 fn self_update_resolves_the_zip_not_the_setup_exe() {
     let assets = full_release();
@@ -292,10 +273,6 @@ fn self_update_resolves_the_zip_not_the_setup_exe() {
     }
 }
 
-// ---- 5. version-less setup.exe for releases/latest/download ----
-
-/// `full_release` plus, for each Windows arch, the version-less setup.exe
-/// and its `.sha256` (listed first to catch "first match" picks).
 fn release_with_latest_setup() -> Vec<Asset> {
     let mut v = Vec::new();
     for t in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {

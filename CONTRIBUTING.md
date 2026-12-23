@@ -285,10 +285,12 @@ cargo build --release -p rustyard --no-default-features   # CLI only
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo xtask comments
 ```
 
 Linux needs `libxkbcommon-dev` and `libwayland-dev` to build the app. CI runs the checks on Windows, macOS and Linux.
 
+- **No comments.** The code says what it does. `cargo xtask comments` checks it, and [the few exceptions](docs/DEVELOPMENT.md#comments) need a marker.
 - **Keep it small.** A new dependency, module or abstraction needs a reason a reviewer can check. Say it in the pull request.
 - **No AI decides installs.** Discovery and installation follow fixed rules.
 - **Adding an app never needs Rust code.** Teach the file matcher a general naming rule instead, with a test in `crates/core/src/assets.rs`.

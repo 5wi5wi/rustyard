@@ -1,7 +1,3 @@
-//! Windows Start menu entries: one per windowed app Rustyard installs, and
-//! one for Rustyard itself if the user wants it. Shortcuts are made through
-//! the system's own `IShellLink`, so paths are passed as data.
-
 use crate::Result;
 use crate::paths::Paths;
 use std::path::{Path, PathBuf};
@@ -20,8 +16,7 @@ pub fn own_entry(paths: &Paths) -> PathBuf {
     paths.desktop_entries.with_file_name("Rustyard.lnk")
 }
 
-/// Scoop makes a shortcut for the copy it installs, in this user's Start
-/// menu, or in everyone's with `scoop install --global`.
+// EXTERNAL: Scoop makes a shortcut in this user's Start menu, or in everyone's with `scoop install --global`.
 fn scoop_made_entry(paths: &Paths, exe: &Path) -> bool {
     let user = paths.desktop_entries.with_file_name("Scoop Apps");
     let everyone = std::env::var_os("ProgramData")
@@ -76,11 +71,8 @@ pub fn add_own(paths: &Paths) -> Result<()> {
     create(&own_entry(paths), &exe, "The Rust app store")
 }
 
-/// What a shortcut to `exe` should open. WinGet keeps a portable program in
-/// a folder named after its version, `WinGet\Packages\<id>\rustyard-v1.2.3-…`,
-/// which the next `winget upgrade` replaces, and links it from
-/// `WinGet\Links`, which stays. Without that link (WinGet could not make
-/// one), the program itself.
+// EXTERNAL: WinGet keeps a portable program in a folder named after its version, which the next upgrade replaces,
+// and links it from `WinGet\Links`, which stays. Sometimes it cannot make that link.
 fn lasting_target(exe: &Path) -> PathBuf {
     let parts: Vec<_> = exe.components().collect();
     let is = |i: usize, name: &str| parts[i].as_os_str().eq_ignore_ascii_case(name);
@@ -118,20 +110,17 @@ mod com {
         s.as_ref().encode_wide().chain([0]).collect()
     }
 
-    /// Keeps COM running until Rustyard ends. Otherwise it stops with the last
-    /// helper thread below, and a helper that starts meanwhile can get
-    /// CO_E_SERVER_STOPPING inside Explorer's code, which aborts the process.
+    // EXTERNAL: COM stops with the last thread using it, and a thread that starts meanwhile can get
+    // CO_E_SERVER_STOPPING inside Explorer's code, which aborts the process.
     fn keep_com_running() {
         static ONCE: std::sync::Once = std::sync::Once::new();
         ONCE.call_once(|| {
-            // SAFETY: needs no COM setup on this thread and leaves it without
-            // any. Best effort: on failure COM stops and starts as before.
+            // SAFETY: needs no COM setup on this thread and leaves it without any.
             let _ = unsafe { CoIncrementMTAUsage() };
         });
     }
 
-    /// Run `f` on a thread of its own, so COM's per-thread setup never
-    /// meets the one the window toolkit made.
+    // EXTERNAL: COM is set up per thread, and the window toolkit has set it up its own way on the calling one.
     fn with_link<T: Send>(f: impl FnOnce(&IShellLinkW) -> windows::core::Result<T> + Send) -> Result<T> {
         keep_com_running();
         std::thread::scope(|s| {
@@ -174,7 +163,7 @@ mod com {
 
     pub fn target(entry: &Path) -> Result<PathBuf> {
         let file = wide(entry);
-        // SAFETY: as above; the buffer's length is passed with it.
+        // SAFETY: the path is a NUL-terminated buffer that outlives the call, and the output buffer's length is passed with it.
         with_link(|link| unsafe {
             link.cast::<IPersistFile>()?.Load(PCWSTR(file.as_ptr()), STGM_READ)?;
             let mut buf = [0u16; 1024];
@@ -244,7 +233,6 @@ mod tests {
             .join("rustyard.exe");
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::write(&exe, "x").unwrap();
-        // No link: WinGet put the folder on PATH instead.
         assert_eq!(lasting_target(&exe), exe);
 
         let link = winget.join("Links").join("rustyard.exe");
@@ -279,9 +267,7 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
-    /// A thread without COM of its own sees the process's shared apartment,
-    /// but only while something keeps that running. Here that may be another
-    /// test's shortcut, so a process of its own looks.
+    // EXTERNAL: a thread without COM of its own sees the process's shared apartment while anything keeps it running.
     #[cfg(windows)]
     #[test]
     fn com_keeps_running_after_a_shortcut() {

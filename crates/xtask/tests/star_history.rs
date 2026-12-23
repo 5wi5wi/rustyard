@@ -1,14 +1,7 @@
-//! The star history in .github/workflows/site.yml: GitHub gives no second copy
-//! of it, so no failure may leave the registry release without one. Runs the
-//! workflow's own shell code with a stand-in for `gh`. Nothing reaches GitHub.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Keeps the release's files in `$STORE`. Its steps are numbered over a run:
-/// a download, a question to the API, a delete and an upload each count. Step
-/// `$FAIL` fails, and with `$OUTAGE` every later one too. A failed upload may
-/// leave an empty file, as GitHub's can.
+// EXTERNAL: A release upload that fails on GitHub may leave an empty file.
 const GH: &str = r#"#!/usr/bin/env bash
 step() {
   local n=$(($(cat "$STORE.steps") + 1))
@@ -43,7 +36,6 @@ case "$1 $2" in
 esac
 "#;
 
-/// More steps than any run takes.
 const STEPS: usize = 12;
 
 fn workflow() -> String {
@@ -51,7 +43,6 @@ fn workflow() -> String {
     std::fs::read_to_string(file).unwrap().replace("\r\n", "\n")
 }
 
-/// The shell code of the step called `name`.
 fn shell_of(name: &str) -> String {
     let file = workflow();
     let step = file.split(&format!("- name: {name}\n")).nth(1).expect(name);
@@ -63,7 +54,6 @@ fn shell_of(name: &str) -> String {
         .collect()
 }
 
-/// How `build` gets the star times, from its longer script.
 fn reads_stars() -> String {
     let code = shell_of("Build the pages");
     let count = code.find("RUSTYARD_STARS=").expect("the star count");
@@ -72,7 +62,7 @@ fn reads_stars() -> String {
     code[from..to].to_string()
 }
 
-/// Git's own on Windows, where `bash` alone can be WSL's.
+// EXTERNAL: On Windows, `bash` alone can be WSL's.
 fn bash() -> Command {
     Command::new(if cfg!(windows) {
         r"C:\Program Files\Git\bin\bash.exe"
@@ -116,8 +106,6 @@ impl Release {
         Release(dir)
     }
 
-    /// Runs `code` as GitHub does, in an empty folder: whether it worked, the
-    /// steps it took, the stars.txt it left there and what it said.
     fn run(&self, code: &str, count: usize, failure: Failure) -> (bool, usize, String, String) {
         let work = self.0.join("work");
         let _ = std::fs::remove_dir_all(&work);
@@ -158,15 +146,12 @@ fn times(n: usize) -> String {
     (1..=n).map(|i| format!("2026-01-{i:02}T00:00:00Z\n")).collect()
 }
 
-/// Whether `stars` is a whole history that keeps every time it may keep.
 fn is_history(stars: &str, had: usize, count: usize) -> bool {
     let kept = times(had.min(count));
     let n = stars.lines().count();
     stars.starts_with(&kept) && (stars == times(had) || n == count)
 }
 
-/// Five stars are known. Whatever fails, the website's build can still read
-/// them, and the next run brings stars.txt up to date by itself.
 #[test]
 #[cfg_attr(windows, ignore = "minutes with Git Bash; the workflow runs on Linux")]
 fn no_failure_loses_the_star_history() {
@@ -184,7 +169,6 @@ fn no_failure_loses_the_star_history() {
                 let case = format!("{start}, {count} stars, step {step} fails, outage: {outage}, empty: {empty}");
                 let release = Release::new(tag, files);
                 let failure = Failure { step, outage, empty };
-                // Step 0 is none, so an outage then is one from the start.
                 let (worked, taken, _, said) = release.run(&update, count, failure);
                 assert!(worked || step > 0 || outage, "{case}: {said}");
 
@@ -216,7 +200,6 @@ fn no_failure_loses_the_star_history() {
     });
 }
 
-/// `build` reads the copy too when only the download of stars.txt fails.
 #[test]
 #[cfg_attr(windows, ignore = "slow with Git Bash; the workflow runs on Linux")]
 fn the_build_goes_on_without_any_star_history() {

@@ -1,9 +1,3 @@
-//! The compact registry index: every manifest plus the repository and
-//! release data CI gathered for it. Clients download this one file (with
-//! `If-None-Match`, so an unchanged index costs one empty response) instead
-//! of calling the GitHub API per application. A snapshot is compiled into
-//! the binary, so Rustyard is browsable on first start without a network.
-
 use crate::assets::Asset;
 use crate::manifest::{Alternative, Manifest, Relation};
 use crate::paths::Paths;
@@ -16,26 +10,17 @@ use std::collections::BTreeMap;
 
 pub const SCHEMA: u32 = 1;
 
-/// Published by the registry workflow as a release asset of the registry
-/// repository. Gzipped: GitHub serves release assets uncompressed whatever
-/// the client asks for, and gzip makes the index about a quarter the size.
+// EXTERNAL: GitHub serves release assets uncompressed whatever the client asks for.
 pub const DEFAULT_URL: &str = "https://github.com/rustyardorg/rustyard/releases/download/registry/index.json.gz";
 
-/// The uncompressed index, the default before [`DEFAULT_URL`]. Still
-/// published for released clients that fetch it. Settings files saved
-/// [`Config::registry_url`](crate::config::Config::registry_url) even when
-/// the user never changed it, so they read this as [`DEFAULT_URL`].
+// EXTERNAL: released versions of Rustyard fetch this one, and saved it in settings files even when the user never
+// changed it.
 pub const LEGACY_URL: &str = "https://github.com/rustyardorg/rustyard/releases/download/registry/index.json";
 
-/// The largest index accepted, after decompression.
 const MAX_INDEX: u64 = 64 * 1024 * 1024;
 
-/// Snapshot of the index at build time, chosen and deflated by `build.rs`:
-/// it would otherwise be over half a megabyte of the binary.
 const BUNDLED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/index.json.deflate"));
 
-/// The snapshot's `generated_at`, kept apart so that a newer cached
-/// download is chosen without inflating the snapshot.
 const BUNDLED_GENERATED_AT: &str = include_str!(concat!(env!("OUT_DIR"), "/generated_at"));
 
 /// The snapshot compiled into the binary: the newest published index in a
@@ -61,16 +46,12 @@ pub struct Index {
     pub apps: Vec<App>,
     #[serde(default)]
     pub incumbents: Vec<Incumbent>,
-    /// Rustyard's own newest release, so it can update itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rustyard: Option<self_update::Release>,
-    /// Applications and releases maintainers pulled (`registry/security.toml`).
-    /// The builder already leaves them out; clients use the list to refuse
-    /// them and to warn about copies already installed. Older clients ignore it.
+    /// Applications and releases maintainers pulled. The builder already leaves
+    /// them out; clients refuse them and warn about copies already installed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocked: Vec<Block>,
-    /// Features apps can have (`registry/features.toml`). Older clients
-    /// ignore it.
     #[serde(
         default,
         skip_serializing_if = "Vec::is_empty",
@@ -90,8 +71,6 @@ pub struct App {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fix {
     pub label: &'static str,
-    /// What the label means, as [`App::unverified_build_note`] and the
-    /// other notes say it.
     pub note: String,
     /// GitHub's form for a new issue in the app's repository, filled in.
     pub issue: String,
@@ -99,7 +78,6 @@ pub struct Fix {
 
 const CONTRIBUTING: &str = "https://github.com/rustyardorg/rustyard/blob/main/CONTRIBUTING.md";
 
-/// GitHub's form for a new issue, with its title and body filled in.
 fn new_issue(owner: &str, repo: &str, title: &str, body: &str) -> String {
     use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
     format!(
@@ -109,7 +87,6 @@ fn new_issue(owner: &str, repo: &str, title: &str, body: &str) -> String {
     )
 }
 
-/// A RustSec advisory for a crate an app uses.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Advisory {
     /// `RUSTSEC-YYYY-NNNN`.
@@ -119,7 +96,6 @@ pub struct Advisory {
     pub version: String,
 }
 
-/// Data derived from GitHub by the registry builder.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Meta {
@@ -142,12 +118,10 @@ pub struct Meta {
     /// else a square icon found among the repository's files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    /// The manifest's `unofficial`: the service this is an unofficial
-    /// client for. Here rather than in the manifest so older clients, which
-    /// ignore unknown fields in `meta`, still accept the index.
+    /// The service this is an unofficial client for.
+    // EXTERNAL: Rustyard 0.4 rejects unknown fields in a manifest but ignores them here, so this and `keywords` are here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unofficial: Option<String>,
-    /// The manifest's `keywords`, here for the same reason as `unofficial`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub keywords: Vec<String>,
     /// GitHub's ids for the repository and its owner. They survive renames;
@@ -161,16 +135,14 @@ pub struct Meta {
     /// as replacements. Derived from GitHub, never set in a manifest.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub partial_rust: bool,
-    /// When GitHub created the repository (RFC 3339).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_at: Option<String>,
     /// The repository is not established (`policy::established`): few
     /// people use it yet, so a bad release is less likely to be noticed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub new_project: bool,
-    /// The repository is large (`policy::large`): many stars and over a
-    /// year old. A build without proof is labelled Large repo rather than
-    /// Unverified build. Older clients ignore it.
+    /// The repository is large (`policy::large`): many stars and over a year
+    /// old.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub large_repo: bool,
     /// SHA-256 (hex) of offered files that GitHub has a build attestation
@@ -183,19 +155,17 @@ pub struct Meta {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uploaded_by_actions: Vec<String>,
     /// Every file Rustyard downloads for the offered release is attested by
-    /// GitHub, or GitHub Actions uploaded it from a tag on the default
-    /// branch: the Verified build badge. `None` when nothing is downloaded,
-    /// or GitHub has not been asked yet. Older clients ignore it.
+    /// GitHub, or GitHub Actions uploaded it from a tag on the default branch.
+    /// `None` when nothing is downloaded, or GitHub has not been asked yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_build: Option<bool>,
     /// Crates the app's own package depends on in the offered release's
     /// `Cargo.lock` with a serious RustSec vulnerability, when the advisory and
     /// a fixed version of the crate both came out at least 90 days before the
-    /// release. Older clients ignore it.
+    /// release.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub advisories: Vec<Advisory>,
-    /// Where to give money to the project, from its GitHub funding file
-    /// (`FUNDING.yml`). Rustyard only links to them. Older clients ignore it.
+    /// Where to give money to the project, from its GitHub funding file.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub funding: Vec<funding::Link>,
     /// Compatibility tests of the offered release, one per platform tested
@@ -257,7 +227,6 @@ pub fn rust_share(languages: &BTreeMap<String, u64>) -> std::result::Result<(u8,
     }
 }
 
-/// Well-known existing software that Rust applications can replace.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Incumbent {
     pub id: String,
@@ -280,7 +249,6 @@ pub struct Incumbent {
 }
 
 impl App {
-    /// How this app's manifest relates it to `inc`, when it names it.
     pub fn alternative_to(&self, inc: &Incumbent) -> Option<&Alternative> {
         self.manifest.alternatives_to.iter().find(|alt| inc.matches(alt.name()))
     }
@@ -314,7 +282,6 @@ impl App {
     pub fn new_project(&self) -> bool {
         self.meta.new_project
     }
-    /// Shown as the Verified build badge.
     pub fn verified_build(&self) -> bool {
         self.meta.verified_build == Some(true)
     }
@@ -338,7 +305,6 @@ impl App {
             )
         })
     }
-    /// Shown as the Large repo label, in place of Unverified build.
     pub fn large_repo_note(&self) -> Option<String> {
         let (owner, repo) = self.manifest.github()?;
         (self.unproven_build() && self.meta.large_repo).then(|| {
@@ -348,7 +314,6 @@ impl App {
             )
         })
     }
-    /// Shown as the Vulnerable dependencies label.
     pub fn advisories_note(&self) -> Option<String> {
         if self.meta.advisories.is_empty() {
             return None;
@@ -377,8 +342,6 @@ impl App {
              with a fixed version out for at least 3 months by then: {list}. The app is not always affected; updating the crates fixes it."
         ))
     }
-    /// The labels the app's makers can clear, each with an issue to open in
-    /// their repository that says how.
     pub fn fixes(&self) -> Vec<Fix> {
         let Some((owner, repo)) = self.manifest.github() else {
             return Vec::new();
@@ -489,7 +452,6 @@ impl App {
     pub fn funding(&self) -> impl Iterator<Item = &funding::Link> {
         self.meta.funding.iter().filter(|l| l.is_valid())
     }
-    /// The compatibility test of the offered release on `platform`.
     pub fn tested_on(&self, platform: crate::platform::Platform) -> Option<&crate::compat::Report> {
         self.meta
             .tested
@@ -544,7 +506,6 @@ impl App {
 }
 
 impl App {
-    /// Said of a new project's release published within `FRESH_DAYS`.
     fn fresh_release_note(&self, now: u64) -> Option<String> {
         let published = self.meta.released_at.as_deref()?;
         let days = (0..FRESH_DAYS)
@@ -566,15 +527,12 @@ impl App {
     }
 }
 
-/// How long a new project's release counts as just published.
 pub const FRESH_DAYS: u64 = 7;
 
-/// "1 star", "12 stars".
 pub fn stars(n: u64) -> String {
     if n == 1 { "1 star".into() } else { format!("{n} stars") }
 }
 
-/// "November 2026" for an RFC 3339 timestamp.
 pub fn month_year(rfc3339: &str) -> Option<String> {
     const MONTHS: [&str; 12] = [
         "January",
@@ -615,8 +573,6 @@ pub fn normalize(s: &str) -> String {
     out
 }
 
-/// [`normalize`] without a copy of text that is normalized already, as most
-/// ids and words are.
 pub(crate) fn normal_form(s: &str) -> Cow<'_, str> {
     if s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) {
         s.into()
@@ -625,8 +581,6 @@ pub(crate) fn normal_form(s: &str) -> Cow<'_, str> {
     }
 }
 
-/// Whether `s` normalizes to `n`. Builds no strings and stops at the first
-/// character that differs.
 pub(crate) fn normalizes_to(s: &str, n: &str) -> bool {
     if s.is_ascii() {
         normalized_ascii(s).eq(n.bytes())
@@ -635,8 +589,6 @@ pub(crate) fn normalizes_to(s: &str, n: &str) -> bool {
     }
 }
 
-/// Whether `s` normalizes to something that starts with `n`, compared like
-/// [`normalizes_to`].
 pub(crate) fn normalizes_to_start(s: &str, n: &str) -> bool {
     let mut chars = normalized(s);
     n.chars().all(|c| chars.next() == Some(c))
@@ -687,7 +639,6 @@ impl Index {
         Ok(())
     }
 
-    /// The block covering application `id` at `version`, or the download with this SHA-256.
     pub fn block(&self, id: &str, version: Option<&str>, sha256: Option<&str>) -> Option<&Block> {
         self.blocked.iter().find(|b| b.covers(id, version, sha256))
     }
@@ -743,10 +694,6 @@ impl Index {
 /// cached download, or the snapshot compiled into the binary. The snapshot is
 /// the official registry's, so another registry's download is used whatever
 /// its date.
-///
-/// Full parsing and validation is most of the start-up time, so the
-/// snapshot is only inflated and parsed when it is the one used: the cache,
-/// which is nearly always the newer one, is compared with its timestamp.
 pub fn load(paths: &Paths, url: &str) -> Index {
     if !is_official(url)
         && let Some(own) = cached(paths, url)
@@ -763,14 +710,11 @@ fn cached(paths: &Paths, url: &str) -> Option<Index> {
     Index::parse(&std::fs::read(cache_file(paths, url)).ok()?).ok()
 }
 
-/// Whether `url` is [`DEFAULT_URL`] or [`LEGACY_URL`], in any letter case and
-/// with any query.
 fn is_official(url: &str) -> bool {
     let plain = url.trim().split(['?', '#']).next().unwrap_or_default();
     [DEFAULT_URL, LEGACY_URL].iter().any(|u| u.eq_ignore_ascii_case(plain))
 }
 
-/// Each registry has its own files, so dates are only compared within one.
 fn cache_name(url: &str) -> String {
     if is_official(url) {
         "index".into()
@@ -783,13 +727,11 @@ fn cache_file(paths: &Paths, url: &str) -> std::path::PathBuf {
     paths.cache.join(cache_name(url) + ".json")
 }
 
-/// Not `index.etag`, which older versions keep with the ETag alone in it and
-/// send as it is.
+// EXTERNAL: older versions of Rustyard keep the ETag alone in `index.etag`, and send that file as it is.
 fn synced_file(paths: &Paths, url: &str) -> std::path::PathBuf {
     paths.cache.join(cache_name(url) + ".synced")
 }
 
-/// The ETag of the last index downloaded and that index's `generated_at`.
 struct Synced {
     etag: String,
     generated_at: String,
@@ -810,9 +752,6 @@ impl Synced {
         receipts::write_atomic(&synced_file(paths, url), text.as_bytes())
     }
 
-    /// Whether a server that still has this index has nothing newer than
-    /// `current`. It may: a damaged cache leaves the snapshot in use, and
-    /// another Rustyard may have synced since this one started.
     fn is_covered_by(&self, current: &Index) -> bool {
         self.generated_at <= current.generated_at
     }
@@ -833,7 +772,6 @@ pub fn sync(paths: &Paths, url: &str, current: &Index) -> Result<SyncOutcome> {
 type Get<'a> = &'a dyn Fn(&str, Option<&str>) -> Result<net::Fetched>;
 
 fn sync_with(paths: &Paths, url: &str, current: &Index, get: Get) -> Result<SyncOutcome> {
-    // Until another registry's first download, `current` is the official one.
     let held = if is_official(url) {
         Some(current.generated_at.clone())
     } else {
@@ -845,9 +783,7 @@ fn sync_with(paths: &Paths, url: &str, current: &Index, get: Get) -> Result<Sync
         Synced::read(paths, url).filter(|s| held.as_ref() == Some(&current.generated_at) && s.is_covered_by(current));
     let etag = synced.as_ref().map(|s| s.etag.as_str());
     let mut fetched = get(url, etag)?;
-    // A registry release from before index.json.gz was published, or a
-    // mirror that has only the uncompressed file. The ETag then belongs to
-    // that file, so it is sent there too.
+    // EXTERNAL: a mirror may have only the uncompressed file, and then the ETag belongs to that one.
     if let (net::Fetched::NotFound, Some(plain)) = (&fetched, url.strip_suffix(".gz")) {
         fetched = get(plain, etag)?;
     }
@@ -873,9 +809,7 @@ fn sync_with(paths: &Paths, url: &str, current: &Index, get: Get) -> Result<Sync
     }
 }
 
-/// Decompress a gzipped index, at most `max` bytes of it. Told
-/// apart by gzip's magic number rather than the URL, so plain JSON (from
-/// [`LEGACY_URL`], a mirror, or a server that already decoded it) passes through.
+// EXTERNAL: a mirror, or a server that already decoded it, sends plain JSON.
 fn gunzip(bytes: &[u8], max: u64) -> Result<Cow<'_, [u8]>> {
     use std::io::Read;
     if !bytes.starts_with(&[0x1f, 0x8b]) {
@@ -1029,7 +963,6 @@ mod tests {
         let shown: Vec<&str> = back.apps[0].funding().map(|l| l.url.as_str()).collect();
         assert_eq!(shown, ["https://liberapay.com/a"]);
 
-        // What a client without the field sees: the index still parses.
         #[derive(Deserialize)]
         struct OldMeta {
             #[allow(dead_code)]
@@ -1136,8 +1069,7 @@ mod tests {
             app.unofficial_note().as_deref(),
             Some("Unofficial Instagram client: not made or approved by Instagram.")
         );
-        // Older clients read `manifest` with unknown fields refused and
-        // ignore unknown fields in `meta`.
+        // EXTERNAL: Rustyard 0.4 refuses unknown fields in `manifest` and ignores them in `meta`.
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert!(value["apps"][0]["manifest"].get("unofficial").is_none());
         assert_eq!(value["apps"][0]["meta"]["unofficial"], "Instagram");
@@ -1160,7 +1092,7 @@ mod tests {
         assert!(parsed.block("foo", Some("1.4.1"), None).is_none());
         assert!(parsed.block("bar", Some("1.4.0"), None).is_none());
 
-        // The index as clients before 0.6 read it: no `blocked`, unknown fields ignored.
+        // EXTERNAL: Rustyard before 0.6 reads the index without `blocked` and ignores unknown fields.
         #[derive(Deserialize)]
         #[allow(dead_code)]
         struct OldIndex {
@@ -1213,7 +1145,7 @@ mod tests {
             rust_share(&langs(&[("Rust", 90), ("C", 10)])),
             Ok((90, RustShare::Main))
         );
-        // OpenIDEA on 17 December 2026: TypeScript 45.7 MB, Rust 35.8 MB.
+        // EXTERNAL: GitHub's bytes per language for OpenIDEA on 17 December 2026.
         let openidea = langs(&[("TypeScript", 45_686_542), ("Rust", 35_759_825), ("CSS", 1_294_385)]);
         assert_eq!(rust_share(&openidea), Ok((43, RustShare::Partial)));
         let third = rust_share(&langs(&[("Go", 40), ("TypeScript", 31), ("Rust", 30)])).unwrap_err();
@@ -1281,7 +1213,6 @@ mod tests {
         })
     }
 
-    /// The bundled index, made newer so a sync takes it.
     fn newer() -> (Index, Vec<u8>) {
         let mut index = Index::parse(bundled().as_bytes()).unwrap();
         index.generated_at = "2999-01-01T00:00:00Z".into();
@@ -1289,7 +1220,6 @@ mod tests {
         (index, json)
     }
 
-    /// Syncs [`DEFAULT_URL`], served by the test server at `served`.
     fn sync_from(paths: &Paths, served: &str, current: &Index) -> Result<SyncOutcome> {
         let client = net::tests::test_client();
         sync_with(paths, DEFAULT_URL, current, &|url, etag| {
@@ -1404,7 +1334,6 @@ mod tests {
             panic!("expected an update");
         };
         assert_eq!(got, index);
-        // The cache holds plain JSON, as load() expects.
         assert_eq!(std::fs::read(cache_file(&paths, DEFAULT_URL)).unwrap(), json);
         assert!(matches!(sync_from(&paths, &url, &got).unwrap(), SyncOutcome::Unchanged));
         let requests = server.join().unwrap();
@@ -1434,7 +1363,6 @@ mod tests {
         ));
         let requests = server.join().unwrap();
         assert!(requests[1].starts_with("get /file.json "), "{}", requests[1]);
-        // The uncompressed file's ETag is offered to both.
         for r in &requests[2..] {
             assert!(r.contains("if-none-match: \"plain\"\r\n"), "{r}");
         }

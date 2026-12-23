@@ -1,12 +1,3 @@
-//! Compatibility tests: whether the file Rustyard offers for an application
-//! installs and starts on each platform it supports. The Compat workflow runs
-//! `rustyard-compat` on a machine of each platform, which installs every
-//! application due a test the way `rustyard install` would and starts each of
-//! its programs once; the results are published as `compat.json` on the
-//! `registry` release, and the registry builder copies those that describe the
-//! offered release into the index. A result only labels an application: a
-//! failed test never stops anyone from installing it.
-
 use crate::platform::{Os, Platform};
 use crate::policy::rfc3339;
 use crate::registry::App;
@@ -64,7 +55,6 @@ impl Report {
         }
     }
 
-    /// One line for people about to install, or reading about, the app.
     pub fn note(&self) -> String {
         let date = self.tested_at.get(..10).unwrap_or(&self.tested_at);
         match self.outcome {
@@ -96,8 +86,7 @@ impl Results {
         }
     }
 
-    /// Parse and check a results file. The files come from machines that ran
-    /// other people's programs, so anything odd is refused, not repaired.
+    /// Refuses a file with anything odd in it rather than repair it.
     pub fn parse(bytes: &[u8]) -> Result<Results> {
         let results: Results = serde_json::from_slice(bytes)?;
         if results.schema != SCHEMA {
@@ -140,7 +129,7 @@ impl Results {
         self.apps.get(app)?.iter().find(|r| r.platform == platform)
     }
 
-    /// Keep `report` as the one for its application and platform.
+    /// Replaces an earlier report for the same application and platform.
     pub fn record(&mut self, app: &str, report: Report) {
         let reports = self.apps.entry(app.to_string()).or_default();
         reports.retain(|r| r.platform != report.platform);
@@ -148,7 +137,7 @@ impl Results {
         reports.sort_by_key(|r| (r.platform.os, r.platform.arch));
     }
 
-    /// Take the reports in `new` that `accept` allows, and the number taken.
+    /// Takes the reports in `new` that `accept` allows. Returns the number taken.
     pub fn merge(&mut self, new: Results, accept: &dyn Fn(&str, Platform) -> bool) -> usize {
         let mut taken = 0;
         for (app, reports) in new.apps {
@@ -182,7 +171,6 @@ impl Results {
     }
 }
 
-/// `2026-12-18T10:00:00Z`, the form `policy::rfc3339` writes.
 fn is_timestamp(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 20
@@ -195,23 +183,16 @@ fn is_timestamp(s: &str) -> bool {
             .all(|(i, c)| if i % 3 == 2 { *c == b':' } else { c.is_ascii_digit() })
 }
 
-/// How one start of a program ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Exit {
     Code(i32),
-    /// Killed by this Unix signal.
     Signal(i32),
-    /// Still running when the test stopped it: it started.
     TimedOut,
-    /// The operating system could not start it at all.
     NotStarted(String),
 }
 
-/// Exit codes of Windows programs the loader could not start, or that
-/// crashed: STATUS_ACCESS_VIOLATION, STATUS_ILLEGAL_INSTRUCTION,
-/// STATUS_DLL_NOT_FOUND, STATUS_ORDINAL_NOT_FOUND,
-/// STATUS_ENTRYPOINT_NOT_FOUND, STATUS_INVALID_IMAGE_FORMAT,
-/// STATUS_DLL_INIT_FAILED and STATUS_STACK_BUFFER_OVERRUN.
+// EXTERNAL: STATUS_ACCESS_VIOLATION, STATUS_ILLEGAL_INSTRUCTION, STATUS_DLL_NOT_FOUND, STATUS_ORDINAL_NOT_FOUND,
+// STATUS_ENTRYPOINT_NOT_FOUND, STATUS_INVALID_IMAGE_FORMAT, STATUS_DLL_INIT_FAILED and STATUS_STACK_BUFFER_OVERRUN.
 const WINDOWS_CRASHES: [u32; 8] = [
     0xC000_0005,
     0xC000_001D,
@@ -223,7 +204,7 @@ const WINDOWS_CRASHES: [u32; 8] = [
     0xC000_0409,
 ];
 
-/// What the dynamic loaders print when a library or symbol is missing.
+// EXTERNAL: what the dynamic loaders print when a library or symbol is missing.
 const LOADER_ERRORS: [&str; 5] = [
     "error while loading shared libraries",
     "version `GLIBC_",

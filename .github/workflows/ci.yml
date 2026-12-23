@@ -19,6 +19,7 @@ on:
       - site/install.ps1
       - site/art/band.svg
       - "!**.md"
+      - "!.github/workflows/comments.yml"
       - "!.github/workflows/deps.yml"
       - "!.github/workflows/install-test.yml"
       - "!.github/workflows/nix.yml"
@@ -46,6 +47,7 @@ on:
       - site/install.ps1
       - site/art/band.svg
       - "!**.md"
+      - "!.github/workflows/comments.yml"
       - "!.github/workflows/deps.yml"
       - "!.github/workflows/install-test.yml"
       - "!.github/workflows/nix.yml"

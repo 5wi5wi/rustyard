@@ -1,8 +1,3 @@
-//! The few GitHub REST calls Rustyard makes. Clients normally need none of
-//! them: the registry index already carries release data. They are used by
-//! the registry builder in CI. `GITHUB_TOKEN` / `GH_TOKEN` raise the rate limit
-//! but are never required.
-
 use crate::assets::Asset;
 use crate::{Result, net};
 use serde::Deserialize;
@@ -46,7 +41,6 @@ impl ReleaseAsset {
     }
 }
 
-/// A user, organisation or bot account.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Account {
     pub login: String,
@@ -61,18 +55,15 @@ pub struct Account {
     pub followers: Option<u64>,
 }
 
-/// An organisation an account shows publicly as a member of.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Org {
     pub login: String,
 }
 
-/// The organisations `login` is a public member of.
 pub fn public_orgs(login: &str) -> Result<Vec<Org>> {
     Ok(api(&format!("/users/{}/orgs?per_page=100", path_segment(login)))?.unwrap_or_default())
 }
 
-/// One of an account's own public repositories.
 #[derive(Debug, Clone, Deserialize)]
 pub struct OwnedRepo {
     pub name: String,
@@ -140,7 +131,6 @@ pub struct License {
     pub spdx_id: Option<String>,
 }
 
-/// The token to send, and the variable it came from.
 #[cfg(feature = "net")]
 fn token() -> Option<(&'static str, String)> {
     ["GITHUB_TOKEN", "GH_TOKEN"]
@@ -148,8 +138,6 @@ fn token() -> Option<(&'static str, String)> {
         .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()).map(|v| (k, v)))
 }
 
-/// Which hourly limit ran out: the token's own, or the shared one for
-/// unauthenticated requests from this address.
 #[cfg(feature = "net")]
 fn rate_limit_message(token_var: Option<&str>) -> String {
     match token_var {
@@ -158,13 +146,11 @@ fn rate_limit_message(token_var: Option<&str>) -> String {
     }
 }
 
-/// `Ok(None)` for 404.
 #[cfg(not(feature = "net"))]
 fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     net::get_text(&format!("{API}{path}")).map(|_| None)
 }
 
-/// `Ok(None)` for 404.
 #[cfg(feature = "net")]
 fn api<T: DeserializeOwned>(path: &str) -> Result<Option<T>> {
     let mut req = net::client()?
@@ -284,7 +270,6 @@ pub fn latest_release(owner: &str, name: &str) -> Result<Option<Release>> {
     Ok(recent_releases(owner, name)?.into_iter().next().or(latest))
 }
 
-/// The release GitHub marks as the latest, without its files' details.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LatestRelease {
     pub tag: String,
@@ -376,7 +361,6 @@ struct Commit {
     sha: String,
 }
 
-/// The commit `branch` points at.
 pub fn head_commit(owner: &str, name: &str, branch: &str) -> Result<Option<String>> {
     let commit: Option<Commit> = api(&format!("/repos/{owner}/{name}/commits/{}", path_segment(branch)))?;
     Ok(commit.map(|c| c.sha))
@@ -439,7 +423,6 @@ pub fn tag_on_branch(owner: &str, name: &str, branch: &str, tag: &str) -> Result
     Ok(found.is_some_and(|c| matches!(c.status.as_str(), "behind" | "identical")))
 }
 
-/// `s` as one segment of an API path.
 fn path_segment(s: &str) -> String {
     s.bytes()
         .map(|b| match b {

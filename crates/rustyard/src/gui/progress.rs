@@ -1,30 +1,21 @@
-//! The window that shows installs while they run, and how they ended.
-
 use super::*;
 use iced::widget::{column, progress_bar};
 use rustyard_core::install::Progress;
 use std::time::Instant;
 
-/// Where one app of a run stands.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Step {
     Waiting,
-    /// The share downloaded, when the size is known.
     Download(Option<f32>),
     Verify,
     Install,
-    /// A package manager or installer does the work.
     Run,
-    /// The app takes over old names.
     Rename,
-    /// Installed; what to know about it, if anything.
     Done(Option<String>),
     Failed(String),
 }
 
 impl Step {
-    /// What the install pipeline reports, as a step. `None` when it is not
-    /// worth a redraw (the download moved less than a percent).
     pub(super) fn from_progress(p: Progress, last: &mut Option<u32>) -> Option<Step> {
         Some(match p {
             Progress::Download { done, total } => {
@@ -42,7 +33,6 @@ impl Step {
             Progress::Extract | Progress::Install => Step::Install,
             Progress::Run(_) => Step::Run,
             Progress::Failed(why) => Step::Failed(why),
-            // What a package manager prints does not change the step.
             Progress::Output(_) => return None,
         })
     }
@@ -51,7 +41,6 @@ impl Step {
         matches!(self, Step::Done(_) | Step::Failed(_))
     }
 
-    /// No share to show, only that something is happening.
     fn unknown(&self) -> bool {
         matches!(
             self,
@@ -82,19 +71,14 @@ pub(super) struct RunRow {
     pub step: Step,
 }
 
-/// Installs the user started and is watching.
 #[derive(Debug, Clone)]
 pub(super) struct Run {
     pub id: u64,
     pub update: bool,
-    /// Some app takes over an old name.
     pub replacing: bool,
     pub rows: Vec<RunRow>,
-    /// The user closed the window while the work goes on.
     pub hidden: bool,
     pub started: Instant,
-    /// Once everything has finished: what to do now, and things that went
-    /// wrong besides an install (the PATH, old names).
     pub summary: Option<(String, Vec<String>)>,
 }
 
@@ -118,7 +102,6 @@ impl Run {
         }
     }
 
-    /// A bar is moving that needs frames to move.
     pub(super) fn moving(&self) -> bool {
         self.summary.is_none() && self.rows.iter().any(|r| r.step.unknown())
     }
@@ -127,7 +110,6 @@ impl Run {
         self.rows.iter().filter(|r| r.step.over()).count()
     }
 
-    /// How much of the whole run is done, for the overall bar.
     fn share(&self) -> f32 {
         let part: f32 = self
             .rows
@@ -171,10 +153,7 @@ impl Run {
     }
 }
 
-/// A bar that sweeps across its track: something is happening, nobody
-/// knows how much is left.
 pub(super) fn sweep<'a, M: 'a>(phase: f32) -> Element<'a, M> {
-    // A third of the track slides in from the left and out at the right.
     let start = phase * 130.0 - 30.0;
     let (left, right) = (start.max(0.0), (start + 30.0).min(100.0));
     let mut bar = row![];
@@ -306,7 +285,6 @@ mod tests {
             steps.extend(Step::from_progress(Progress::Download { done, total: 1000 }, &mut last));
         }
         assert_eq!(steps.len(), 4, "0.5% is still 0%: {steps:?}");
-        // Without a size there is nothing to count: once is enough.
         let mut last = None;
         let n = (0..5)
             .filter_map(|d| Step::from_progress(Progress::Download { done: d, total: 0 }, &mut last))

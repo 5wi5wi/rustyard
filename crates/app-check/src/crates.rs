@@ -1,9 +1,3 @@
-//! Lists the crate source paths the programs an app installs were built from
-//! (`/serde-1.0.219/src/`), which `build` compares with its Cargo.lock files.
-//!
-//! Writes `<out>/<app>/<n>.txt`: the file's name, then one path per line, or
-//! `unread` on the second line when nothing in the file could be unpacked.
-
 use crate::download::{self, Folder, Purpose};
 use crate::{App, File, read_json, valid_id};
 use regex::bytes::Regex;
@@ -31,7 +25,6 @@ pub fn list_all(review: &str, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// None when the file could not be downloaded or unpacked.
 fn crate_paths(file: &File, dir: &Path, crate_path: &Regex) -> Option<BTreeSet<Vec<u8>>> {
     let unpacked = dir.join("unpacked");
     let archive = dir.join("download");

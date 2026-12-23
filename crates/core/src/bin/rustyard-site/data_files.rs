@@ -1,6 +1,3 @@
-//! What programs read instead of the pages: `llms.txt`, the files under
-//! `api/v1/` and the app count badge.
-
 use crate::rustyard::{
     API, INSTALL, INSTALL_LINE, NOT_YET, REPLACES, REPO, SAFETY, SITE, has_setups, rustyard_downloads, rustyard_version,
 };
@@ -39,11 +36,9 @@ fn about_rustyard(index: &Index) -> String {
     out
 }
 
-/// The app count as a [shields.io endpoint](https://shields.io/badges/endpoint-badge),
-/// so Rustyard's own README shows the live number.
+// EXTERNAL: shields.io reads this file in its endpoint format: https://shields.io/badges/endpoint-badge
 pub(super) const APPS_BADGE: &str = "badge/apps.json";
 
-/// A short list of everything here, for tools that read text instead of pages.
 pub(super) fn llms(index: &Index) -> String {
     let mut out = format!(
         "# Rustyard\n\n> A free, open-source app store and package manager for programs written in Rust. It lists {} of them, says which well-known programs each can replace, and installs and updates them on Windows, Mac and Linux. {SAFETY}\n\n{about}## Who makes it\n\n{people} About: {SITE}/about/\n\n## For agents\n\n- [Agents guide]({SITE}/agents/): MCP servers, search API and data files\n- Search: `GET {API}/v1/search?q=<program or app>` (JSON; searching for a program finds what replaces it)\n- Remote MCP (read-only): `{API}/mcp` (streamable HTTP)\n- Local MCP (search and install): `rustyard mcp` (stdio)\n- [All applications as JSON]({SITE}/api/v1/apps.json), [Features as JSON]({SITE}/api/v1/features.json), [OpenAPI]({SITE}/api/v1/openapi.json)\n\n## For app makers\n\n- Each app's page has a \"Listed on Rustyard\" badge for its README: `[![Listed on Rustyard]({SITE}/{BADGE})]({SITE}/apps/<id>/)`\n- [Add an app]({REPO}/blob/main/CONTRIBUTING.md#add-an-app): a four-line TOML file and a pull request\n\n## Applications\n\n",
@@ -86,11 +81,9 @@ pub(super) fn llms(index: &Index) -> String {
     out
 }
 
-/// The public data under /api/v1/, for agents and other programs. The
-/// records are `rustyard_core::api`'s; `index.json` is the registry index
-/// byte for byte, so `gh attestation verify` still works on it.
 pub(super) fn api_files(index: &Index, raw: &[u8]) -> rustyard_core::Result<Vec<(String, Vec<u8>)>> {
     let mut out = vec![
+        // EXTERNAL: `gh attestation verify` checks a file by its hash, so these bytes must stay as they were signed.
         ("api/v1/index.json".to_string(), raw.to_vec()),
         (
             "api/v1/apps.json".into(),

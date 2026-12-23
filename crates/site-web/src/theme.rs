@@ -1,7 +1,3 @@
-//! The moon/sun button. Until the visitor picks a theme the stylesheet
-//! follows the device's light or dark mode by itself; a pick that differs
-//! from the device is kept in `localStorage` and set as `data-theme`.
-
 use std::rc::Rc;
 
 use js_sys::{Function, Promise, Reflect};
@@ -104,9 +100,6 @@ impl Theme {
         button.set_title(title);
     }
 
-    /// Grows the new theme out from the button, where the browser has View
-    /// Transitions and the visitor allows motion. The circle is drawn by the
-    /// `theme-grow` animation in style.css from the `--grow-*` properties.
     fn toggle(self: &Rc<Self>, button: &HtmlElement) {
         let next = if self.current() == "dark" { "light" } else { "dark" };
         let start = Reflect::get(&self.document, &"startViewTransition".into())

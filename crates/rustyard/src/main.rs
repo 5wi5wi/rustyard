@@ -29,8 +29,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// `rustyard list | head -1`: the reader leaves before everything is
-/// printed. `println!` panics then; end like other command-line tools do.
+// EXTERNAL: `println!` panics with "failed printing to stdout" when the reader has gone, as in `rustyard list | head -1`.
 fn stop_quietly_when_output_closes() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -52,12 +51,7 @@ fn run_gui() -> ExitCode {
         detach_own_console();
         report_in_a_box_on_panic();
     }
-    // wgpu picks Vulkan first on Windows. Measured on an affected machine,
-    // every Vulkan swapchain resize stalled about 2 s (60 resize steps:
-    // 60-120 s), against about 50 ms per step on DX12. Prefer DX12 unless
-    // the user chose a backend; iced still falls back to software rendering
-    // if no GPU backend works. Only DX12 is built in on Windows (see
-    // Cargo.toml), so another choice here means software rendering.
+    // EXTERNAL: With some Windows drivers every Vulkan swapchain resize stalls for about 2 s, against 50 ms on DX12.
     #[cfg(windows)]
     {
         let data = rustyard_core::paths::Paths::detect()
@@ -69,7 +63,7 @@ fn run_gui() -> ExitCode {
             // SAFETY: set before the GUI starts any other thread.
             renderer::Choice::Dx12 => unsafe { std::env::set_var("WGPU_BACKEND", "dx12") },
             renderer::Choice::Software { last_start_died } => {
-                // SAFETY: as above.
+                // SAFETY: set before the GUI starts any other thread.
                 unsafe { std::env::set_var("ICED_BACKEND", "tiny-skia") };
                 if last_start_died {
                     renderer::log(
@@ -103,10 +97,7 @@ fn run_gui() -> ExitCode {
     }
 }
 
-/// An app opened from Finder or the Dock gets launchd's PATH
-/// (`/usr/bin:/bin:/usr/sbin:/sbin`), so Homebrew, Cargo and Rustyard's own
-/// bin directory would look missing. Append the usual user directories that
-/// exist and are not already listed; a terminal's PATH keeps its order.
+// EXTERNAL: macOS starts an app opened from Finder or the Dock with launchd's PATH, `/usr/bin:/bin:/usr/sbin:/sbin`.
 #[cfg(all(target_os = "macos", feature = "gui"))]
 fn extend_launchd_path() {
     let current = std::env::var_os("PATH").unwrap_or_default();
@@ -147,10 +138,8 @@ fn run_gui() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// Rustyard is one console-subsystem binary, so the CLI behaves normally in
-/// terminals. From Windows 11 24H2 the manifest's `consoleAllocationPolicy`
-/// stops Explorer from giving it a console at all. Older Windows still
-/// creates one just for this process; release it so no empty window lingers.
+// EXTERNAL: Windows before 11 24H2 ignores the manifest's `consoleAllocationPolicy`, so Explorer
+// gives the program a console of its own.
 #[cfg(all(windows, feature = "gui"))]
 fn detach_own_console() {
     use windows::Win32::Foundation::HANDLE;
@@ -162,9 +151,8 @@ fn detach_own_console() {
     unsafe {
         if GetConsoleProcessList(&mut pids) == 1 {
             let _ = FreeConsole();
-            // The standard handles still name the closed console. Left like
-            // that, starting a setup program, a package manager or Rustyard
-            // itself fails with "The request is not supported".
+            // EXTERNAL: Windows leaves the standard handles on the closed console, and starting a
+            // program with them fails with "The request is not supported".
             for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
                 let _ = SetStdHandle(which, HANDLE(std::ptr::null_mut()));
             }
@@ -181,9 +169,6 @@ fn has_console() -> bool {
     !unsafe { GetConsoleWindow() }.is_null()
 }
 
-/// Without a console, a panic message goes nowhere and the window just
-/// vanishes. Release builds abort on panic, so say why before that, or,
-/// while DX12 is starting, start again with software rendering.
 #[cfg(all(windows, feature = "gui"))]
 fn report_in_a_box_on_panic() {
     let report = std::panic::take_hook();
@@ -214,7 +199,6 @@ fn show_error(message: &str) {
     message_box(message, MB_ICONERROR);
 }
 
-/// An OK/Cancel question; true for OK.
 #[cfg(all(windows, feature = "gui"))]
 fn ask(question: &str) -> bool {
     const MB_OKCANCEL: u32 = 0x1;
@@ -235,8 +219,6 @@ fn message_box(message: &str, kind: u32) -> i32 {
     unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), caption.as_ptr(), kind) }
 }
 
-/// Run under a setup file name with no arguments or only `--silent`,
-/// Rustyard installs itself. Other arguments go to the command line as usual.
 #[cfg(windows)]
 fn run_as_setup() -> Option<ExitCode> {
     let exe = std::env::current_exe().ok()?;
@@ -253,7 +235,6 @@ fn run_as_setup() -> Option<ExitCode> {
     if !silent {
         return Some(setup_in_window());
     }
-    // Without the GUI there are no dialogs: install and print.
     #[cfg(not(feature = "gui"))]
     let _ = silent;
     Some(setup_silent())
@@ -275,8 +256,6 @@ fn setup_silent() -> ExitCode {
     }
 }
 
-/// Asks, installs and opens the installed Rustyard in the setup's own window,
-/// or with plain dialogs when that window cannot show or be read aloud.
 #[cfg(all(windows, feature = "gui"))]
 fn setup_in_window() -> ExitCode {
     use gui::setup::{self, Answer, State};
@@ -284,8 +263,6 @@ fn setup_in_window() -> ExitCode {
     let paths = rustyard_core::paths::Paths::detect()
         .ok()
         .filter(|_| !screen_reader_runs());
-    // A window this small needs no GPU, whose driver may fail. The marks that
-    // `renderer::install` keeps about that are not the setup's to write.
     let own_backend = paths.is_some() && !renderer::user_chose(|v| std::env::var_os(v).is_some());
     if own_backend {
         // SAFETY: set before the setup starts any other thread.
@@ -293,8 +270,7 @@ fn setup_in_window() -> ExitCode {
     }
     let answer = std::sync::Arc::new(Answer::default());
     let (report, shared) = (std::panic::take_hook(), answer.clone());
-    // iced panics when it cannot create a window or draw in it, and release
-    // builds abort right after this hook.
+    // EXTERNAL: iced panics when it cannot create a window or draw in it.
     std::panic::set_hook(Box::new(move |info| {
         report(info);
         let code = after_setup_broke(&shared, own_backend, &info.to_string());
@@ -312,16 +288,13 @@ fn setup_in_window() -> ExitCode {
     after_setup_broke(&answer, own_backend, &broke).into()
 }
 
-/// iced gave up or something panicked: asks with the plain dialogs if the
-/// user has not answered, else says how the install went. The exit code.
 #[cfg(all(windows, feature = "gui"))]
 fn after_setup_broke(answer: &std::sync::Arc<gui::setup::Answer>, own_backend: bool, error: &str) -> u8 {
     use gui::setup::Next;
     loop {
         match answer.next() {
             Next::Ask if answer.hand_to_dialogs() => {
-                // Not on this thread, which may be inside a panic: another one
-                // in the dialogs would then end Rustyard without a word.
+                // EXTERNAL: Rust ends the process at once when a thread that is panicking panics again.
                 let answer = answer.clone();
                 return std::thread::spawn(move || setup_with_dialogs(&answer, own_backend))
                     .join()
@@ -339,29 +312,26 @@ fn after_setup_broke(answer: &std::sync::Arc<gui::setup::Answer>, own_backend: b
     answer.get().exit_code()
 }
 
-/// A screen reader runs. It can read a native dialog, but nothing in a window
-/// iced draws.
+// EXTERNAL: Screen readers can read a native dialog, but nothing in a window iced draws.
 #[cfg(all(windows, feature = "gui"))]
 fn screen_reader_runs() -> bool {
     screen_reader_flag() || narrator_in(&running_programs())
 }
 
-/// Windows tells whether an accessibility program runs by the program name it
-/// is registered with, which is this one for Narrator:
-/// <https://learn.microsoft.com/windows/win32/winauto/ease-of-access---assistive-technology-registration>
+// EXTERNAL: Windows tells whether an accessibility program runs by the program name it is registered with:
+// https://learn.microsoft.com/windows/win32/winauto/ease-of-access---assistive-technology-registration
 #[cfg(all(windows, feature = "gui"))]
 fn narrator_in(programs: &[String]) -> bool {
     programs.iter().any(|name| name.eq_ignore_ascii_case("Narrator.exe"))
 }
 
-/// The file names of all running programs, also those of other users who are
-/// logged on: Windows doesn't tell an ordinary user whose they are.
+// EXTERNAL: Windows does not tell an ordinary user whose the other running programs are.
 #[cfg(all(windows, feature = "gui"))]
 fn running_programs() -> Vec<String> {
     use std::ffi::c_void;
     const TH32CS_SNAPPROCESS: u32 = 0x2;
     const INVALID_HANDLE_VALUE: *mut c_void = -1isize as *mut c_void;
-    /// `PROCESSENTRY32W`.
+    // EXTERNAL: The layout of Windows' `PROCESSENTRY32W`.
     #[repr(C)]
     struct Entry {
         size: u32,
@@ -403,8 +373,8 @@ fn running_programs() -> Vec<String> {
     programs
 }
 
-/// The flag other screen readers set while they run. Narrator does not:
-/// <https://learn.microsoft.com/windows/win32/winauto/screen-reader-parameter>
+// EXTERNAL: Narrator does not set this flag, as other screen readers do:
+// https://learn.microsoft.com/windows/win32/winauto/screen-reader-parameter
 #[cfg(all(windows, feature = "gui"))]
 fn screen_reader_flag() -> bool {
     const SPI_GETSCREENREADER: u32 = 0x46;
@@ -417,7 +387,6 @@ fn screen_reader_flag() -> bool {
     unsafe { SystemParametersInfoW(SPI_GETSCREENREADER, 0, (&raw mut on).cast(), 0) != 0 && on != 0 }
 }
 
-/// Ask, install, then open the installed Rustyard. The exit code.
 #[cfg(all(windows, feature = "gui"))]
 fn setup_with_dialogs(answer: &gui::setup::Answer, own_backend: bool) -> u8 {
     use gui::setup::{State, open_command};
@@ -457,8 +426,6 @@ mod tests {
     use super::*;
     use std::process::{Command, Stdio};
 
-    /// A hidden program named like Narrator counts as Narrator, as it does
-    /// for Windows. It ends when its input closes, also if this test dies.
     #[test]
     fn a_running_narrator_is_a_screen_reader() {
         use std::os::windows::process::CommandExt;
@@ -483,8 +450,7 @@ mod tests {
         let _ = narrator.kill();
         narrator.wait().unwrap();
         drop(narrator);
-        // Windows lists an ended program until every handle to it closes,
-        // also handles another program holds, such as a virus scanner's.
+        // EXTERNAL: Windows lists an ended program until every handle to it closes, also one a virus scanner holds.
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
         let mut after = screen_reader_runs();
         while after != before && std::time::Instant::now() < deadline {
