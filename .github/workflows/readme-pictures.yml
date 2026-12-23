@@ -1,9 +1,11 @@
 name: README pictures
 
-# GitHub shows its own copy of a picture in a README and keeps it for hours.
-# After a deploy, this drops the copies of the contributors that are out of date.
-# Cloudflare can serve the old picture for some minutes more, so GitHub may copy
-# the old one again. A query string gets the new one past Cloudflare.
+# GitHub shows its own copy of a picture in a README and keeps it for hours, one
+# in each region. After a deploy, this drops the copies of the contributors.
+# Cloudflare can serve the old picture for ten minutes more, and a region that
+# asks for it then keeps the old one again. So this drops them once more after
+# that. It cannot see other regions, so it does not skip this when the copy
+# nearest to it is right.
 on:
   workflow_run:
     workflows: [Site]
@@ -29,19 +31,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/readme" -H "Accept: application/vnd.github.html" > readme.html
-          for picture in contributors-light.svg contributors-dark.svg; do
-            address="https://rustyard.store/$picture"
-            encoded=$(printf %s "$address" | od -An -v -tx1 | tr -d ' \n')
-            copy=$(grep -oE "https://camo\.githubusercontent\.com/[0-9a-f]+/$encoded" readme.html | head -n 1)
-            curl -fsS --retry 3 "$address?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o new.svg
-            for attempt in {1..15}; do
-              if curl -fsS --retry 3 "$copy" -o copy.svg && cmp -s copy.svg new.svg; then
-                echo "$picture is up to date."
-                continue 2
-              fi
-              echo "$picture is out of date, attempt $attempt."
-              curl -fsS -X PURGE "$copy" > /dev/null
-              sleep "${WAIT:-60}"
+          pictures=(contributors-light.svg contributors-dark.svg)
+          copies=()
+          for picture in "${pictures[@]}"; do
+            encoded=$(printf %s "https://rustyard.store/$picture" | od -An -v -tx1 | tr -d ' \n')
+            copies+=("$(grep -oE "https://camo\.githubusercontent\.com/[0-9a-f]+/$encoded" readme.html | head -n 1)")
+          done
+          drop() {
+            for copy in "${copies[@]}"; do
+              curl -fsS --max-time 30 --retry 3 -X PURGE "$copy" > /dev/null
             done
-            echo "::warning::GitHub still shows an old $picture"
+          }
+          drop
+          sleep "${WAIT:-660}"
+          drop
+          sleep 10
+          for i in "${!pictures[@]}"; do
+            curl -fsS --max-time 30 --retry 3 "https://rustyard.store/${pictures[i]}?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o new.svg
+            curl -fsS --max-time 30 --retry 3 "${copies[i]}" -o copy.svg
+            if cmp -s copy.svg new.svg; then
+              echo "${pictures[i]} is up to date."
+            else
+              echo "::warning::GitHub still shows an old ${pictures[i]}"
+            fi
           done
