@@ -617,8 +617,9 @@ a.stat:hover { background: var(--hover); color: var(--body); }
 .star-us .star { margin-top: 14px; padding-top: 0; border: 0; }
 .donate p { margin: 0; color: var(--muted); font-size: 14px; }
 .donate .give { margin-top: 14px; }
-.donate .more { margin-top: 10px; }
-.donate .more a { color: var(--ink); }
+.donate .button { height: auto; min-height: 40px; padding-block: 8px; white-space: normal; }
+.donate .also { margin-top: 10px; }
+.donate .also a { color: var(--ink); }
 .listed p { margin: 0 0 10px; color: var(--body); font-size: 14px; }
 .listed img { display: block; }
 .main > .listed { margin-top: 16px; }

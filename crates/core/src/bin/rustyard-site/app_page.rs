@@ -185,7 +185,7 @@ fn donate(app: &App) -> String {
         .map(|l| format!(r#"<a href="{}" rel="noopener">{}</a>"#, esc(&l.url), esc(&l.label)))
         .collect();
     if !rest.is_empty() {
-        let _ = write!(out, "<p class=\"more\">Also on {}</p>", rest.join(" · "));
+        let _ = write!(out, "<p class=\"also\">Also on {}</p>", rest.join(" · "));
     }
     out.push_str("</section>\n");
     out
@@ -605,7 +605,7 @@ mod tests {
         assert!(html.contains(r#"<a class="button quiet" href="https://github.com/sponsors/maker" rel="noopener">"#));
         assert!(html.contains("</svg>Donate on GitHub Sponsors</a>"));
         assert!(html.contains(
-            r#"Also on <a href="https://liberapay.com/maker" rel="noopener">Liberapay</a> · <a href="https://paypal.me/maker" rel="noopener">PayPal</a>"#
+            r#"<p class="also">Also on <a href="https://liberapay.com/maker" rel="noopener">Liberapay</a> · <a href="https://paypal.me/maker" rel="noopener">PayPal</a>"#
         ));
         assert!(!html.contains("Sneaky") && !html.contains("javascript:"));
         let (_, home) = pages(&index, &Faces::default(), &Requests::default())
