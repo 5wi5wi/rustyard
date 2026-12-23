@@ -1,0 +1,10 @@
+name = "NexQ"
+repository = "https://github.com/naxhq/NexQ"
+description = "Open-source AI meeting assistant for Windows, with macOS and Linux betas. Transcribes both sides of a call live and answers from your own notes, with local models or the AI you already use."
+alternatives_to = [
+  { name = "Otter.ai", relation = "partial", notes = "Transcribes both sides of a call live, with no bot in the meeting, and can run fully on your device. It can hide its window from screen sharing; this is off by default. Missing: phone apps and team sharing. Keep Otter.ai if you need those.", compared_on = "windows", checked = "2026-12-22" },
+]
+category = "productivity"
+icon = "https://raw.githubusercontent.com/naxhq/NexQ/HEAD/src-tauri/icons/128x128.png"
+gui = true
+keywords = ["meeting notes", "transcription", "speech to text", "live captions", "interview", "whisper", "ollama"]
